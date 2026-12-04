@@ -53,6 +53,15 @@ jobs:
           /p:AppxPackageSigningEnabled=true
           /p:PackageCertificateThumbprint=$env:CERT_THUMBPRINT
 
+      - name: Check SteamGridDB access is built in
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem src\GameAtlas.App\obj -Recurse -Filter BuildSecrets.g.cs | Select-Object -First 1
+          if (-not $file) { throw 'BuildSecrets.g.cs was not generated' }
+          $hasKey = (Get-Content $file.FullName -Raw) -match 'SteamGridDbApiKey = "[A-Za-z0-9_-]+"'
+          if ($hasKey) { Write-Host 'SteamGridDB key: built in' }
+          else { Write-Host '::warning::No STEAMGRIDDB_API_KEY secret: artwork features need a user key in this build' }
+
       - name: Check the package is signed
         shell: pwsh
         run: |
