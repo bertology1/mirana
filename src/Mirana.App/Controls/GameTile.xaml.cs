@@ -21,7 +21,7 @@ public sealed partial class GameTile : UserControl
         Root.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
         Root.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(180) };
         SizeChanged += (_, e) => Root.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
-        DataContextChanged += (_, e) => { if (e.NewValue is Game g) Game = g; };
+        DataContextChanged += (_, e) => { if (e.NewValue is Game g) SetGame(g); };
     }
 
     /// <summary>Carousel mode: unselected tiles shrink and fade slightly.</summary>
@@ -30,15 +30,14 @@ public sealed partial class GameTile : UserControl
     /// <summary>Width the artwork is decoded at (logical pixels).</summary>
     public int DecodeWidth { get; set; } = 360;
 
-    public Game? Game
+    /// <summary>Read-only here (set via <see cref="SetGame"/>) so XAML's type info never tries to construct a Game.</summary>
+    public Game? Game => _game;
+
+    public void SetGame(Game? game)
     {
-        get => _game;
-        set
-        {
-            if (ReferenceEquals(_game, value)) return;
-            _game = value;
-            Render();
-        }
+        if (ReferenceEquals(_game, game)) return;
+        _game = game;
+        Render();
     }
 
     public bool IsSelected

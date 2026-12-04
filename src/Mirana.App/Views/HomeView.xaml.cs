@@ -56,7 +56,7 @@ public sealed partial class HomeView : UserControl, IInputView
 
         Track.Children.Clear();
         _tiles.Clear();
-        foreach (var g in _recent) AddTile(t => t.Game = g);
+        foreach (var g in _recent) AddTile(t => t.SetGame(g));
         AddTile(t => t.ShowAllGames(games.Count));
 
         // Keep the same game selected after a sync, unless it moved off the carousel.
