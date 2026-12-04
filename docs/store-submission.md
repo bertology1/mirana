@@ -1,0 +1,65 @@
+# Store submission kit
+
+Copy-paste text for Partner Center.
+
+## Properties
+
+- **Category:** Utilities & tools (subcategory: none). Games & entertainment is also accepted, but certification
+  then tests it as a game.
+- **Privacy policy URL:** https://github.com/bertology1/mirana/blob/claude/friendly-faraday-1f9y9d/PRIVACY.md
+- **Support contact:** https://github.com/bertology1/mirana/issues
+- **System requirements:** Gamepad (recommended), Keyboard.
+
+## Store listing (English)
+
+**Product name:** GameAtlas
+
+**Short description:**
+All your games, at last. A controller-first launcher for Windows handhelds.
+
+**Description:**
+
+GameAtlas brings every game on your PC into one clean, controller-first home screen, built for Windows
+handhelds like the ROG Ally, Legion Go and MSI Claw.
+
+• One library from Steam, Xbox / PC Game Pass, Epic Games and GOG, found automatically.
+• A centred home screen: your recent games in a carousel, the selected one always in the middle.
+• All Games grid with store filters and sorting.
+• Set it as your Home app in the Xbox full screen experience on Windows 11.
+• Fully navigable with a controller or keyboard.
+• Native and lightweight. GameAtlas uses no CPU while you're playing.
+
+GameAtlas launches games through their own store apps, so your saves, achievements and cloud sync keep working.
+It has no account, no ads and no tracking.
+
+**Features (one per line):**
+
+Steam, Xbox, Epic Games and GOG games in one library
+Controller-first, centred home screen
+Works as the Xbox full screen experience Home app
+All Games grid with store filters
+Near-zero power use while you play
+No account, ads or tracking
+
+**Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
+
+## Restricted capability justification (runFullTrust)
+
+GameAtlas is a desktop game launcher built with WinUI 3 and the Windows App SDK. runFullTrust is required for
+the packaged desktop (Win32) app model, and to read the install records that Steam, Epic Games, GOG and the
+Xbox app keep in the registry and in their own data folders, then launch those games through their store
+clients. GameAtlas reads only game install information, stores everything locally and collects no personal data.
+
+## Notes for certification
+
+GameAtlas is a launcher for games the user already has installed. To see a populated library, install any free
+game from Steam, Epic Games, GOG or the Xbox app before testing; with no stores installed the app shows an empty
+library with a short explanation, which is expected.
+
+Controls: D-pad / left stick or arrow keys to move, A / Enter to select, B / Escape to go back, Menu / Tab for
+settings.
+
+The package declares the custom capability Microsoft.appCategory.gamingHome_8wekyb3d8bbwe with the
+windows.gamingApp app extension so that Windows 11 lists GameAtlas under Settings › Gaming › Full screen
+experience › Home app, as handheld game launchers are expected to do. If this capability needs separate
+approval for this publisher, please advise.
