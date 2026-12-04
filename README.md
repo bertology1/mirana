@@ -12,6 +12,20 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 - **Centred home screen.** The game you've selected always sits in the middle. Your 12 most recent games are
   on the carousel, followed by an *All Games* tile, with a system dock underneath.
 - **All Games grid.** Use LB/RB to filter by store and X to sort by last played or by title.
+- **Full-screen backdrop.** The highlighted game's artwork fills the screen behind the carousel, with its logo
+  top left. *Settings › Home screen › Backdrop*: On, Dimmed or Off.
+- **Launch splash.** Launching shows the game's artwork and which launcher is starting it, until the game takes
+  focus. B returns to GameAtlas without stopping the game.
+- **Navigation sounds.** Short, original UI sounds (CC0, see `src/GameAtlas.App/Assets/Sounds/LICENSE.md`), with
+  an on/off switch and volume in *Settings › Sounds*.
+- **Game options (Y).** Change a game's cover, background, logo or icon from [SteamGridDB](https://www.steamgriddb.com/),
+  reset it to the store's artwork, or set up Lossless Scaling for it.
+- **SteamGridDB artwork.** Epic and GOG games (and anything else without art) get covers, backgrounds and logos
+  filled in automatically during sync. Your own choices survive re-syncs.
+- **Lossless Scaling.** If [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) is
+  installed, turn it on per game and pick its scaling and frame generation options from the controller. GameAtlas
+  writes a `GameAtlas: <title>` profile into LS's `Settings.xml` (backing up the original once, and never touching
+  profiles it didn't create), then starts LS minimised and lets it scale the game automatically.
 - **Xbox full screen experience home app.** The package declares the `windows.gamingApp` extension,
   so on Windows 11 24H2+ GameAtlas shows up under *Settings › Gaming › Full screen experience › Home app*
   as soon as it's installed. No script and no Developer Mode needed.
@@ -41,7 +55,20 @@ GameAtlas is built to cost nothing while you're playing:
 | Xbox | The Xbox app's gaming folders (from each drive's `.GamingRoot`, default `XboxGames`): `Content\appxmanifest.xml` + `MicrosoftGame.config` | `shell:AppsFolder\<PackageFamilyName>!<AppId>` |
 
 Artwork comes from Steam's local `librarycache`, with the Steam CDN as a fallback, and from the Xbox games' own
-logos. Epic and GOG games get a generated title card for now.
+logos. Anything still missing (most Epic and GOG games) is filled in from SteamGridDB, and you can pick your own
+per game. Downloaded artwork is cached in GameAtlas's data folder and decoded at display size like the rest.
+
+### SteamGridDB API key
+
+The key is never committed. CI builds it in from the `STEAMGRIDDB_API_KEY` repository secret
+(*Settings › Secrets and variables › Actions*); the build writes it to a generated `BuildSecrets.g.cs` under `obj/`.
+For local builds, set the `STEAMGRIDDB_API_KEY` environment variable. Builds without a key still work: artwork
+features stay off until the user adds their own key in *Settings › Artwork*, which is stored in the Windows
+Credential Locker.
+
+A key shipped inside an app can be extracted by a determined user. To keep it private, run a small proxy that
+adds the key and forwards `/api/v2/...` requests (for example a Cloudflare Worker), and set its URL as the
+`STEAMGRIDDB_PROXY_URL` Actions variable: the app then calls the proxy and needs no key of its own.
 
 ## Distribution, signing and updates
 
@@ -88,21 +115,26 @@ Layout:
 ```
 src/GameAtlas.Core/        .NET 10 library: models, store scanners, library sync + cache, launching
   Stores/               SteamScanner, EpicScanner, GogScanner, XboxScanner
+  Art/                  SteamGridDB client, artwork cache, overrides and automatic fill-in
+  LosslessScaling/      LS detection, Settings.xml profiles, per-game options and their form
   Parsing/              Valve VDF parser, MSIX package family name calculation
   Services/             LibraryService, SettingsStore, GameLauncher
 src/GameAtlas.App/         WinUI 3 app (MSIX)
-  Views/                HomeView (carousel), LibraryView (grid), SettingsView
-  Controls/             GameTile, HintsBar
-  Services/             InputRouter (gamepad + keyboard), ImageLoader, SystemIntegration
+  Views/                HomeView (carousel), LibraryView (grid), SettingsView, GameOptionsView,
+                        ArtPickerView (SteamGridDB), LosslessView
+  Controls/             GameTile, HintsBar, Backdrop, OptionsList
+  Services/             InputRouter (gamepad + keyboard), ImageLoader, SoundService, ApiKeyVault,
+                        DisplayInfo, SystemIntegration
   Package.appxmanifest  identity, gamingApp extension, startup task, capabilities
 tests/GameAtlas.Core.Tests xUnit tests (temp folders shaped like real store installs)
-scripts/                Install-GameAtlas.ps1 for CI test builds
+scripts/                Install-GameAtlas.ps1 for CI test builds, generate-sounds.py
 ```
 
 Keyboard: arrows/WASD to move, Enter = A, Esc = B, X/Y, Q/E = LB/RB, Tab = Menu.
 
+UI sounds are generated by `scripts/generate-sounds.py` (standard library only); run it again after changing them.
+
 ## Roadmap ideas
 
 - Owned-but-not-installed games through store accounts (Steam Web API, Epic/GOG sign-in).
-- SteamGridDB artwork for Epic and GOG games.
 - A quick-access overlay (TDP, brightness, volume).

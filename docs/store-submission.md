@@ -50,14 +50,22 @@ the packaged desktop (Win32) app model, and to read the install records that Ste
 Xbox app keep in the registry and in their own data folders, then launch those games through their store
 clients. GameAtlas reads only game install information, stores everything locally and collects no personal data.
 
+## Restricted capability justification (unvirtualizedResources)
+
+GameAtlas can set up Lossless Scaling (a separate app the user installs from Steam) for each game. Lossless
+Scaling keeps its per-game profiles in %LocalAppData%\Lossless Scaling\Settings.xml, so GameAtlas must write that
+file in place rather than to the package's virtualized copy of AppData. The manifest excludes only that one folder
+from file system write virtualization. GameAtlas backs the file up before its first change and only edits profiles
+it created. Nothing else is written outside the package's own data folder.
+
 ## Notes for certification
 
 GameAtlas is a launcher for games the user already has installed. To see a populated library, install any free
 game from Steam, Epic Games, GOG or the Xbox app before testing; with no stores installed the app shows an empty
 library with a short explanation, which is expected.
 
-Controls: D-pad / left stick or arrow keys to move, A / Enter to select, B / Escape to go back, Menu / Tab for
-settings.
+Controls: D-pad / left stick or arrow keys to move, A / Enter to select, B / Escape to go back, Y for a game's
+options, Menu / Tab for settings.
 
 The package declares the custom capability Microsoft.appCategory.gamingHome_8wekyb3d8bbwe with the
 windows.gamingApp app extension so that Windows 11 lists GameAtlas under Settings › Gaming › Full screen
