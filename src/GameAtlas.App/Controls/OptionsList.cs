@@ -58,7 +58,7 @@ public sealed partial class OptionsList : UserControl
         Content = grid;
     }
 
-    public OptionRow? Focused => _items.ElementAtOrDefault(_index).Row;
+    internal OptionRow? Focused => _items.ElementAtOrDefault(_index).Row;
 
     /// <summary>Replaces the rows, keeping focus on the same key when it is still there.</summary>
     public void SetRows(IEnumerable<OptionRow> rows, bool resetFocus = false)

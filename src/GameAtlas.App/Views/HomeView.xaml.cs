@@ -192,7 +192,7 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     /// <summary>The highlighted game, or null on All Games / the dock.</summary>
-    public Game? Selected => !_inDock && _index < _recent.Count ? _recent[_index] : null;
+    internal Game? Selected => !_inDock && _index < _recent.Count ? _recent[_index] : null;
 
     private async Task UpdateLogoAsync(string? source)
     {
