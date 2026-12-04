@@ -52,9 +52,10 @@ certificate by shipping through the **Microsoft Store**:
 - The Store signs the package. No certificate to buy or manage.
 - The Store installs updates automatically. *Settings › About › Check for updates* also asks the Store directly.
 
-To publish: create the app in Partner Center, copy its *Package/Identity* values into `Package.appxmanifest`
-(`Identity Name` and `Publisher`, and `PublisherDisplayName`), then build a Store upload package
-(Visual Studio: *Package and Publish › Create App Packages › Microsoft Store*).
+`Package.appxmanifest` already carries the Partner Center identity (`mshroom.GameAtlas`). Every push also builds
+the Store upload package: download the **GameAtlas-store-upload** artifact from the CI run and upload the
+`.msixupload` inside it to a submission in Partner Center (*Packages*). Bump `Version` in the manifest for each
+new submission.
 
 > **Open question for Store submission:** GameAtlas declares the custom capability
 > `Microsoft.appCategory.gamingHome_8wekyb3d8bbwe`, which is what makes the Full screen experience list it. The

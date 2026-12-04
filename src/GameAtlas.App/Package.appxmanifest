@@ -8,12 +8,13 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap uap3 uap4 desktop rescap">
 
-  <!-- When publishing to the Microsoft Store, Partner Center gives the real Name and Publisher. -->
-  <Identity Name="GameAtlas.Launcher" Publisher="CN=GameAtlas" Version="0.2.0.0" />
+  <!-- From Partner Center (Product identity). The Store signs with this Publisher; CI test builds
+       sign with a throwaway certificate whose subject is read from here. -->
+  <Identity Name="mshroom.GameAtlas" Publisher="CN=22D0AF92-BAA7-42DA-B545-D39B1E2FEDA5" Version="0.2.0.0" />
 
   <Properties>
     <DisplayName>GameAtlas</DisplayName>
-    <PublisherDisplayName>GameAtlas</PublisherDisplayName>
+    <PublisherDisplayName>mshroom</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
   </Properties>
 
