@@ -13,7 +13,7 @@ jobs:
       - uses: actions/setup-dotnet@v5
         with:
           global-json-file: global.json
-      - run: dotnet test --project tests/Mirana.Core.Tests
+      - run: dotnet test --project tests/GameAtlas.Core.Tests
 
   app:
     name: Build and package (Windows)
@@ -30,17 +30,17 @@ jobs:
       - name: Create test signing certificate
         shell: pwsh
         run: |
-          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=Mirana" -KeyUsage DigitalSignature `
-            -FriendlyName "Mirana test signing" -CertStoreLocation Cert:\CurrentUser\My `
+          $cert = New-SelfSignedCertificate -Type Custom -Subject "CN=GameAtlas" -KeyUsage DigitalSignature `
+            -FriendlyName "GameAtlas test signing" -CertStoreLocation Cert:\CurrentUser\My `
             -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
           New-Item -ItemType Directory -Force artifacts | Out-Null
-          Export-Certificate -Cert $cert -FilePath artifacts\Mirana-Test.cer | Out-Null
+          Export-Certificate -Cert $cert -FilePath artifacts\GameAtlas-Test.cer | Out-Null
           "CERT_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
 
       - name: Build MSIX (x64)
         shell: pwsh
         run: >
-          msbuild src/Mirana.App/Mirana.App.csproj /restore /m /v:minimal
+          msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal
           /p:Configuration=Release /p:Platform=x64
           /p:GenerateAppxPackageOnBuild=true /p:UapAppxPackageBuildMode=SideloadOnly /p:AppxBundle=Never
           /p:AppxPackageDir="$PWD\artifacts\"
@@ -57,12 +57,12 @@ jobs:
 
       - name: Add install script
         shell: pwsh
-        run: Copy-Item scripts\Install-Mirana.ps1 artifacts\
+        run: Copy-Item scripts\Install-GameAtlas.ps1 artifacts\
 
       - uses: actions/upload-artifact@v5
         with:
-          name: Mirana-test-x64
+          name: GameAtlas-test-x64
           path: |
             artifacts/**/*.msix
             artifacts/*.cer
-            artifacts/Install-Mirana.ps1
+            artifacts/Install-GameAtlas.ps1
