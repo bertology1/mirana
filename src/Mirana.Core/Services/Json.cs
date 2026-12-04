@@ -1,0 +1,41 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
+using Mirana.Core.Models;
+using Mirana.Core.Stores;
+
+namespace Mirana.Core.Services;
+
+/// <summary>Source-generated serializers: no reflection at startup, trim/AOT safe.</summary>
+[JsonSourceGenerationOptions(JsonSerializerDefaults.Web, WriteIndented = true)]
+[JsonSerializable(typeof(GameLibrary))]
+[JsonSerializable(typeof(MiranaSettings))]
+[JsonSerializable(typeof(EpicScanner.EpicManifest))]
+internal sealed partial class MiranaJson : JsonSerializerContext;
+
+internal static class Json
+{
+    public static async Task<T?> ReadAsync<T>(string path, JsonTypeInfo<T> type, CancellationToken ct = default)
+    {
+        if (!File.Exists(path)) return default;
+        try
+        {
+            await using var s = File.OpenRead(path);
+            return await JsonSerializer.DeserializeAsync(s, type, ct);
+        }
+        catch (JsonException)
+        {
+            return default; // corrupt cache: start over
+        }
+    }
+
+    /// <summary>Writes to a temp file then swaps it in, so a crash never leaves a half-written file.</summary>
+    public static async Task WriteAsync<T>(string path, T value, JsonTypeInfo<T> type, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        var tmp = path + ".tmp";
+        await using (var s = File.Create(tmp))
+            await JsonSerializer.SerializeAsync(s, value, type, ct);
+        File.Move(tmp, path, overwrite: true);
+    }
+}

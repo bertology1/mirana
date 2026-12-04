@@ -1,5 +1,8 @@
-node_modules/
-dist/
-dist-electron/
-release/
-*.log
+bin/
+obj/
+.vs/
+*.user
+AppPackages/
+BundleArtifacts/
+TestResults/
+*.pfx

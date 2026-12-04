@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Mirana.App.Views.LibraryView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Mirana.App.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16" Margin="0,16,0,0">
+            <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
+                <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+            </Border>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="999" Padding="6">
+                <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="6" />
+            </Border>
+            <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
+                <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+            </Border>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="64,18,64,6">
+            <TextBlock x:Name="MetaText" Foreground="{StaticResource MutedBrush}" FontSize="15" />
+            <TextBlock x:Name="CurrentText" HorizontalAlignment="Right" Foreground="{StaticResource AccentBrush}"
+                       FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="600" />
+        </Grid>
+
+        <!-- ItemsRepeater virtualizes: only visible tiles exist and decode artwork. -->
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" Padding="64,12,64,32"
+                      VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
+            <ItemsRepeater x:Name="Repeater" ElementPrepared="Repeater_ElementPrepared">
+                <ItemsRepeater.Layout>
+                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="20" MinColumnSpacing="20"
+                                       ItemsStretch="Fill" MaximumRowsOrColumns="6" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate>
+                        <controls:GameTile DecodeWidth="240" />
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </ScrollViewer>
+        <TextBlock x:Name="EmptyText" Grid.Row="2" Text="No games here yet." HorizontalAlignment="Center"
+                   VerticalAlignment="Center" FontSize="20" Foreground="{StaticResource MutedBrush}" Visibility="Collapsed" />
+
+        <controls:HintsBar x:Name="Hints" Grid.Row="3" />
+    </Grid>
+</UserControl>

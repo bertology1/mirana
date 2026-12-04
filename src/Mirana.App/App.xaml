@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Application
+    x:Class="Mirana.App.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
+            </ResourceDictionary.MergedDictionaries>
+            <Color x:Key="MiranaBg">#FF101218</Color>
+            <Color x:Key="MiranaSurface">#FF181B23</Color>
+            <Color x:Key="MiranaPanel">#FF1F232D</Color>
+            <Color x:Key="MiranaAccent">#FF5EE6D0</Color>
+            <Color x:Key="MiranaMuted">#FF8B93A5</Color>
+            <SolidColorBrush x:Key="BgBrush" Color="{StaticResource MiranaBg}" />
+            <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource MiranaSurface}" />
+            <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource MiranaPanel}" />
+            <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource MiranaAccent}" />
+            <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource MiranaMuted}" />
+            <SolidColorBrush x:Key="HairlineBrush" Color="#1FFFFFFF" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>
