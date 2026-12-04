@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Microsoft.UI.Dispatching;
 using Windows.Gaming.Input;
-using Windows.System;
+using VirtualKey = Windows.System.VirtualKey;
 
 namespace Mirana.App.Services;
 
