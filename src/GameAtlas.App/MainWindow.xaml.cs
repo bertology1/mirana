@@ -185,11 +185,11 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> Views => [Home, Library, Settings, GameOptions, ArtPicker, Lossless];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, GameOptions, ArtPicker, Lossless];
 
     private void Show(IInputView view)
     {
-        foreach (var v in Views) v.Visibility = ReferenceEquals(v, view) ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var v in AllViews) v.Visibility = ReferenceEquals(v, view) ? Visibility.Visible : Visibility.Collapsed;
         _current = view;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
         // Artwork behind the home screen and a game's own pages; plain background elsewhere.

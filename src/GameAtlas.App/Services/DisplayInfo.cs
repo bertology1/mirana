@@ -6,7 +6,7 @@ using Microsoft.UI;
 namespace GameAtlas.App.Services;
 
 /// <summary>Facts about the display GameAtlas is on, for Lossless Scaling defaults.</summary>
-public static partial class DisplayInfo
+public static class DisplayInfo
 {
     public static LsEnvironment Environment(nint hwnd)
     {
@@ -46,8 +46,8 @@ public static partial class DisplayInfo
         }
     }
 
-    [LibraryImport("user32.dll")]
-    private static partial nint MonitorFromWindow(nint hwnd, uint flags);
+    [DllImport("user32.dll")]
+    private static extern nint MonitorFromWindow(nint hwnd, uint flags);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     [return: MarshalAs(UnmanagedType.Bool)]

@@ -46,7 +46,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         _ => 5,
     };
 
-    private string? Style => _style == 0 ? null : Category.Styles()[_style - 1];
+    private string? StyleFilter => _style == 0 ? null : Category.Styles()[_style - 1];
 
     public void SetGame(Game game)
     {
@@ -109,7 +109,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         Repeater.ItemsSource = null;
         GridLayout.MaximumRowsOrColumns = Columns;
         SizeTiles(Scroller.ActualWidth);
-        MetaText.Text = Style is null ? "All styles" : $"Style: {Style.Replace('_', ' ')}";
+        MetaText.Text = StyleFilter is null ? "All styles" : $"Style: {StyleFilter.Replace('_', ' ')}";
 
         if (!App.Services.Artwork.Client.IsAvailable)
         {
@@ -118,21 +118,21 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         }
         ShowStatus("Looking on SteamGridDB…", busy: true);
         IReadOnlyList<SgdbImage> images;
-        try { images = await App.Services.Artwork.ChoicesAsync(game, Category, Style, ct); }
+        try { images = await App.Services.Artwork.ChoicesAsync(game, Category, StyleFilter, ct); }
         catch (OperationCanceledException) { return; }
         if (request != _request) return;
 
         _images = images;
         if (images.Count == 0)
         {
-            ShowStatus(Style is null
+            ShowStatus(StyleFilter is null
                 ? $"SteamGridDB has no {Category.Label().ToLowerInvariant()} images for this game, or it couldn't be reached."
                 : "Nothing in this style. Press X for another.", busy: false);
             return;
         }
         ShowStatus(null, busy: false);
         Repeater.ItemsSource = images;
-        MetaText.Text = $"{images.Count} images · " + (Style is null ? "all styles" : Style.Replace('_', ' '));
+        MetaText.Text = $"{images.Count} images · " + (StyleFilter is null ? "all styles" : StyleFilter.Replace('_', ' '));
         Select(0);
     }
 
