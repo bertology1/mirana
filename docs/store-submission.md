@@ -25,6 +25,10 @@ handhelds like the ROG Ally, Legion Go and MSI Claw.
 • One library from Steam, Xbox / PC Game Pass, Epic Games and GOG, found automatically.
 • A centred home screen: your recent games in a carousel, the selected one always in the middle.
 • All Games grid with store filters and sorting.
+• The selected game's artwork fills the screen, and a splash shows while a game starts.
+• Missing covers filled in from SteamGridDB, or pick your own cover, background, logo and icon per game.
+• Lossless Scaling set up per game from the controller, started automatically when you play.
+• Subtle navigation sounds, with volume control.
 • Set it as your Home app in the Xbox full screen experience on Windows 11.
 • Fully navigable with a controller or keyboard.
 • Native and lightweight. GameAtlas uses no CPU while you're playing.
@@ -36,12 +40,27 @@ It has no account, no ads and no tracking.
 
 Steam, Xbox, Epic Games and GOG games in one library
 Controller-first, centred home screen
+Full-screen game artwork and launch splash
+Custom artwork from SteamGridDB
+Per-game Lossless Scaling settings
 Works as the Xbox full screen experience Home app
 All Games grid with store filters
 Near-zero power use while you play
 No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
+
+## What's new in this version (0.3.0)
+
+Paste into the submission's *What's new in this version* field:
+
+• Your selected game's artwork now fills the home screen, with its logo.
+• A launch screen shows the game's artwork while it starts. Press B to return to GameAtlas.
+• Missing covers, backgrounds and logos are filled in from SteamGridDB. Press Y on a game to choose your own.
+• Lossless Scaling support: press Y on a game to set its scaling and frame generation. GameAtlas starts Lossless
+  Scaling for you when you play.
+• New navigation sounds, with volume control in Settings.
+• Clearer messages when a game can't start.
 
 ## Restricted capability justification (runFullTrust)
 
