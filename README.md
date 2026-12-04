@@ -1,9 +1,7 @@
 # Mirana
 
-A controller-first game launcher for Windows handhelds (ROG Ally, Legion Go, MSI Claw, …),
-in the spirit of Steam Big Picture and Winhanced.
-
-![Home](docs/screenshots/home.png)
+A native, controller-first game launcher for Windows handhelds (ROG Ally, Legion Go, MSI Claw, …),
+in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and WinUI 3, and packaged as MSIX.
 
 ## Features
 
@@ -12,96 +10,90 @@ in the spirit of Steam Big Picture and Winhanced.
 - **Centred home screen.** The game you've selected always sits in the middle. Your 12 most recent games are
   on the carousel, followed by an *All Games* tile, with a system dock underneath.
 - **All Games grid.** Use LB/RB to filter by store and X to sort by last played or by title.
-- **Xbox full screen experience home app.** Mirana can register itself so Windows 11 lists it under
-  *Settings › Gaming › Full screen experience › Home app*.
-- Works fully with a gamepad (XInput / standard mapping, D-pad or left stick with key repeat) or with the keyboard.
+- **Xbox full screen experience home app.** The package declares the `windows.gamingApp` extension,
+  so on Windows 11 24H2+ Mirana shows up under *Settings › Gaming › Full screen experience › Home app*
+  as soon as it's installed. No script and no Developer Mode needed.
+- **Start with Windows**, using a standard package startup task.
+- Works fully with a gamepad (Windows.Gaming.Input; D-pad or left stick with key repeat) or with the keyboard.
 
-| Library | Settings |
-| --- | --- |
-| ![Library](docs/screenshots/library.png) | ![Settings](docs/screenshots/settings.png) |
+## Power use
 
-## Install
+Mirana is built to cost nothing while you're playing:
 
-Download `Mirana-Setup-<version>.exe` from the
-[latest release](https://github.com/bertology1/mirana/releases/latest) and run it.
-It installs for the current user under `%LOCALAPPDATA%\Programs\Mirana` (no admin prompt) and adds Start menu
-and desktop shortcuts. Uninstall from *Settings › Apps*. Uninstalling also removes Mirana from the Xbox home apps.
-
-The installer isn't code-signed yet, so SmartScreen will warn on first run (*More info › Run anyway*).
-
-## Updates
-
-Mirana checks GitHub Releases 15 seconds after it starts and every 4 hours after that. New versions download
-in the background. When one is ready, an **Update ready** badge appears in the top bar. Install it from
-*Settings › About › Restart to update*. Otherwise it installs the next time you exit Mirana, so a game is never interrupted.
-If Mirana was registered as the Xbox home app, it re-registers itself after the update.
+- Native WinUI 3 rendering. No browser engine and no Chromium processes.
+- Controller polling only runs while Mirana is the foreground window and a controller is connected, at 40 Hz.
+  It stops completely when a game takes focus.
+- The clock ticks once a minute, only while Mirana is visible.
+- Nothing animates while idle. There's no looping selection pulse and no live blur. Carousel slides and
+  tile scaling run as compositor transitions, off the UI thread.
+- Artwork is decoded at display size and cached. The All Games grid is virtualized (`ItemsRepeater`).
+- Release builds are ReadyToRun-compiled, so they start with less JIT work. JSON uses source generators, with no reflection at startup.
 
 ## How each store is synced
 
 | Store | Where games come from | How they launch |
 | --- | --- | --- |
-| Steam | `HKCU\Software\Valve\Steam` → `steamapps/libraryfolders.vdf` → `appmanifest_*.acf` in every library | `steam://rungameid/<appid>` |
+| Steam | `HKCU\Software\Valve\Steam` → `steamapps\libraryfolders.vdf` → `appmanifest_*.acf` in every library | `steam://rungameid/<appid>` |
 | Epic | `%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests\*.item` (skips DLC and non-games) | `com.epicgames.launcher://apps/<ns>:<item>:<app>?action=launch&silent=true` |
 | GOG | `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\*` | GOG Galaxy `/command=runGame` if Galaxy is installed, otherwise the game's exe |
-| Xbox | `Get-AppxPackage`, filtered to packages that contain `MicrosoftGame.config` (GDK games) | `shell:AppsFolder\<PackageFamilyName>!<AppId>` |
+| Xbox | The Xbox app's gaming folders (from each drive's `.GamingRoot`, default `XboxGames`): `Content\appxmanifest.xml` + `MicrosoftGame.config` | `shell:AppsFolder\<PackageFamilyName>!<AppId>` |
 
-Artwork comes from Steam's local `librarycache`, with the Steam CDN as a fallback, and from the Xbox package
-logos. Epic and GOG games get a generated title card for now. Steam's last-played time is used for ordering,
-and Mirana records its own play history for the other stores.
+Artwork comes from Steam's local `librarycache`, with the Steam CDN as a fallback, and from the Xbox games' own
+logos. Epic and GOG games get a generated title card for now.
 
-The library is cached in `%APPDATA%\Mirana\library.json` and re-synced in the background every time Mirana starts.
+## Distribution, signing and updates
 
-## Setting Mirana as the Xbox home app
+Any app downloaded from the internet needs to be signed, or SmartScreen and Windows' package installer will
+warn about it or refuse it. That's true whatever language the app is written in. Mirana avoids buying a
+certificate by shipping through the **Microsoft Store**:
 
-The Windows 11 (24H2+) full screen experience lists any app package that declares the `windows.gamingApp`
-app extension and the `Microsoft.appCategory.gamingHome_8wekyb3d8bbwe` custom capability.
-Mirana is a normal Win32/Electron app. [`scripts/register-fse-home.ps1`](scripts/register-fse-home.ps1) writes
-[`AppxManifest.xml`](packaging/fse/AppxManifest.template.xml) into Mirana's install folder and registers that
-folder as a loose package, so the same `Mirana.exe` runs either way.
-File-system and registry write virtualization are turned off, so the packaged and normal launches share
-the same settings and library cache.
+- The Store signs the package. No certificate to buy or manage.
+- The Store installs updates automatically. *Settings › About › Check for updates* also asks the Store directly.
 
-1. Turn on **Developer Mode**: *Settings › System › For developers*. Windows requires it for loose package registration.
-2. In Mirana, go to **Settings › Set as Xbox full screen home app**. You can also run the script yourself:
-   `powershell -ExecutionPolicy Bypass -File "<install dir>\resources\fse\register-fse-home.ps1"`.
-3. Open *Settings › Gaming › Full screen experience* and choose **Mirana** as the Home app.
+To publish: create the app in Partner Center, copy its *Package/Identity* values into `Package.appxmanifest`
+(`Identity Name` and `Publisher`, and `PublisherDisplayName`), then build a Store upload package
+(Visual Studio: *Package and Publish › Create App Packages › Microsoft Store*).
 
-Remove it with the same Settings row, or with `register-fse-home.ps1 -Unregister`.
+> **Open question for Store submission:** Mirana declares the custom capability
+> `Microsoft.appCategory.gamingHome_8wekyb3d8bbwe`, which is what makes the Full screen experience list it. The
+> included `CustomCapability.SCCD` only authorizes it on Developer Mode / sideloaded installs. Whether
+> the Store accepts it (or Microsoft has to approve it) needs checking during certification.
 
-## Releasing a new version
+### Test builds (sideloading)
 
-1. Bump `"version"` in `package.json` (e.g. `0.2.0`) and commit.
-2. Tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
-3. The [Release workflow](.github/workflows/release.yml) builds the installer on Windows and publishes a GitHub
-   Release with `Mirana-Setup-0.2.0.exe`, `latest.yml` and a `.blockmap`. Installed copies pick it up from `latest.yml`.
-   The blockmap lets them download only the changed parts.
+Every push builds a test package in GitHub Actions. On the run's page, download the **Mirana-test-x64** artifact,
+extract it, then right-click `Install-Mirana.ps1` › *Run with PowerShell*. It trusts the build's
+throwaway test certificate, then installs the `.msix`. It asks for admin rights once.
 
 ## Development
 
+Requires Windows with Visual Studio 2022 or newer. Install the *WinUI application development*
+workload (or *.NET desktop development* plus the Windows App SDK), and the .NET 10 SDK.
+
+1. Turn on Developer Mode (*Settings › System › For developers*).
+2. Open `Mirana.sln`, set **Mirana.App** as the startup project with platform **x64**, and press F5.
+   Visual Studio signs with a development certificate and deploys the package.
+
+The store scanners live in `Mirana.Core`, a plain .NET library that builds and tests on any OS:
+
 ```bash
-npm install
-npm run dev        # Vite + Electron with hot reload (Windows)
-npm run dev:web    # UI only, in a browser, with a demo library
-npm test           # store parser tests
-npm run dist       # build the NSIS installer into release/ (no publishing)
-npm run dist:dir   # unpacked app only, in release/win-unpacked
+dotnet test --project tests/Mirana.Core.Tests
 ```
 
 Layout:
 
 ```
-electron/            main process
-  library/           store scanners (steam, epic, gog, xbox), VDF parser, sync + cache
-  fse.ts             full screen experience home-app status / register / unregister / repair after update
-  updater.ts         background updates from GitHub Releases (electron-updater)
-  images.ts          mirana-img:// protocol for local artwork (images only)
-  launch.ts          URI / exe / AUMID launching
-src/                 React renderer (Home carousel, All Games grid, Settings, input layer)
-shared/types.ts      types shared by both sides
-packaging/fse/       AppxManifest template, custom capability SCCD, logo assets
-scripts/             register-fse-home.ps1
-build/               app icon, installer.nsh (uninstall hook)
-.github/workflows/   ci.yml (tests on every push), release.yml (installer on v* tags)
+src/Mirana.Core/        .NET 10 library: models, store scanners, library sync + cache, launching
+  Stores/               SteamScanner, EpicScanner, GogScanner, XboxScanner
+  Parsing/              Valve VDF parser, MSIX package family name calculation
+  Services/             LibraryService, SettingsStore, GameLauncher
+src/Mirana.App/         WinUI 3 app (MSIX)
+  Views/                HomeView (carousel), LibraryView (grid), SettingsView
+  Controls/             GameTile, HintsBar
+  Services/             InputRouter (gamepad + keyboard), ImageLoader, SystemIntegration
+  Package.appxmanifest  identity, gamingApp extension, startup task, capabilities
+tests/Mirana.Core.Tests xUnit tests (temp folders shaped like real store installs)
+scripts/                Install-Mirana.ps1 for CI test builds
 ```
 
 Keyboard: arrows/WASD to move, Enter = A, Esc = B, X/Y, Q/E = LB/RB, Tab = Menu.
@@ -110,4 +102,4 @@ Keyboard: arrows/WASD to move, Enter = A, Esc = B, X/Y, Q/E = LB/RB, Tab = Menu.
 
 - Owned-but-not-installed games through store accounts (Steam Web API, Epic/GOG sign-in).
 - SteamGridDB artwork for Epic and GOG games.
-- A quick-access overlay (TDP, brightness, volume) and suspend/resume handling.
+- A quick-access overlay (TDP, brightness, volume).
