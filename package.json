@@ -15,13 +15,18 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
     "test": "vitest run",
     "start": "electron .",
-    "dist": "npm run build && electron-builder --win dir"
+    "dist": "npm run build && electron-builder --win nsis --publish never",
+    "dist:dir": "npm run build && electron-builder --win dir --publish never",
+    "release": "npm run build && electron-builder --win nsis --publish always"
   },
   "build": {
     "appId": "com.mirana.launcher",
     "productName": "Mirana",
+    "executableName": "Mirana",
+    "artifactName": "Mirana-Setup-${version}.${ext}",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build"
     },
     "files": [
       "dist/**",
@@ -40,14 +45,38 @@
     ],
     "win": {
       "target": [
-        "dir",
-        "nsis"
-      ]
-    }
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Mirana",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "include": "build/installer.nsh"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "bertology1",
+        "repo": "mirana",
+        "releaseType": "release"
+      }
+    ]
   },
   "dependencies": {
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -58,9 +87,15 @@
     "cross-env": "^10.1.0",
     "electron": "^45.6.1",
     "electron-builder": "^26.18.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vitest": "^5.1.2",
     "wait-on": "^9.5.1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bertology1/mirana.git"
   }
 }

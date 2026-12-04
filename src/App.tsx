@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { DEFAULT_SETTINGS, type Game, type Library, type Settings } from '../shared/types';
+import { DEFAULT_SETTINGS, type Game, type Library, type Settings, type UpdateStatus } from '../shared/types';
 import { api, isDemo } from './api';
 import { Home, type DockAction } from './components/Home';
 import { LibraryGrid } from './components/LibraryGrid';
@@ -16,6 +16,7 @@ export function App() {
   const [launching, setLaunching] = useState<Game | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number>(undefined);
+  const [update, setUpdate] = useState<UpdateStatus | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -26,8 +27,21 @@ export function App() {
   useEffect(() => {
     api.getLibrary().then(setLibrary);
     api.getSettings().then(setSettings);
-    return api.onLibraryUpdated?.(setLibrary);
-  }, []);
+    api.getUpdateStatus().then(setUpdate);
+    const offLib = api.onLibraryUpdated?.(setLibrary);
+    const offUpd = api.onUpdateStatus((s) => {
+      setUpdate((prev) => {
+        if (s.state === 'ready' && prev?.state !== 'ready') {
+          showToast(`Mirana ${s.version} is ready. Restart from Settings to update.`);
+        }
+        return s;
+      });
+    });
+    return () => {
+      offLib?.();
+      offUpd();
+    };
+  }, [showToast]);
 
   const sync = useCallback(async () => {
     if (syncing) return;
@@ -61,7 +75,7 @@ export function App() {
 
   return (
     <div className="app">
-      <TopBar />
+      <TopBar updateReady={update?.state === 'ready'} />
       {isDemo && <div className="demo-badge">Demo library</div>}
       <main className={`screen screen-${screen}`}>
         {screen === 'home' && (
@@ -80,6 +94,7 @@ export function App() {
             onSync={sync}
             onBack={() => setScreen('home')}
             onToast={showToast}
+            update={update}
           />
         )}
       </main>

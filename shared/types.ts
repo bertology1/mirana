@@ -61,7 +61,8 @@ export interface HomeAppStatus {
 }
 
 /** API exposed on window.mirana by the preload script. */
-export interface MiranaApi {
+export interface MiranaApi extends UpdatesApi {
+  getVersion(): Promise<string>;
   getLibrary(): Promise<Library>;
   syncLibrary(): Promise<Library>;
   launchGame(id: string): Promise<{ ok: boolean; error?: string }>;
@@ -72,4 +73,31 @@ export interface MiranaApi {
   unregisterHomeApp(): Promise<HomeAppStatus>;
   quit(): void;
   minimize(): void;
+}
+
+export type UpdateState =
+  | 'unsupported' // dev build or non-Windows: updates are disabled
+  | 'idle'
+  | 'checking'
+  | 'up-to-date'
+  | 'downloading'
+  | 'ready' // downloaded, installs on restart (or on next quit)
+  | 'error';
+
+export interface UpdateStatus {
+  state: UpdateState;
+  currentVersion: string;
+  /** Version being downloaded / ready to install. */
+  version?: string;
+  progress?: number; // 0-100 while downloading
+  error?: string;
+  checkedAt?: number;
+}
+
+export interface UpdatesApi {
+  getUpdateStatus(): Promise<UpdateStatus>;
+  checkForUpdates(): Promise<UpdateStatus>;
+  /** Quit and run the downloaded installer silently, then relaunch. */
+  installUpdate(): void;
+  onUpdateStatus(cb: (s: UpdateStatus) => void): () => void;
 }

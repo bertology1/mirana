@@ -171,8 +171,12 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 }
 .launch-spinner { width: 7vh; height: 7vh; border-radius: 50%; border: 5px solid #ffffff22; border-top-color: var(--accent); animation: spin .8s linear infinite; }
 .toast {
-  position: fixed; left: 50%; bottom: 11vh; transform: translateX(-50%); z-index: 11;
+  position: fixed; left: 50%; top: 9vh; transform: translateX(-50%); z-index: 11;
   background: var(--text); color: var(--bg); padding: 1.4vh 2.4vw; border-radius: 99px; font-size: 2vh; font-weight: 600;
   box-shadow: 0 10px 30px #0008; animation: fade .2s ease; max-width: 80vw; text-align: center;
 }
 @keyframes fade { from { opacity: 0; } }
+.update-badge {
+  font-size: 1.6vh; font-weight: 700; color: var(--bg); background: var(--accent);
+  padding: .4vh 1vw; border-radius: 99px;
+}

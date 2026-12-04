@@ -1,4 +1,4 @@
-import { DEFAULT_SETTINGS, type Game, type HomeAppStatus, type Library, type MiranaApi, type Settings } from '../shared/types';
+import { DEFAULT_SETTINGS, type Game, type HomeAppStatus, type Library, type MiranaApi, type Settings, type UpdateStatus } from '../shared/types';
 
 type Bridge = MiranaApi & { onLibraryUpdated?(cb: (l: Library) => void): () => void };
 
@@ -49,6 +49,12 @@ const demoHome: HomeAppStatus = {
   supported: false, developerMode: false, registered: false,
   message: 'Demo mode: run the Windows build to register Mirana as the home app.',
 };
+let demoUpdate: UpdateStatus = { state: 'up-to-date', currentVersion: '0.1.0', checkedAt: Date.now() };
+const demoUpdateListeners = new Set<(s: UpdateStatus) => void>();
+const setDemoUpdate = (s: UpdateStatus) => {
+  demoUpdate = s;
+  demoUpdateListeners.forEach((cb) => cb(s));
+};
 const wait = <T,>(v: T, ms = 300) => new Promise<T>((r) => setTimeout(() => r(v), ms));
 
 const demo: Bridge = {
@@ -60,6 +66,24 @@ const demo: Bridge = {
   getHomeAppStatus: () => wait(demoHome),
   registerHomeApp: () => wait(demoHome),
   unregisterHomeApp: () => wait(demoHome),
+  getVersion: () => wait('0.1.0', 10),
+  getUpdateStatus: () => wait(demoUpdate, 10),
+  checkForUpdates: async () => {
+    // Demo: pretend a new version is found and downloaded.
+    setDemoUpdate({ ...demoUpdate, state: 'checking' });
+    await wait(null, 600);
+    for (let p = 0; p <= 100; p += 25) {
+      setDemoUpdate({ ...demoUpdate, state: 'downloading', version: '0.2.0', progress: p });
+      await wait(null, 250);
+    }
+    setDemoUpdate({ ...demoUpdate, state: 'ready', version: '0.2.0', progress: 100 });
+    return demoUpdate;
+  },
+  installUpdate: () => setDemoUpdate({ state: 'up-to-date', currentVersion: '0.2.0', checkedAt: Date.now() }),
+  onUpdateStatus: (cb) => {
+    demoUpdateListeners.add(cb);
+    return () => demoUpdateListeners.delete(cb);
+  },
   quit: () => undefined,
   minimize: () => undefined,
 };

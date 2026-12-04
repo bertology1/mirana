@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 
 interface BatteryLike { level: number; charging: boolean; addEventListener(t: string, cb: () => void): void }
 
-export function TopBar() {
+export function TopBar({ updateReady }: { updateReady?: boolean }) {
   const [now, setNow] = useState(() => new Date());
   const [battery, setBattery] = useState<{ level: number; charging: boolean } | null>(null);
 
@@ -23,6 +23,7 @@ export function TopBar() {
     <header className="topbar">
       <div className="avatar" aria-hidden>☾</div>
       <div className="topbar-right">
+        {updateReady && <span className="update-badge">Update ready</span>}
         <span className="clock">{now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</span>
         {pct !== null && (
           <span className="battery" title={`${pct}%`}>

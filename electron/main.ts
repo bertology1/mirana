@@ -1,11 +1,12 @@
 import { app, BrowserWindow, ipcMain, session } from 'electron';
 import path from 'node:path';
 import type { Settings } from '../shared/types';
-import { homeApp } from './fse';
+import { homeApp, repairHomeAppAfterUpdate } from './fse';
 import { registerImageProtocol, registerImageSchemePrivileges } from './images';
 import { launch } from './launch';
 import { LibraryService } from './library';
 import { SettingsStore } from './settings';
+import { Updater } from './updater';
 
 registerImageSchemePrivileges();
 
@@ -15,6 +16,7 @@ const userData = app.getPath('userData');
 const library = new LibraryService(path.join(userData, 'library.json'));
 const settings = new SettingsStore(path.join(userData, 'settings.json'));
 let win: BrowserWindow | null = null;
+const updater = new Updater(() => win);
 
 function createWindow(): void {
   win = new BrowserWindow({
@@ -74,10 +76,16 @@ app.whenReady().then(async () => {
   ipcMain.handle('homeapp:status', () => homeApp.status());
   ipcMain.handle('homeapp:register', () => homeApp.register());
   ipcMain.handle('homeapp:unregister', () => homeApp.unregister());
+  ipcMain.handle('update:status', () => updater.get());
+  ipcMain.handle('update:check', () => updater.check());
+  ipcMain.on('update:install', () => updater.install());
+  ipcMain.handle('app:version', () => app.getVersion());
   ipcMain.on('app:quit', () => app.quit());
   ipcMain.on('app:minimize', () => win?.minimize());
 
   createWindow();
+  updater.start();
+  repairHomeAppAfterUpdate().catch(() => undefined);
 
   // Refresh the library in the background on every start.
   const lib = await library.get();

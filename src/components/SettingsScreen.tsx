@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { STORE_NAMES, type HomeAppStatus, type Library, type Settings, type StoreId } from '../../shared/types';
+import { STORE_NAMES, type HomeAppStatus, type Library, type Settings, type StoreId, type UpdateStatus } from '../../shared/types';
 import { api } from '../api';
 import { useAction } from '../input';
 import { ButtonHints } from './ButtonHints';
@@ -13,11 +13,12 @@ interface Props {
   onSync(): void;
   onBack(): void;
   onToast(msg: string): void;
+  update: UpdateStatus | null;
 }
 
 type Row = { key: string; label: string; detail?: string; value?: string; onActivate(): void; disabled?: boolean };
 
-export function SettingsScreen({ active, settings, library, syncing, onChange, onSync, onBack, onToast }: Props) {
+export function SettingsScreen({ active, settings, library, syncing, onChange, onSync, onBack, onToast, update }: Props) {
   const [index, setIndex] = useState(0);
   const [home, setHome] = useState<HomeAppStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -88,6 +89,7 @@ export function SettingsScreen({ active, settings, library, syncing, onChange, o
       disabled: busy || !home?.supported,
     },
     { key: 'exit', label: 'Exit Mirana', onActivate: () => api.quit() },
+    updateRow(update, onToast),
   ];
 
   useAction((a) => {
@@ -97,7 +99,7 @@ export function SettingsScreen({ active, settings, library, syncing, onChange, o
     else if (a === 'b' || a === 'start') onBack();
   }, active);
 
-  const sections: [string, number, number][] = [['Library', 0, 5], ['System', 5, rows.length]];
+  const sections: [string, number, number][] = [['Library', 0, 5], ['System', 5, rows.length - 1], ['About', rows.length - 1, rows.length]];
 
   return (
     <div className="settings">
@@ -128,4 +130,28 @@ export function SettingsScreen({ active, settings, library, syncing, onChange, o
       <ButtonHints hints={[['B', 'Back'], ['A', 'Select']]} />
     </div>
   );
+}
+
+function updateRow(u: UpdateStatus | null, onToast: (m: string) => void): Row {
+  const version = u ? `Mirana ${u.currentVersion}` : 'Mirana';
+  const checked = u?.checkedAt ? ` · checked ${new Date(u.checkedAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : '';
+  const check = () =>
+    api.checkForUpdates().then((s) => {
+      if (s.state === 'up-to-date') onToast('Mirana is up to date');
+      else if (s.state === 'error') onToast(`Update check failed: ${s.error}`);
+    });
+  switch (u?.state) {
+    case 'ready':
+      return { key: 'update', label: `Restart to update to ${u.version}`, detail: `${version} · update downloaded`, value: 'Ready', onActivate: () => api.installUpdate() };
+    case 'downloading':
+      return { key: 'update', label: `Downloading ${u.version ?? 'update'}…`, detail: version, value: `${u.progress ?? 0}%`, onActivate: () => undefined, disabled: true };
+    case 'checking':
+      return { key: 'update', label: 'Checking for updates…', detail: version, onActivate: () => undefined, disabled: true };
+    case 'unsupported':
+      return { key: 'update', label: 'Check for updates', detail: `${version} · updates are only available in the installed app`, onActivate: () => undefined, disabled: true };
+    case 'error':
+      return { key: 'update', label: 'Check for updates', detail: `${version} · last check failed: ${u.error}`, onActivate: check };
+    default:
+      return { key: 'update', label: 'Check for updates', detail: `${version}${u?.state === 'up-to-date' ? ' · up to date' : ''}${checked}`, onActivate: check };
+  }
 }

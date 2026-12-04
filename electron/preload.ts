@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { Library, MiranaApi } from '../shared/types';
+import type { Library, MiranaApi, UpdateStatus } from '../shared/types';
 
 const api: MiranaApi & { onLibraryUpdated(cb: (l: Library) => void): () => void } = {
   getLibrary: () => ipcRenderer.invoke('library:get'),
@@ -10,6 +10,15 @@ const api: MiranaApi & { onLibraryUpdated(cb: (l: Library) => void): () => void 
   getHomeAppStatus: () => ipcRenderer.invoke('homeapp:status'),
   registerHomeApp: () => ipcRenderer.invoke('homeapp:register'),
   unregisterHomeApp: () => ipcRenderer.invoke('homeapp:unregister'),
+  getVersion: () => ipcRenderer.invoke('app:version'),
+  getUpdateStatus: () => ipcRenderer.invoke('update:status'),
+  checkForUpdates: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.send('update:install'),
+  onUpdateStatus: (cb) => {
+    const h = (_e: unknown, s: UpdateStatus) => cb(s);
+    ipcRenderer.on('update:status', h);
+    return () => ipcRenderer.removeListener('update:status', h);
+  },
   quit: () => ipcRenderer.send('app:quit'),
   minimize: () => ipcRenderer.send('app:minimize'),
   onLibraryUpdated: (cb) => {

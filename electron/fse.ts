@@ -1,4 +1,5 @@
 import { app } from 'electron';
+import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { HomeAppStatus } from '../shared/types';
@@ -57,3 +58,30 @@ export const homeApp = {
   register: () => runScript([]),
   unregister: () => runScript(['-Unregister']),
 };
+
+/**
+ * The home-app registration points at AppxManifest.xml inside the install folder.
+ * An update (NSIS reinstall) wipes that folder, so after an update we quietly
+ * re-register if the user had registered before — also bumping the package version.
+ */
+export async function repairHomeAppAfterUpdate(): Promise<void> {
+  if (process.platform !== 'win32' || !app.isPackaged) return;
+  const manifest = path.join(path.dirname(process.execPath), 'AppxManifest.xml');
+  let manifestVersion: string | undefined;
+  try {
+    const xml = await fs.readFile(manifest, 'utf8');
+    manifestVersion = /<Identity[^>]*\sVersion="([^"]+)"/.exec(xml)?.[1];
+  } catch {
+    /* missing after an update */
+  }
+  const wanted = toPackageVersion(app.getVersion());
+  if (manifestVersion === wanted) return;
+  const status = await homeApp.status();
+  if (status.registered && status.developerMode) await homeApp.register();
+}
+
+export function toPackageVersion(v: string): string {
+  const parts = v.split(/[^0-9]+/).filter(Boolean).slice(0, 4);
+  while (parts.length < 4) parts.push('0');
+  return parts.join('.');
+}
