@@ -32,17 +32,21 @@ public sealed partial class HomeView : UserControl, IInputView
     private bool _inDock;
     private bool _syncing;
     private double _tile = 280;
-    private string? _backdropSource;
+    private string? _logoSource;
 
     public event Action<Game>? LaunchRequested;
     public event Action<DockAction>? DockRequested;
+    /// <summary>Y on a game: its options (artwork, Lossless Scaling).</summary>
+    public event Action<Game>? OptionsRequested;
+    /// <summary>The highlighted game changed (null for All Games or the dock).</summary>
+    public event Action<Game?>? SelectionChanged;
 
     public HomeView()
     {
         InitializeComponent();
         // The carousel slides on the compositor thread.
         Track.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(260) };
-        Backdrop.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(250) };
+        LogoImage.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(250) };
         BuildDock();
         CarouselHost.SizeChanged += (_, _) => Layout();
         UpdateHints();
@@ -67,6 +71,12 @@ public sealed partial class HomeView : UserControl, IInputView
         UpdateSelection();
     }
 
+    /// <summary>Re-renders tiles (e.g. the LS badge after a settings change).</summary>
+    public void RefreshTiles()
+    {
+        foreach (var t in _tiles) t.RefreshBadges();
+    }
+
     public void SetSyncing(bool syncing)
     {
         _syncing = syncing;
@@ -78,27 +88,43 @@ public sealed partial class HomeView : UserControl, IInputView
 
     public void OnAction(GameAction action)
     {
+        var sounds = App.Services.Sounds;
         if (!_inDock)
         {
             switch (action)
             {
                 case GameAction.Left: Move(-1); break;
                 case GameAction.Right: Move(1); break;
-                case GameAction.Down: _inDock = true; UpdateSelection(); break;
+                case GameAction.Down: sounds.Play(UiSound.Move); _inDock = true; UpdateSelection(); break;
+                case GameAction.Up: sounds.Play(UiSound.Bump); break;
                 case GameAction.A: Activate(_index); break;
-                case GameAction.Y: DockRequested?.Invoke(DockAction.Sync); break;
-                case GameAction.Menu: DockRequested?.Invoke(DockAction.Settings); break;
-                case GameAction.B: _index = 0; UpdateSelection(); break;
+                case GameAction.Y when _index < _recent.Count: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(_recent[_index]); break;
+                case GameAction.Y: sounds.Play(UiSound.Bump); break;
+                case GameAction.Menu: sounds.Play(UiSound.Open); DockRequested?.Invoke(DockAction.Settings); break;
+                case GameAction.B:
+                    sounds.Play(_index == 0 ? UiSound.Bump : UiSound.Back);
+                    _index = 0;
+                    UpdateSelection();
+                    break;
             }
         }
         else
         {
             switch (action)
             {
-                case GameAction.Left: _dockIndex = Math.Max(0, _dockIndex - 1); UpdateSelection(); break;
-                case GameAction.Right: _dockIndex = Math.Min(DockItems.Length - 1, _dockIndex + 1); UpdateSelection(); break;
-                case GameAction.Up or GameAction.B: _inDock = false; UpdateSelection(); break;
-                case GameAction.A: DockRequested?.Invoke(DockItems[_dockIndex].Action); break;
+                case GameAction.Left or GameAction.Right:
+                    var next = Math.Clamp(_dockIndex + (action == GameAction.Left ? -1 : 1), 0, DockItems.Length - 1);
+                    sounds.Play(next == _dockIndex ? UiSound.Bump : UiSound.Move);
+                    _dockIndex = next;
+                    UpdateSelection();
+                    break;
+                case GameAction.Down: sounds.Play(UiSound.Bump); break;
+                case GameAction.Up: sounds.Play(UiSound.Move); _inDock = false; UpdateSelection(); break;
+                case GameAction.B: sounds.Play(UiSound.Back); _inDock = false; UpdateSelection(); break;
+                case GameAction.A:
+                    sounds.Play(DockItems[_dockIndex].Action is DockAction.Library or DockAction.Settings ? UiSound.Open : UiSound.Confirm);
+                    DockRequested?.Invoke(DockItems[_dockIndex].Action);
+                    break;
             }
         }
     }
@@ -110,6 +136,7 @@ public sealed partial class HomeView : UserControl, IInputView
         init(tile);
         tile.Tapped += (_, _) =>
         {
+            App.Services.Sounds.Play(UiSound.Move);
             _inDock = false;
             if (index == _index) Activate(index);
             else { _index = index; UpdateSelection(); }
@@ -120,14 +147,15 @@ public sealed partial class HomeView : UserControl, IInputView
 
     private void Activate(int index)
     {
-        if (index < _recent.Count) LaunchRequested?.Invoke(_recent[index]);
-        else DockRequested?.Invoke(DockAction.Library);
+        if (index < _recent.Count) LaunchRequested?.Invoke(_recent[index]); // MainWindow plays the launch sound
+        else { App.Services.Sounds.Play(UiSound.Open); DockRequested?.Invoke(DockAction.Library); }
     }
 
     private void Move(int delta)
     {
         var next = Math.Clamp(_index + delta, 0, _tiles.Count - 1);
-        if (next == _index) return;
+        if (next == _index) { App.Services.Sounds.Play(UiSound.Bump); return; }
+        App.Services.Sounds.Play(UiSound.Move);
         _index = next;
         UpdateSelection();
     }
@@ -156,32 +184,40 @@ public sealed partial class HomeView : UserControl, IInputView
         for (var i = 0; i < _dockButtons.Count; i++) SetDockSelected(_dockButtons[i], _inDock && i == _dockIndex);
         Position();
 
-        var game = _index < _recent.Count ? _recent[_index] : null;
+        var game = !_inDock && _index < _recent.Count ? _recent[_index] : null;
         TitleText.Text = _inDock ? DockItems[_dockIndex].Label : game?.Title ?? "All Games";
-        _ = UpdateBackdropAsync(game?.Art.Hero ?? game?.Art.Cover);
+        SelectionChanged?.Invoke(game);
+        _ = UpdateLogoAsync(game?.Art.Logo);
         UpdateHints();
     }
 
-    private async Task UpdateBackdropAsync(string? source)
+    /// <summary>The highlighted game, or null on All Games / the dock.</summary>
+    public Game? Selected => !_inDock && _index < _recent.Count ? _recent[_index] : null;
+
+    private async Task UpdateLogoAsync(string? source)
     {
-        if (source == _backdropSource) return;
-        _backdropSource = source;
-        var image = await ImageLoader.LoadAsync(source, 1280);
-        if (source != _backdropSource) return; // selection moved on while loading
-        Backdrop.Source = image;
-        Backdrop.Opacity = image is null ? 0 : 0.18;
+        if (source == _logoSource) return;
+        _logoSource = source;
+        LogoImage.Opacity = 0;
+        var image = await ImageLoader.LoadAsync(source, 380);
+        if (source != _logoSource) return; // selection moved on while loading
+        LogoImage.Source = image;
+        LogoImage.Opacity = image is null ? 0 : 1;
+        if (image is not null)
+            image.ImageFailed += (_, _) => { if (source == _logoSource) LogoImage.Opacity = 0; };
     }
 
     private void UpdateHints()
     {
         if (_inDock) Hints.SetHints(("B", "Back"), ("A", "OK"));
-        else Hints.SetHints(("Y", "Sync"), ("☰", "Settings"), ("A", _index < _recent.Count ? "Start" : "Open"));
+        else if (_index < _recent.Count) Hints.SetHints(("Y", "Options"), ("☰", "Settings"), ("A", "Start"));
+        else Hints.SetHints(("☰", "Settings"), ("A", "Open"));
     }
 
     private void UpdateEmpty()
     {
         EmptyText.Visibility = _games.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyText.Text = _syncing ? "Looking for your games…" : "No games found yet. Press Y to sync your stores.";
+        EmptyText.Text = _syncing ? "Looking for your games…" : "No games found yet. Choose Sync Library below to look again.";
     }
 
     private void BuildDock()
@@ -202,7 +238,7 @@ public sealed partial class HomeView : UserControl, IInputView
             ToolTipService.SetToolTip(button, label);
             button.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(150) };
             button.SizeChanged += (_, e) => button.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
-            button.Tapped += (_, _) => { _inDock = true; _dockIndex = index; UpdateSelection(); DockRequested?.Invoke(action); };
+            button.Tapped += (_, _) => { App.Services.Sounds.Play(UiSound.Confirm); _inDock = true; _dockIndex = index; UpdateSelection(); DockRequested?.Invoke(action); };
             _dockButtons.Add(button);
             Dock.Children.Add(button);
         }

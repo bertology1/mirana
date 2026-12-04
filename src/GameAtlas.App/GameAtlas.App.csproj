@@ -38,6 +38,36 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
   </ItemGroup>
 
+  <!--
+    SteamGridDB access, injected at build time and never committed. CI sets STEAMGRIDDB_API_KEY from a
+    repository secret (and optionally STEAMGRIDDB_PROXY_URL for a proxy that holds the key instead).
+    The generated file lives in obj/, which is gitignored; its contents are never written to the log.
+  -->
+  <PropertyGroup>
+    <SteamGridDbApiKey Condition="'$(SteamGridDbApiKey)' == ''">$(STEAMGRIDDB_API_KEY)</SteamGridDbApiKey>
+    <SteamGridDbProxyUrl Condition="'$(SteamGridDbProxyUrl)' == ''">$(STEAMGRIDDB_PROXY_URL)</SteamGridDbProxyUrl>
+  </PropertyGroup>
+  <Target Name="GenerateBuildSecrets" BeforeTargets="CoreCompile;XamlPreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
+    <PropertyGroup>
+      <BuildSecretsFile>$(IntermediateOutputPath)BuildSecrets.g.cs</BuildSecretsFile>
+      <_SgdbKey>$([System.Text.RegularExpressions.Regex]::Replace('$(SteamGridDbApiKey)', '[^A-Za-z0-9_\-]', ''))</_SgdbKey>
+      <_SgdbProxy>$([System.Text.RegularExpressions.Regex]::Replace('$(SteamGridDbProxyUrl)', '[^A-Za-z0-9_:/\.\-]', ''))</_SgdbProxy>
+      <_BuildSecretsText>namespace GameAtlas.App%3B
+internal static class BuildSecrets
+{
+    public const string SteamGridDbApiKey = "$(_SgdbKey)"%3B
+    public const string SteamGridDbProxyUrl = "$(_SgdbProxy)"%3B
+}
+</_BuildSecretsText>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(BuildSecretsFile)" Lines="$(_BuildSecretsText)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Remove="$(BuildSecretsFile)" />
+      <Compile Include="$(BuildSecretsFile)" />
+      <FileWrites Include="$(BuildSecretsFile)" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="..\GameAtlas.Core\GameAtlas.Core.csproj" />
   </ItemGroup>

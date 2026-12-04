@@ -12,16 +12,10 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Dimmed artwork of the selected game; no live blur, which would cost GPU every frame. -->
-        <Image x:Name="Backdrop" Grid.RowSpan="4" Stretch="UniformToFill" Opacity="0.18" />
-        <Rectangle Grid.RowSpan="4">
-            <Rectangle.Fill>
-                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                    <GradientStop Color="#66101218" Offset="0" />
-                    <GradientStop Color="#EE101218" Offset="1" />
-                </LinearGradientBrush>
-            </Rectangle.Fill>
-        </Rectangle>
+        <!-- The full-screen backdrop lives in MainWindow, behind the top bar too. -->
+        <!-- Game logo, top left, when the game has one. -->
+        <Image x:Name="LogoImage" Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Top"
+               Margin="80,8,0,0" MaxHeight="96" MaxWidth="380" Stretch="Uniform" Opacity="0" />
 
         <TextBlock x:Name="TitleText" Grid.Row="0" Margin="80,56,80,0" HorizontalAlignment="Center"
                    FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="GameAtlas.App.Views.ArtPickerView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:GameAtlas.App.Controls">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16" Margin="0,16,0,0">
+            <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
+                <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+            </Border>
+            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="999" Padding="6">
+                <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="6" />
+            </Border>
+            <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
+                <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+            </Border>
+        </StackPanel>
+
+        <Grid Grid.Row="1" Margin="64,18,64,6">
+            <TextBlock x:Name="GameText" Foreground="{StaticResource AccentBrush}" FontSize="15" FontWeight="SemiBold"
+                       TextTrimming="CharacterEllipsis" MaxWidth="700" HorizontalAlignment="Left" />
+            <TextBlock x:Name="MetaText" HorizontalAlignment="Right" Foreground="{StaticResource MutedBrush}" FontSize="15" />
+        </Grid>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" Padding="64,12,64,32"
+                      VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
+            <ItemsRepeater x:Name="Repeater" ElementPrepared="Repeater_ElementPrepared">
+                <ItemsRepeater.Layout>
+                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="18" MinColumnSpacing="18" ItemsStretch="Fill" />
+                </ItemsRepeater.Layout>
+                <ItemsRepeater.ItemTemplate>
+                    <DataTemplate>
+                        <Border CornerRadius="10" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource AccentBrush}" Padding="4">
+                            <Image Stretch="Uniform" />
+                        </Border>
+                    </DataTemplate>
+                </ItemsRepeater.ItemTemplate>
+            </ItemsRepeater>
+        </ScrollViewer>
+        <StackPanel x:Name="StatusPanel" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
+            <ProgressRing x:Name="Ring" Width="40" Height="40" IsActive="False" Foreground="{StaticResource AccentBrush}" />
+            <TextBlock x:Name="StatusText" FontSize="20" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+                       TextAlignment="Center" MaxWidth="760" />
+        </StackPanel>
+
+        <controls:HintsBar x:Name="Hints" Grid.Row="3" />
+    </Grid>
+</UserControl>

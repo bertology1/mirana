@@ -11,9 +11,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
         <TextBlock Text="Settings" HorizontalAlignment="Center" FontSize="28" FontWeight="SemiBold" Margin="0,16,0,8" />
-        <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Hidden">
-            <StackPanel x:Name="Rows" MaxWidth="860" Margin="48,0,48,32" />
-        </ScrollViewer>
+        <controls:OptionsList x:Name="List" Grid.Row="1" />
         <controls:HintsBar x:Name="Hints" Grid.Row="2" />
     </Grid>
 </UserControl>

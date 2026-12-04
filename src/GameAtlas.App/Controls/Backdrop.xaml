@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="GameAtlas.App.Controls.Backdrop"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsHitTestVisible="False">
+    <Grid x:Name="Root">
+        <!-- Store-colour gradient when a game has no artwork at all. -->
+        <Rectangle x:Name="Tint" Opacity="0" />
+        <!-- Two layers so a new image fades in over the old one (compositor transitions, no looping animation). -->
+        <Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" />
+        <Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" />
+        <!-- Scrim: keeps the clock, titles, dock and hints readable over any artwork. -->
+        <Rectangle>
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                    <GradientStop Color="#C0101218" Offset="0" />
+                    <GradientStop Color="#40101218" Offset="0.3" />
+                    <GradientStop Color="#59101218" Offset="0.55" />
+                    <GradientStop Color="#F0101218" Offset="0.86" />
+                    <GradientStop Color="#FF101218" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+        <Rectangle>
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                    <GradientStop Color="#99101218" Offset="0" />
+                    <GradientStop Color="#00101218" Offset="0.45" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+    </Grid>
+</UserControl>

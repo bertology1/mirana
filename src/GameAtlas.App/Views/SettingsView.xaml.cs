@@ -1,18 +1,15 @@
-using Microsoft.UI.Text;
-using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
+using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
+using GameAtlas.Core.LosslessScaling;
 using GameAtlas.Core.Models;
 using Windows.Services.Store;
+using Windows.Storage.Pickers;
 
 namespace GameAtlas.App.Views;
 
 public sealed partial class SettingsView : UserControl, IInputView
 {
-    private sealed record Row(string Key, string Section, string Label, string? Detail, string? Value, Action? Activate);
-
-    private readonly List<(Row Row, Border Element)> _rows = [];
     private GameAtlasSettings _settings = new();
     private GameLibrary _library = GameLibrary.Empty;
     private bool _syncing;
@@ -21,21 +18,24 @@ public sealed partial class SettingsView : UserControl, IInputView
     private string? _updateDetail;
     private IReadOnlyList<StorePackageUpdate> _pendingUpdates = [];
     private bool _busy;
-    private int _index;
 
     public event Action? BackRequested;
     public event Action? SyncRequested;
     public event Action? ExitRequested;
     public event Action<GameAtlasSettings>? SettingsChanged;
     public event Action<string>? Toast;
+    /// <summary>Asks MainWindow to prompt for the user's own SteamGridDB key.</summary>
+    public event Action? ApiKeyRequested;
+    /// <summary>Opens the Lossless Scaling page for the defaults new games start from.</summary>
+    public event Action? LosslessDefaultsRequested;
 
-    /// <summary>Window handle, needed to show Store update prompts.</summary>
+    /// <summary>Window handle, needed to show Store update prompts and the file picker.</summary>
     public nint WindowHandle { get; set; }
 
     public SettingsView()
     {
         InitializeComponent();
-        Hints.SetHints(("B", "Back"), ("A", "Select"));
+        Hints.SetHints(("◀▶", "Change"), ("B", "Back"), ("A", "Select"));
     }
 
     public void Update(GameAtlasSettings settings, GameLibrary library, bool syncing)
@@ -46,54 +46,203 @@ public sealed partial class SettingsView : UserControl, IInputView
 
     public async void OnShown()
     {
+        Rebuild(resetFocus: true);
         _startWithWindows = await SystemIntegration.GetStartWithWindowsAsync();
         Rebuild();
     }
 
     public void OnAction(GameAction action)
     {
-        switch (action)
+        if (List.HandleAction(action)) return;
+        if (action is GameAction.B or GameAction.Menu)
         {
-            case GameAction.Up: Select(_index - 1); break;
-            case GameAction.Down: Select(_index + 1); break;
-            case GameAction.A: _rows.ElementAtOrDefault(_index).Row?.Activate?.Invoke(); break;
-            case GameAction.B or GameAction.Menu: BackRequested?.Invoke(); break;
+            App.Services.Sounds.Play(UiSound.Back);
+            BackRequested?.Invoke();
         }
     }
 
-    private IEnumerable<Row> BuildRows()
-    {
-        var synced = _library.SyncedAt is { } t ? $"Last synced {t.ToLocalTime():g}" : "Never synced";
-        yield return new("sync", "Library", _syncing ? "Syncing…" : "Sync library now", synced, null,
-            _syncing ? null : () => SyncRequested?.Invoke());
+    private void Change(GameAtlasSettings next) => SettingsChanged?.Invoke(next);
 
+    private static string OnOff(bool on) => on ? "On" : "Off";
+
+    private IEnumerable<OptionRow> BuildRows()
+    {
+        var s = _settings;
+        var synced = _library.SyncedAt is { } t ? $"Last synced {t.ToLocalTime():g}" : "Never synced";
+        yield return new OptionRow("sync", _syncing ? "Syncing…" : "Sync library now")
+        {
+            Section = "Library", Detail = synced, Activate = _syncing ? null : () => SyncRequested?.Invoke(),
+        };
         foreach (var store in Enum.GetValues<StoreId>())
         {
-            var on = _settings.IsEnabled(store);
+            var on = s.IsEnabled(store);
             var r = _library.Results.FirstOrDefault(x => x.Store == store);
-            var detail = !on ? "Not synced" : r is null ? "Not synced yet" : r.Ok ? $"{r.Count} installed games" : r.Error;
-            yield return new($"store-{store}", "Library", store.Display(), detail, on ? "On" : "Off", () =>
+            void Flip() => Change(s with { EnabledStores = new(s.EnabledStores) { [store] = !on } });
+            yield return new OptionRow($"store-{store}", store.Display())
             {
-                var next = _settings with { EnabledStores = new(_settings.EnabledStores) { [store] = !on } };
-                SettingsChanged?.Invoke(next);
-            });
+                Section = "Library",
+                Detail = !on ? "Not synced" : r is null ? "Not synced yet" : r.Ok ? $"{r.Count} installed games" : r.Error,
+                Value = OnOff(on), Activate = Flip, Adjust = _ => Flip(),
+            };
         }
 
-        yield return new("startup", "System", "Start GameAtlas when Windows starts",
-            _startWithWindows is null ? "Available when GameAtlas is installed as a package" : null,
-            _startWithWindows switch { true => "On", false => "Off", null => null },
-            _startWithWindows is null ? null : ToggleStartup);
+        // Home screen
+        BackdropMode[] modes = [BackdropMode.On, BackdropMode.Dimmed, BackdropMode.Off];
+        yield return new OptionRow("backdrop", "Backdrop")
+        {
+            Section = "Home screen",
+            Detail = "The selected game's artwork fills the screen.",
+            Value = s.Backdrop.ToString(),
+            Adjust = d => Change(s with { Backdrop = modes[(Array.IndexOf(modes, s.Backdrop) + Math.Sign(d) + modes.Length) % modes.Length] }),
+        };
+        yield return new OptionRow("splash", "Launch splash screen")
+        {
+            Section = "Home screen",
+            Detail = "Shows the game's artwork while it starts.",
+            Value = OnOff(s.LaunchSplash),
+            Activate = () => Change(s with { LaunchSplash = !s.LaunchSplash }),
+            Adjust = _ => Change(s with { LaunchSplash = !s.LaunchSplash }),
+        };
 
-        yield return new("home", "System", "Xbox full screen home app",
-            SystemIntegration.SupportsFullScreenExperience
+        // Sounds
+        yield return new OptionRow("sounds", "Navigation sounds")
+        {
+            Section = "Sounds",
+            Detail = "Sounds stop while a game is running, and follow the system volume and mute.",
+            Value = OnOff(s.Sounds.Enabled),
+            Activate = () => Change(s with { Sounds = s.Sounds with { Enabled = !s.Sounds.Enabled } }),
+            Adjust = _ => Change(s with { Sounds = s.Sounds with { Enabled = !s.Sounds.Enabled } }),
+        };
+        yield return new OptionRow("volume", "Volume")
+        {
+            Section = "Sounds",
+            Enabled = s.Sounds.Enabled,
+            Value = $"{Math.Round(s.Sounds.Volume * 100)}%",
+            Help = "Left/right: 10% steps. LB/RB: 0% or 100%.",
+            Adjust = d =>
+            {
+                var v = Math.Abs(d) >= 10 ? (d > 0 ? 1 : 0) : Math.Round(Math.Clamp(s.Sounds.Volume + d * 0.1, 0, 1), 1);
+                Change(s with { Sounds = s.Sounds with { Volume = v } });
+                App.Services.Sounds.Play(UiSound.Confirm); // preview
+            },
+        };
+
+        // Artwork
+        var keyDetail = ApiKeyVault.HasUserKey ? "Using your own key."
+            : App.Services.Artwork.Client.IsAvailable ? "Using GameAtlas's built-in access. Add your own key to use it instead."
+            : "This build has no SteamGridDB access. Add your own free key from steamgriddb.com to use artwork features.";
+        yield return new OptionRow("autoArt", "Fill in missing artwork")
+        {
+            Section = "Artwork",
+            Detail = "Looks up covers, backgrounds and logos on SteamGridDB for games that have none.",
+            Value = OnOff(s.Artwork.AutoFill),
+            Activate = () => Change(s with { Artwork = s.Artwork with { AutoFill = !s.Artwork.AutoFill } }),
+            Adjust = _ => Change(s with { Artwork = s.Artwork with { AutoFill = !s.Artwork.AutoFill } }),
+        };
+        yield return new OptionRow("flagged", "Hide flagged images")
+        {
+            Section = "Artwork",
+            Detail = "Hides images SteamGridDB marks as NSFW, humor or epilepsy-triggering.",
+            Value = OnOff(s.Artwork.HideFlagged),
+            Activate = () => Change(s with { Artwork = s.Artwork with { HideFlagged = !s.Artwork.HideFlagged } }),
+            Adjust = _ => Change(s with { Artwork = s.Artwork with { HideFlagged = !s.Artwork.HideFlagged } }),
+        };
+        yield return new OptionRow("apiKey", ApiKeyVault.HasUserKey ? "Change or remove your SteamGridDB API key" : "Use your own SteamGridDB API key")
+        {
+            Section = "Artwork",
+            Detail = keyDetail,
+            Help = "Advanced. Your key is stored encrypted in Windows' Credential Locker and is never shown.",
+            Activate = () => ApiKeyRequested?.Invoke(),
+        };
+
+        // Lossless Scaling
+        var lsExe = App.Services.LosslessExe;
+        if (lsExe is null)
+        {
+            yield return new OptionRow("lsMissing", "Lossless Scaling isn't installed")
+            {
+                Section = "Lossless Scaling",
+                Detail = "Install it from Steam to set it up for each game from GameAtlas, or choose where it is.",
+                Activate = PickLosslessExe,
+            };
+        }
+        else
+        {
+            var ls = s.Lossless;
+            yield return new OptionRow("lsDefaults", "Default settings for games")
+            {
+                Section = "Lossless Scaling",
+                Detail = "Where each game's Lossless Scaling settings start. Turn it on per game from the game's options (Y).",
+                Activate = () => LosslessDefaultsRequested?.Invoke(),
+            };
+            yield return new OptionRow("lsClose", "Close Lossless Scaling when you return")
+            {
+                Section = "Lossless Scaling",
+                Detail = "Closes it when you come back to GameAtlas, if GameAtlas started it.",
+                Value = OnOff(ls.CloseOnReturn),
+                Activate = () => Change(s with { Lossless = ls with { CloseOnReturn = !ls.CloseOnReturn } }),
+                Adjust = _ => Change(s with { Lossless = ls with { CloseOnReturn = !ls.CloseOnReturn } }),
+            };
+            yield return new OptionRow("lsDelay", "Scaling delay")
+            {
+                Section = "Lossless Scaling",
+                Detail = "How long Lossless Scaling waits after the game's window appears before it starts scaling.",
+                Value = $"{ls.AutoScaleDelay} s",
+                Adjust = d => Change(s with { Lossless = ls with { AutoScaleDelay = Math.Clamp(ls.AutoScaleDelay + (Math.Abs(d) >= 10 ? Math.Sign(d) * 5 : d), 0, 30) } }),
+            };
+            yield return new OptionRow("lsPath", "Lossless Scaling location")
+            {
+                Section = "Lossless Scaling",
+                Detail = lsExe,
+                Activate = PickLosslessExe,
+            };
+        }
+
+        yield return new OptionRow("startup", "Start GameAtlas when Windows starts")
+        {
+            Section = "System",
+            Detail = _startWithWindows is null ? "Available when GameAtlas is installed as a package" : null,
+            Value = _startWithWindows switch { true => "On", false => "Off", null => null },
+            Activate = _startWithWindows is null ? null : ToggleStartup,
+        };
+        yield return new OptionRow("home", "Xbox full screen home app")
+        {
+            Section = "System",
+            Detail = SystemIntegration.SupportsFullScreenExperience
                 ? "Choose GameAtlas in Settings › Gaming › Full screen experience › Home app."
                 : "Needs Windows 11 version 24H2 or later.",
-            SystemIntegration.SupportsFullScreenExperience ? "Available" : null, null);
+            Value = SystemIntegration.SupportsFullScreenExperience ? "Available" : null,
+        };
+        yield return new OptionRow("exit", "Exit GameAtlas") { Section = "System", Activate = () => ExitRequested?.Invoke() };
 
-        yield return new("exit", "System", "Exit GameAtlas", null, null, () => ExitRequested?.Invoke());
+        yield return new OptionRow("update", _updateLabel)
+        {
+            Section = "About",
+            Detail = _updateDetail ?? $"GameAtlas {SystemIntegration.Version}",
+            Activate = _busy ? null : CheckOrInstallUpdates,
+        };
+    }
 
-        yield return new("update", "About", _updateLabel, _updateDetail ?? $"GameAtlas {SystemIntegration.Version}", null,
-            _busy ? null : CheckOrInstallUpdates);
+    private async void PickLosslessExe()
+    {
+        try
+        {
+            var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.ComputerFolder };
+            picker.FileTypeFilter.Add(".exe");
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WindowHandle);
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+            if (!file.Name.Equals(LosslessScalingService.ProcessName + ".exe", StringComparison.OrdinalIgnoreCase))
+            {
+                Toast?.Invoke("That isn't LosslessScaling.exe.");
+                return;
+            }
+            Change(_settings with { Lossless = _settings.Lossless with { ExePathOverride = file.Path } });
+        }
+        catch (Exception)
+        {
+            Toast?.Invoke("Couldn't open the file picker.");
+        }
     }
 
     private async void ToggleStartup()
@@ -134,87 +283,5 @@ public sealed partial class SettingsView : UserControl, IInputView
         Rebuild();
     }
 
-    private void Rebuild()
-    {
-        Rows.Children.Clear();
-        _rows.Clear();
-        string? section = null;
-        foreach (var row in BuildRows())
-        {
-            if (row.Section != section)
-            {
-                section = row.Section;
-                Rows.Children.Add(new TextBlock
-                {
-                    Text = section.ToUpperInvariant(),
-                    FontSize = 13,
-                    CharacterSpacing = 100,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = Brush("MutedBrush"),
-                    Margin = new Thickness(4, 24, 0, 8),
-                });
-            }
-            var element = CreateRow(row);
-            var index = _rows.Count;
-            element.Tapped += (_, _) => { Select(index); row.Activate?.Invoke(); };
-            _rows.Add((row, element));
-            Rows.Children.Add(element);
-        }
-        Select(Math.Clamp(_index, 0, _rows.Count - 1), scroll: false);
-    }
-
-    private void Select(int index, bool scroll = true)
-    {
-        if (_rows.Count == 0) return;
-        index = Math.Clamp(index, 0, _rows.Count - 1);
-        for (var i = 0; i < _rows.Count; i++) Highlight(_rows[i].Element, i == index);
-        _index = index;
-        if (scroll)
-            _rows[index].Element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true });
-    }
-
-    private static Border CreateRow(Row row)
-    {
-        var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        var label = new TextBlock { Text = row.Label, FontSize = 19 };
-        if (row.Activate is null && row.Value is null) label.Foreground = Brush("MutedBrush");
-        text.Children.Add(label);
-        if (row.Detail is not null)
-            text.Children.Add(new TextBlock { Text = row.Detail, FontSize = 14, Foreground = Brush("MutedBrush"), TextWrapping = TextWrapping.Wrap });
-
-        var grid = new Grid { ColumnSpacing = 24 };
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(text);
-        if (row.Value is not null)
-        {
-            var value = new TextBlock
-            {
-                Text = row.Value,
-                FontSize = 16,
-                FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Brush(row.Value == "Off" ? "MutedBrush" : "AccentBrush"),
-            };
-            Grid.SetColumn(value, 1);
-            grid.Children.Add(value);
-        }
-        return new Border
-        {
-            Padding = new Thickness(20, 14, 20, 14),
-            Margin = new Thickness(0, 0, 0, 6),
-            CornerRadius = new CornerRadius(10),
-            Background = Brush("SurfaceBrush"),
-            BorderBrush = Brush("AccentBrush"),
-            Child = grid,
-        };
-    }
-
-    private static void Highlight(Border b, bool selected)
-    {
-        b.BorderThickness = new Thickness(selected ? 3 : 0);
-        b.Background = Brush(selected ? "PanelBrush" : "SurfaceBrush");
-    }
-
-    private static Brush Brush(string key) => (Brush)Application.Current.Resources[key];
+    private void Rebuild(bool resetFocus = false) => List.SetRows(BuildRows(), resetFocus);
 }

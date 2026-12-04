@@ -18,6 +18,10 @@
                     <TextBlock Text="All Games" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
                     <TextBlock x:Name="AllGamesCount" FontSize="15" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" />
                 </StackPanel>
+                <Border x:Name="LsBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
+                        Padding="7,2,7,3" CornerRadius="10" Background="#B3000000" Visibility="Collapsed">
+                    <TextBlock Text="LS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" />
+                </Border>
                 <Border x:Name="Chip" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8"
                         Padding="8,2,8,3" CornerRadius="10" Background="#B3000000">
                     <TextBlock x:Name="ChipText" FontSize="12" FontWeight="SemiBold" />

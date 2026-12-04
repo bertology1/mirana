@@ -1,0 +1,106 @@
+using Microsoft.UI.Xaml.Controls;
+using GameAtlas.App.Controls;
+using GameAtlas.App.Services;
+using GameAtlas.Core.LosslessScaling;
+using GameAtlas.Core.Models;
+
+namespace GameAtlas.App.Views;
+
+/// <summary>Lossless Scaling options for one game, or the defaults new games start from.</summary>
+public sealed partial class LosslessView : UserControl, IInputView
+{
+    private Game? _game;
+    private LsOptions _options = new();
+    private LsEnvironment _env = new(26100, false, 60, 1080);
+    private string? _exe;
+    private bool _exeLooked;
+
+    public event Action? BackRequested;
+    /// <summary>(game id or null for the defaults, new options)</summary>
+    public event Action<string?, LsOptions>? OptionsChanged;
+
+    public LosslessView()
+    {
+        InitializeComponent();
+        Hints.SetHints(("◀▶", "Change"), ("LB/RB", "Big step"), ("B", "Back"));
+    }
+
+    /// <summary>Edit a game's profile (game set) or the defaults (game null).</summary>
+    public async void Edit(Game? game, LosslessSettings settings, LsEnvironment env)
+    {
+        _game = game;
+        _env = env;
+        _options = game is null ? settings.Defaults : settings.For(game.Id);
+        _exe = null;
+        _exeLooked = game is null;
+        SubtitleText.Text = game is null ? "Defaults for games" : game.Title;
+        Rebuild(resetFocus: true);
+        if (game is not null)
+        {
+            _exe = await Task.Run(() => GameExecutables.Guess(game));
+            _exeLooked = true;
+            if (ReferenceEquals(game, _game)) Rebuild();
+        }
+    }
+
+    public void OnShown() => Rebuild();
+
+    public void OnAction(GameAction action)
+    {
+        if (List.HandleAction(action)) return;
+        if (action is GameAction.B)
+        {
+            App.Services.Sounds.Play(UiSound.Back);
+            BackRequested?.Invoke();
+        }
+    }
+
+    private void Set(LsOptions next)
+    {
+        _options = LsForm.Normalize(next);
+        OptionsChanged?.Invoke(_game?.Id, _options);
+        Rebuild();
+    }
+
+    private void Rebuild(bool resetFocus = false)
+    {
+        var rows = new List<OptionRow>();
+        if (_game is not null)
+        {
+            var on = _options.Enabled;
+            rows.Add(new OptionRow("enabled", "Use Lossless Scaling with this game")
+            {
+                Value = on ? "On" : "Off",
+                Detail = !_exeLooked ? "Finding the game's program…"
+                    : _exe is null ? "Couldn't find this game's program, so Lossless Scaling can't match it."
+                    : $"Matches {_exe}. Lossless Scaling starts minimised when you launch the game and scales it automatically.",
+                Activate = () => Set(_options with { Enabled = !on }),
+                Adjust = _ => Set(_options with { Enabled = !on }),
+            });
+        }
+        string? section = null;
+        foreach (var field in LsForm.Fields(_options, _env))
+        {
+            if (field.IsHeader) { section = field.Label; continue; }
+            var f = field;
+            rows.Add(new OptionRow(f.Key, f.Label)
+            {
+                Section = section,
+                Value = f.Value,
+                Help = f.Help,
+                Enabled = f.Enabled,
+                Adjust = f.Adjust is { } adjust ? d => Set(adjust(_options, d)) : null,
+                Activate = f.Activate is { } activate ? () => Set(activate(_options)) : null,
+            });
+        }
+        if (_game is not null)
+        {
+            rows.Add(new OptionRow("reset", "Reset to the default settings")
+            {
+                Section = "Profile",
+                Activate = () => Set(App.Services.CurrentSettings.Lossless.Defaults with { Enabled = _options.Enabled }),
+            });
+        }
+        List.SetRows(rows, resetFocus);
+    }
+}

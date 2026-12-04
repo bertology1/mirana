@@ -53,9 +53,14 @@ public sealed partial class GameTile : UserControl
         }
     }
 
+    /// <summary>Shows or hides the "LS" badge (Lossless Scaling on for this game).</summary>
+    public void RefreshBadges() =>
+        LsBadge.Visibility = _game is not null && App.Services.IsLosslessEnabled(_game.Id) ? Visibility.Visible : Visibility.Collapsed;
+
     public void ShowAllGames(int count)
     {
         _game = null;
+        LsBadge.Visibility = Visibility.Collapsed;
         FallbackTitle.Visibility = Visibility.Collapsed;
         Chip.Visibility = Visibility.Collapsed;
         AllGamesPanel.Visibility = Visibility.Visible;
@@ -80,6 +85,7 @@ public sealed partial class GameTile : UserControl
         ChipText.Text = game.Store.Display();
         ChipText.Foreground = new SolidColorBrush(StoreColor(game.Store));
         Chip.Visibility = Visibility.Visible;
+        RefreshBadges();
         Card.Background = FallbackBrush(game.Title);
 
         var art = await ImageLoader.LoadAsync(game.Art.Cover, DecodeWidth);

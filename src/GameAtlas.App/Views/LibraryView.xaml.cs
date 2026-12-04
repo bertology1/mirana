@@ -20,12 +20,13 @@ public sealed partial class LibraryView : UserControl, IInputView
 
     public event Action<Game>? LaunchRequested;
     public event Action? BackRequested;
+    public event Action<Game>? OptionsRequested;
 
     public LibraryView()
     {
         InitializeComponent();
         Scroller.SizeChanged += (_, e) => SizeTiles(e.NewSize.Width);
-        Hints.SetHints(("X", "Sort"), ("B", "Back"), ("A", "Start"));
+        Hints.SetHints(("X", "Sort"), ("Y", "Options"), ("B", "Back"), ("A", "Start"));
     }
 
     public void SetGames(IReadOnlyList<Game> games)
@@ -42,19 +43,35 @@ public sealed partial class LibraryView : UserControl, IInputView
 
     public void OnAction(GameAction action)
     {
+        var sounds = App.Services.Sounds;
         var last = _shown.Count - 1;
         switch (action)
         {
-            case GameAction.Left: Select(Math.Max(0, _index - 1)); break;
-            case GameAction.Right: Select(Math.Min(last, _index + 1)); break;
-            case GameAction.Up: if (_index - Columns >= 0) Select(_index - Columns); break;
-            case GameAction.Down: Select(Math.Min(last, _index + Columns)); break;
-            case GameAction.LB: _filter = (_filter - 1 + _filters.Count) % _filters.Count; Apply(false); break;
-            case GameAction.RB: _filter = (_filter + 1) % _filters.Count; Apply(false); break;
-            case GameAction.X: _byTitle = !_byTitle; Apply(false); break;
+            case GameAction.Left: Move(_index - 1); break;
+            case GameAction.Right: Move(_index + 1); break;
+            case GameAction.Up: if (_index - Columns >= 0) Move(_index - Columns); else sounds.Play(UiSound.Bump); break;
+            case GameAction.Down: if (_index < last) Move(Math.Min(last, _index + Columns)); else sounds.Play(UiSound.Bump); break;
+            case GameAction.LB: sounds.Play(UiSound.Page); _filter = (_filter - 1 + _filters.Count) % _filters.Count; Apply(false); break;
+            case GameAction.RB: sounds.Play(UiSound.Page); _filter = (_filter + 1) % _filters.Count; Apply(false); break;
+            case GameAction.X: sounds.Play(UiSound.Page); _byTitle = !_byTitle; Apply(false); break;
+            case GameAction.Y when _index <= last && last >= 0: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(_shown[_index]); break;
             case GameAction.A when _index <= last && last >= 0: LaunchRequested?.Invoke(_shown[_index]); break;
-            case GameAction.B: BackRequested?.Invoke(); break;
+            case GameAction.B: sounds.Play(UiSound.Back); BackRequested?.Invoke(); break;
         }
+    }
+
+    private void Move(int index)
+    {
+        var next = Math.Clamp(index, 0, Math.Max(0, _shown.Count - 1));
+        App.Services.Sounds.Play(next == _index ? UiSound.Bump : UiSound.Move);
+        if (next != _index) Select(next);
+    }
+
+    /// <summary>Re-renders visible tiles (e.g. the LS badge after a settings change).</summary>
+    public void RefreshTiles()
+    {
+        for (var i = 0; i < _shown.Count; i++)
+            if (Repeater.TryGetElement(i) is GameTile tile) tile.RefreshBadges();
     }
 
     private void Apply(bool keepSelection)
