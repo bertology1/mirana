@@ -132,6 +132,6 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
         return new GameArt(
             Cover: Local("library_600x900.jpg") ?? $"{cdn}/library_600x900.jpg",
             Hero: Local("library_hero.jpg") ?? $"{cdn}/library_hero.jpg",
-            Logo: Local("logo.png"));
+            Logo: Local("logo.png") ?? $"{cdn}/logo.png");
     }
 }

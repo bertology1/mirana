@@ -40,7 +40,35 @@ public sealed record ExeLaunch(string Path, IReadOnlyList<string> Arguments, str
 public sealed record AppxLaunch(string Aumid) : LaunchTarget;
 
 /// <summary>Artwork as absolute local paths or https URLs.</summary>
-public sealed record GameArt(string? Cover = null, string? Hero = null, string? Logo = null);
+public sealed record GameArt(string? Cover = null, string? Hero = null, string? Logo = null, string? Icon = null)
+{
+    public string? Get(ArtKind kind) => kind switch
+    {
+        ArtKind.Cover => Cover,
+        ArtKind.Hero => Hero,
+        ArtKind.Logo => Logo,
+        ArtKind.Icon => Icon,
+        _ => null,
+    };
+
+    public GameArt With(ArtKind kind, string? value) => kind switch
+    {
+        ArtKind.Cover => this with { Cover = value },
+        ArtKind.Hero => this with { Hero = value },
+        ArtKind.Logo => this with { Logo = value },
+        ArtKind.Icon => this with { Icon = value },
+        _ => this,
+    };
+
+    /// <summary>Slots set in <paramref name="top"/> win; the rest come from this.</summary>
+    public GameArt Overlay(GameArt? top) => top is null ? this : new(
+        top.Cover ?? Cover, top.Hero ?? Hero, top.Logo ?? Logo, top.Icon ?? Icon);
+
+    public bool IsEmpty => Cover is null && Hero is null && Logo is null && Icon is null;
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<ArtKind>))]
+public enum ArtKind { Cover, Hero, Logo, Icon }
 
 public sealed record Game
 {
@@ -51,7 +79,10 @@ public sealed record Game
     public required string Title { get; init; }
     public string? InstallDir { get; init; }
     public required LaunchTarget Launch { get; init; }
+    /// <summary>The artwork shown: <see cref="DefaultArt"/> with the user's overrides on top.</summary>
     public GameArt Art { get; init; } = new();
+    /// <summary>Artwork from the store (plus automatic SteamGridDB fill-in), before user overrides.</summary>
+    public GameArt? DefaultArt { get; init; }
     public DateTimeOffset? LastPlayed { get; init; }
 }
 
@@ -66,15 +97,41 @@ public sealed record GameLibrary
     public static GameLibrary Empty { get; } = new();
 }
 
+[JsonConverter(typeof(JsonStringEnumConverter<BackdropMode>))]
+public enum BackdropMode { On, Dimmed, Off }
+
+public sealed record SoundSettings
+{
+    public bool Enabled { get; set; } = true;
+    /// <summary>0 to 1.</summary>
+    public double Volume { get; set; } = 0.6;
+}
+
+public sealed record ArtworkSettings
+{
+    /// <summary>Fill in missing covers, heroes and logos from SteamGridDB during sync.</summary>
+    public bool AutoFill { get; set; } = true;
+    /// <summary>Hide images SteamGridDB flags as NSFW, humor or epilepsy-triggering.</summary>
+    public bool HideFlagged { get; set; } = true;
+}
+
+// Settings use { get; set; } rather than init: the source-generated serializer sets init-only
+// properties that are missing from the file to default(T), which would lose the initial values.
 public sealed record GameAtlasSettings
 {
-    public Dictionary<StoreId, bool> EnabledStores { get; init; } = new()
+    public Dictionary<StoreId, bool> EnabledStores { get; set; } = new()
     {
         [StoreId.Steam] = true,
         [StoreId.Epic] = true,
         [StoreId.Gog] = true,
         [StoreId.Xbox] = true,
     };
+
+    public BackdropMode Backdrop { get; set; } = BackdropMode.On;
+    public bool LaunchSplash { get; set; } = true;
+    public SoundSettings Sounds { get; set; } = new();
+    public ArtworkSettings Artwork { get; set; } = new();
+    public LosslessScaling.LosslessSettings Lossless { get; set; } = new();
 
     public bool IsEnabled(StoreId store) => !EnabledStores.TryGetValue(store, out var on) || on;
 }

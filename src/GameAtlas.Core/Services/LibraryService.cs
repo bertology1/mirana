@@ -4,7 +4,15 @@ using GameAtlas.Core.Stores;
 
 namespace GameAtlas.Core.Services;
 
-public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner> scanners)
+/// <summary>Adds to scanned games, e.g. artwork. Known data is applied at once; network lookups after.</summary>
+public interface ILibraryEnricher
+{
+    Task<IReadOnlyList<Game>> ApplyKnownAsync(IReadOnlyList<Game> games, CancellationToken ct);
+    /// <summary>Returns the updated games, or null when nothing changed.</summary>
+    Task<IReadOnlyList<Game>?> FetchMissingAsync(IReadOnlyList<Game> games, CancellationToken ct);
+}
+
+public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner> scanners, ILibraryEnricher? enricher = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private GameLibrary _library = GameLibrary.Empty;
@@ -67,14 +75,43 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
             .GroupBy(g => g.Id).Select(g => g.First()) // a game listed in two Steam libraries
             .Select(g => g with { LastPlayed = Max(g.LastPlayed, lastPlayed.GetValueOrDefault(g.Id)) });
 
+        IReadOnlyList<Game> list = games.ToList();
+        if (enricher is not null) list = await enricher.ApplyKnownAsync(list, ct);
+
         var library = new GameLibrary
         {
-            Games = Sort(games),
+            Games = Sort(list),
             Results = results.Select(r => new StoreSyncResult(r.Store, r.Error is null, r.Games.Count, r.Error)).ToList(),
             SyncedAt = DateTimeOffset.UtcNow,
         };
         await SetAsync(library, ct);
+
+        // Show the library first, then fill in what needs the network.
+        if (enricher is not null)
+        {
+            try
+            {
+                if (await enricher.FetchMissingAsync(library.Games, ct) is { } enriched)
+                {
+                    var byId = enriched.ToDictionary(g => g.Id);
+                    // Keep anything that changed meanwhile (e.g. a game was launched), take only the art.
+                    library = _library with
+                    {
+                        Games = _library.Games.Select(g => byId.TryGetValue(g.Id, out var e) ? g with { Art = e.Art, DefaultArt = e.DefaultArt } : g).ToList(),
+                    };
+                    await SetAsync(library, ct);
+                }
+            }
+            catch (Exception e) when (e is not OperationCanceledException) { } // artwork is best-effort
+        }
         return library;
+    }
+
+    /// <summary>Replaces one game (e.g. after its artwork changed).</summary>
+    public async Task UpdateGameAsync(Game game, CancellationToken ct = default)
+    {
+        var games = _library.Games.Select(g => g.Id == game.Id ? game with { LastPlayed = g.LastPlayed } : g).ToList();
+        await SetAsync(_library with { Games = games }, ct);
     }
 
     /// <summary>Records a launch so the game moves to the front of the home screen.</summary>

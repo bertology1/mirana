@@ -10,10 +10,17 @@ public sealed class SettingsStore(string file)
     {
         if (_value is not null) return _value;
         var saved = await Json.ReadAsync(file, GameAtlasJson.Default.GameAtlasSettings);
-        var defaults = new GameAtlasSettings();
-        if (saved is not null)
-            foreach (var (store, on) in saved.EnabledStores) defaults.EnabledStores[store] = on;
-        return _value = defaults;
+        if (saved is null) return _value = new GameAtlasSettings();
+        // Stores added after the file was written default to on.
+        var stores = new GameAtlasSettings().EnabledStores;
+        foreach (var (store, on) in saved.EnabledStores) stores[store] = on;
+        return _value = saved with
+        {
+            EnabledStores = stores,
+            Sounds = saved.Sounds ?? new(),
+            Artwork = saved.Artwork ?? new(),
+            Lossless = saved.Lossless ?? new(),
+        };
     }
 
     public async Task SaveAsync(GameAtlasSettings settings)
