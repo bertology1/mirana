@@ -112,11 +112,11 @@ public sealed partial class MainWindow : Window
 
     private void Show(IInputView view)
     {
-        Home.Visibility = view == Home ? Visibility.Visible : Visibility.Collapsed;
-        Library.Visibility = view == Library ? Visibility.Visible : Visibility.Collapsed;
-        Settings.Visibility = view == Settings ? Visibility.Visible : Visibility.Collapsed;
+        Home.Visibility = ReferenceEquals(view, Home) ? Visibility.Visible : Visibility.Collapsed;
+        Library.Visibility = ReferenceEquals(view, Library) ? Visibility.Visible : Visibility.Collapsed;
+        Settings.Visibility = ReferenceEquals(view, Settings) ? Visibility.Visible : Visibility.Collapsed;
         _current = view;
-        if (view == Settings) RefreshSettings();
+        if (ReferenceEquals(view, Settings)) RefreshSettings();
         view.OnShown();
     }
 

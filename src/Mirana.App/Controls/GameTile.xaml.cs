@@ -30,8 +30,8 @@ public sealed partial class GameTile : UserControl
     /// <summary>Width the artwork is decoded at (logical pixels).</summary>
     public int DecodeWidth { get; set; } = 360;
 
-    /// <summary>Read-only here (set via <see cref="SetGame"/>) so XAML's type info never tries to construct a Game.</summary>
-    public Game? Game => _game;
+    /// <summary>Internal (set via <see cref="SetGame"/>) so the XAML compiler's generated type info never tries to construct a Game.</summary>
+    internal Game? Game => _game;
 
     public void SetGame(Game? game)
     {
