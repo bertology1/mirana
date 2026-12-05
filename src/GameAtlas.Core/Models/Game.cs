@@ -84,6 +84,8 @@ public sealed record Game
     /// <summary>Artwork from the store (plus automatic SteamGridDB fill-in), before user overrides.</summary>
     public GameArt? DefaultArt { get; init; }
     public DateTimeOffset? LastPlayed { get; init; }
+    /// <summary>Total play time from the store, where the store records it locally (Steam).</summary>
+    public int? PlaytimeMinutes { get; init; }
 }
 
 public sealed record StoreSyncResult(StoreId Store, bool Ok, int Count, string? Error = null);
@@ -128,6 +130,10 @@ public sealed record GameAtlasSettings
     };
 
     public BackdropMode Backdrop { get; set; } = BackdropMode.On;
+    /// <summary>Slow pan and zoom (Ken Burns) on the backdrop.</summary>
+    public bool BackdropMotion { get; set; } = true;
+    public Profile.ProfileSettings Profile { get; set; } = new();
+    public DateTimeOffset? LastUpdateCheck { get; set; }
     public bool LaunchSplash { get; set; } = true;
     public SoundSettings Sounds { get; set; } = new();
     public ArtworkSettings Artwork { get; set; } = new();

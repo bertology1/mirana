@@ -44,6 +44,9 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
             foreach (var lib in ParseLibraryFolders(File.ReadAllText(foldersFile)))
                 libraries.Add(lib);
 
+        var user = SteamAccount.CurrentUser(root);
+        var playtimes = user is null ? new Dictionary<string, int>() : SteamAccount.Playtimes(root, user);
+
         var games = new List<Game>();
         foreach (var lib in libraries)
         {
@@ -66,6 +69,7 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
                     Launch = new UriLaunch($"steam://rungameid/{m.AppId}"),
                     Art = FindArt(root, m.AppId),
                     LastPlayed = m.LastPlayed,
+                    PlaytimeMinutes = playtimes.TryGetValue(m.AppId, out var minutes) ? minutes : null,
                 });
             }
         }

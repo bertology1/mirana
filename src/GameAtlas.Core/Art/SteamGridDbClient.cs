@@ -23,6 +23,9 @@ public sealed record SgdbImage
     public int Score { get; init; }
 }
 
+/// <summary>Why the last request returned nothing, so the UI can say what to fix.</summary>
+public enum SgdbStatus { Ok, NoKey, InvalidKey, RateLimited, Offline, Failed }
+
 /// <summary>Which SteamGridDB collection to browse. Square and portrait grids both become the game's cover.</summary>
 public enum SgdbCategory { SquareGrid, PortraitGrid, Hero, Logo, Icon }
 
@@ -72,6 +75,18 @@ public sealed class SteamGridDbClient
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _concurrency = new(2, 2);
     private DateTimeOffset _blockedUntil = DateTimeOffset.MinValue;
+    private SgdbStatus _blockedStatus = SgdbStatus.Ok;
+
+    /// <summary>The outcome of the most recent request (or of the back-off that skipped it).</summary>
+    public SgdbStatus LastStatus { get; private set; } = SgdbStatus.Ok;
+
+    /// <summary>Call after the key changes, so a rejected key doesn't keep blocking a new one.</summary>
+    public void ResetBackoff()
+    {
+        _blockedUntil = DateTimeOffset.MinValue;
+        _blockedStatus = SgdbStatus.Ok;
+        LastStatus = SgdbStatus.Ok;
+    }
 
     /// <param name="apiKey">Called for each request, so a key the user enters applies at once.</param>
     /// <param name="baseUri">The SteamGridDB API, or a proxy that adds the key itself.</param>
@@ -142,9 +157,9 @@ public sealed class SteamGridDbClient
     /// <summary>Returns the response's "data", or null on any failure.</summary>
     private async Task<JsonElement?> GetAsync(string relative, CancellationToken ct)
     {
-        if (_time.GetUtcNow() < _blockedUntil) return null;
+        if (_time.GetUtcNow() < _blockedUntil) { LastStatus = _blockedStatus; return null; }
         var key = _apiKey();
-        if (!_isProxy && string.IsNullOrWhiteSpace(key)) return null;
+        if (!_isProxy && string.IsNullOrWhiteSpace(key)) { LastStatus = SgdbStatus.NoKey; return null; }
 
         await _concurrency.WaitAsync(ct);
         try
@@ -155,30 +170,36 @@ public sealed class SteamGridDbClient
             if (response.StatusCode == HttpStatusCode.TooManyRequests)
             {
                 var wait = response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(60);
-                _blockedUntil = _time.GetUtcNow() + wait;
-                return null;
+                return Block(SgdbStatus.RateLimited, wait);
             }
             if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
             {
-                _blockedUntil = _time.GetUtcNow() + TimeSpan.FromMinutes(10); // bad key: don't retry every game
-                return null;
+                return Block(SgdbStatus.InvalidKey, TimeSpan.FromMinutes(10)); // bad key: don't retry every game
             }
-            if (!response.IsSuccessStatusCode) return null;
+            if (response.StatusCode == HttpStatusCode.NotFound) { LastStatus = SgdbStatus.Ok; return null; } // no such game
+            if (!response.IsSuccessStatusCode) { LastStatus = SgdbStatus.Failed; return null; }
             await using var stream = await response.Content.ReadAsStreamAsync(ct);
             using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct);
             var root = doc.RootElement;
-            if (root.TryGetProperty("success", out var ok) && ok.ValueKind == JsonValueKind.False) return null;
+            if (root.TryGetProperty("success", out var ok) && ok.ValueKind == JsonValueKind.False) { LastStatus = SgdbStatus.Failed; return null; }
+            LastStatus = SgdbStatus.Ok;
             return root.TryGetProperty("data", out var data) ? data.Clone() : null;
         }
         catch (Exception e) when (e is HttpRequestException or JsonException or TaskCanceledException && !ct.IsCancellationRequested)
         {
-            _blockedUntil = _time.GetUtcNow() + TimeSpan.FromMinutes(2); // offline: try again later
-            return null;
+            return Block(SgdbStatus.Offline, TimeSpan.FromMinutes(2)); // offline: try again later
         }
         finally
         {
             _concurrency.Release();
         }
+    }
+
+    private JsonElement? Block(SgdbStatus status, TimeSpan wait)
+    {
+        _blockedUntil = _time.GetUtcNow() + wait;
+        _blockedStatus = LastStatus = status;
+        return null;
     }
 }
 
