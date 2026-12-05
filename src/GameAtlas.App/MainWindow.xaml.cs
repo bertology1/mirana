@@ -68,6 +68,7 @@ public sealed partial class MainWindow : Window
             SplashRing.Visibility = Visibility.Collapsed;
         };
 
+        Backdrop.BrightnessChanged += Home.SetBackdropBrightness;
         Home.LaunchRequested += Launch;
         Home.DockRequested += OnDock;
         Home.OptionsRequested += OpenGameOptions;

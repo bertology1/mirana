@@ -105,6 +105,13 @@ Send '{TAB}' 2500                # Menu: Game drawer
 Save-Screen '06-game-drawer'
 Send '{ESC}' 800
 
+# Bright art, for readability checks (#16)
+Send '{RIGHT}' 400
+Send '{RIGHT}' 5000              # Celeste
+Save-Screen '08-home-celeste'
+Send '{RIGHT}' 5000              # Stardew Valley
+Save-Screen '09-home-stardew'
+
 1..10 | ForEach-Object { Send '{RIGHT}' 150 }
 Start-Sleep 2
 Save-Screen '07-home-all-games'

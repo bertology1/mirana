@@ -14,6 +14,23 @@
 
         <!-- The full-screen backdrop lives in MainWindow, behind the top bar too. -->
 
+        <!-- Details scrim (#16): a soft dark ellipse behind the logo, chips, description and buttons so they read on
+             bright art. Placed from the panel's bounds on resize and when the panel changes size; its opacity follows
+             the backdrop's brightness (once per image). Always on, whatever the vignette setting. A Canvas so the
+             ellipse can run past the screen edge without being clipped. -->
+        <Canvas x:Name="ScrimLayer" Grid.RowSpan="4" IsHitTestVisible="False">
+            <Rectangle x:Name="DetailsScrim" Opacity="0.85">
+                <Rectangle.Fill>
+                    <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
+                        <GradientStop Color="#E60A0C10" Offset="0" />
+                        <GradientStop Color="#D90A0C10" Offset="0.55" />
+                        <GradientStop Color="#730A0C10" Offset="0.8" />
+                        <GradientStop Color="#000A0C10" Offset="1" />
+                    </RadialGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+        </Canvas>
+
         <!-- Game row, at the top. The selected tile stays at the left edge; the row slides on the compositor. -->
         <Canvas x:Name="CarouselHost" Grid.Row="0" Height="220" Margin="0,8,0,0">
             <StackPanel x:Name="Track" Orientation="Horizontal" />
@@ -31,8 +48,12 @@
                            TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="WrapWholeWords" />
             </Grid>
             <StackPanel x:Name="Chips" Orientation="Horizontal" Spacing="10" />
-            <TextBlock x:Name="DescriptionText" FontSize="20" LineHeight="30" TextWrapping="Wrap" MaxLines="4"
-                       TextTrimming="WordEllipsis" MaxWidth="820" HorizontalAlignment="Left" Opacity="0.92" />
+            <Grid HorizontalAlignment="Left">
+                <!-- A soft text shadow (composition DropShadow from the text's alpha mask), static. -->
+                <Border x:Name="DescriptionShadow" IsHitTestVisible="False" />
+                <TextBlock x:Name="DescriptionText" FontSize="20" LineHeight="30" TextWrapping="Wrap" MaxLines="4"
+                           TextTrimming="WordEllipsis" MaxWidth="820" HorizontalAlignment="Left" />
+            </Grid>
             <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0" />
         </StackPanel>
 

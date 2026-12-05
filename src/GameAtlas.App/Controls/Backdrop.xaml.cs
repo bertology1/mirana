@@ -8,6 +8,9 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Art;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
 using Windows.System.Power;
 using Windows.UI;
 using Windows.UI.ViewManagement;
@@ -42,6 +45,12 @@ public sealed partial class Backdrop : UserControl
     private bool _dimmed;
     private Image? _moving;
     private bool _motionPending; // shown while motion wasn't allowed; starts when it is
+
+    /// <summary>
+    /// Relative luminance (0–1) of the art behind the home screen's details, once per image (null: unknown).
+    /// The home screen sets its details scrim from it (#16).
+    /// </summary>
+    public event Action<double?>? BrightnessChanged;
 
     public Backdrop()
     {
@@ -162,6 +171,37 @@ public sealed partial class Backdrop : UserControl
         return true;
     }
 
+    /// <summary>
+    /// Average brightness of the area behind the details (left half, lower part of the screen), from a 48 px wide
+    /// decode of the same image. One small decode per backdrop change; nothing runs per frame.
+    /// </summary>
+    private async Task MeasureAsync(string? source, string key)
+    {
+        double? luminance = null;
+        if (source is null) luminance = 0.03; // the dark store tint
+        else
+        {
+            try
+            {
+                IRandomAccessStream stream = source.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                    ? await RandomAccessStreamReference.CreateFromUri(new Uri(source)).OpenReadAsync()
+                    : File.OpenRead(source).AsRandomAccessStream();
+                using (stream)
+                {
+                    var decoder = await BitmapDecoder.CreateAsync(stream);
+                    const uint w = 48;
+                    var h = Math.Max(1u, (uint)Math.Round(w * (double)decoder.PixelHeight / Math.Max(1, decoder.PixelWidth)));
+                    var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
+                        new BitmapTransform { ScaledWidth = w, ScaledHeight = h, InterpolationMode = BitmapInterpolationMode.Linear },
+                        ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
+                    luminance = Readability.MeanLuminance(data.DetachPixelData(), (int)w, (int)h, 0, 0.4, 0.55, 0.92);
+                }
+            }
+            catch (Exception) { } // unknown: the scrim stays at full strength
+        }
+        if (key == _shownKey) BrightnessChanged?.Invoke(luminance);
+    }
+
     private bool MotionAllowed => _motionSetUp && !_motionBroken && _motionSetting && _active && !_dimmed && _mode != BackdropMode.Off && SystemAllowsMotion(_ui);
 
     private async Task LoadAsync(Game? game)
@@ -185,6 +225,7 @@ public sealed partial class Backdrop : UserControl
 
         Tint.Fill = StoreGradient(game.Store);
         var (show, hide) = _useA ? (LayerA, LayerB) : (LayerB, LayerA);
+        _ = MeasureAsync(image is null ? null : blurred ? game.Art.Cover : game.Art.Hero, key);
         if (image is null)
         {
             show.Opacity = hide.Opacity = 0;

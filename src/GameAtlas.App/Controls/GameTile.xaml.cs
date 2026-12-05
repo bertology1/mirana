@@ -20,7 +20,14 @@ public sealed partial class GameTile : UserControl
         // Scale/opacity changes are animated by the compositor, off the UI thread.
         Root.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
         Root.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(180) };
-        SizeChanged += (_, e) => Root.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+        SizeChanged += (_, e) =>
+        {
+            Root.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+            BottomShade.Height = Math.Round(e.NewSize.Height * 0.3);
+            ChipMark.Width = ChipMark.Height = Math.Round(Math.Clamp(e.NewSize.Width * 0.075, 18, 30));
+            SizeShadow(e.NewSize);
+        };
+        Loaded += (_, _) => SetupShadow();
         DataContextChanged += (_, e) => { if (e.NewValue is Game g) SetGame(g); };
     }
 
@@ -58,10 +65,74 @@ public sealed partial class GameTile : UserControl
         {
             _selected = value;
             SelectionRing.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-            var dim = DimWhenUnselected && !value;
-            Root.Scale = dim ? new Vector3(UnselectedScale, UnselectedScale, 1) : Vector3.One;
-            Root.Opacity = dim ? 0.72 : 1;
+            // Every tile is fully opaque (#14); the selected one is bigger, ringed and lifted by a deeper shadow.
+            var small = DimWhenUnselected && !value;
+            Root.Scale = small ? new Vector3(UnselectedScale, UnselectedScale, 1) : Vector3.One;
+            LiftShadow(value);
         }
+    }
+
+    private Microsoft.UI.Composition.DropShadow? _shadow;
+    private Microsoft.UI.Composition.CompositionRoundedRectangleGeometry? _shadowShape;
+    private Microsoft.UI.Composition.ShapeVisual? _shadowVisual;
+    private Microsoft.UI.Composition.LayerVisual? _shadowLayer;
+
+    /// <summary>A soft shadow under the card that follows its rounded corners. Built once per tile.</summary>
+    private void SetupShadow()
+    {
+        if (_shadow is not null) return;
+        try
+        {
+            var c = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(ShadowHost).Compositor;
+            _shadowShape = c.CreateRoundedRectangleGeometry();
+            _shadowShape.CornerRadius = new Vector2(14, 14);
+            var fill = c.CreateSpriteShape(_shadowShape);
+            fill.FillBrush = c.CreateColorBrush(Colors.Black);
+            _shadowVisual = c.CreateShapeVisual();
+            _shadowVisual.Shapes.Add(fill);
+            _shadowLayer = c.CreateLayerVisual();
+            _shadowLayer.Children.InsertAtTop(_shadowVisual);
+            _shadow = c.CreateDropShadow();
+            _shadow.Color = Colors.Black;
+            _shadowLayer.Shadow = _shadow;
+            Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetElementChildVisual(ShadowHost, _shadowLayer);
+            SizeShadow(new Windows.Foundation.Size(ActualWidth, ActualHeight));
+            LiftShadow(_selected, animate: false);
+        }
+        catch (Exception ex) { _shadow = null; CrashLog.Write("Tile shadow", ex); } // cosmetic only
+    }
+
+    private void SizeShadow(Windows.Foundation.Size size)
+    {
+        if (_shadowShape is null || _shadowVisual is null || _shadowLayer is null) return;
+        var v = new Vector2((float)size.Width, (float)size.Height);
+        _shadowShape.Size = v;
+        _shadowVisual.Size = v;
+        _shadowLayer.Size = v;
+    }
+
+    /// <summary>Resting: offset 8, blur 24, 50 %. Selected: offset 14, blur 36, 60 %, over the same 180 ms as the scale.</summary>
+    private void LiftShadow(bool lifted, bool animate = true)
+    {
+        if (_shadow is null) return;
+        var offset = new Vector3(0, lifted ? 14 : 8, 0);
+        var blur = lifted ? 36f : 24f;
+        var opacity = lifted ? 0.6f : 0.5f;
+        if (!animate)
+        {
+            _shadow.Offset = offset;
+            _shadow.BlurRadius = blur;
+            _shadow.Opacity = opacity;
+            return;
+        }
+        var c = _shadow.Compositor;
+        var duration = TimeSpan.FromMilliseconds(180);
+        var o = c.CreateVector3KeyFrameAnimation(); o.InsertKeyFrame(1, offset); o.Duration = duration;
+        var b = c.CreateScalarKeyFrameAnimation(); b.InsertKeyFrame(1, blur); b.Duration = duration;
+        var a = c.CreateScalarKeyFrameAnimation(); a.InsertKeyFrame(1, opacity); a.Duration = duration;
+        _shadow.StartAnimation(nameof(_shadow.Offset), o);
+        _shadow.StartAnimation(nameof(_shadow.BlurRadius), b);
+        _shadow.StartAnimation(nameof(_shadow.Opacity), a);
     }
 
     /// <summary>Shows or hides the "LS" badge (Lossless Scaling on for this game).</summary>
@@ -95,8 +166,7 @@ public sealed partial class GameTile : UserControl
         FallbackTitle.Text = game.Title;
         FallbackTitle.Visibility = Visibility.Visible;
         FallbackTitle.FontSize = Math.Clamp(Width is > 0 and var w ? w * 0.09 : 20, 13, 28);
-        ChipText.Text = game.Store.Display();
-        ChipText.Foreground = new SolidColorBrush(StoreColor(game.Store));
+        ShowStore(game.Store);
         Chip.Visibility = Visibility.Visible;
         RefreshBadges();
         Card.Background = FallbackBrush(game.Title);
@@ -136,6 +206,22 @@ public sealed partial class GameTile : UserControl
         // A tiny decode stretched to fill looks blurred, without any live blur effect.
         var blur = await ImageLoader.LoadAsync(source, 24);
         if (ReferenceEquals(game, _game)) BlurImage.Source = blur;
+    }
+
+    /// <summary>The store's official mark when it's packaged, else a glyph and the name; the name is always the accessible name.</summary>
+    private void ShowStore(StoreId store)
+    {
+        var name = store.Display();
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(Chip, name);
+        var mark = StoreIcons.Mark(store);
+        ChipMark.Source = mark;
+        ChipMark.Visibility = mark is null ? Visibility.Collapsed : Visibility.Visible;
+        ChipFallback.Visibility = mark is null ? Visibility.Visible : Visibility.Collapsed;
+        ChipText.Text = name;
+        ChipGlyph.Glyph = StoreIcons.FallbackGlyph(store);
+        var color = new SolidColorBrush(StoreColor(store));
+        ChipText.Foreground = color;
+        ChipGlyph.Foreground = color;
     }
 
     private static Color StoreColor(StoreId store) => store switch

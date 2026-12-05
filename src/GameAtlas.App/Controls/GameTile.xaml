@@ -7,6 +7,9 @@
         <!-- Static accent ring: no looping animation, so an idle screen costs no GPU work. -->
         <Border x:Name="SelectionRing" Margin="-7" CornerRadius="21" BorderThickness="4"
                 BorderBrush="{StaticResource AccentBrush}" Visibility="Collapsed" />
+        <!-- Drop shadow (#14): a composition DropShadow on a rounded-rectangle shape, set up once in code; static
+             except for one short transition when the tile is selected. Scales with the tile. -->
+        <Border x:Name="ShadowHost" IsHitTestVisible="False" />
         <Border x:Name="Card" CornerRadius="14" Background="{StaticResource PanelBrush}">
             <Grid>
                 <!-- Square art fills the tile. Other shapes are shown whole over a blurred copy, never cropped. -->
@@ -21,13 +24,38 @@
                     <TextBlock Text="All Games" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
                     <TextBlock x:Name="AllGamesCount" FontSize="15" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" />
                 </StackPanel>
+                <!-- Depth: a gentle darkening over the bottom 30 % (under the store icon) and a faint top-lit edge. -->
+                <Rectangle x:Name="BottomShade" VerticalAlignment="Bottom" IsHitTestVisible="False">
+                    <Rectangle.Fill>
+                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                            <GradientStop Color="#00000000" Offset="0" />
+                            <GradientStop Color="#59000000" Offset="1" />
+                        </LinearGradientBrush>
+                    </Rectangle.Fill>
+                </Rectangle>
+                <Border CornerRadius="14" BorderThickness="1" IsHitTestVisible="False">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                            <GradientStop Color="#29FFFFFF" Offset="0" />
+                            <GradientStop Color="#0DFFFFFF" Offset="0.5" />
+                            <GradientStop Color="#05FFFFFF" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                </Border>
                 <Border x:Name="LsBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
                         Padding="7,2,7,3" CornerRadius="10" Background="#B3000000" Visibility="Collapsed">
                     <TextBlock Text="LS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" />
                 </Border>
+                <!-- Store (#15): the official mark when it's in Assets/Stores, else a neutral glyph and the name. -->
                 <Border x:Name="Chip" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8"
-                        Padding="8,2,8,3" CornerRadius="10" Background="#B3000000">
-                    <TextBlock x:Name="ChipText" FontSize="12" FontWeight="SemiBold" />
+                        Padding="6" CornerRadius="10" Background="#99000000">
+                    <Grid>
+                        <Image x:Name="ChipMark" Width="20" Height="20" Stretch="Uniform" Visibility="Collapsed" />
+                        <StackPanel x:Name="ChipFallback" Orientation="Horizontal" Spacing="5" Margin="2,-2,2,-1">
+                            <FontIcon x:Name="ChipGlyph" FontSize="12" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ChipText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
                 </Border>
             </Grid>
         </Border>

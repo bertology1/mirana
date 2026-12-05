@@ -244,6 +244,14 @@ public sealed partial class SettingsView : UserControl, IInputView
             Section = "About",
             Detail = "Covers, backgrounds, logos and icons for games without their own come from SteamGridDB.",
         };
+        yield return new OptionRow("trademarks", "Trademarks")
+        {
+            Section = "About",
+            Detail = "Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation. "
+                + "Xbox is a trademark of the Microsoft group of companies. Epic Games is a trademark of Epic Games, Inc. "
+                + "GOG and GOG.com are trademarks of CD PROJEKT S.A. Game Atlas is not affiliated with or endorsed by these companies; "
+                + "game names and artwork belong to their owners.",
+        };
     }
 
     private IEnumerable<OptionRow> ProfileRows(GameAtlasSettings s)

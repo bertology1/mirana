@@ -77,6 +77,9 @@ public sealed partial class HomeView : UserControl, IInputView
             if (id == Selected?.Id) { _detailsFor = null; _ = LoadDetailsAsync(); }
         });
         SizeChanged += (_, _) => Layout();
+        DetailsPanel.SizeChanged += (_, _) => PlaceScrim();
+        DetailsScrim.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(250) };
+        Loaded += (_, _) => AttachTextShadow();
         MoreHints.SetHints(("B", "Close"));
         UpdateHints();
     }
@@ -120,6 +123,53 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     public void OnShown() => UpdateSelection();
+
+    /// <summary>The backdrop's brightness behind the details: brighter art gets a darker scrim (0.55–0.85).</summary>
+    public void SetBackdropBrightness(double? luminance) =>
+        DetailsScrim.Opacity = GameAtlas.Core.Art.Readability.ScrimOpacity(luminance);
+
+    /// <summary>
+    /// Centres the scrim ellipse on the details panel, padded so it fades out well beyond the text with no visible
+    /// edge. Runs on resize and when the panel's size changes (a new game's description), never per frame.
+    /// </summary>
+    private void PlaceScrim()
+    {
+        if (XamlRoot is null || DetailsPanel.ActualWidth <= 0 || DetailsPanel.Visibility != Visibility.Visible)
+        {
+            DetailsScrim.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var vw = XamlRoot.Size.Width;
+        var vh = XamlRoot.Size.Height;
+        var origin = DetailsPanel.TransformToVisual(ScrimLayer).TransformPoint(new Windows.Foundation.Point(0, 0));
+        var padX = Math.Clamp(vw * 0.17, 220, 360);
+        var padY = Math.Clamp(vh * 0.16, 110, 240);
+        DetailsScrim.Width = DetailsPanel.ActualWidth + 2 * padX;
+        DetailsScrim.Height = DetailsPanel.ActualHeight + 2 * padY;
+        Canvas.SetLeft(DetailsScrim, origin.X - padX);
+        Canvas.SetTop(DetailsScrim, origin.Y - padY * 0.6); // less above the logo, so the game row stays clear
+        DetailsScrim.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>A static soft shadow under the description text, from the text's own alpha mask.</summary>
+    private void AttachTextShadow()
+    {
+        try
+        {
+            var compositor = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(DescriptionShadow).Compositor;
+            var shadow = compositor.CreateDropShadow();
+            shadow.BlurRadius = 8;
+            shadow.Offset = new Vector3(0, 1, 0);
+            shadow.Color = Color.FromArgb(0x99, 0, 0, 0);
+            shadow.Mask = DescriptionText.GetAlphaMask();
+            var sprite = compositor.CreateSpriteVisual();
+            sprite.Shadow = shadow;
+            sprite.Size = new Vector2((float)DescriptionText.ActualWidth, (float)DescriptionText.ActualHeight);
+            DescriptionText.SizeChanged += (_, e) => sprite.Size = new Vector2((float)e.NewSize.Width, (float)e.NewSize.Height);
+            Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetElementChildVisual(DescriptionShadow, sprite);
+        }
+        catch (Exception ex) { CrashLog.Write("Text shadow", ex); } // cosmetic only
+    }
 
     public void OnAction(GameAction action)
     {
@@ -276,6 +326,7 @@ public sealed partial class HomeView : UserControl, IInputView
         DescriptionText.FontSize = vh >= 900 ? 20 : 18;
         DescriptionText.LineHeight = DescriptionText.FontSize * 1.5;
         Position();
+        PlaceScrim();
     }
 
     /// <summary>Keeps the selected tile at the left inset, like a console home row; later tiles run off the right edge.</summary>
@@ -381,7 +432,7 @@ public sealed partial class HomeView : UserControl, IInputView
             Padding = new Thickness(14, 0, 14, 0),
             MinHeight = 36,
             CornerRadius = new CornerRadius(8),
-            Background = new SolidColorBrush(score ?? Color.FromArgb(0x59, 0, 0, 0)),
+            Background = new SolidColorBrush(score ?? Color.FromArgb(0x94, 0, 0, 0)), // ~58 % black: reads on any art (#16)
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 255, 255, 255)),
             BorderThickness = new Thickness(score is null ? 1 : 0),
             Child = content,
@@ -415,7 +466,7 @@ public sealed partial class HomeView : UserControl, IInputView
                 MinWidth = primary ? 200 : 0,
                 Padding = new Thickness(24, 0, 24, 0),
                 CornerRadius = new CornerRadius(8),
-                Background = primary ? (Brush)Application.Current.Resources["AccentBrush"] : new SolidColorBrush(Color.FromArgb(0x8C, 0x1F, 0x23, 0x2D)),
+                Background = primary ? (Brush)Application.Current.Resources["AccentBrush"] : new SolidColorBrush(Color.FromArgb(0x99, 0x0A, 0x0C, 0x10)),
                 BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
                 Child = content,
                 Tag = primary,
@@ -493,6 +544,7 @@ public sealed partial class HomeView : UserControl, IInputView
     {
         EmptyText.Visibility = _games.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailsPanel.Visibility = _games.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        PlaceScrim();
         EmptyText.Text = _syncing ? "Looking for your games…" : "No games found yet. Press View (⧉) › Device Settings › Sync Library to look again.";
     }
 

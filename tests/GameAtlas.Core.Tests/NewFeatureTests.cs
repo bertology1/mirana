@@ -503,3 +503,60 @@ public class DemoLibraryTests
         Assert.Equal(lib.Games.Count, lib.Games.Select(g => g.Id).Distinct().Count());
     }
 }
+
+public class ReadabilityTests
+{
+    private static byte[] Solid(int w, int h, byte r, byte g, byte b)
+    {
+        var px = new byte[w * h * 4];
+        for (var i = 0; i < px.Length; i += 4) { px[i] = b; px[i + 1] = g; px[i + 2] = r; px[i + 3] = 255; }
+        return px;
+    }
+
+    [Fact]
+    public void Luminance_and_contrast_match_wcag()
+    {
+        Assert.Equal(1.0, Readability.Luminance(255, 255, 255), 3);
+        Assert.Equal(0.0, Readability.Luminance(0, 0, 0), 3);
+        Assert.Equal(21.0, Readability.Contrast(1, 0), 1);
+    }
+
+    [Fact]
+    public void Mean_luminance_reads_only_the_region()
+    {
+        // Left half black, right half white.
+        const int w = 40, h = 20;
+        var px = Solid(w, h, 0, 0, 0);
+        for (var y = 0; y < h; y++)
+        for (var x = w / 2; x < w; x++)
+        {
+            var i = (y * w + x) * 4;
+            px[i] = px[i + 1] = px[i + 2] = 255;
+        }
+        Assert.Equal(0.0, Readability.MeanLuminance(px, w, h, 0, 0, 0.5, 1), 3);
+        Assert.Equal(1.0, Readability.MeanLuminance(px, w, h, 0.5, 0, 1, 1), 3);
+        Assert.Equal(0.5, Readability.MeanLuminance(px, w, h), 2);
+        Assert.Equal(0.0, Readability.MeanLuminance(px, 0, 0));
+    }
+
+    [Fact]
+    public void Scrim_is_stronger_on_bright_art()
+    {
+        var dark = Readability.ScrimOpacity(Readability.MeanLuminance(Solid(8, 8, 20, 20, 30), 8, 8));
+        var bright = Readability.ScrimOpacity(Readability.MeanLuminance(Solid(8, 8, 240, 140, 60), 8, 8)); // Hades orange
+        Assert.Equal(Readability.MinScrim, dark, 2);
+        Assert.Equal(Readability.MaxScrim, bright, 2);
+        Assert.Equal(Readability.MaxScrim, Readability.ScrimOpacity(null));
+    }
+
+    [Fact]
+    public void Strong_scrim_gives_aa_contrast_for_white_text_on_bright_art()
+    {
+        // White text over bright orange art darkened by the scrim's black at full strength.
+        var art = Readability.Luminance(240, 140, 60);
+        var scrim = Readability.ScrimOpacity(art);
+        byte Dim(byte c) => (byte)Math.Round(c * (1 - scrim));
+        var behind = Readability.Luminance(Dim(240), Dim(140), Dim(60));
+        Assert.True(Readability.Contrast(1.0, behind) >= 4.5);
+    }
+}
