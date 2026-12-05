@@ -257,7 +257,8 @@ public sealed partial class MainWindow : Window
         else
         {
             _clock.Stop();
-            if (_launching && !_preparingLaunch) EndLaunch();
+            if (_launching && !_preparingLaunch) FadeOutSplash(); // the game has focus: fade to black, then stop
+
         }
     }
 
@@ -285,11 +286,11 @@ public sealed partial class MainWindow : Window
         }
         if (_launching)
         {
-            // B leaves the splash; it doesn't stop the game.
-            if (action == GameAction.B && Splash.Visibility == Visibility.Visible)
+            // B leaves the splash (the cover flies back to its tile); it doesn't stop the game. After an error, A too.
+            if (Splash.Visibility == Visibility.Visible && (action == GameAction.B || (action == GameAction.A && _launchFailed)))
             {
                 _services.Sounds.Play(UiSound.Back);
-                EndLaunch();
+                LeaveSplash();
             }
             return;
         }
@@ -624,7 +625,8 @@ public sealed partial class MainWindow : Window
         _lastLaunched = game;
         Backdrop.SetActive(false);
         _services.Sounds.Play(UiSound.Launch);
-        if (_settings.LaunchSplash) await ShowSplashAsync(game);
+        // #32: the splash animates alongside the launch, never before it.
+        if (_settings.LaunchSplash) StartSplash(game, LaunchSource(game));
         else ShowToast($"Starting {game.Title}…");
 
         try
@@ -647,73 +649,15 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            EndLaunch();
-            ShowToast(LaunchErrors.Describe(game, ex));
+            // #32: the cover stays; the status line becomes the error, and A or B goes back.
+            if (Splash.Visibility == Visibility.Visible) ShowLaunchError(LaunchErrors.Describe(game, ex));
+            else { EndLaunch(); ShowToast(LaunchErrors.Describe(game, ex)); }
             return;
         }
 
         if (!_launching) return; // the game already took focus, or B was pressed
         if (Splash.Visibility == Visibility.Visible) _splashTimer.Start();
         else EndLaunch();
-    }
-
-    private async Task ShowSplashAsync(Game game)
-    {
-        SplashTitle.Text = game.Title;
-        SplashTitle.Visibility = Visibility.Visible;
-        SplashLogo.Source = null;
-        SplashHero.Source = null;
-        SplashBlur.Source = null;
-        SplashCover.Source = null;
-        SplashCoverCard.Visibility = Visibility.Collapsed;
-        SplashStatus.Text = LaunchErrors.Status(game);
-        SplashHint.Text = "B  Back to Game Atlas";
-        SplashRing.Visibility = Visibility.Visible;
-        SplashRing.IsActive = true;
-        Splash.Visibility = Visibility.Visible;
-        Backdrop.SetActive(false);
-
-        // Full resolution, clear, no dimming: the art is the point of this screen.
-        var width = (int)Math.Clamp(Splash.ActualWidth > 0 ? Splash.ActualWidth : 1920, 1280, 3840);
-        var hero = await ImageLoader.LoadAsync(game.Art.Hero, width);
-        if (!_launching) return;
-        if (hero is not null)
-        {
-            SplashHero.Source = hero;
-            hero.ImageFailed += (_, _) => _ = ShowSplashCoverAsync(game);
-        }
-        else await ShowSplashCoverAsync(game);
-
-        var logo = await ImageLoader.LoadAsync(game.Art.Logo, 520);
-        if (!_launching || logo is null) return;
-        SplashLogo.Source = logo;
-        SplashTitle.Visibility = Visibility.Collapsed;
-        logo.ImageFailed += (_, _) => { SplashLogo.Source = null; SplashTitle.Visibility = Visibility.Visible; };
-    }
-
-    /// <summary>No wide art: the cover stays sharp at its own size over a blurred copy that fills the screen.</summary>
-    private async Task ShowSplashCoverAsync(Game game)
-    {
-        SplashHero.Source = null;
-        var cover = await ImageLoader.LoadAsync(game.Art.Cover, 620);
-        var blur = await ImageLoader.LoadAsync(game.Art.Cover, 40); // tiny decode, stretched: looks blurred
-        if (!_launching) return;
-        SplashBlur.Source = blur;
-        SplashCover.Source = cover;
-        SplashCoverCard.Visibility = cover is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void EndLaunch()
-    {
-        _launching = false;
-        _splashTimer.Stop();
-        SplashRing.IsActive = false; // a hidden but active ProgressRing still animates
-        Splash.Visibility = Visibility.Collapsed;
-        SplashHero.Source = null; // let the decoded images go
-        SplashLogo.Source = null;
-        SplashBlur.Source = null;
-        SplashCover.Source = null;
-        Backdrop.SetActive(_windowActive);
     }
 
     private void ShowToast(string message)

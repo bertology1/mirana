@@ -102,6 +102,9 @@ public sealed partial class HomeView : UserControl, IInputView
     /// <summary>The highlighted game.</summary>
     internal Game? Selected => _index < _recent.Count ? _recent[_index] : null;
 
+    /// <summary>The tile a launch flies out of (#32).</summary>
+    internal GameTile? TileFor(Game game) => _tiles.FirstOrDefault(t => t.Game?.Id == game.Id);
+
     public void SetGames(IReadOnlyList<Game> games)
     {
         var selectedId = Selected?.Id;

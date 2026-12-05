@@ -27,11 +27,11 @@ public static class LaunchErrors
         };
     }
 
-    /// <summary>"Launching via Steam…"</summary>
+    /// <summary>"Starting via Steam…" (#32)</summary>
     public static string Status(Game game) => game.Launch switch
     {
-        ExeLaunch e when e.Path.EndsWith("GalaxyClient.exe", StringComparison.OrdinalIgnoreCase) => "Launching via GOG Galaxy…",
-        ExeLaunch => "Launching…",
-        _ => $"Launching via {game.Store.Display()}…",
+        ExeLaunch e when e.Path.EndsWith("GalaxyClient.exe", StringComparison.OrdinalIgnoreCase) => "Starting via GOG Galaxy…",
+        ExeLaunch => "Starting…",
+        _ => $"Starting via {game.Store.Display()}…",
     };
 }

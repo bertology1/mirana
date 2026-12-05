@@ -189,6 +189,12 @@ Send 'e' 2500                    # Library, scrolled to the owned games that are
 Start-Sleep 2
 Save-Screen '14-library-not-installed'
 
+Send 'q' 2500                    # back to Home
+Send '~' 1600                    # A: the tile flies into the splash cover (#32)
+Save-Screen '18-launch-splash'
+Send '{ESC}' 1500                # B: the cover flies back and Home returns
+Save-Screen '19-launch-back'
+
 Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 
 # The same screens at 150 % display scaling, as on most handhelds (#34): smaller tiles, owned games in the Library.

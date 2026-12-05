@@ -53,6 +53,13 @@ public sealed partial class LibraryView : UserControl, IInputView
 
     public void OnShown() => Select(_index, scroll: true);
 
+    /// <summary>The tile a launch flies out of (#32), when it's on screen.</summary>
+    internal GameTile? TileFor(Game game)
+    {
+        var i = _shown.ToList().FindIndex(g => g.Id == game.Id);
+        return i >= 0 && Repeater.TryGetElement(i) is GameTile tile ? tile : null;
+    }
+
     /// <summary>The highlighted game (the Game drawer applies to it).</summary>
     internal Game? Selected => _index >= 0 && _index < _shown.Count ? _shown[_index] : null;
 
@@ -128,6 +135,8 @@ public sealed partial class LibraryView : UserControl, IInputView
         TypeScale.Style(MetaText, TypeScale.SecondaryToken);
         MetaText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
         TypeScale.Tabular(MetaText);
+        // Line the count up with the title's baseline: the difference between their descents.
+        MetaText.Margin = new Thickness(0, 0, 0, Math.Max(0, Math.Round((TitleText.FontSize - MetaText.FontSize) * 0.22)));
         TypeScale.Style(EmptyText, TypeScale.BodyToken);
         EmptyText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
     }
@@ -181,7 +190,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     private void UpdateHints()
     {
         var install = _index < _shown.Count && !_shown[_index].IsInstalled;
-        Hints.SetHints(("☰", "Menu"), ("X", "Filter"), ("Y", "Sort"), ("B", "Home"), ("A", install ? "Install" : "Play"));
+        Hints.SetHints(("☰", "Menu"), ("LT/RT", "Page"), ("X", "Filter"), ("Y", "Sort"), ("B", "Home"), ("A", install ? "Install" : "Play"));
     }
 
     private void SetTileFocus(int index, bool focused)
@@ -232,36 +241,76 @@ public sealed partial class LibraryView : UserControl, IInputView
             if (Repeater.TryGetElement(i) is GameTile tile) { tile.Width = tile.Height = size; tile.SetDecodeWidth((int)Math.Round(size * 1.08)); }
     }
 
-    /// <summary>X glyph, then one pill per filter: the store's logo where there is one, the name and the count.</summary>
+    private static readonly Color PillSelected = Color.FromArgb(255, 0xF4, 0xF7, 0xFA);
+    private static readonly Color PillInk = Color.FromArgb(255, 0x0B, 0x0E, 0x13);
+
+    /// <summary>
+    /// One pill per filter (#35): 48 px, fully rounded, 12 px apart. Store pills lead with the store's mark in a
+    /// 26 px rounded square (the official file when packaged, else the same monogram as the tiles). The selected
+    /// pill is white with dark text; teal stays for focus and the primary action. Counts are the label's colour at
+    /// 75 %. X is in the hint bar, not the row.
+    /// </summary>
     private void BuildFilters()
     {
         FilterRow.Children.Clear();
-        FilterRow.Children.Add(Glyph("X", Color.FromArgb(255, 0x3A, 0x8D, 0xDE)));
         foreach (var (filter, count) in _filters)
         {
             var active = filter.Key == _filterKey;
-            var ink = active ? Color.FromArgb(255, 0x0B, 0x0E, 0x13) : TypeScale.SecondaryColor;
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            if (filter.Store is { } store && StoreIcons.Mark(store) is { } mark && !active)
-                content.Children.Add(new Image { Source = mark, Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center });
+            var ink = active ? PillInk : TypeScale.Primary;
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+            if (filter.Store is { } store) content.Children.Add(StoreSquare(store, active));
             content.Children.Add(PillText(filter.Label, ink, FontWeights.SemiBold));
-            content.Children.Add(PillText(count.ToString(), active ? ink : TypeScale.OverlineColor, FontWeights.Normal));
+            var countText = PillText(count.ToString(), ink, FontWeights.Normal);
+            countText.Opacity = 0.75;
+            content.Children.Add(countText);
             var key = filter.Key;
             var pill = new Border
             {
-                Padding = new Thickness(18, 8, 18, 9),
+                Height = Math.Round(48 * Math.Max(1, TypeScale.Factor * 0.9)),
+                Padding = new Thickness(filter.Store is null ? 20 : 11, 0, 20, 0),
                 CornerRadius = new CornerRadius(999),
-                Background = active
-                    ? (Brush)Application.Current.Resources["AccentBrush"]
-                    : new SolidColorBrush(Color.FromArgb(0xCC, 0x16, 0x19, 0x21)),
+                Background = new SolidColorBrush(active ? PillSelected : Color.FromArgb(0xCC, 0x16, 0x19, 0x21)),
                 BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
                 BorderThickness = new Thickness(active ? 0 : 1),
                 Child = content,
             };
-            AutomationProperties.SetName(pill, $"{filter.Label}, {count} games{(active ? ", selected" : "")}");
+            AutomationProperties.SetName(pill, $"{filter.Label}, {Count(count)}{(active ? ", selected" : "")}");
             pill.Tapped += (_, _) => { _filterKey = key; Apply(keepSelection: true); };
             FilterRow.Children.Add(pill);
         }
+    }
+
+    /// <summary>The store's mark in a 26 px rounded square: dark with a light mark on the selected (white) pill.</summary>
+    private static Border StoreSquare(StoreId store, bool onLight)
+    {
+        var size = Math.Round(26 * Math.Max(1, TypeScale.Factor * 0.9));
+        var markColor = TypeScale.Primary; // light on both: the square is dark on the white pill, translucent otherwise
+        UIElement mark;
+        if (StoreIcons.Mark(store) is { } image)
+            mark = new Image { Source = image, Width = size * 0.66, Height = size * 0.66 };
+        else if (StoreIcons.Monogram(store) is { } letter)
+            mark = new TextBlock
+            {
+                Text = letter,
+                FontFamily = TypeScale.DisplayFont,
+                FontWeight = FontWeights.Bold,
+                FontSize = Math.Round(size * 0.58),
+                Foreground = new SolidColorBrush(markColor),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 0, 1),
+            };
+        else
+            mark = new FontIcon { Glyph = StoreIcons.FallbackGlyph(store), FontSize = Math.Round(size * 0.55), Foreground = new SolidColorBrush(markColor) };
+        return new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(7),
+            Background = new SolidColorBrush(onLight ? Color.FromArgb(255, 0x14, 0x17, 0x1E) : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = mark,
+        };
     }
 
     private void BuildSort()

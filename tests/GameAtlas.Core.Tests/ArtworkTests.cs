@@ -244,8 +244,8 @@ public class LaunchErrorsTests
     [Fact]
     public void StatusNamesTheLauncher()
     {
-        Assert.Equal("Launching via Steam…", LaunchErrors.Status(G(new UriLaunch("steam://"), StoreId.Steam)));
-        Assert.Equal("Launching via GOG Galaxy…", LaunchErrors.Status(G(new ExeLaunch(@"C:\GOG Galaxy\GalaxyClient.exe", [], null))));
+        Assert.Equal("Starting via Steam…", LaunchErrors.Status(G(new UriLaunch("steam://"), StoreId.Steam)));
+        Assert.Equal("Starting via GOG Galaxy…", LaunchErrors.Status(G(new ExeLaunch(@"C:\GOG Galaxy\GalaxyClient.exe", [], null))));
     }
 }
 

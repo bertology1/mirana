@@ -14,15 +14,16 @@
 
         <!-- #26: "All games" with counts; the sort on the right (Y). -->
         <Grid x:Name="Header" Margin="80,6,80,0">
-            <StackPanel Spacing="4">
-                <TextBlock x:Name="TitleText" Text="All games" />
-                <TextBlock x:Name="MetaText" />
+            <!-- #35: the count sits beside the title, on its baseline (the bottom margin is set from the type sizes). -->
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBlock x:Name="TitleText" Text="All games" VerticalAlignment="Bottom" />
+                <TextBlock x:Name="MetaText" VerticalAlignment="Bottom" />
             </StackPanel>
             <StackPanel x:Name="SortPanel" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
         </Grid>
 
-        <!-- Filters with counts (X). -->
-        <StackPanel x:Name="FilterRow" Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="80,18,80,4" />
+        <!-- Filters with counts (X, shown in the hint bar). -->
+        <StackPanel x:Name="FilterRow" Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="80,18,80,4" />
 
         <!-- ItemsRepeater virtualizes: only visible tiles exist and decode artwork. -->
         <!-- The space around the grid is the repeater's margin, not the scroller's padding: the scroller clips at its

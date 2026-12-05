@@ -64,7 +64,7 @@
                 </StackPanel>
             </Grid>
 
-            <Grid Grid.Row="1">
+            <Grid x:Name="Pages" Grid.Row="1">
                 <views:HomeView x:Name="Home" />
                 <views:LibraryView x:Name="Library" Visibility="Collapsed" />
                 <views:SettingsView x:Name="Settings" Visibility="Collapsed" />
@@ -91,16 +91,15 @@
             <controls:HintsBar x:Name="DrawerHints" Grid.Row="1" VerticalAlignment="Bottom" Canvas.ZIndex="6"
                                Visibility="Collapsed" />
 
-            <!-- Launch splash, like the Xbox app's: the game's art fills the screen, clear and undimmed;
-                 only the bottom edge darkens enough to read the logo and status. -->
-            <Grid x:Name="Splash" Grid.RowSpan="2" Background="{StaticResource BgBrush}" Visibility="Collapsed" Canvas.ZIndex="10">
+            <!-- Launch splash (#5, #32). Transparent over the backdrop: on A the selected tile flies into the cover card on
+                 the right while the page fades and the backdrop dims, then the logo and status slide in. All motion is on
+                 the compositor (MainWindow.Launch.cs); with Reduce motion it's a 200 ms crossfade. -->
+            <Grid x:Name="Splash" Grid.RowSpan="2" Visibility="Collapsed" Canvas.ZIndex="10">
+                <!-- Only when the backdrop isn't already showing this game's art (Library, Search, backdrop off). -->
+                <Rectangle x:Name="SplashBase" Fill="{StaticResource BgBrush}" />
                 <Image x:Name="SplashBlur" Stretch="UniformToFill" Opacity="0.55" />
                 <Image x:Name="SplashHero" Stretch="UniformToFill" />
-                <!-- No hero: the cover, sharp, over a blurred copy of itself. -->
-                <Border x:Name="SplashCoverCard" CornerRadius="16" HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Margin="0,0,160,0" Visibility="Collapsed">
-                    <Image x:Name="SplashCover" Stretch="Uniform" MaxHeight="620" MaxWidth="620" />
-                </Border>
+                <Rectangle x:Name="SplashDim" Fill="Black" />
                 <Rectangle VerticalAlignment="Bottom" Height="360">
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
@@ -110,21 +109,31 @@
                         </LinearGradientBrush>
                     </Rectangle.Fill>
                 </Rectangle>
+                <!-- The cover card: the selected tile lands here. -->
+                <Border x:Name="SplashCoverCard" CornerRadius="16" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Margin="0,0,120,40" Width="620" Height="620">
+                    <Grid>
+                        <TextBlock x:Name="SplashCoverTitle" Margin="32" TextWrapping="WrapWholeWords" FontSize="44"
+                                   FontWeight="Bold" VerticalAlignment="Bottom" MaxLines="4" TextTrimming="WordEllipsis" />
+                        <Image x:Name="SplashCover" Stretch="UniformToFill" />
+                    </Grid>
+                </Border>
                 <Grid VerticalAlignment="Bottom" Margin="80,0,80,64" ColumnSpacing="40">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="18" VerticalAlignment="Bottom">
+                    <StackPanel x:Name="SplashInfo" Spacing="18" VerticalAlignment="Bottom">
                         <Image x:Name="SplashLogo" MaxWidth="520" MaxHeight="200" Stretch="Uniform" HorizontalAlignment="Left" />
                         <TextBlock x:Name="SplashTitle" FontSize="48" FontWeight="Bold" TextWrapping="WrapWholeWords"
                                    MaxLines="2" TextTrimming="CharacterEllipsis" MaxWidth="900" HorizontalAlignment="Left" />
                         <StackPanel Orientation="Horizontal" Spacing="14">
                             <ProgressRing x:Name="SplashRing" Width="24" Height="24" IsActive="False" Foreground="White" />
-                            <TextBlock x:Name="SplashStatus" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <TextBlock x:Name="SplashStatus" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       TextWrapping="Wrap" MaxWidth="900" />
                         </StackPanel>
                     </StackPanel>
-                    <TextBlock x:Name="SplashHint" Grid.Column="1" FontSize="16" VerticalAlignment="Bottom" Opacity="0.8" />
+                    <TextBlock x:Name="SplashHint" Grid.Column="1" FontSize="16" VerticalAlignment="Bottom" />
                 </Grid>
             </Grid>
 

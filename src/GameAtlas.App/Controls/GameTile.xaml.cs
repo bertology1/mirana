@@ -60,6 +60,10 @@ public sealed partial class GameTile : UserControl
         if (_game is not null) Render();
     }
 
+    /// <summary>The decoded cover shown now, so the launch splash can carry the same image (#32), and the fallback fill.</summary>
+    internal ImageSource? CoverSource => CoverImage.Source;
+    internal Brush? CardFill => Card.Background;
+
     /// <summary>Internal (set via <see cref="SetGame"/>) so the XAML compiler's generated type info never tries to construct a Game.</summary>
     internal Game? Game => _game;
 
