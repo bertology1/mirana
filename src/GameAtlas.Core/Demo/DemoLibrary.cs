@@ -51,12 +51,21 @@ public static class DemoLibrary
             Art = Art(g.Id),
             DefaultArt = Art(g.Id),
             Install = InstallState.NotInstalled,
-        })).ToList(),
+        })).Append(new Game
+        {
+            // Owned, not installed and without any artwork (#34): the fallback tile with a status badge.
+            Id = "gog:demo-no-art",
+            Store = StoreId.Gog,
+            StoreGameId = "demo-no-art",
+            Title = "A Game With No Artwork Yet",
+            Launch = new UriLaunch("goggalaxy://openGameView/demo-no-art"),
+            Install = InstallState.NotInstalled,
+        }).ToList(),
         Results = [new StoreSyncResult(StoreId.Steam, true, Games.Length)],
         Accounts = Services.LibraryService.Accounts(
         [
             new StoreAccount(StoreId.Steam, AccountState.Connected, "Player One", Games.Length + Owned.Length),
-            new StoreAccount(StoreId.Gog, AccountState.AppNotInstalled, Detail: "Install GOG Galaxy to see the games you own"),
+            new StoreAccount(StoreId.Gog, AccountState.Connected, "GOG Galaxy", 1),
         ]),
     };
 

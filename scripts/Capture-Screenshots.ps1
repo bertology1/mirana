@@ -45,6 +45,47 @@ public static class Display
 {
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
 }
+
+// Display scaling without signing out (#34): the same display-config call Settings uses. Undocumented, so any
+// failure is reported, never thrown.
+public static class Dpi
+{
+    [StructLayout(LayoutKind.Sequential)] struct Luid { public uint Low; public int High; }
+    [StructLayout(LayoutKind.Sequential)] struct Header { public int Type; public int Size; public Luid Adapter; public uint Id; }
+    [StructLayout(LayoutKind.Sequential)] struct GetScale { public Header H; public int Min; public int Cur; public int Max; }
+    [StructLayout(LayoutKind.Sequential)] struct SetScale { public Header H; public int Scale; }
+    [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
+    [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint flags, ref uint paths, IntPtr pathArray, ref uint modes, IntPtr modeArray, IntPtr topology);
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref GetScale info);
+    [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(ref SetScale info);
+    static readonly int[] Steps = { 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500 };
+
+    public static string Set(int percent)
+    {
+        uint paths, modes;
+        int r = GetDisplayConfigBufferSizes(2, out paths, out modes);
+        if (r != 0) return "buffer sizes failed: " + r;
+        IntPtr pathArray = Marshal.AllocHGlobal((int)paths * 72), modeArray = Marshal.AllocHGlobal((int)modes * 64);
+        try
+        {
+            r = QueryDisplayConfig(2, ref paths, pathArray, ref modes, modeArray, IntPtr.Zero);
+            if (r != 0 || paths == 0) return "query failed: " + r;
+            var adapter = new Luid { Low = (uint)Marshal.ReadInt32(pathArray, 0), High = Marshal.ReadInt32(pathArray, 4) };
+            var id = (uint)Marshal.ReadInt32(pathArray, 8);
+            var get = new GetScale();
+            get.H = new Header { Type = -3, Size = Marshal.SizeOf(typeof(GetScale)), Adapter = adapter, Id = id };
+            r = DisplayConfigGetDeviceInfo(ref get);
+            if (r != 0) return "get failed: " + r;
+            int relative = Array.IndexOf(Steps, percent) - Math.Abs(get.Min);
+            if (relative < get.Min || relative > get.Max) return "not offered (range " + get.Min + ".." + get.Max + ")";
+            var set = new SetScale { Scale = relative };
+            set.H = new Header { Type = -4, Size = Marshal.SizeOf(typeof(SetScale)), Adapter = adapter, Id = id };
+            r = DisplayConfigSetDeviceInfo(ref set);
+            return r == 0 ? "ok" : "set failed: " + r;
+        }
+        finally { Marshal.FreeHGlobal(pathArray); Marshal.FreeHGlobal(modeArray); }
+    }
+}
 '@
 
 function Save-Screen([string] $name) {
@@ -149,3 +190,31 @@ Start-Sleep 2
 Save-Screen '14-library-not-installed'
 
 Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+
+# The same screens at 150 % display scaling, as on most handhelds (#34): smaller tiles, owned games in the Library.
+$scale = [Dpi]::Set(150)
+Write-Host "Display scale 150 %: $scale"
+if ($scale -eq 'ok') {
+    Start-Sleep 3
+    $appPid = [GaActivator]::Start($aumid, '--demo')
+    Start-Sleep 30
+    $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+    if ($process) {
+        [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+        Start-Sleep 1
+        Save-Screen '15-home-150'
+        Send 'e' 3000
+        Save-Screen '16-library-150'
+        1..12 | ForEach-Object { Send '{DOWN}' 200 }
+        Start-Sleep 2
+        Save-Screen '17-library-150-not-installed'
+        if (-not (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) {
+            Write-Warning 'Game Atlas closed while the Library was open at 150 %'
+            $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
+            if (Test-Path $crash) { Get-Content $crash -Tail 40 | Write-Host }
+        }
+        Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+    }
+    else { Write-Warning 'Game Atlas exited at 150 % before the screenshots' }
+    Write-Host "Display scale back to 100 %: $([Dpi]::Set(100))"
+}

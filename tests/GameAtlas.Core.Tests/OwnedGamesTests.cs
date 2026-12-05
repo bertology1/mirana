@@ -243,3 +243,24 @@ public class OwnedGamesTests
         Assert.Single(offline.Games);
     }
 }
+
+public class OwnedGamesInTheLibraryTests
+{
+    [Fact]
+    public void FiltersAndSortsHandleOwnedGamesWithNoArtInstallFolderOrPlayTime()
+    {
+        var games = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.UnixEpoch).Games;
+        var bare = games.Single(g => g.Id == "gog:demo-no-art");
+        Assert.True(bare.Art.IsEmpty);
+        Assert.Null(bare.InstallDir);
+        Assert.False(bare.IsInstalled);
+
+        var filters = GameAtlas.Core.Navigation.LibraryGrid.Filters(games);
+        Assert.Contains(filters, f => f.Filter.Store == StoreId.Gog && f.Count == 1);
+        foreach (var sort in Enum.GetValues<GameAtlas.Core.Navigation.LibrarySort>())
+        foreach (var (filter, count) in filters)
+            Assert.Equal(count, GameAtlas.Core.Navigation.LibraryGrid.Apply(games, filter, sort).Count);
+        Assert.Equal(games.Count(g => g.IsInstalled),
+            filters.Single(f => f.Filter.Key == GameAtlas.Core.Navigation.LibraryFilter.Installed.Key).Count);
+    }
+}

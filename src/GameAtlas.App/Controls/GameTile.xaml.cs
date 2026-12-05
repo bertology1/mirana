@@ -178,9 +178,29 @@ public sealed partial class GameTile : UserControl
         StatusText.FontSize = Math.Max(15, Math.Round(15 * k));
         StatusGlyph.FontSize = Math.Round(16 * k);
         FallbackTitle.FontSize = Math.Clamp(width * 0.1, 18, 40);
+        // The status badge never pushes past the tile (#34): on a small tile "Not installed" is trimmed instead.
+        StatusBadge.MaxWidth = Math.Max(0, width - StoreBadge.Width - 40);
+    }
+
+    /// <summary>
+    /// A tile is exactly the size it's given (#34). Its content (badges, fallback title) never asks for more, so a
+    /// grid that sizes items from their desired size can't grow a column, re-size the badges and loop.
+    /// </summary>
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        var desired = base.MeasureOverride(availableSize);
+        var w = double.IsFinite(Width) ? Width : double.IsFinite(availableSize.Width) ? availableSize.Width : desired.Width;
+        var h = double.IsFinite(Height) ? Height : double.IsFinite(availableSize.Height) ? availableSize.Height : desired.Height;
+        return new Windows.Foundation.Size(w, h);
     }
 
     private async void Render()
+    {
+        try { await RenderAsync(); }
+        catch (Exception ex) { CrashLog.Write("Tile render", ex); } // a bad image never takes the app down (#34)
+    }
+
+    private async Task RenderAsync()
     {
         var game = _game;
         if (game is null) return;

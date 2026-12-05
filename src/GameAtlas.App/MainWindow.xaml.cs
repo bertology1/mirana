@@ -28,6 +28,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherQueueTimer _splashTimer;
     private readonly Stack<IInputView> _history = new();
     private readonly nint _hwnd;
+    private readonly ForegroundWatcher _foreground;
     private GameAtlasSettings _settings = new();
     private bool _syncing;
     private bool _launching;
@@ -139,6 +140,12 @@ public sealed partial class MainWindow : Window
 
         _services.Library.Changed += (_, lib) => _dispatcher.TryEnqueue(() => ApplyLibrary(lib));
         Activated += OnActivated;
+        // #33: follow the real foreground window too, and take the foreground at startup with retries, so the
+        // controller works after a restart without tapping the screen or using the Task Switcher.
+        _foreground = new ForegroundWatcher(_hwnd, _dispatcher);
+        _foreground.Changed += SetActive;
+        _foreground.NeedsTap += () => ShowToast("Tap the screen to start using your controller.");
+        Closed += (_, _) => _foreground.Dispose();
         Shell.Loaded += async (_, _) =>
         {
             try { await StartAsync(); }
@@ -161,11 +168,13 @@ public sealed partial class MainWindow : Window
     {
         AppWindow.Show();
         Activate();
+        _foreground.TakeForeground();
     }
 
     private async Task StartAsync()
     {
         Shell.Focus(FocusState.Programmatic);
+        _foreground.TakeForeground(); // #33: at sign-in Windows may not hand over the foreground on the first try
         _settings = await _services.Settings.LoadAsync();
         _services.CurrentSettings = _settings;
         ApplyLook(_settings);
@@ -208,9 +217,16 @@ public sealed partial class MainWindow : Window
     /// stop the clock and release the audio device. Nothing in GameAtlas wakes the CPU until it is
     /// focused again. Losing focus during a launch means the game has taken over, so the splash goes.
     /// </summary>
-    private void OnActivated(object sender, WindowActivatedEventArgs e)
+    private void OnActivated(object sender, WindowActivatedEventArgs e) =>
+        SetActive(e.WindowActivationState != WindowActivationState.Deactivated);
+
+    private bool? _activeState;
+
+    /// <summary>From Activated, or from Windows' own foreground changes (#33). Repeats of the same state are ignored.</summary>
+    private void SetActive(bool active)
     {
-        var active = e.WindowActivationState != WindowActivationState.Deactivated;
+        if (_activeState == active) return;
+        _activeState = active;
         _windowActive = active;
         _input.SetWindowActive(active);
         _services.Sounds.SetActive(active);

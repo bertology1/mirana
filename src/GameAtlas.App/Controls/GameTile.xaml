@@ -40,7 +40,8 @@
                         Padding="10,6,12,7" CornerRadius="10" Background="#D1080B10" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal" Spacing="7">
                         <FontIcon x:Name="StatusGlyph" FontSize="16" VerticalAlignment="Center" />
-                        <TextBlock x:Name="StatusText" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock x:Name="StatusText" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                     </StackPanel>
                 </Border>
 

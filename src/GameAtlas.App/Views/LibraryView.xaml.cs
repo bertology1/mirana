@@ -36,7 +36,9 @@ public sealed partial class LibraryView : UserControl, IInputView
     public LibraryView()
     {
         InitializeComponent();
-        Scroller.SizeChanged += (_, e) => SizeTiles(e.NewSize.Width);
+        // Sized after the layout pass, never inside it (#34): changing the grid's item size from SizeChanged can
+        // start a layout cycle, which WinUI ends with a fail-fast.
+        Scroller.SizeChanged += (_, e) => { var w = e.NewSize.Width; DispatcherQueue.TryEnqueue(() => SizeTiles(w)); };
         ApplyType();
         TypeScale.Changed += () => { ApplyType(); BuildFilters(); BuildSort(); };
         ControllerGlyphs.Changed += () => { BuildFilters(); BuildSort(); };
@@ -161,9 +163,18 @@ public sealed partial class LibraryView : UserControl, IInputView
         SetTileFocus(_index, true);
         UpdateHints();
         if (!scroll) return;
-        var element = Repeater.GetOrCreateElement(_index);
-        element.UpdateLayout();
-        element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.4, AnimationDesired = Motion.Allowed });
+        // After the current layout pass (#34): the grid may not be laid out yet when the Library is first shown.
+        var target = _index;
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            if (target != _index || target >= _shown.Count || !IsLoaded) return;
+            try
+            {
+                var element = Repeater.GetOrCreateElement(target);
+                element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.4, AnimationDesired = Motion.Allowed });
+            }
+            catch (Exception ex) { CrashLog.Write("Library scroll", ex); }
+        });
     }
 
     /// <summary>A on a game you own but haven't installed hands off to its store's installer (#27).</summary>
@@ -184,6 +195,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         if (args.Element is not GameTile tile) return;
         var index = args.Index;
+        if (_tileSize > 0) { tile.Width = tile.Height = _tileSize; tile.SetDecodeWidth((int)Math.Round(_tileSize * 1.08)); }
         tile.SetGame(_shown[index]);
         tile.FocusLevel = FocusFor(index == _index);
         tile.Tapped -= OnTileTapped;
@@ -198,15 +210,26 @@ public sealed partial class LibraryView : UserControl, IInputView
         else Select(index, scroll: true);
     }
 
-    /// <summary>Exactly six square columns at any window size (about 279 px at 1080p).</summary>
+    private double _tileSize;
+
+    /// <summary>
+    /// Exactly six square columns at any window size and display scale (about 279 px at 1080p). The size is rounded to
+    /// whole device pixels, only applied when it changes, and set on the tiles themselves, so the grid never measures
+    /// them bigger than this (#34).
+    /// </summary>
     private void SizeTiles(double width)
     {
-        // 2 px of slack: a layout rounding up by a fraction of a pixel would otherwise drop to five wide columns.
+        if (width <= 0) return;
+        var scale = XamlRoot?.RasterizationScale ?? 1;
+        // 2 px of slack, so rounding can't drop the grid to five columns.
         var inner = width - Repeater.Margin.Left - Repeater.Margin.Right - 2;
-        var size = Math.Floor((inner - (Columns - 1) * GridLayout.MinColumnSpacing) / Columns);
-        if (size <= 0) return;
+        var size = Math.Floor((inner - (Columns - 1) * GridLayout.MinColumnSpacing) / Columns * scale) / scale;
+        if (size <= 0 || Math.Abs(size - _tileSize) < 0.5) return;
+        _tileSize = size;
         GridLayout.MinItemWidth = size;
         GridLayout.MinItemHeight = size;
+        for (var i = 0; i < _shown.Count; i++)
+            if (Repeater.TryGetElement(i) is GameTile tile) { tile.Width = tile.Height = size; tile.SetDecodeWidth((int)Math.Round(size * 1.08)); }
     }
 
     /// <summary>X glyph, then one pill per filter: the store's logo where there is one, the name and the count.</summary>

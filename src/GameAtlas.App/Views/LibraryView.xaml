@@ -32,7 +32,7 @@
             <ItemsRepeater x:Name="Repeater" Margin="80,22,80,32" ElementPrepared="Repeater_ElementPrepared">
                 <ItemsRepeater.Layout>
                     <UniformGridLayout x:Name="GridLayout" MinRowSpacing="24" MinColumnSpacing="24"
-                                       ItemsStretch="Fill" MaximumRowsOrColumns="6" />
+                                       ItemsStretch="None" MaximumRowsOrColumns="6" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate>

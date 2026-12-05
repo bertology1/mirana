@@ -493,7 +493,8 @@ public class DemoLibraryTests
         var now = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
         var lib = GameAtlas.Core.Demo.DemoLibrary.Create(now);
         Assert.True(lib.Games.Count >= 6);
-        Assert.All(lib.Games, g =>
+        // One owned GOG game deliberately has no art (#34); every other demo game is a Steam game with art.
+        Assert.All(lib.Games.Where(g => g.Id != "gog:demo-no-art"), g =>
         {
             Assert.Equal(StoreId.Steam, g.Store);
             Assert.StartsWith("https://", g.Art.Cover);
