@@ -12,13 +12,12 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16" Margin="0,16,0,0">
+        <!-- Category tabs: icons on the dark background, the active one in the accent colour with its name under it. -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="28" Margin="0,12,0,0">
             <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
                 <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
             </Border>
-            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="999" Padding="6">
-                <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="6" />
-            </Border>
+            <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="12" />
             <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
                 <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
             </Border>
@@ -45,9 +44,10 @@
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
         </ScrollViewer>
-        <StackPanel x:Name="StatusPanel" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16">
+        <StackPanel x:Name="StatusPanel" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" Padding="32,24">
             <ProgressRing x:Name="Ring" Width="40" Height="40" IsActive="False" Foreground="{StaticResource AccentBrush}" />
-            <TextBlock x:Name="StatusText" FontSize="20" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
+            <TextBlock x:Name="StatusText" FontSize="20" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="760" />
+            <TextBlock x:Name="StatusDetail" FontSize="16" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
                        TextAlignment="Center" MaxWidth="760" />
         </StackPanel>
 

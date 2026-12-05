@@ -10,12 +10,15 @@ public sealed partial class GameOptionsView : UserControl, IInputView
 {
     private Game? _game;
     private bool _hasOverride;
+    private string? _detailsName;
 
     public event Action? BackRequested;
     public event Action<Game>? LaunchRequested;
     public event Action<Game>? ArtworkRequested;
     public event Action<Game>? ResetArtworkRequested;
     public event Action<Game>? LosslessRequested;
+    /// <summary>"Wrong game?": choose which RAWG entry the details come from.</summary>
+    public event Action<Game>? DetailsRequested;
 
     public GameOptionsView()
     {
@@ -32,6 +35,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         SubtitleText.Text = game.Store.Display();
         Rebuild(resetFocus: true);
         _hasOverride = await App.Services.Artwork.HasOverrideAsync(game.Id);
+        _detailsName = (await App.Services.Details.GetCachedAsync(game.Id)) is { Found: true } d ? d.Name : null;
         if (ReferenceEquals(game, _game)) Rebuild();
     }
 
@@ -46,6 +50,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     {
         if (_game is null) return;
         _hasOverride = await App.Services.Artwork.HasOverrideAsync(_game.Id);
+        _detailsName = (await App.Services.Details.GetCachedAsync(_game.Id)) is { Found: true } d ? d.Name : null;
         Rebuild();
     }
 
@@ -82,6 +87,12 @@ public sealed partial class GameOptionsView : UserControl, IInputView
                 Activate = () => ResetArtworkRequested?.Invoke(game),
             },
         };
+        rows.Add(new OptionRow("details", "Game details")
+        {
+            Section = "Details",
+            Detail = _detailsName is { } n ? $"Showing details for {n}. Wrong game? Choose the right one." : "Description, genres and scores from RAWG.io.",
+            Activate = () => DetailsRequested?.Invoke(game),
+        });
         if (services.LosslessExe is not null)
         {
             var on = services.IsLosslessEnabled(game.Id);

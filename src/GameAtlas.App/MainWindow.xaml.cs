@@ -6,8 +6,11 @@ using Microsoft.UI.Xaml.Input;
 using GameAtlas.App.Services;
 using GameAtlas.App.Views;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Profile;
 using GameAtlas.Core.Services;
+using GameAtlas.Core.Updates;
 using Windows.Devices.Power;
+using Windows.Networking.Connectivity;
 
 namespace GameAtlas.App;
 
@@ -29,6 +32,8 @@ public sealed partial class MainWindow : Window
     private bool _launching;
     private bool _preparingLaunch;
     private bool _launchedSinceActive;
+    private bool _windowActive = true;
+    private ProfileInfo? _profile;
     private ContentDialog? _dialog;
     private IInputView _current;
 
@@ -66,6 +71,14 @@ public sealed partial class MainWindow : Window
         Home.DockRequested += OnDock;
         Home.OptionsRequested += OpenGameOptions;
         Home.SelectionChanged += game => { if (ReferenceEquals(_current, Home)) Backdrop.Show(game); };
+        Home.LosslessRequested += game =>
+        {
+            Lossless.Edit(game, _settings.Lossless, DisplayInfo.Environment(_hwnd));
+            OpenForGame(game, Lossless);
+        };
+        Home.ArtworkRequested += game => { ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
+        Home.ProfileRequested += OpenProfileSettings;
+        Home.ProfileFocusChanged += focused => ProfileButton.BorderThickness = new Thickness(focused ? 3 : 0);
         Library.LaunchRequested += Launch;
         Library.OptionsRequested += OpenGameOptions;
         Library.BackRequested += GoBack;
@@ -74,7 +87,8 @@ public sealed partial class MainWindow : Window
         Settings.ExitRequested += Close;
         Settings.SettingsChanged += s => _ = ChangeSettingsAsync(s);
         Settings.Toast += ShowToast;
-        Settings.ApiKeyRequested += () => _ = AskForApiKeyAsync();
+        Settings.ApiKeyRequested += service => _ = AskForApiKeyAsync(service);
+        Settings.UpdatesRequested += () => Open(Updates);
         Settings.LosslessDefaultsRequested += () =>
         {
             Lossless.Edit(null, _settings.Lossless, DisplayInfo.Environment(_hwnd));
@@ -91,6 +105,14 @@ public sealed partial class MainWindow : Window
             Lossless.Edit(game, _settings.Lossless, DisplayInfo.Environment(_hwnd));
             Open(Lossless);
         };
+        GameOptions.DetailsRequested += game => { DetailsMatch.SetGame(game); Open(DetailsMatch); };
+        DetailsMatch.BackRequested += GoBack;
+        DetailsMatch.Toast += ShowToast;
+        Updates.BackRequested += GoBack;
+        Updates.Toast += ShowToast;
+        Updates.RestartRequested += () => _ = ConfirmRestartAsync();
+        Updates.AttentionChanged += Home.SetUpdatesBadge;
+        Updates.WindowHandle = _hwnd;
         ArtPicker.BackRequested += GoBack;
         ArtPicker.Toast += ShowToast;
         ArtPicker.GameUpdated += game => _ = OnArtworkChangedAsync(game);
@@ -110,6 +132,7 @@ public sealed partial class MainWindow : Window
 
         UpdateClock();
         SetupBattery();
+        SetupNetwork();
     }
 
     public void BringToFront()
@@ -124,9 +147,12 @@ public sealed partial class MainWindow : Window
         _settings = await _services.Settings.LoadAsync();
         _services.CurrentSettings = _settings;
         Backdrop.Mode = _settings.Backdrop;
+        Backdrop.MotionEnabled = _settings.BackdropMotion;
+        ShowProfile(_services.Profile.Cached()); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
         ApplyLibrary(await _services.Library.LoadAsync());
         _ = SyncAsync(announce: false); // refresh in the background on every start
+        MaybeCheckForUpdates();
     }
 
     /// <summary>
@@ -137,8 +163,10 @@ public sealed partial class MainWindow : Window
     private void OnActivated(object sender, WindowActivatedEventArgs e)
     {
         var active = e.WindowActivationState != WindowActivationState.Deactivated;
+        _windowActive = active;
         _input.SetWindowActive(active);
         _services.Sounds.SetActive(active);
+        Backdrop.SetActive(active && !_launching);
         if (active)
         {
             UpdateClock();
@@ -151,6 +179,7 @@ public sealed partial class MainWindow : Window
             }
             if (_services.Library.Current.SyncedAt is { } at && DateTimeOffset.UtcNow - at > ResyncAfter)
                 _ = SyncAsync(announce: false);
+            MaybeCheckForUpdates();
         }
         else
         {
@@ -185,28 +214,54 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, GameOptions, ArtPicker, Lossless];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, GameOptions, ArtPicker, Lossless, Updates, DetailsMatch];
 
     private void Show(IInputView view)
     {
         foreach (var v in AllViews) v.Visibility = ReferenceEquals(v, view) ? Visibility.Visible : Visibility.Collapsed;
         _current = view;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
-        // Artwork behind the home screen and a game's own pages; plain background elsewhere.
+        // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
+        // plain background elsewhere.
+        Backdrop.Dimmed = view is not HomeView;
         Backdrop.Show(view switch
         {
             HomeView => Home.Selected,
             GameOptionsView => GameOptions.Game,
-            ArtPickerView or LosslessView => _history.Contains(GameOptions) ? GameOptions.Game : null,
+            ArtPickerView or LosslessView or DetailsMatchView => _gamePageFor,
             _ => null,
         }, immediately: !ReferenceEquals(view, Home));
         view.OnShown();
     }
 
+    private Game? _gamePageFor;
+
     private void Open(IInputView view)
     {
+        if (ReferenceEquals(view, GameOptions)) _gamePageFor = GameOptions.Game;
+        else if (view is not (ArtPickerView or LosslessView or DetailsMatchView)) _gamePageFor = null;
         _history.Push(_current);
         Show(view);
+    }
+
+    /// <summary>A game's page opened straight from the home screen's action buttons.</summary>
+    private void OpenForGame(Game game, IInputView view)
+    {
+        _history.Push(_current);
+        _gamePageFor = game;
+        Show(view);
+    }
+
+    private void OpenProfileSettings()
+    {
+        Open(Settings);
+        Settings.FocusRow("profile");
+    }
+
+    private void ProfileButton_Tapped(object sender, TappedRoutedEventArgs e)
+    {
+        _services.Sounds.Play(UiSound.Open);
+        OpenProfileSettings();
     }
 
     private void GoBack() => Show(_history.Count > 0 ? _history.Pop() : Home);
@@ -217,6 +272,7 @@ public sealed partial class MainWindow : Window
         {
             case DockAction.Library: Open(Library); break;
             case DockAction.Settings: Open(Settings); break;
+            case DockAction.Updates: Open(Updates); break;
             case DockAction.Sync: _ = SyncAsync(announce: true); break;
             case DockAction.Exit: Close(); break;
         }
@@ -236,15 +292,18 @@ public sealed partial class MainWindow : Window
         RefreshSettings();
     }
 
-    private void RefreshSettings() => Settings.Update(_settings, _services.Library.Current, _syncing);
+    private void RefreshSettings() => Settings.Update(_settings, _services.Library.Current, _syncing, _profile);
 
     private async Task ChangeSettingsAsync(GameAtlasSettings next)
     {
         var lsPathChanged = next.Lossless.ExePathOverride != _settings.Lossless.ExePathOverride;
+        var profileChanged = next.Profile != _settings.Profile;
         _settings = next;
         _services.CurrentSettings = next;
         if (lsPathChanged) _services.RefreshLossless();
         Backdrop.Mode = next.Backdrop;
+        Backdrop.MotionEnabled = next.BackdropMotion;
+        if (profileChanged) _ = RefreshProfileAsync();
         Home.RefreshTiles();
         Library.RefreshTiles();
         RefreshSettings();
@@ -266,13 +325,16 @@ public sealed partial class MainWindow : Window
         ShowToast($"Artwork reset for {game.Title}");
     }
 
-    private async Task AskForApiKeyAsync()
+    private async Task AskForApiKeyAsync(OnlineService service)
     {
-        var box = new PasswordBox { PlaceholderText = "SteamGridDB API key", Width = 420 };
+        var (vault, name, where) = service == OnlineService.Rawg
+            ? (ApiKeyVault.Rawg, "RAWG", "rawg.io › API (free for personal use)")
+            : (ApiKeyVault.SteamGridDb, "SteamGridDB", "steamgriddb.com › Preferences › API");
+        var box = new PasswordBox { PlaceholderText = $"{name} API key", Width = 420 };
         var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(new TextBlock
         {
-            Text = "Get a free key at steamgriddb.com › Preferences › API. It's stored encrypted on this PC and never shown again.",
+            Text = $"Get a free key at {where}. It's stored encrypted on this PC and never shown again.",
             TextWrapping = TextWrapping.Wrap,
             MaxWidth = 420,
         });
@@ -280,10 +342,10 @@ public sealed partial class MainWindow : Window
         _dialog = new ContentDialog
         {
             XamlRoot = Shell.XamlRoot,
-            Title = "Your SteamGridDB API key",
+            Title = $"Your {name} API key",
             Content = panel,
             PrimaryButtonText = "Save",
-            SecondaryButtonText = ApiKeyVault.HasUserKey ? "Remove my key" : "",
+            SecondaryButtonText = vault.HasUserKey ? "Remove my key" : "",
             CloseButtonText = "Cancel",
             DefaultButton = ContentDialogButton.Primary,
         };
@@ -293,14 +355,21 @@ public sealed partial class MainWindow : Window
             var result = await _dialog.ShowAsync();
             if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Password))
             {
-                ApiKeyVault.SetUserKey(box.Password);
-                ShowToast("Saved. Game Atlas now uses your SteamGridDB key.");
+                vault.SetUserKey(box.Password);
+                ShowToast($"Saved. Game Atlas now uses your {name} key.");
             }
             else if (result == ContentDialogResult.Secondary)
             {
-                ApiKeyVault.SetUserKey(null);
-                ShowToast("Your SteamGridDB key was removed.");
+                vault.SetUserKey(null);
+                ShowToast($"Your {name} key was removed.");
             }
+            // Try again straight away with the new key.
+            if (service == OnlineService.Rawg)
+            {
+                _services.Details.Client.ResetBackoff();
+                _ = _services.Details.RefreshAsync(_services.Library.Current.Games);
+            }
+            else _services.Artwork.Client.ResetBackoff();
         }
         catch (Exception)
         {
@@ -314,6 +383,86 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private async Task ConfirmRestartAsync()
+    {
+        _dialog = new ContentDialog
+        {
+            XamlRoot = Shell.XamlRoot,
+            Title = "Restart now?",
+            Content = new TextBlock
+            {
+                Text = "Windows needs to restart to finish installing updates. Save your games first: restarting closes everything that's open.",
+                TextWrapping = TextWrapping.Wrap,
+                MaxWidth = 420,
+            },
+            PrimaryButtonText = "Restart",
+            CloseButtonText = "Not now",
+            DefaultButton = ContentDialogButton.Close,
+        };
+        try
+        {
+            if (await _dialog.ShowAsync() == ContentDialogResult.Primary)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("shutdown.exe", "/r /t 5")
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                });
+        }
+        catch (Exception)
+        {
+            ShowToast("Couldn't restart. Use Start › Power › Restart.");
+        }
+        finally
+        {
+            _dialog = null;
+            Shell.Focus(FocusState.Programmatic);
+        }
+    }
+
+    /// <summary>At most once a day, only in the foreground, not on battery saver and never during a game.</summary>
+    private async void MaybeCheckForUpdates()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (!UpdatePolicy.ShouldAutoCheck(_settings.LastUpdateCheck, now, _windowActive, PowerInfo.BatterySaver, _launching)) return;
+        await ChangeSettingsAsync(_settings with { LastUpdateCheck = now });
+        try { await Updates.CheckAsync(); }
+        catch (Exception) { } // quiet: the Updates page shows what happened
+    }
+
+    private void ShowProfile(ProfileInfo info)
+    {
+        _profile = info;
+        AvatarInitials.Text = info.Initials;
+        AvatarImage.Source = null;
+        if (info.ImagePath is { } path)
+        {
+            ImageLoader.Forget(path, 96);
+            _ = LoadAvatarAsync(path);
+        }
+        ProfileName.Text = info.DisplayName;
+        ProfileName.Visibility = _settings.Profile.ShowName ? Visibility.Visible : Visibility.Collapsed;
+        ProfileButton.Padding = _settings.Profile.ShowName ? new Thickness(4, 4, 16, 4) : new Thickness(4);
+        RefreshSettings();
+    }
+
+    private async Task LoadAvatarAsync(string path)
+    {
+        var image = await ImageLoader.LoadAsync(path, 96);
+        if (_profile?.ImagePath == path) AvatarImage.Source = image;
+    }
+
+    private async Task RefreshProfileAsync()
+    {
+        try
+        {
+            var settings = _settings.Profile;
+            var info = await Task.Run(() => _services.Profile.RefreshAsync(settings));
+            if (info.ImagePath is { } p) ImageLoader.Forget(p, 88); // the settings preview
+            ShowProfile(info);
+        }
+        catch (Exception) { } // keep the cached picture
+    }
+
     private async Task SyncAsync(bool announce)
     {
         if (_syncing) return;
@@ -323,6 +472,10 @@ public sealed partial class MainWindow : Window
         try
         {
             var library = await _services.Library.SyncAsync(_settings);
+            _ = RefreshProfileAsync();
+            // Game details from RAWG, in the background; the home screen picks them up as they arrive.
+            var games = library.Games;
+            _ = Task.Run(async () => { try { await _services.Details.RefreshAsync(games); } catch (Exception) { } });
             if (announce)
             {
                 var failed = library.Results.Count(r => !r.Ok && !r.Error!.Contains("not installed", StringComparison.OrdinalIgnoreCase));
@@ -348,6 +501,7 @@ public sealed partial class MainWindow : Window
         if (_launching) return;
         _launching = true;
         _launchedSinceActive = true;
+        Backdrop.SetActive(false);
         _services.Sounds.Play(UiSound.Launch);
         if (_settings.LaunchSplash) await ShowSplashAsync(game);
         else ShowToast($"Starting {game.Title}…");
@@ -388,23 +542,44 @@ public sealed partial class MainWindow : Window
         SplashTitle.Visibility = Visibility.Visible;
         SplashLogo.Source = null;
         SplashHero.Source = null;
+        SplashBlur.Source = null;
+        SplashCover.Source = null;
+        SplashCoverCard.Visibility = Visibility.Collapsed;
         SplashStatus.Text = LaunchErrors.Status(game);
-        SplashHint.Text = "Press B to return to Game Atlas";
+        SplashHint.Text = "B  Back to Game Atlas";
         SplashRing.Visibility = Visibility.Visible;
         SplashRing.IsActive = true;
         Splash.Visibility = Visibility.Visible;
+        Backdrop.SetActive(false);
 
-        var width = (int)Math.Clamp(Splash.ActualWidth > 0 ? Splash.ActualWidth : 1280, 640, 2560);
-        var hero = await ImageLoader.LoadAsync(game.Art.Hero, width)
-                   ?? await ImageLoader.LoadAsync(game.Art.Cover, 40); // tiny decode, stretched: looks blurred
+        // Full resolution, clear, no dimming: the art is the point of this screen.
+        var width = (int)Math.Clamp(Splash.ActualWidth > 0 ? Splash.ActualWidth : 1920, 1280, 3840);
+        var hero = await ImageLoader.LoadAsync(game.Art.Hero, width);
         if (!_launching) return;
-        SplashHero.Source = hero;
-        SplashHero.Opacity = game.Art.Hero is not null && hero is not null ? 1 : 0.6;
-        var logo = await ImageLoader.LoadAsync(game.Art.Logo, 640);
+        if (hero is not null)
+        {
+            SplashHero.Source = hero;
+            hero.ImageFailed += (_, _) => _ = ShowSplashCoverAsync(game);
+        }
+        else await ShowSplashCoverAsync(game);
+
+        var logo = await ImageLoader.LoadAsync(game.Art.Logo, 520);
         if (!_launching || logo is null) return;
         SplashLogo.Source = logo;
         SplashTitle.Visibility = Visibility.Collapsed;
         logo.ImageFailed += (_, _) => { SplashLogo.Source = null; SplashTitle.Visibility = Visibility.Visible; };
+    }
+
+    /// <summary>No wide art: the cover stays sharp at its own size over a blurred copy that fills the screen.</summary>
+    private async Task ShowSplashCoverAsync(Game game)
+    {
+        SplashHero.Source = null;
+        var cover = await ImageLoader.LoadAsync(game.Art.Cover, 620);
+        var blur = await ImageLoader.LoadAsync(game.Art.Cover, 40); // tiny decode, stretched: looks blurred
+        if (!_launching) return;
+        SplashBlur.Source = blur;
+        SplashCover.Source = cover;
+        SplashCoverCard.Visibility = cover is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void EndLaunch()
@@ -413,8 +588,11 @@ public sealed partial class MainWindow : Window
         _splashTimer.Stop();
         SplashRing.IsActive = false; // a hidden but active ProgressRing still animates
         Splash.Visibility = Visibility.Collapsed;
-        SplashHero.Source = null; // let the decoded image go
+        SplashHero.Source = null; // let the decoded images go
         SplashLogo.Source = null;
+        SplashBlur.Source = null;
+        SplashCover.Source = null;
+        Backdrop.SetActive(_windowActive);
     }
 
     private void ShowToast(string message)
@@ -433,6 +611,45 @@ public sealed partial class MainWindow : Window
         _clock.Stop();
         _clock.Interval = TimeSpan.FromSeconds(60 - now.Second) + TimeSpan.FromMilliseconds(50);
         _clock.Start();
+    }
+
+    /// <summary>Wi-Fi bars or Ethernet, updated by Windows' network-change event (nothing polls).</summary>
+    private void SetupNetwork()
+    {
+        void Refresh()
+        {
+            try
+            {
+                var profile = NetworkInformation.GetInternetConnectionProfile();
+                if (profile is null)
+                {
+                    NetworkIcon.Glyph = "\uF384"; // no internet
+                    NetworkIcon.Opacity = 0.6;
+                    ToolTipService.SetToolTip(NetworkIcon, "Not connected");
+                }
+                else if (profile.IsWlanConnectionProfile)
+                {
+                    var bars = profile.GetSignalBars() ?? 4;
+                    // Segoe Fluent Icons: Wifi1..3 = E872..E874, Wifi (full) = E701.
+                    NetworkIcon.Glyph = bars switch { <= 1 => "\uE872", 2 => "\uE873", 3 => "\uE874", _ => "\uE701" };
+                    NetworkIcon.Opacity = 1;
+                    ToolTipService.SetToolTip(NetworkIcon, "Wi-Fi");
+                }
+                else
+                {
+                    NetworkIcon.Glyph = "\uE839"; // Ethernet
+                    NetworkIcon.Opacity = 1;
+                    ToolTipService.SetToolTip(NetworkIcon, "Wired");
+                }
+                NetworkIcon.Visibility = Visibility.Visible;
+            }
+            catch (Exception)
+            {
+                NetworkIcon.Visibility = Visibility.Collapsed;
+            }
+        }
+        NetworkInformation.NetworkStatusChanged += _ => _dispatcher.TryEnqueue(Refresh);
+        Refresh();
     }
 
     private void SetupBattery()

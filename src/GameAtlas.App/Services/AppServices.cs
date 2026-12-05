@@ -1,8 +1,11 @@
 using GameAtlas.Core.Art;
+using GameAtlas.Core.Details;
 using GameAtlas.Core.LosslessScaling;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Platform;
+using GameAtlas.Core.Profile;
 using GameAtlas.Core.Services;
+using GameAtlas.Core.Updates;
 using Windows.Storage;
 
 namespace GameAtlas.App.Services;
@@ -13,25 +16,35 @@ public sealed class AppServices
 
     public AppServices()
     {
-        var dataDir = DataDirectory();
+        DataDir = DataDirectory();
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         http.DefaultRequestHeaders.UserAgent.ParseAdd($"GameAtlas/{SystemIntegration.Version}");
 
-        var sgdb = new SteamGridDbClient(http, ApiKeyVault.EffectiveKey, ApiKeyVault.ProxyUri());
+        var sgdb = new SteamGridDbClient(http, ApiKeyVault.SteamGridDb.EffectiveKey, ApiKeyVault.SteamGridDb.ProxyUri());
         Artwork = new ArtworkService(
             sgdb,
-            new ArtCache(http, Path.Combine(dataDir, "art")),
-            new ArtStore(Path.Combine(dataDir, "art-overrides.json"), Path.Combine(dataDir, "art-auto.json")),
+            new ArtCache(http, Path.Combine(DataDir, "art")),
+            new ArtStore(Path.Combine(DataDir, "art-overrides.json"), Path.Combine(DataDir, "art-auto.json")),
             () => _settings.Artwork);
-        Library = new LibraryService(Path.Combine(dataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork);
-        Settings = new SettingsStore(Path.Combine(dataDir, "settings.json"));
+        Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork);
+        Settings = new SettingsStore(Path.Combine(DataDir, "settings.json"));
         Lossless = new LosslessScalingService(Registries.Default);
+        Details = new GameDetailsService(
+            new RawgClient(http, ApiKeyVault.Rawg.EffectiveKey, ApiKeyVault.Rawg.ProxyUri()),
+            Path.Combine(DataDir, "details"));
+        Profile = new ProfileService(Registries.Default, http, DataDir, WindowsSid(), Environment.UserName);
+        Device = new Lazy<DeviceInfo>(() => DeviceDetector.Detect(Registries.Default));
     }
 
+    public string DataDir { get; }
     public LibraryService Library { get; }
     public SettingsStore Settings { get; }
     public ArtworkService Artwork { get; }
     public LosslessScalingService Lossless { get; }
+    public GameDetailsService Details { get; }
+    public ProfileService Profile { get; }
+    public Lazy<DeviceInfo> Device { get; }
+    public IWindowsUpdateAgent WindowsUpdate { get; } = new WindowsUpdateAgent();
     public SoundService Sounds { get; } = new();
 
     /// <summary>The settings in effect; MainWindow keeps this current.</summary>
@@ -62,6 +75,12 @@ public sealed class AppServices
 
     public bool IsLosslessEnabled(string gameId) =>
         LosslessExe is not null && _settings.Lossless.Games.TryGetValue(gameId, out var o) && o.Enabled;
+
+    private static string? WindowsSid()
+    {
+        try { return System.Security.Principal.WindowsIdentity.GetCurrent().User?.Value; }
+        catch (Exception) { return null; }
+    }
 
     /// <summary>The package's LocalFolder when installed as MSIX, %LOCALAPPDATA%\GameAtlas otherwise.</summary>
     private static string DataDirectory()

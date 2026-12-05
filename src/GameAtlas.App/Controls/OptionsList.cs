@@ -19,6 +19,10 @@ public sealed record OptionRow(string Key, string Label)
     public Action? Activate { get; init; }
     /// <summary>Left/right (±1) and LB/RB (±10) for choices and sliders.</summary>
     public Action<int>? Adjust { get; init; }
+    /// <summary>A round picture before the label (e.g. a profile picture preview).</summary>
+    public string? Image { get; init; }
+    /// <summary>Shown in the round picture's place when there's no image.</summary>
+    public string? Initials { get; init; }
 }
 
 /// <summary>
@@ -91,6 +95,14 @@ public sealed partial class OptionsList : UserControl
         Select(keep >= 0 ? keep : resetFocus ? 0 : Math.Clamp(_index, 0, Math.Max(0, _items.Count - 1)), scroll: resetFocus);
     }
 
+    /// <summary>Moves focus to the row with this key (or the first whose key starts with it).</summary>
+    public void FocusKey(string key)
+    {
+        var i = _items.FindIndex(x => x.Row.Key == key);
+        if (i < 0) i = _items.FindIndex(x => x.Row.Key.StartsWith(key, StringComparison.Ordinal));
+        if (i >= 0) Select(i);
+    }
+
     /// <summary>Returns true when the action was used.</summary>
     public bool HandleAction(GameAction action)
     {
@@ -142,7 +154,16 @@ public sealed partial class OptionsList : UserControl
         var grid = new Grid { ColumnSpacing = 24 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        grid.Children.Add(text);
+        if (row.Image is not null || row.Initials is not null)
+        {
+            var picture = Avatar(row.Image, row.Initials, 44);
+            picture.Margin = new Thickness(0, 0, 16, 0);
+            var withPicture = new StackPanel { Orientation = Orientation.Horizontal };
+            withPicture.Children.Add(picture);
+            withPicture.Children.Add(text);
+            grid.Children.Add(withPicture);
+        }
+        else grid.Children.Add(text);
         if (row.Value is not null)
         {
             var adjustable = row.Enabled && row.Adjust is not null;
@@ -167,6 +188,34 @@ public sealed partial class OptionsList : UserControl
             Opacity = row.Enabled ? 1 : 0.7,
             Child = grid,
         };
+    }
+
+    /// <summary>A round picture, or initials on a plain circle while it loads or when there's none.</summary>
+    internal static Border Avatar(string? image, string? initials, double size)
+    {
+        var circle = new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(size / 2),
+            Background = Brush("PanelBrush"),
+            Child = new TextBlock
+            {
+                Text = initials ?? "",
+                FontSize = size * 0.4,
+                FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        if (image is not null) _ = LoadAvatarAsync(circle, image, (int)size * 2);
+        return circle;
+    }
+
+    private static async Task LoadAvatarAsync(Border circle, string image, int decode)
+    {
+        var bitmap = await ImageLoader.LoadAsync(image, decode);
+        if (bitmap is not null) circle.Child = new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
     }
 
     private static void Highlight(Border b, bool selected)

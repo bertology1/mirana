@@ -111,9 +111,10 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         SizeTiles(Scroller.ActualWidth);
         MetaText.Text = StyleFilter is null ? "All styles" : $"Style: {StyleFilter.Replace('_', ' ')}";
 
-        if (!App.Services.Artwork.Client.IsAvailable)
+        var client = App.Services.Artwork.Client;
+        if (!client.IsAvailable)
         {
-            ShowStatus("SteamGridDB isn't available in this build. Add your own free API key in Settings › Artwork.", busy: false);
+            ShowStatus(ServiceMessages.Title(SgdbStatus.NoKey, "SteamGridDB"), busy: false, detail: ServiceMessages.Fix(SgdbStatus.NoKey, "SteamGridDB"));
             return;
         }
         ShowStatus("Looking on SteamGridDB…", busy: true);
@@ -125,9 +126,13 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         _images = images;
         if (images.Count == 0)
         {
-            ShowStatus(StyleFilter is null
-                ? $"SteamGridDB has no {Category.Label().ToLowerInvariant()} images for this game, or it couldn't be reached."
-                : "Nothing in this style. Press X for another.", busy: false);
+            if (client.LastStatus != SgdbStatus.Ok)
+                ShowStatus(ServiceMessages.Title(client.LastStatus, "SteamGridDB"), busy: false, detail: ServiceMessages.Fix(client.LastStatus, "SteamGridDB"));
+            else
+                ShowStatus(StyleFilter is null
+                    ? $"SteamGridDB has no {Category.Label().ToLowerInvariant()} images for this game yet."
+                    : "Nothing in this style.", busy: false,
+                    detail: StyleFilter is null ? "Press LB/RB for another kind of image." : "Press X for another style.");
             return;
         }
         ShowStatus(null, busy: false);
@@ -163,10 +168,12 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         Toast?.Invoke($"{Category.Kind()} reset to the default for {game.Title}");
     }
 
-    private void ShowStatus(string? text, bool busy, bool overlay = false)
+    private void ShowStatus(string? text, bool busy, bool overlay = false, string? detail = null)
     {
         StatusPanel.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
         StatusText.Text = text ?? "";
+        StatusDetail.Text = detail ?? "";
+        StatusDetail.Visibility = detail is null ? Visibility.Collapsed : Visibility.Visible;
         Ring.IsActive = busy;
         Ring.Visibility = busy ? Visibility.Visible : Visibility.Collapsed;
         Scroller.Opacity = overlay ? 0.3 : 1;
@@ -230,28 +237,53 @@ public sealed partial class ArtPickerView : UserControl, IInputView
     private void UpdateHints() =>
         Hints.SetHints(("X", "Style"), ("Y", "Reset to default"), ("B", "Back"), ("A", "Use this"));
 
+    private static string Glyph(SgdbCategory c) => c switch
+    {
+        SgdbCategory.SquareGrid => "\uF0E2",   // GridView
+        SgdbCategory.PortraitGrid => "\uE7C3", // Page (a tall cover)
+        SgdbCategory.Hero => "\uEB9F",         // Photo2 (a wide background)
+        SgdbCategory.Logo => "\uE8D2",         // Font
+        _ => "\uECAA",                         // AppIconDefault
+    };
+
+    /// <summary>Icons only, no pill behind them: the active tab is accent-coloured, larger, and named.</summary>
     private void BuildTabs()
     {
         Tabs.Children.Clear();
+        var accent = (Brush)Application.Current.Resources["AccentBrush"];
+        var muted = (Brush)Application.Current.Resources["MutedBrush"];
         for (var i = 0; i < Categories.Length; i++)
         {
             var active = i == _category;
             var index = i;
-            var tab = new Border
+            var tab = new StackPanel { Spacing = 4, MinWidth = 96, Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent) };
+            tab.Children.Add(new FontIcon
             {
-                Padding = new Thickness(20, 8, 20, 9),
-                CornerRadius = new CornerRadius(999),
-                Background = active ? (Brush)Application.Current.Resources["AccentBrush"] : null,
-                Child = new TextBlock
-                {
-                    Text = Categories[i].Label(),
-                    FontSize = 17,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    Foreground = active
-                        ? (Brush)Application.Current.Resources["BgBrush"]
-                        : (Brush)Application.Current.Resources["MutedBrush"],
-                },
-            };
+                Glyph = Glyph(Categories[i]),
+                FontSize = active ? 30 : 24,
+                Foreground = active ? accent : muted,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Height = 34,
+            });
+            tab.Children.Add(new TextBlock
+            {
+                Text = Categories[i].Label(),
+                FontSize = 14,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = accent,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Opacity = active ? 1 : 0,
+            });
+            tab.Children.Add(new Border
+            {
+                Height = 3,
+                Width = 28,
+                CornerRadius = new CornerRadius(2),
+                Background = accent,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Opacity = active ? 1 : 0,
+            });
+            ToolTipService.SetToolTip(tab, Categories[i].Label());
             tab.Tapped += (_, _) => { _category = index; _style = 0; _ = LoadAsync(); };
             Tabs.Children.Add(tab);
         }

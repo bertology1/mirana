@@ -16,9 +16,14 @@ backup of the original file next to it and only changes profiles it created.
 
 ## What Game Atlas stores
 
-Your game list, the time you last played each game, your settings and downloaded artwork are saved in
-Game Atlas's own app data folder on your device. Uninstalling Game Atlas removes them. If you enter your own
-SteamGridDB API key, it is stored encrypted in Windows' Credential Locker for your user account.
+Your game list, the time you last played each game, your settings, downloaded artwork, cached game details and a
+copy of your chosen profile picture are saved in Game Atlas's own app data folder on your device. Uninstalling
+Game Atlas removes them. If you enter your own SteamGridDB or RAWG API key, it is stored encrypted in Windows'
+Credential Locker for your user account.
+
+For your profile picture and play time, Game Atlas reads your Windows account picture, and Steam's files on your PC
+(`config\loginusers.vdf` for the signed-in Steam account, its saved avatar, and your per-game play time from
+`userdata\<id>\config\localconfig.vdf`). These stay on your PC.
 
 ## What Game Atlas sends
 
@@ -33,9 +38,16 @@ The only network requests it makes are:
   SteamGridDB (`steamgriddb.com`) for images. These requests contain only the game's title or its public Steam
   app ID, plus Game Atlas's API key, and it downloads the chosen images from SteamGridDB's image servers. You can
   turn automatic fill-in off in *Settings › Artwork*.
-- **Updates:** when you check for updates, Windows asks the Microsoft Store whether a new version exists.
+- **Game details:** Game Atlas asks RAWG (`api.rawg.io`) for a game's description, genres, release date and
+  Metacritic score. These requests contain only the game's title or RAWG's id for it, plus Game Atlas's API key.
+- **Steam profile picture:** only if you choose Steam as your profile picture and Steam hasn't saved your avatar on
+  this PC, Game Atlas downloads your public Steam profile (`steamcommunity.com/profiles/<your Steam ID>?xml=1`) to
+  get the picture's address, then the picture itself.
+- **Updates:** when updates are checked (by you, or at most once a day while Game Atlas is open), Windows asks the
+  Microsoft Store and Windows Update whether new versions exist. Game Atlas reads which graphics card and device
+  model you have from Windows to suggest the right driver tools; this isn't sent anywhere.
 
-These services have their own privacy policies (Valve, SteamGridDB and Microsoft).
+These services have their own privacy policies (Valve, SteamGridDB, RAWG and Microsoft).
 
 ## Children
 

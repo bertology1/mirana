@@ -3,17 +3,22 @@ using Windows.Security.Credentials;
 namespace GameAtlas.App.Services;
 
 /// <summary>
-/// The user's own SteamGridDB API key, kept in the Windows Credential Locker (encrypted per user).
-/// It is never written to settings.json, logs or the UI.
+/// An online service's API key. The user's own key lives in the Windows Credential Locker (encrypted per
+/// user); otherwise the key built in at CI time is used. Keys are never written to settings, logs or the UI.
 /// </summary>
-public static class ApiKeyVault
+public sealed class ApiKeyVault(string resource, string builtInKey, string builtInProxy, string envKey, string envProxy)
 {
-    private const string Resource = "GameAtlas.SteamGridDB";
     private const string UserName = "api-key";
-    private static string? _cached;
-    private static bool _loaded;
+    private string? _cached;
+    private bool _loaded;
 
-    public static string? UserKey
+    public static ApiKeyVault SteamGridDb { get; } = new("GameAtlas.SteamGridDB",
+        BuildSecrets.SteamGridDbApiKey, BuildSecrets.SteamGridDbProxyUrl, "STEAMGRIDDB_API_KEY", "STEAMGRIDDB_PROXY_URL");
+
+    public static ApiKeyVault Rawg { get; } = new("GameAtlas.RAWG",
+        BuildSecrets.RawgApiKey, BuildSecrets.RawgProxyUrl, "RAWGIO_API_KEY", "RAWG_PROXY_URL");
+
+    public string? UserKey
     {
         get
         {
@@ -21,7 +26,7 @@ public static class ApiKeyVault
             _loaded = true;
             try
             {
-                var credential = new PasswordVault().Retrieve(Resource, UserName);
+                var credential = new PasswordVault().Retrieve(resource, UserName);
                 credential.RetrievePassword();
                 _cached = credential.Password;
             }
@@ -30,28 +35,30 @@ public static class ApiKeyVault
         }
     }
 
-    public static bool HasUserKey => !string.IsNullOrEmpty(UserKey);
+    public bool HasUserKey => !string.IsNullOrEmpty(UserKey);
 
-    public static void SetUserKey(string? key)
+    public void SetUserKey(string? key)
     {
         var vault = new PasswordVault();
-        try { vault.Remove(vault.Retrieve(Resource, UserName)); } catch (Exception) { }
+        try { vault.Remove(vault.Retrieve(resource, UserName)); } catch (Exception) { }
         key = key?.Trim();
-        if (!string.IsNullOrEmpty(key)) vault.Add(new PasswordCredential(Resource, UserName, key));
+        if (!string.IsNullOrEmpty(key)) vault.Add(new PasswordCredential(resource, UserName, key));
         _cached = string.IsNullOrEmpty(key) ? null : key;
         _loaded = true;
     }
 
     /// <summary>The user's key, else the one built in at CI time, else the developer's environment variable.</summary>
-    public static string? EffectiveKey() =>
+    public string? EffectiveKey() =>
         UserKey
-        ?? (string.IsNullOrEmpty(BuildSecrets.SteamGridDbApiKey) ? null : BuildSecrets.SteamGridDbApiKey)
-        ?? Environment.GetEnvironmentVariable("STEAMGRIDDB_API_KEY");
+        ?? (string.IsNullOrEmpty(builtInKey) ? null : builtInKey)
+        ?? Environment.GetEnvironmentVariable(envKey);
 
-    /// <summary>A proxy that holds the key (set at build time), or null to call SteamGridDB directly.</summary>
-    public static Uri? ProxyUri() =>
-        HasUserKey ? null // the user's own key always goes straight to SteamGridDB
-        : Uri.TryCreate(BuildSecrets.SteamGridDbProxyUrl, UriKind.Absolute, out var u) ? u
-        : Uri.TryCreate(Environment.GetEnvironmentVariable("STEAMGRIDDB_PROXY_URL"), UriKind.Absolute, out var e) ? e
+    /// <summary>A proxy that holds the key (set at build time), or null to call the service directly.</summary>
+    public Uri? ProxyUri() =>
+        HasUserKey ? null // the user's own key always goes straight to the service
+        : Uri.TryCreate(builtInProxy, UriKind.Absolute, out var u) ? u
+        : Uri.TryCreate(Environment.GetEnvironmentVariable(envProxy), UriKind.Absolute, out var e) ? e
         : null;
 }
+
+public enum OnlineService { SteamGridDb, Rawg }

@@ -39,24 +39,30 @@
   </ItemGroup>
 
   <!--
-    SteamGridDB access, injected at build time and never committed. CI sets STEAMGRIDDB_API_KEY from a
-    repository secret (and optionally STEAMGRIDDB_PROXY_URL for a proxy that holds the key instead).
+    SteamGridDB and RAWG access, injected at build time and never committed. CI sets STEAMGRIDDB_API_KEY from a
+    repository secret, and RAWGIO_API_KEY likewise (optionally STEAMGRIDDB_PROXY_URL / RAWG_PROXY_URL for a proxy that holds the key instead).
     The generated file lives in obj/, which is gitignored; its contents are never written to the log.
   -->
   <PropertyGroup>
     <SteamGridDbApiKey Condition="'$(SteamGridDbApiKey)' == ''">$(STEAMGRIDDB_API_KEY)</SteamGridDbApiKey>
     <SteamGridDbProxyUrl Condition="'$(SteamGridDbProxyUrl)' == ''">$(STEAMGRIDDB_PROXY_URL)</SteamGridDbProxyUrl>
+    <RawgApiKey Condition="'$(RawgApiKey)' == ''">$(RAWGIO_API_KEY)</RawgApiKey>
+    <RawgProxyUrl Condition="'$(RawgProxyUrl)' == ''">$(RAWG_PROXY_URL)</RawgProxyUrl>
   </PropertyGroup>
   <Target Name="GenerateBuildSecrets" BeforeTargets="CoreCompile;XamlPreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>
       <BuildSecretsFile>$(IntermediateOutputPath)BuildSecrets.g.cs</BuildSecretsFile>
       <_SgdbKey>$([System.Text.RegularExpressions.Regex]::Replace('$(SteamGridDbApiKey)', '[^A-Za-z0-9_\-]', ''))</_SgdbKey>
       <_SgdbProxy>$([System.Text.RegularExpressions.Regex]::Replace('$(SteamGridDbProxyUrl)', '[^A-Za-z0-9_:/\.\-]', ''))</_SgdbProxy>
+      <_RawgKey>$([System.Text.RegularExpressions.Regex]::Replace('$(RawgApiKey)', '[^A-Za-z0-9_\-]', ''))</_RawgKey>
+      <_RawgProxy>$([System.Text.RegularExpressions.Regex]::Replace('$(RawgProxyUrl)', '[^A-Za-z0-9_:/\.\-]', ''))</_RawgProxy>
       <_BuildSecretsText>namespace GameAtlas.App%3B
 internal static class BuildSecrets
 {
     public const string SteamGridDbApiKey = "$(_SgdbKey)"%3B
     public const string SteamGridDbProxyUrl = "$(_SgdbProxy)"%3B
+    public const string RawgApiKey = "$(_RawgKey)"%3B
+    public const string RawgProxyUrl = "$(_RawgProxy)"%3B
 }
 </_BuildSecretsText>
     </PropertyGroup>

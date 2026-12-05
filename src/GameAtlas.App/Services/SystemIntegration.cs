@@ -62,8 +62,19 @@ public static class SystemIntegration
 
     public enum UpdateCheck { UpToDate, Available, NotFromStore, Failed }
 
+    /// <summary>True when installed from the Microsoft Store (false for CI test builds and development).</summary>
+    public static bool IsStoreInstall
+    {
+        get
+        {
+            try { return Package.Current.SignatureKind == PackageSignatureKind.Store; }
+            catch (InvalidOperationException) { return false; }
+        }
+    }
+
     public static async Task<(UpdateCheck Result, IReadOnlyList<StorePackageUpdate> Updates)> CheckStoreUpdatesAsync()
     {
+        if (!IsStoreInstall) return (UpdateCheck.NotFromStore, []);
         try
         {
             var context = StoreContext.GetDefault();
@@ -81,13 +92,15 @@ public static class SystemIntegration
     }
 
     /// <summary>Downloads and installs Store updates. Windows restarts GameAtlas when done.</summary>
-    public static async Task<bool> InstallStoreUpdatesAsync(IReadOnlyList<StorePackageUpdate> updates, nint hwnd)
+    public static async Task<bool> InstallStoreUpdatesAsync(IReadOnlyList<StorePackageUpdate> updates, nint hwnd, Action<double>? progress = null)
     {
         try
         {
             var context = StoreContext.GetDefault();
             WinRT.Interop.InitializeWithWindow.Initialize(context, hwnd);
-            var result = await context.RequestDownloadAndInstallStorePackageUpdatesAsync(updates);
+            var operation = context.RequestDownloadAndInstallStorePackageUpdatesAsync(updates);
+            if (progress is not null) operation.Progress = (_, status) => progress(status.TotalDownloadProgress);
+            var result = await operation;
             return result.OverallState == StorePackageUpdateState.Completed;
         }
         catch (Exception)

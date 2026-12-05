@@ -45,6 +45,8 @@ jobs:
           # Built into the app; never printed. Empty (artwork features off) when the secret isn't set, e.g. on forks.
           STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
+          RAWGIO_API_KEY: ${{ secrets.RAWGIO_API_KEY }}
+          RAWG_PROXY_URL: ${{ vars.RAWG_PROXY_URL }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal
           /p:Configuration=Release /p:Platform=x64
@@ -53,14 +55,16 @@ jobs:
           /p:AppxPackageSigningEnabled=true
           /p:PackageCertificateThumbprint=$env:CERT_THUMBPRINT
 
-      - name: Check SteamGridDB access is built in
+      - name: Check online services are built in
         shell: pwsh
         run: |
           $file = Get-ChildItem src\GameAtlas.App\obj -Recurse -Filter BuildSecrets.g.cs | Select-Object -First 1
           if (-not $file) { throw 'BuildSecrets.g.cs was not generated' }
-          $hasKey = (Get-Content $file.FullName -Raw) -match 'SteamGridDbApiKey = "[A-Za-z0-9_-]+"'
-          if ($hasKey) { Write-Host 'SteamGridDB key: built in' }
+          $text = Get-Content $file.FullName -Raw
+          if ($text -match 'SteamGridDbApiKey = "[A-Za-z0-9_-]+"') { Write-Host 'SteamGridDB key: built in' }
           else { Write-Host '::warning::No STEAMGRIDDB_API_KEY secret: artwork features need a user key in this build' }
+          if ($text -match 'RawgApiKey = "[A-Za-z0-9_-]+"') { Write-Host 'RAWG key: built in' }
+          else { Write-Host '::warning::No RAWGIO_API_KEY secret: game details need a user key in this build' }
 
       - name: Check the package is signed
         shell: pwsh
@@ -98,6 +102,8 @@ jobs:
         env:
           STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
+          RAWGIO_API_KEY: ${{ secrets.RAWGIO_API_KEY }}
+          RAWG_PROXY_URL: ${{ vars.RAWG_PROXY_URL }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal
           /p:Configuration=Release /p:Platform=x64

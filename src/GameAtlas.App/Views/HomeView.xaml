@@ -13,23 +13,49 @@
         </Grid.RowDefinitions>
 
         <!-- The full-screen backdrop lives in MainWindow, behind the top bar too. -->
-        <!-- Game logo, top left, when the game has one. -->
-        <Image x:Name="LogoImage" Grid.Row="0" HorizontalAlignment="Left" VerticalAlignment="Top"
-               Margin="80,8,0,0" MaxHeight="96" MaxWidth="380" Stretch="Uniform" Opacity="0" />
 
-        <TextBlock x:Name="TitleText" Grid.Row="0" Margin="80,56,80,0" HorizontalAlignment="Center"
-                   FontSize="30" FontWeight="SemiBold" Foreground="{StaticResource AccentBrush}"
-                   TextTrimming="CharacterEllipsis" MaxLines="1" />
-
-        <Canvas x:Name="CarouselHost" Grid.Row="1">
+        <!-- Game row, at the top. The selected tile stays at the left edge; the row slides on the compositor. -->
+        <Canvas x:Name="CarouselHost" Grid.Row="0" Height="220" Margin="0,8,0,0">
             <StackPanel x:Name="Track" Orientation="Horizontal" />
         </Canvas>
-        <TextBlock x:Name="EmptyText" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center"
+        <TextBlock x:Name="EmptyText" Grid.Row="0" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center"
                    FontSize="20" Foreground="{StaticResource MutedBrush}" Visibility="Collapsed" />
 
-        <StackPanel x:Name="Dock" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Center"
-                    Spacing="28" Margin="0,0,0,44" />
+        <!-- Details of the highlighted game. -->
+        <StackPanel x:Name="DetailsPanel" Grid.Row="1" Margin="80,28,80,0" Spacing="16" MaxWidth="980"
+                    HorizontalAlignment="Left" VerticalAlignment="Top">
+            <Grid MinHeight="96">
+                <Image x:Name="LogoImage" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                       MaxHeight="130" MaxWidth="460" Stretch="Uniform" Opacity="0" />
+                <TextBlock x:Name="TitleText" FontSize="44" FontWeight="Bold" VerticalAlignment="Bottom"
+                           TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="WrapWholeWords" />
+            </Grid>
+            <StackPanel x:Name="Chips" Orientation="Horizontal" Spacing="10" />
+            <TextBlock x:Name="DescriptionText" FontSize="17" LineHeight="26" TextWrapping="Wrap" MaxLines="4"
+                       TextTrimming="WordEllipsis" MaxWidth="820" HorizontalAlignment="Left" Opacity="0.92" />
+            <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0" />
+        </StackPanel>
+
+        <StackPanel x:Name="Dock" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left"
+                    Spacing="20" Margin="80,0,0,28" />
 
         <controls:HintsBar x:Name="Hints" Grid.Row="3" />
+
+        <!-- "More": the full description and credits (Y). -->
+        <Grid x:Name="MorePanel" Grid.RowSpan="4" Visibility="Collapsed" Background="#E60A0C10">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <ScrollViewer x:Name="MoreScroller" VerticalScrollBarVisibility="Hidden" Padding="0,32">
+                <StackPanel MaxWidth="900" Spacing="18" Margin="80,0">
+                    <TextBlock x:Name="MoreTitle" FontSize="36" FontWeight="Bold" TextWrapping="WrapWholeWords" />
+                    <TextBlock x:Name="MoreFacts" FontSize="16" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                    <TextBlock x:Name="MoreText" FontSize="18" LineHeight="28" TextWrapping="Wrap" />
+                    <TextBlock Text="Data from RAWG.io" FontSize="14" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0" />
+                </StackPanel>
+            </ScrollViewer>
+            <controls:HintsBar x:Name="MoreHints" Grid.Row="1" />
+        </Grid>
     </Grid>
 </UserControl>

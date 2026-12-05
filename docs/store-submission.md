@@ -50,17 +50,16 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.3.0)
+## What's new in this version (0.4.0)
 
 Paste into the submission's *What's new in this version* field:
 
-• Your selected game's artwork now fills the home screen, with its logo.
-• A launch screen shows the game's artwork while it starts. Press B to return to Game Atlas.
-• Missing covers, backgrounds and logos are filled in from SteamGridDB. Press Y on a game to choose your own.
-• Lossless Scaling support: press Y on a game to set its scaling and frame generation. Game Atlas starts Lossless
-  Scaling for you when you play.
-• New navigation sounds, with volume control in Settings.
-• Clearer messages when a game can't start.
+• A new home screen: your games along the top, with the selected game's details below — play time, last played,
+  genres, release year, Metacritic score and a short description (press Y for more). Game details from RAWG.io.
+• Your profile picture from Windows or Steam, the time, Wi-Fi and battery in the top bar.
+• Updates: Game Atlas, Windows and driver updates in one place, with shortcuts to your graphics and handheld apps.
+• Backgrounds now drift slowly (can be turned off), and the launch screen shows the game's art full screen.
+• The artwork picker has a clearer, darker layout and explains SteamGridDB problems.
 
 ## Restricted capability justification (runFullTrust)
 

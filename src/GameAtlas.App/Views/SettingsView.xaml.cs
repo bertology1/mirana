@@ -3,7 +3,8 @@ using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.LosslessScaling;
 using GameAtlas.Core.Models;
-using Windows.Services.Store;
+using GameAtlas.Core.Art;
+using GameAtlas.Core.Profile;
 using Windows.Storage.Pickers;
 
 namespace GameAtlas.App.Views;
@@ -14,18 +15,16 @@ public sealed partial class SettingsView : UserControl, IInputView
     private GameLibrary _library = GameLibrary.Empty;
     private bool _syncing;
     private bool? _startWithWindows;
-    private string _updateLabel = "Check for updates";
-    private string? _updateDetail;
-    private IReadOnlyList<StorePackageUpdate> _pendingUpdates = [];
-    private bool _busy;
+    private ProfileInfo? _profile;
 
     public event Action? BackRequested;
     public event Action? SyncRequested;
     public event Action? ExitRequested;
     public event Action<GameAtlasSettings>? SettingsChanged;
     public event Action<string>? Toast;
-    /// <summary>Asks MainWindow to prompt for the user's own SteamGridDB key.</summary>
-    public event Action? ApiKeyRequested;
+    /// <summary>Asks MainWindow to prompt for the user's own key for a service.</summary>
+    public event Action<OnlineService>? ApiKeyRequested;
+    public event Action? UpdatesRequested;
     /// <summary>Opens the Lossless Scaling page for the defaults new games start from.</summary>
     public event Action? LosslessDefaultsRequested;
 
@@ -38,11 +37,14 @@ public sealed partial class SettingsView : UserControl, IInputView
         Hints.SetHints(("◀▶", "Change"), ("B", "Back"), ("A", "Select"));
     }
 
-    public void Update(GameAtlasSettings settings, GameLibrary library, bool syncing)
+    public void Update(GameAtlasSettings settings, GameLibrary library, bool syncing, ProfileInfo? profile)
     {
-        (_settings, _library, _syncing) = (settings, library, syncing);
+        (_settings, _library, _syncing, _profile) = (settings, library, syncing, profile);
         Rebuild();
     }
+
+    /// <summary>Opens with focus on a row, e.g. "profile" from the home screen's profile picture.</summary>
+    public void FocusRow(string key) => List.FocusKey(key);
 
     public async void OnShown()
     {
@@ -68,6 +70,7 @@ public sealed partial class SettingsView : UserControl, IInputView
     private IEnumerable<OptionRow> BuildRows()
     {
         var s = _settings;
+        foreach (var row in ProfileRows(s)) yield return row;
         var synced = _library.SyncedAt is { } t ? $"Last synced {t.ToLocalTime():g}" : "Never synced";
         yield return new OptionRow("sync", _syncing ? "Syncing…" : "Sync library now")
         {
@@ -94,6 +97,15 @@ public sealed partial class SettingsView : UserControl, IInputView
             Detail = "The selected game's artwork fills the screen.",
             Value = s.Backdrop.ToString(),
             Adjust = d => Change(s with { Backdrop = modes[(Array.IndexOf(modes, s.Backdrop) + Math.Sign(d) + modes.Length) % modes.Length] }),
+        };
+        yield return new OptionRow("motion", "Backdrop motion")
+        {
+            Section = "Home screen",
+            Detail = "The artwork drifts slowly. Stops by itself, and never runs on battery saver, during games or with Windows animation effects off.",
+            Value = OnOff(s.BackdropMotion),
+            Enabled = s.Backdrop != BackdropMode.Off,
+            Activate = () => Change(s with { BackdropMotion = !s.BackdropMotion }),
+            Adjust = _ => Change(s with { BackdropMotion = !s.BackdropMotion }),
         };
         yield return new OptionRow("splash", "Launch splash screen")
         {
@@ -128,9 +140,6 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
 
         // Artwork
-        var keyDetail = ApiKeyVault.HasUserKey ? "Using your own key."
-            : App.Services.Artwork.Client.IsAvailable ? "Using Game Atlas's built-in access. Add your own key to use it instead."
-            : "This build has no SteamGridDB access. Add your own free key from steamgriddb.com to use artwork features.";
         yield return new OptionRow("autoArt", "Fill in missing artwork")
         {
             Section = "Artwork",
@@ -147,13 +156,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             Activate = () => Change(s with { Artwork = s.Artwork with { HideFlagged = !s.Artwork.HideFlagged } }),
             Adjust = _ => Change(s with { Artwork = s.Artwork with { HideFlagged = !s.Artwork.HideFlagged } }),
         };
-        yield return new OptionRow("apiKey", ApiKeyVault.HasUserKey ? "Change or remove your SteamGridDB API key" : "Use your own SteamGridDB API key")
-        {
-            Section = "Artwork",
-            Detail = keyDetail,
-            Help = "Advanced. Your key is stored encrypted in Windows' Credential Locker and is never shown.",
-            Activate = () => ApiKeyRequested?.Invoke(),
-        };
+        foreach (var row in ServiceRows()) yield return row;
 
         // Lossless Scaling
         var lsExe = App.Services.LosslessExe;
@@ -215,12 +218,105 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
         yield return new OptionRow("exit", "Exit Game Atlas") { Section = "System", Activate = () => ExitRequested?.Invoke() };
 
-        yield return new OptionRow("update", _updateLabel)
+        yield return new OptionRow("updates", "Updates")
         {
             Section = "About",
-            Detail = _updateDetail ?? $"Game Atlas {SystemIntegration.Version}",
-            Activate = _busy ? null : CheckOrInstallUpdates,
+            Detail = $"Game Atlas {SystemIntegration.Version} · Game Atlas, Windows and driver updates",
+            Activate = () => UpdatesRequested?.Invoke(),
         };
+        yield return new OptionRow("creditRawg", "Data from RAWG.io")
+        {
+            Section = "About",
+            Detail = "Game descriptions, genres, release dates and Metacritic scores come from RAWG.io.",
+        };
+        yield return new OptionRow("creditSgdb", "Artwork from SteamGridDB")
+        {
+            Section = "About",
+            Detail = "Covers, backgrounds, logos and icons for games without their own come from SteamGridDB.",
+        };
+    }
+
+    private IEnumerable<OptionRow> ProfileRows(GameAtlasSettings s)
+    {
+        var profile = App.Services.Profile;
+        var p = s.Profile;
+        var current = p.Source ?? _profile?.Source;
+        var initials = _profile?.Initials ?? "";
+        foreach (var c in profile.Candidates(p))
+        {
+            var chosen = c.Available && current == c.Source && (c.Source != ProfileSource.Custom || c.Image is not null);
+            var source = c.Source;
+            yield return new OptionRow($"profile-{c.Source}", c.Label)
+            {
+                Section = "Profile",
+                Detail = c.Available ? (c.Reason ?? c.DisplayName) : c.Reason,
+                Enabled = c.Available,
+                Image = c.Image is { } img && !img.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? img : null,
+                Initials = c.Available ? (c.DisplayName is { } n ? new ProfileInfo(null, null, n).Initials : initials) : null,
+                Value = chosen ? "In use" : null,
+                Activate = !c.Available ? null
+                    : source == ProfileSource.Custom ? PickProfilePicture
+                    : () => Change(s with { Profile = p with { Source = source } }),
+                Help = source == ProfileSource.Steam ? "Uses the avatar Steam saved on this PC, or your public Steam profile picture." : null,
+            };
+        }
+        yield return new OptionRow("profile-auto", "Choose automatically")
+        {
+            Section = "Profile",
+            Detail = "Windows account picture, then Steam, then your initials.",
+            Value = p.Source is null ? "In use" : null,
+            Activate = () => Change(s with { Profile = p with { Source = null } }),
+        };
+        yield return new OptionRow("profile-name", "Show my name on the home screen")
+        {
+            Section = "Profile",
+            Detail = _profile?.DisplayName,
+            Value = OnOff(p.ShowName),
+            Activate = () => Change(s with { Profile = p with { ShowName = !p.ShowName } }),
+            Adjust = _ => Change(s with { Profile = p with { ShowName = !p.ShowName } }),
+        };
+    }
+
+    private IEnumerable<OptionRow> ServiceRows()
+    {
+        foreach (var (service, name, vault, status, available, purpose) in new[]
+        {
+            (OnlineService.SteamGridDb, "SteamGridDB", ApiKeyVault.SteamGridDb, App.Services.Artwork.Client.LastStatus,
+                App.Services.Artwork.Client.IsAvailable, "artwork"),
+            (OnlineService.Rawg, "RAWG", ApiKeyVault.Rawg, App.Services.Details.Client.LastStatus,
+                App.Services.Details.Client.IsAvailable, "game details"),
+        })
+        {
+            var detail = !available ? $"Not set up in this build: add your own free key to get {purpose}."
+                : ServiceMessages.Line(status, name) is { } problem ? problem
+                : vault.HasUserKey ? "Using your own key."
+                : "Using Game Atlas's built-in access.";
+            yield return new OptionRow($"key-{service}", vault.HasUserKey ? $"Change or remove your {name} API key" : $"Use your own {name} API key")
+            {
+                Section = "Online services",
+                Detail = detail,
+                Value = !available || status == SgdbStatus.InvalidKey || status == SgdbStatus.NoKey ? "Needs a key" : status == SgdbStatus.Ok ? "Working" : null,
+                Help = "Your key is stored encrypted in Windows' Credential Locker and is never shown.",
+                Activate = () => ApiKeyRequested?.Invoke(service),
+            };
+        }
+    }
+
+    private async void PickProfilePicture()
+    {
+        try
+        {
+            var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.PicturesLibrary };
+            foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif" }) picker.FileTypeFilter.Add(ext);
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, WindowHandle);
+            var file = await picker.PickSingleFileAsync();
+            if (file is null) return;
+            Change(_settings with { Profile = _settings.Profile with { Source = ProfileSource.Custom, CustomImage = file.Path } });
+        }
+        catch (Exception)
+        {
+            Toast?.Invoke("Couldn't open the file picker.");
+        }
     }
 
     private async void PickLosslessExe()
@@ -250,36 +346,6 @@ public sealed partial class SettingsView : UserControl, IInputView
         var result = await SystemIntegration.SetStartWithWindowsAsync(_startWithWindows != true);
         if (result is null) Toast?.Invoke("Windows didn't allow it. Check Settings › Apps › Startup.");
         _startWithWindows = result ?? _startWithWindows;
-        Rebuild();
-    }
-
-    private async void CheckOrInstallUpdates()
-    {
-        _busy = true;
-        if (_pendingUpdates.Count > 0)
-        {
-            _updateLabel = "Installing update…";
-            Rebuild();
-            var ok = await SystemIntegration.InstallStoreUpdatesAsync(_pendingUpdates, WindowHandle);
-            if (!ok) Toast?.Invoke("The update didn't finish. Try again from the Microsoft Store.");
-            _pendingUpdates = [];
-            _updateLabel = "Check for updates";
-        }
-        else
-        {
-            _updateLabel = "Checking for updates…";
-            Rebuild();
-            var (result, updates) = await SystemIntegration.CheckStoreUpdatesAsync();
-            _pendingUpdates = updates;
-            (_updateLabel, _updateDetail) = result switch
-            {
-                SystemIntegration.UpdateCheck.Available => ("Install update", $"Game Atlas {SystemIntegration.Version} · a new version is available"),
-                SystemIntegration.UpdateCheck.UpToDate => ("Check for updates", $"Game Atlas {SystemIntegration.Version} · up to date"),
-                SystemIntegration.UpdateCheck.NotFromStore => ("Check for updates", $"Game Atlas {SystemIntegration.Version} · updates arrive through the Microsoft Store"),
-                _ => ("Check for updates", $"Game Atlas {SystemIntegration.Version} · couldn't reach the Microsoft Store"),
-            };
-        }
-        _busy = false;
         Rebuild();
     }
 

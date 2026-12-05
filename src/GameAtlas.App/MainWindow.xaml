@@ -17,13 +17,25 @@
             <!-- Full-screen artwork of the highlighted game, behind everything. -->
             <controls:Backdrop x:Name="Backdrop" Grid.RowSpan="2" />
 
-            <!-- Top bar -->
-            <Grid Padding="40,20,40,0" Canvas.ZIndex="2">
-                <Border Width="48" Height="48" CornerRadius="24" Background="{StaticResource PanelBrush}" HorizontalAlignment="Left">
-                    <FontIcon Glyph="&#xE708;" FontSize="22" Foreground="{StaticResource AccentBrush}" />
+            <!-- Top bar: profile on the left; clock, network and battery on the right. -->
+            <Grid Padding="40,20,40,8" Canvas.ZIndex="2">
+                <Border x:Name="ProfileButton" HorizontalAlignment="Left" CornerRadius="30" Padding="4,4,16,4"
+                        BorderBrush="{StaticResource AccentBrush}" BorderThickness="0" Tapped="ProfileButton_Tapped">
+                    <StackPanel Orientation="Horizontal" Spacing="12">
+                        <Border x:Name="AvatarCircle" Width="48" Height="48" CornerRadius="24" Background="{StaticResource PanelBrush}">
+                            <Grid>
+                                <TextBlock x:Name="AvatarInitials" FontSize="19" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                <Image x:Name="AvatarImage" Stretch="UniformToFill" />
+                            </Grid>
+                        </Border>
+                        <TextBlock x:Name="ProfileName" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" MaxWidth="320" />
+                    </StackPanel>
                 </Border>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="20">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="22">
                     <TextBlock x:Name="ClockText" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    <FontIcon x:Name="NetworkIcon" FontSize="20" Foreground="{StaticResource MutedBrush}" Visibility="Collapsed" />
                     <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
                         <TextBlock x:Name="BatteryText" FontSize="17" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
                         <FontIcon x:Name="BatteryIcon" FontSize="20" Foreground="{StaticResource MutedBrush}" />
@@ -38,30 +50,45 @@
                 <views:GameOptionsView x:Name="GameOptions" Visibility="Collapsed" />
                 <views:ArtPickerView x:Name="ArtPicker" Visibility="Collapsed" />
                 <views:LosslessView x:Name="Lossless" Visibility="Collapsed" />
+                <views:UpdatesView x:Name="Updates" Visibility="Collapsed" />
+                <views:DetailsMatchView x:Name="DetailsMatch" Visibility="Collapsed" />
             </Grid>
 
-            <!-- Launch splash: the game's artwork while its store launcher and the game start. -->
+            <!-- Launch splash, like the Xbox app's: the game's art fills the screen, clear and undimmed;
+                 only the bottom edge darkens enough to read the logo and status. -->
             <Grid x:Name="Splash" Grid.RowSpan="2" Background="{StaticResource BgBrush}" Visibility="Collapsed" Canvas.ZIndex="10">
+                <Image x:Name="SplashBlur" Stretch="UniformToFill" Opacity="0.55" />
                 <Image x:Name="SplashHero" Stretch="UniformToFill" />
-                <Rectangle>
+                <!-- No hero: the cover, sharp, over a blurred copy of itself. -->
+                <Border x:Name="SplashCoverCard" CornerRadius="16" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Margin="0,0,160,0" Visibility="Collapsed">
+                    <Image x:Name="SplashCover" Stretch="Uniform" MaxHeight="620" MaxWidth="620" />
+                </Border>
+                <Rectangle VerticalAlignment="Bottom" Height="360">
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                            <GradientStop Color="#99101218" Offset="0" />
-                            <GradientStop Color="#66101218" Offset="0.4" />
-                            <GradientStop Color="#F2101218" Offset="1" />
+                            <GradientStop Color="#00000000" Offset="0" />
+                            <GradientStop Color="#8C000000" Offset="0.6" />
+                            <GradientStop Color="#D9000000" Offset="1" />
                         </LinearGradientBrush>
                     </Rectangle.Fill>
                 </Rectangle>
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12" Margin="80,0">
-                    <Image x:Name="SplashLogo" MaxWidth="640" MaxHeight="240" Stretch="Uniform" />
-                    <TextBlock x:Name="SplashTitle" FontSize="52" FontWeight="Bold" TextAlignment="Center"
-                               TextWrapping="WrapWholeWords" MaxLines="2" TextTrimming="CharacterEllipsis" />
-                </StackPanel>
-                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,72" Spacing="14">
-                    <ProgressRing x:Name="SplashRing" Width="40" Height="40" IsActive="False" Foreground="{StaticResource AccentBrush}" />
-                    <TextBlock x:Name="SplashStatus" FontSize="20" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="SplashHint" FontSize="16" HorizontalAlignment="Center" Foreground="{StaticResource MutedBrush}" />
-                </StackPanel>
+                <Grid VerticalAlignment="Bottom" Margin="80,0,80,64" ColumnSpacing="40">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Spacing="18" VerticalAlignment="Bottom">
+                        <Image x:Name="SplashLogo" MaxWidth="520" MaxHeight="200" Stretch="Uniform" HorizontalAlignment="Left" />
+                        <TextBlock x:Name="SplashTitle" FontSize="48" FontWeight="Bold" TextWrapping="WrapWholeWords"
+                                   MaxLines="2" TextTrimming="CharacterEllipsis" MaxWidth="900" HorizontalAlignment="Left" />
+                        <StackPanel Orientation="Horizontal" Spacing="14">
+                            <ProgressRing x:Name="SplashRing" Width="24" Height="24" IsActive="False" Foreground="White" />
+                            <TextBlock x:Name="SplashStatus" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock x:Name="SplashHint" Grid.Column="1" FontSize="16" VerticalAlignment="Bottom" Opacity="0.8" />
+                </Grid>
             </Grid>
 
             <!-- Toast -->

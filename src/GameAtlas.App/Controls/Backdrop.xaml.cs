@@ -1,31 +1,46 @@
+using System.Numerics;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Models;
+using Windows.System.Power;
 using Windows.UI;
+using Windows.UI.ViewManagement;
 
 namespace GameAtlas.App.Controls;
 
 /// <summary>
-/// Full-screen artwork of the highlighted game behind the home screen (and the launch splash).
+/// Full-screen artwork of the highlighted game behind the home screen and a game's pages.
 /// Power: images load only once the selection has been still for 150 ms, are decoded at screen size
-/// and cached, crossfade with a one-off compositor transition, and nothing runs while idle.
-/// The fallback for games without a hero is the cover decoded tiny and stretched, which looks
-/// blurred without any live blur effect.
+/// and cached, and crossfade with a one-off compositor transition.
+/// Ken Burns motion: one slow compositor pass (scale 1.00 → 1.08 plus a drift whose direction comes from
+/// the game id) that then stops, so an idle screen costs nothing after it. It never runs while Game Atlas
+/// is in the background or a game is running, with battery saver on, with Windows animation effects off,
+/// behind text-heavy pages, or with the Backdrop motion setting off.
 /// </summary>
 public sealed partial class Backdrop : UserControl
 {
     private const int FallbackDecodeWidth = 40;
+    private const float MaxScale = 1.08f;
     private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(250);
 
     private readonly DispatcherQueueTimer _debounce;
+    private readonly UISettings _ui = new();
     private Game? _pending;
     private string? _shownKey;
+    private string? _shownId;
     private bool _useA = true;
     private BackdropMode _mode = BackdropMode.On;
+    private bool _motionSetting = true;
+    private bool _active = true;
+    private bool _dimmed;
+    private Image? _moving;
+    private bool _motionPending; // shown while motion wasn't allowed; starts when it is
 
     public Backdrop()
     {
@@ -33,10 +48,18 @@ public sealed partial class Backdrop : UserControl
         LayerA.OpacityTransition = new ScalarTransition { Duration = Fade };
         LayerB.OpacityTransition = new ScalarTransition { Duration = Fade };
         Tint.OpacityTransition = new ScalarTransition { Duration = Fade };
+        PageDim.OpacityTransition = new ScalarTransition { Duration = Fade };
+        ElementCompositionPreview.SetIsTranslationEnabled(LayerA, true);
+        ElementCompositionPreview.SetIsTranslationEnabled(LayerB, true);
         _debounce = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _debounce.Interval = TimeSpan.FromMilliseconds(150);
         _debounce.IsRepeating = false;
         _debounce.Tick += async (_, _) => await LoadAsync(_pending);
+
+        var dispatcher = DispatcherQueue.GetForCurrentThread();
+        _ui.AnimationsEnabledChanged += (_, _) => dispatcher.TryEnqueue(UpdateMotion);
+        try { PowerManager.EnergySaverStatusChanged += (_, _) => dispatcher.TryEnqueue(UpdateMotion); }
+        catch (Exception) { } // not available on this edition
     }
 
     public BackdropMode Mode
@@ -48,6 +71,32 @@ public sealed partial class Backdrop : UserControl
             Visibility = value == BackdropMode.Off ? Visibility.Collapsed : Visibility.Visible;
             if (value == BackdropMode.Off) Clear();
             else ApplyOpacity();
+        }
+    }
+
+    /// <summary>The "Backdrop motion" setting.</summary>
+    public bool MotionEnabled
+    {
+        get => _motionSetting;
+        set { _motionSetting = value; UpdateMotion(); }
+    }
+
+    /// <summary>False while Game Atlas is in the background or a game is starting/running.</summary>
+    public void SetActive(bool active)
+    {
+        _active = active;
+        UpdateMotion();
+    }
+
+    /// <summary>Darker artwork behind pages full of text, for readability. Motion pauses there.</summary>
+    public bool Dimmed
+    {
+        get => _dimmed;
+        set
+        {
+            _dimmed = value;
+            PageDim.Opacity = value ? 0.72 : 0;
+            UpdateMotion();
         }
     }
 
@@ -65,10 +114,24 @@ public sealed partial class Backdrop : UserControl
     {
         _debounce.Stop();
         _shownKey = null;
+        _shownId = null;
+        StopMotion(LayerA);
+        StopMotion(LayerB);
+        _moving = null;
         LayerA.Opacity = LayerB.Opacity = Tint.Opacity = 0;
     }
 
     private double Strength => _mode == BackdropMode.Dimmed ? 0.4 : 0.85;
+
+    private static bool SystemAllowsMotion(UISettings ui)
+    {
+        if (!ui.AnimationsEnabled) return false;
+        try { if (PowerManager.EnergySaverStatus == EnergySaverStatus.On) return false; }
+        catch (Exception) { }
+        return true;
+    }
+
+    private bool MotionAllowed => _motionSetting && _active && !_dimmed && _mode != BackdropMode.Off && SystemAllowsMotion(_ui);
 
     private async Task LoadAsync(Game? game)
     {
@@ -95,6 +158,9 @@ public sealed partial class Backdrop : UserControl
         {
             show.Opacity = hide.Opacity = 0;
             Tint.Opacity = Strength;
+            StopMotion(LayerA);
+            StopMotion(LayerB);
+            _moving = null;
             return;
         }
         _useA = !_useA;
@@ -105,6 +171,8 @@ public sealed partial class Backdrop : UserControl
         show.Opacity = blurred ? Strength * 0.7 : Strength;
         hide.Opacity = 0;
         Tint.Opacity = 0;
+        _shownId = game.Id;
+        StartMotion(show, game.Id);
 
         // A remote image that fails (e.g. a Steam CDN hero that doesn't exist) falls back to the tint.
         image.ImageFailed += (_, _) =>
@@ -112,7 +180,76 @@ public sealed partial class Backdrop : UserControl
             if (key != _shownKey) return;
             show.Opacity = 0;
             Tint.Opacity = Strength;
+            StopMotion(show);
         };
+    }
+
+    /// <summary>Starts the slow pass on the newly shown layer; the old layer keeps its pose while it fades out.</summary>
+    private void StartMotion(Image layer, string seed)
+    {
+        StopMotion(layer);
+        _moving = layer;
+        _motionPending = !MotionAllowed;
+        if (_motionPending) return;
+
+        var visual = ElementCompositionPreview.GetElementVisual(layer);
+        var size = new Vector2((float)Math.Max(ActualWidth, 1), (float)Math.Max(ActualHeight, 1));
+        visual.CenterPoint = new Vector3(size / 2, 0);
+
+        // Direction and length from the game id, so a game always moves the same way.
+        var h = Fnv(seed);
+        var dx = ((h & 1) == 0 ? 1 : -1) * size.X * 0.025f;
+        var dy = ((h & 2) == 0 ? 1 : -1) * size.Y * 0.02f;
+        var duration = TimeSpan.FromSeconds(22 + h % 8); // 22–29 s
+
+        var compositor = visual.Compositor;
+        var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.3f, 0f), new Vector2(0.7f, 1f));
+        var scale = compositor.CreateVector3KeyFrameAnimation();
+        scale.InsertKeyFrame(0f, Vector3.One);
+        scale.InsertKeyFrame(1f, new Vector3(MaxScale, MaxScale, 1f), ease);
+        scale.Duration = duration;
+        // The drift stays inside the 4% the zoom adds on each side, so no edge ever shows.
+        var drift = compositor.CreateVector3KeyFrameAnimation();
+        drift.InsertKeyFrame(0f, Vector3.Zero);
+        drift.InsertKeyFrame(1f, new Vector3(dx, dy, 0f), ease);
+        drift.Duration = duration;
+
+        visual.StartAnimation("Scale", scale);
+        visual.StartAnimation("Translation", drift);
+    }
+
+    private static void StopMotion(Image layer)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(layer);
+        visual.StopAnimation("Scale");
+        visual.StopAnimation("Translation");
+        visual.Scale = Vector3.One;
+        visual.Properties.InsertVector3("Translation", Vector3.Zero);
+    }
+
+    /// <summary>Pauses or resumes the running pass (it resumes where it left off, so nothing jumps).</summary>
+    private void UpdateMotion()
+    {
+        if (_moving is not { } layer) return;
+        var visual = ElementCompositionPreview.GetElementVisual(layer);
+        var scale = visual.TryGetAnimationController("Scale");
+        var drift = visual.TryGetAnimationController("Translation");
+        if (scale is null && drift is null)
+        {
+            // Never started (motion was off when it was shown): start now if allowed.
+            if (_motionPending && MotionAllowed && _shownId is not null && layer.Opacity > 0) StartMotion(layer, _shownId);
+            return; // or the pass already finished: it stays where it ended
+
+        }
+        if (MotionAllowed) { scale?.Resume(); drift?.Resume(); }
+        else { scale?.Pause(); drift?.Pause(); }
+    }
+
+    private static uint Fnv(string s)
+    {
+        var h = 2166136261u;
+        foreach (var c in s) h = (h ^ c) * 16777619u;
+        return h;
     }
 
     private void ApplyOpacity()
@@ -120,6 +257,7 @@ public sealed partial class Backdrop : UserControl
         foreach (var layer in new[] { LayerA, LayerB })
             if (layer.Opacity > 0) layer.Opacity = layer.Tag is true ? Strength * 0.7 : Strength;
         if (Tint.Opacity > 0) Tint.Opacity = Strength;
+        UpdateMotion();
     }
 
     private static Brush StoreGradient(StoreId store)

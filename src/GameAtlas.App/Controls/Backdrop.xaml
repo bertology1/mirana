@@ -30,5 +30,7 @@
                 </LinearGradientBrush>
             </Rectangle.Fill>
         </Rectangle>
+        <!-- Extra dimming behind pages full of text (options, artwork picker, settings). -->
+        <Rectangle x:Name="PageDim" Fill="#FF0A0C10" Opacity="0" />
     </Grid>
 </UserControl>

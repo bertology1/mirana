@@ -9,13 +9,25 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 
 - **One library from every store.** GameAtlas finds installed games from Steam, Xbox / PC Game Pass, Epic Games
   and GOG, and launches each one through its own launcher.
-- **Centred home screen.** The game you've selected always sits in the middle. Your 12 most recent games are
-  on the carousel, followed by an *All Games* tile, with a system dock underneath.
+- **Console-style home screen.** Your 16 most recent games run along the top, followed by an *All Games* tile.
+  Below the row, the highlighted game's logo, chips (your play time, last played, genres, release year, Metacritic),
+  a 3–4 line description (Y for *More*) and actions: Play, Game options, Lossless Scaling, Change artwork. The top
+  bar shows your profile picture, the clock, Wi-Fi/Ethernet and battery; the dock has All Games, Sync, Updates,
+  Settings and Exit.
+- **Game details from [RAWG.io](https://rawg.io/).** Fetched in the background after a sync, cached per game for
+  30 days, and shown offline from the cache. If a game is matched wrongly, *Game options › Game details* lets you
+  pick the right one; the choice is kept.
 - **All Games grid.** Use LB/RB to filter by store and X to sort by last played or by title.
-- **Full-screen backdrop.** The highlighted game's artwork fills the screen behind the carousel, with its logo
-  top left. *Settings › Home screen › Backdrop*: On, Dimmed or Off.
-- **Launch splash.** Launching shows the game's artwork and which launcher is starting it, until the game takes
-  focus. B returns to GameAtlas without stopping the game.
+- **Full-screen backdrop with Ken Burns motion.** The highlighted game's artwork fills the screen and drifts
+  slowly. *Settings › Home screen*: Backdrop On, Dimmed or Off, and Backdrop motion on/off. Pages full of text
+  (game options, the artwork picker) darken it for readability.
+- **Launch splash, like the Xbox app's.** The game's art fills the screen, clear and undimmed, with its logo and
+  status at the bottom until the game takes focus. B returns to Game Atlas without stopping the game.
+- **Profile picture.** From your Windows account, Steam (the avatar Steam saved on this PC), or a picture of your
+  own; initials otherwise. *Settings › Profile*, or select the picture on the home screen.
+- **Updates hub.** Game Atlas updates (Microsoft Store, with progress), Windows Update and driver updates in one
+  place, plus shortcuts to AMD / Intel / NVIDIA driver apps and handheld tools (Armoury Crate SE, Legion Space,
+  MSI Center M). See *Updates* below.
 - **Navigation sounds.** Short, original UI sounds (CC0, see `src/GameAtlas.App/Assets/Sounds/LICENSE.md`), with
   an on/off switch and volume in *Settings › Sounds*.
 - **Game options (Y).** Change a game's cover, background, logo or icon from [SteamGridDB](https://www.steamgriddb.com/),
@@ -40,8 +52,19 @@ GameAtlas is built to cost nothing while you're playing:
 - Controller polling only runs while GameAtlas is the foreground window and a controller is connected, at 40 Hz.
   It stops completely when a game takes focus.
 - The clock ticks once a minute, only while GameAtlas is visible.
-- Nothing animates while idle. There's no looping selection pulse and no live blur. Carousel slides and
-  tile scaling run as compositor transitions, off the UI thread.
+- Nothing loops. There's no selection pulse and no live blur. Row slides and tile scaling run as compositor
+  transitions, off the UI thread.
+- Ken Burns backdrop motion is one compositor pass per selection (22–29 s, scale 1.00 → 1.08 plus a small drift
+  whose direction comes from the game id), after which the screen is static again. It pauses while Game Atlas is in
+  the background or a game is starting or running, behind text-heavy pages, with battery saver on, and with
+  *Windows Settings › Accessibility › Visual effects › Animation effects* off; *Backdrop motion* turns it off.
+  **GPU cost:** while a pass runs the compositor redraws one full-screen image layer per frame (scale + offset of a
+  single visual, no effects); it is not yet measured on hardware. To measure: Task Manager › Details › add the
+  *GPU* column, idle on Home for 30 s with motion on and off, and compare `GameAtlas.exe` + `dwm.exe`. Please add the
+  numbers here when you have them.
+- Game details, the profile picture and update checks never run while you scroll: details are read from the cache
+  150 ms after the selection settles, RAWG lookups happen after a sync, and update checks run at most once a day,
+  only in the foreground, never on battery saver or during a game.
 - Artwork is decoded at display size and cached. The All Games grid is virtualized (`ItemsRepeater`).
 - Release builds are ReadyToRun-compiled, so they start with less JIT work. JSON uses source generators, with no reflection at startup.
 
@@ -58,17 +81,47 @@ Artwork comes from Steam's local `librarycache`, with the Steam CDN as a fallbac
 logos. Anything still missing (most Epic and GOG games) is filled in from SteamGridDB, and you can pick your own
 per game. Downloaded artwork is cached in GameAtlas's data folder and decoded at display size like the rest.
 
-### SteamGridDB API key
+### SteamGridDB and RAWG API keys
 
-The key is never committed. CI builds it in from the `STEAMGRIDDB_API_KEY` repository secret
+Both keys are injected at build time and never committed. RAWG works the same way as SteamGridDB below, with the
+`RAWGIO_API_KEY` secret (and an optional `RAWG_PROXY_URL` variable); users can add their own key in
+*Settings › Online services*. RAWG data is attributed in the *More* view and in *Settings › About*.
+
+The SteamGridDB key is never committed. CI builds it in from the `STEAMGRIDDB_API_KEY` repository secret
 (*Settings › Secrets and variables › Actions*); the build writes it to a generated `BuildSecrets.g.cs` under `obj/`.
 For local builds, set the `STEAMGRIDDB_API_KEY` environment variable. Builds without a key still work: artwork
-features stay off until the user adds their own key in *Settings › Artwork*, which is stored in the Windows
-Credential Locker.
+features stay off until the user adds their own key in *Settings › Online services*, which is stored in the Windows
+Credential Locker. If SteamGridDB rejects the key (HTTP 401), the picker and Settings say so instead of showing
+"no images".
 
 A key shipped inside an app can be extracted by a determined user. To keep it private, run a small proxy that
 adds the key and forwards `/api/v2/...` requests (for example a Cloudflare Worker), and set its URL as the
 `STEAMGRIDDB_PROXY_URL` Actions variable: the app then calls the proxy and needs no key of its own.
+
+## Updates
+
+*Dock › Updates* (or *Settings › About › Updates*) checks three things:
+
+- **Game Atlas** through the Microsoft Store (`StoreContext`), with download progress. Sideloaded CI builds say
+  "Test build: updates via CI artifact".
+- **Windows Update** through the Windows Update Agent (`Microsoft.Update.Session`, search
+  `IsInstalled=0 and Type='Software'`), listing each update's KB, size and whether it may need a restart, and a
+  *Restart* button (with a warning) when a restart is pending.
+- **Drivers**: Windows Update drivers (`Type='Driver'`), the installed GPU(s) with driver version from the display
+  adapter class in the registry, and shortcuts to the vendor's driver app (AMD Software, Intel Graphics Software,
+  NVIDIA App) and to handheld tools (Armoury Crate SE on ROG Ally, Legion Space on Legion Go, MSI Center M on Claw),
+  or their download pages.
+
+Checks run automatically at most once a day, only while Game Atlas is in the foreground, never on battery saver or
+while a game runs. Nothing installs or restarts without the user choosing it; on battery, installs warn about large
+downloads and are blocked below 30%.
+
+**Open question (Store policy):** installing Windows updates needs admin rights. Game Atlas runs as a normal
+full-trust packaged app, so for now it *searches* with the Windows Update Agent (no admin needed) and *hands
+installs to Windows Settings* (`ms-settings:windowsupdate-action`, `…-optionalupdates` for drivers,
+`ms-settings:windowsupdate` for feature updates). Installing in-app would need an elevated full-trust helper
+(UAC prompt), which is allowed for full-trust Store apps but should be confirmed with Store certification before
+it ships.
 
 ## Distribution, signing and updates
 
