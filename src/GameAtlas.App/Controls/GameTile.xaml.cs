@@ -185,6 +185,13 @@ public sealed partial class GameTile : UserControl
         // The status badge never pushes past the tile or under the store badge (#34): a right margin, not a width
         // worked out from one size, so the layout gives it whatever room the tile has now.
         StatusBadge.Margin = new Thickness(10, 10, StoreBadge.Width + 20, 10);
+        // Small tiles (handhelds at 150 %, about 165 px): short labels, so nothing is cut off mid-word.
+        var compact = width < 220;
+        if (compact != _compactStatus)
+        {
+            _compactStatus = compact;
+            if (_game is not null) ShowStatus(_game);
+        }
     }
 
     /// <summary>
@@ -280,6 +287,8 @@ public sealed partial class GameTile : UserControl
     }
 
     /// <summary>Status badge and progress bar (#21): Updating 62 %, Installing 40 %, Update available, Not installed.</summary>
+    private bool _compactStatus;
+
     private void ShowStatus(Game game)
     {
         var (glyph, text, color) = game.Install switch
@@ -293,6 +302,16 @@ public sealed partial class GameTile : UserControl
         StatusBadge.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
         if (text is not null)
         {
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(StatusBadge, text);
+            if (_compactStatus)
+                text = game.Install switch
+                {
+                    InstallState.Updating or InstallState.Installing when game.InstallProgress is { } p => $"{Math.Round(p * 100)}%",
+                    InstallState.UpdateAvailable => "Update",
+                    InstallState.NotInstalled => "", // the download icon alone; the full words are its accessible name
+                    _ => text,
+                };
+            StatusText.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
             StatusGlyph.Glyph = glyph!;
             StatusGlyph.Foreground = new SolidColorBrush(color);
             StatusText.Text = text;
