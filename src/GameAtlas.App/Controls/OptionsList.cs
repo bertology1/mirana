@@ -176,17 +176,12 @@ public sealed partial class OptionsList : UserControl
         {
             var picture = Avatar(row.Image, row.Initials, 44);
             picture.Margin = new Thickness(0, 0, 16, 0);
-            var withPicture = new StackPanel { Orientation = Orientation.Horizontal };
-            withPicture.Children.Add(picture);
-            withPicture.Children.Add(text);
-            grid.Children.Add(withPicture);
+            grid.Children.Add(Leading(picture, text));
         }
         else if (row.Glyph is not null)
         {
-            var withIcon = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-            withIcon.Children.Add(new FontIcon { Glyph = row.Glyph, FontSize = 20, VerticalAlignment = VerticalAlignment.Center });
-            withIcon.Children.Add(text);
-            grid.Children.Add(withIcon);
+            var icon = new FontIcon { Glyph = row.Glyph, FontSize = 20, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 14, 0) };
+            grid.Children.Add(Leading(icon, text));
         }
         else grid.Children.Add(text);
         if (row.Opens && row.Value is null)
@@ -219,6 +214,21 @@ public sealed partial class OptionsList : UserControl
             Opacity = row.Enabled ? 1 : 0.7,
             Child = grid,
         };
+    }
+
+    /// <summary>
+    /// An icon or picture before the text. A grid, not a horizontal StackPanel: the text column gets the remaining
+    /// width, so long labels and details wrap instead of being cut off (narrow drawers).
+    /// </summary>
+    private static Grid Leading(FrameworkElement lead, FrameworkElement text)
+    {
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.Children.Add(lead);
+        Grid.SetColumn(text, 1);
+        g.Children.Add(text);
+        return g;
     }
 
     /// <summary>A round picture, or initials on a plain circle while it loads or when there's none.</summary>
