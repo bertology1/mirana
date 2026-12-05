@@ -46,10 +46,39 @@ try {
   Write-Host "Trusting certificate $($cer.Name)..."
   Import-Certificate -FilePath $cer.FullName -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
 
-  Write-Host "Installing $($msix.Name)..."
-  Add-AppxPackage -Path $msix.FullName -ForceApplicationShutdown -ForceUpdateFromAnyVersion
+  # A Store install of GameAtlas has the same identity but Microsoft's signature, and Windows won't
+  # replace it with a test build (error 0x80073CFB). Offer to remove it first.
+  $existing = Get-AppxPackage -Name 'mshroom.GameAtlas' -ErrorAction SilentlyContinue
+  if ($existing -and $existing.SignatureKind -ne 'Developer') {
+    Write-Host ''
+    Write-Host "GameAtlas $($existing.Version) from the Microsoft Store is installed." -ForegroundColor Yellow
+    Write-Host 'A test build can only be installed after removing it. Your games are found again on the next sync,'
+    Write-Host 'but Game Atlas settings, chosen artwork and Lossless Scaling choices on this PC are reset.'
+    $answer = Read-Host 'Remove the Store version and install the test build? (y/n)'
+    if ($answer -notmatch '^(y|yes)$') { throw 'Cancelled: the Store version was kept.' }
+    Remove-AppxPackage -Package $existing.PackageFullName
+    Write-Host 'Store version removed.'
+  }
 
-  Write-Host 'Installed. Start Game Atlas from the Start menu.' -ForegroundColor Green
+  Write-Host "Installing $($msix.Name)..."
+  try {
+    Add-AppxPackage -Path $msix.FullName -ForceApplicationShutdown -ForceUpdateFromAnyVersion
+  } catch {
+    $hr = '0x{0:X8}' -f $_.Exception.HResult
+    $hint = switch ($hr) {
+      '0x800B0109' { 'Windows does not trust the test certificate. Run this script again and allow admin rights.' }
+      '0x80073CFB' { 'A different build of GameAtlas is installed. Uninstall GameAtlas from Settings › Apps, then run this again.' }
+      '0x80073CF3' { 'A required component is missing or newer. Run Windows Update, then try again.' }
+      '0x80073D02' { 'GameAtlas is running. Close it, then run this again.' }
+      '0x80073CFF' { 'Sideloading is turned off by policy on this PC (Settings › System › For developers).' }
+      default { $null }
+    }
+    if ($hint) { throw "$hint (error $hr)" }
+    throw
+  }
+
+  Write-Host 'Installed. Start GameAtlas from the Start menu.' -ForegroundColor Green
+  Write-Host 'To go back to the Store version later: uninstall it in Settings › Apps, then install GameAtlas from the Microsoft Store.'
   Stop-Transcript | Out-Null
   Pause-AndExit 0
 } catch {

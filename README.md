@@ -148,6 +148,11 @@ Every push builds a test package in GitHub Actions. On the run's page, download 
 extract it, then right-click `Install-GameAtlas.ps1` › *Run with PowerShell*. It trusts the build's
 throwaway test certificate, then installs the `.msix`. It asks for admin rights once.
 
+A test build can't be installed over the Microsoft Store version (they're signed differently; error `0x80073CFB`).
+The script offers to remove the Store version first, which resets Game Atlas's settings on that PC. If the script
+won't run at all, use *Settings › Privacy & security › For developers › PowerShell* to allow local scripts, or run
+`powershell -ExecutionPolicy Bypass -File .\Install-GameAtlas.ps1` from the extracted folder.
+
 ## Development
 
 Requires Windows with Visual Studio 2022 or newer. Install the *WinUI application development*
