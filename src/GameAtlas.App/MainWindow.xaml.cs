@@ -48,7 +48,11 @@ public sealed partial class MainWindow : Window
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         AppWindow.Title = "Game Atlas";
 
+        // Inter everywhere by inheritance, in the primary text colour (#17).
+        Shell.FontFamily = TypeScale.UiFont;
+        Shell.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(TypeScale.Primary);
         _input = new InputRouter(_dispatcher);
+        ControllerGlyphs.Start(_dispatcher);
         _input.ActionRaised += OnAction;
 
         _clock = _dispatcher.CreateTimer();
@@ -81,6 +85,7 @@ public sealed partial class MainWindow : Window
         Home.ArtworkRequested += game => { ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
         Home.ProfileRequested += OpenProfileSettings;
         Home.ProfileFocusChanged += focused => ProfileButton.BorderThickness = new Thickness(focused ? 3 : 0);
+        Home.SearchRequested += OpenSearch;
         Library.LaunchRequested += Launch;
         Library.OptionsRequested += OpenGameOptions;
         Library.BackRequested += GoBack;
@@ -143,6 +148,7 @@ public sealed partial class MainWindow : Window
 
         VersionText.Text = VersionLabel.Format(SystemIntegration.FullVersion, SystemIntegration.BuildKind);
         SetupDrawers();
+        SetupTopBar();
         UpdateClock();
         SetupBattery();
         SetupNetwork();
@@ -159,9 +165,7 @@ public sealed partial class MainWindow : Window
         Shell.Focus(FocusState.Programmatic);
         _settings = await _services.Settings.LoadAsync();
         _services.CurrentSettings = _settings;
-        Backdrop.Mode = _settings.Backdrop;
-        Backdrop.MotionEnabled = _settings.BackdropMotion;
-        Backdrop.SetVignette(_settings.Vignette);
+        ApplyLook(_settings);
         ShowProfile(_services.Profile.Cached()); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
         if (IsDemo)
@@ -265,6 +269,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         if (HandleDrawerAction(action)) return;
+        if (HandleSectionAction(action)) return;
         _current.OnAction(action);
     }
 
@@ -277,6 +282,7 @@ public sealed partial class MainWindow : Window
         CloseDrawers();
         LeftEdge.Visibility = RightEdge.Visibility = DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
+        UpdateTabs();
         // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
         // plain background elsewhere.
         Backdrop.Dimmed = view is not HomeView;
@@ -324,7 +330,7 @@ public sealed partial class MainWindow : Window
 
     private void OnDock(DockAction action)
     {
-        if (action == DockAction.Library) Open(Library);
+        if (action == DockAction.Library) SwitchSection(Library);
     }
 
     private void OpenGameOptions(Game game)
@@ -341,6 +347,16 @@ public sealed partial class MainWindow : Window
         RefreshSettings();
     }
 
+    /// <summary>Backdrop, motion (#25) and text size (#17) settings.</summary>
+    private void ApplyLook(GameAtlasSettings s)
+    {
+        Motion.Reduced = s.ReduceMotion;
+        Backdrop.Mode = s.Backdrop;
+        Backdrop.MotionEnabled = s.BackdropMotion && !s.ReduceMotion;
+        Backdrop.SetVignette(s.Vignette);
+        TypeScale.SetFactor(s.TextScale);
+    }
+
     private void RefreshSettings() => Settings.Update(_settings, _services.Library.Current, _syncing, _profile);
 
     private async Task ChangeSettingsAsync(GameAtlasSettings next)
@@ -350,9 +366,7 @@ public sealed partial class MainWindow : Window
         _settings = next;
         _services.CurrentSettings = next;
         if (lsPathChanged) _services.RefreshLossless();
-        Backdrop.Mode = next.Backdrop;
-        Backdrop.MotionEnabled = next.BackdropMotion;
-        Backdrop.SetVignette(next.Vignette);
+        ApplyLook(next);
         if (profileChanged) _ = RefreshProfileAsync();
         Home.RefreshTiles();
         Library.RefreshTiles();
@@ -491,7 +505,7 @@ public sealed partial class MainWindow : Window
         }
         ProfileName.Text = info.DisplayName;
         ProfileName.Visibility = _settings.Profile.ShowName ? Visibility.Visible : Visibility.Collapsed;
-        ProfileButton.Padding = _settings.Profile.ShowName ? new Thickness(4, 4, 16, 4) : new Thickness(4);
+        ProfileButton.Padding = new Thickness(3);
         RefreshSettings();
     }
 
@@ -709,6 +723,14 @@ public sealed partial class MainWindow : Window
         var battery = Battery.AggregateBattery;
         void Refresh()
         {
+            if (IsDemo)
+            {
+                // The demo (screenshots on CI runners, which have no battery) shows a typical handheld reading.
+                BatteryText.Text = "78%";
+                BatteryIcon.Glyph = "\uE857";
+                BatteryPanel.Visibility = Visibility.Visible;
+                return;
+            }
             var report = battery.GetReport();
             if (report.FullChargeCapacityInMilliwattHours is not > 0 || report.RemainingCapacityInMilliwattHours is null)
             {
@@ -719,6 +741,8 @@ public sealed partial class MainWindow : Window
             pct = Math.Clamp(pct, 0, 100);
             var charging = report.Status == Windows.System.Power.BatteryStatus.Charging;
             BatteryText.Text = $"{pct}%";
+            BatteryText.Foreground = BatteryIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(BatteryColor(pct, charging));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(BatteryPanel, charging ? $"Battery {pct}%, charging" : $"Battery {pct}%");
             // Segoe Fluent Icons: Battery0..10 = E850..E85A, BatteryCharging0..10 = EBAB..EBB5.
             BatteryIcon.Glyph = ((char)((charging ? 0xEBAB : 0xE850) + pct / 10)).ToString();
             BatteryPanel.Visibility = Visibility.Visible;

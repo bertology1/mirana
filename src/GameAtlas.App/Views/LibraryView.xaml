@@ -12,15 +12,13 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16" Margin="0,16,0,0">
-            <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
-                <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16" Margin="0,8,0,0">
+            <Border Width="30" Height="30" CornerRadius="15" Background="#FF3A8DDE" VerticalAlignment="Center">
+                <TextBlock Text="X" FontSize="16" FontWeight="Bold" Foreground="#FF0B0E13"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Border>
             <Border Background="{StaticResource SurfaceBrush}" CornerRadius="999" Padding="6">
                 <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="6" />
-            </Border>
-            <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
-                <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
             </Border>
         </StackPanel>
 

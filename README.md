@@ -9,20 +9,31 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 
 - **One library from every store.** GameAtlas finds installed games from Steam, Xbox / PC Game Pass, Epic Games
   and GOG, and launches each one through its own launcher.
-- **Console-style home screen.** Your 16 most recent games run along the top as square tiles, followed by an
-  *All Games* tile. Below the row, the highlighted game's logo, chips (your play time, last played, genres, release
-  year, Metacritic), a 3–4 line description (Y for *More*) and actions: Play, Game options, Lossless Scaling, Change
-  artwork. Everything is sized from the window, so it reads the same on a 7" handheld and a TV. The top bar shows the
-  version on the left (with a dot when an update is waiting) and your profile picture, the clock, Wi-Fi/Ethernet and
-  battery on the right.
+- **Console-style home screen.** Your 16 most recent games run along the top as square tiles (about 300 px at
+  1080p); the row stops when the last tile reaches the right edge. Below it: the game's logo (or its title), a line
+  of play facts (play time, last played, store, critic score), genre and year, a three-line description, and **Play**
+  and **Game options**. Everything is sized from the window, so it reads the same on a 7" handheld and a TV.
+- **Sections in the top bar.** LB / RB switch between **Home** and **Library**, with a teal underline that glides to
+  the active one. On the right: Wi-Fi, battery (amber at 20 % or less), the clock and your profile picture. The
+  version is in the Device drawer.
+- **One focus at a time.** The focused tile grows slightly and gets a white ring, a dark halo and a glow in the
+  art's own colour, so it shows on any artwork; buttons and rows get the same ring. While a drawer is open, only the
+  drawer shows focus and the remembered tile keeps a faint outline.
+- **Button hints that match your controller.** A solid bar at the bottom shows what each button does, with Xbox
+  letters in their colours, or PlayStation shapes when a DualShock / DualSense is connected. An open drawer replaces
+  the whole bar with its own hints.
+- **Type.** Outfit for titles and Inter for everything else, both bundled (SIL Open Font License, see
+  `Assets/Fonts`), with tabular figures for the clock, battery and play time. *Settings › Accessibility*: Text size
+  100 / 125 / 150 %, and Reduce motion (Windows' Animation effects setting also applies).
 - **Drawers, SteamOS-style.** **View** (⧉) opens the *Device* drawer on the left: *Device Settings* (volume,
   brightness, Wi-Fi, Bluetooth, power mode, battery, Game Atlas settings, Sync Library, Updates, Profile, Windows
   Settings) and *Power* (Restart, Sleep, Hibernate when available, Desktop Mode). **Menu** (☰) opens the *Game*
   drawer on the right: Game options, Change artwork, Wrong game? and the game's Lossless Scaling settings (the
   defaults when no game is selected). B goes back a level and then closes; on touch, swipe in from an edge.
-- **Tiles with depth.** Every tile has a soft drop shadow (deeper when selected), a faint top-lit edge and the
-  store in a chip: the store's official mark when it's added to `Assets/Stores` (see the README there), otherwise a
-  glyph and the store's name.
+- **Tiles with depth.** Every tile has a soft drop shadow, a faint top-lit edge, the store's logo in a dark badge
+  top-right (the official mark once it's added to `Assets/Stores`, see the README there; a monogram until then) and,
+  top-left, its status when it isn't simply ready: *Updating 62 %* with a progress bar along the bottom, *Update
+  available* or *Not installed*. Steam games mid-update now stay in the library.
 - **Readable on any art.** A soft dark area sits behind the game's details. Its strength follows how bright the art is
   behind them, measured once per image, and it stays on even with the vignette off.
 - **Square covers.** Tiles prefer square art: when a game's cover isn't square, Game Atlas fetches a square grid
@@ -30,7 +41,7 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 - **Game details from [RAWG.io](https://rawg.io/).** Fetched in the background after a sync, cached per game for
   30 days, and shown offline from the cache. If a game is matched wrongly, *Game options › Game details* lets you
   pick the right one; the choice is kept.
-- **All Games grid.** Use LB/RB to filter by store and X to sort by last played or by title.
+- **Library.** Every game in a grid. X filters by store; Y sorts by last played or by title.
 - **Full-screen backdrop with Ken Burns motion.** The highlighted game's artwork fills the screen and drifts
   slowly. A static vignette darkens the edges and the reading side so text stays legible. *Settings › Home screen*:
   Backdrop On, Dimmed or Off, Backdrop motion on/off, and Vignette Off, Subtle or Strong. Pages full of text
@@ -99,7 +110,7 @@ per game. Downloaded artwork is cached in GameAtlas's data folder and decoded at
 
 Both keys are injected at build time and never committed. RAWG works the same way as SteamGridDB below, with the
 `RAWGIO_API_KEY` secret (and an optional `RAWG_PROXY_URL` variable); users can add their own key in
-*Settings › Online services*. RAWG data is attributed in the *More* view and in *Settings › About*.
+*Settings › Online services*. RAWG data is attributed in *Game options* and in *Settings › About*.
 
 The SteamGridDB key is never committed. CI builds it in from the `STEAMGRIDDB_API_KEY` repository secret
 (*Settings › Secrets and variables › Actions*); the build writes it to a generated `BuildSecrets.g.cs` under `obj/`.

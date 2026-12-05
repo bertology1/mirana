@@ -185,23 +185,9 @@ public sealed partial class Backdrop : UserControl
         if (source is null) luminance = 0.03; // the dark store tint
         else
         {
-            try
-            {
-                IRandomAccessStream stream = source.StartsWith("http", StringComparison.OrdinalIgnoreCase)
-                    ? await RandomAccessStreamReference.CreateFromUri(new Uri(source)).OpenReadAsync()
-                    : File.OpenRead(source).AsRandomAccessStream();
-                using (stream)
-                {
-                    var decoder = await BitmapDecoder.CreateAsync(stream);
-                    const uint w = 48;
-                    var h = Math.Max(1u, (uint)Math.Round(w * (double)decoder.PixelHeight / Math.Max(1, decoder.PixelWidth)));
-                    var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
-                        new BitmapTransform { ScaledWidth = w, ScaledHeight = h, InterpolationMode = BitmapInterpolationMode.Linear },
-                        ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
-                    luminance = Readability.MeanLuminance(data.DetachPixelData(), (int)w, (int)h, 0, 0.4, 0.55, 0.92);
-                }
-            }
-            catch (Exception) { } // unknown: the scrim stays at full strength
+            // Unknown (unreadable art): the scrim stays at full strength.
+            if (await ArtSampler.SampleAsync(source) is { } px)
+                luminance = Readability.MeanLuminance(px.Pixels, px.Width, px.Height, 0, 0.4, 0.55, 0.92);
         }
         if (key == _shownKey) BrightnessChanged?.Invoke(luminance);
     }

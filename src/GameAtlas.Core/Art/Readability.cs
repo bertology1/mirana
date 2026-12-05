@@ -35,6 +35,32 @@ public static class Readability
         return n == 0 ? 0 : sum / n;
     }
 
+    /// <summary>
+    /// A glow colour for the focused tile (#18): the average of the most saturated quarter of the pixels, brightened so it
+    /// reads as light on a dark UI. Grey or empty images give null (the caller uses its accent colour).
+    /// </summary>
+    public static (byte R, byte G, byte B)? AccentColor(ReadOnlySpan<byte> bgra, int width, int height)
+    {
+        if (width <= 0 || height <= 0 || bgra.Length < width * height * 4) return null;
+        var pixels = new List<(double Sat, byte R, byte G, byte B)>(width * height);
+        for (var i = 0; i < width * height * 4; i += 4)
+        {
+            byte b = bgra[i], g = bgra[i + 1], r = bgra[i + 2];
+            var max = Math.Max(r, Math.Max(g, b));
+            var min = Math.Min(r, Math.Min(g, b));
+            if (max < 40) continue; // near-black says nothing about the art's colour
+            pixels.Add(((max - min) / (double)max, r, g, b));
+        }
+        if (pixels.Count == 0) return null;
+        var top = pixels.OrderByDescending(p => p.Sat).Take(Math.Max(1, pixels.Count / 4)).ToList();
+        if (top.Average(p => p.Sat) < 0.2) return null;
+        double ar = top.Average(p => p.R), ag = top.Average(p => p.G), ab = top.Average(p => p.B);
+        var peak = Math.Max(ar, Math.Max(ag, ab));
+        var k = peak < 1 ? 1 : 230 / peak; // brighten (or tame) so the strongest channel sits at ~230
+        static byte C(double v) => (byte)Math.Clamp(Math.Round(v), 0, 255);
+        return (C(ar * k), C(ag * k), C(ab * k));
+    }
+
     /// <summary>WCAG relative luminance of an sRGB colour.</summary>
     public static double Luminance(byte r, byte g, byte b) =>
         0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);

@@ -17,35 +17,50 @@
             <!-- Full-screen artwork of the highlighted game, behind everything. -->
             <controls:Backdrop x:Name="Backdrop" Grid.RowSpan="2" />
 
-            <!-- Top bar: the app version on the left; profile, clock, network and battery on the right. -->
-            <Grid Padding="40,20,40,8" Canvas.ZIndex="2">
-                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left" VerticalAlignment="Center"
-                            IsHitTestVisible="False">
-                    <TextBlock x:Name="VersionText" FontSize="16" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
-                    <Ellipse x:Name="UpdateDot" Width="8" Height="8" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"
-                             Visibility="Collapsed" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="22">
-                    <Border x:Name="ProfileButton" CornerRadius="30" Padding="4,4,16,4"
-                            BorderBrush="{StaticResource AccentBrush}" BorderThickness="0" Tapped="ProfileButton_Tapped">
+            <!-- Top bar (#20). Left: the sections, LB Home · Library RB, with a teal underline that glides between them.
+                 Right: Wi-Fi, battery, clock and the profile picture. The version is in the Device drawer. -->
+            <Grid x:Name="TopBar" Padding="40,18,40,6" Canvas.ZIndex="2" MinHeight="76">
+                <TextBlock x:Name="VersionText" Visibility="Collapsed" />
+                <Grid x:Name="Tabs" HorizontalAlignment="Left" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" Spacing="22">
+                        <Border x:Name="LbGlyph" Height="30" Padding="9,0" CornerRadius="8" Background="#FFE3E8EE"
+                                VerticalAlignment="Center" Tapped="SectionGlyph_Tapped" Tag="-1">
+                            <TextBlock Text="LB" FontSize="14" FontWeight="Bold" Foreground="#FF0B0E13" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock x:Name="HomeTab" Text="Home" Tapped="HomeTab_Tapped" VerticalAlignment="Center" />
+                        <TextBlock x:Name="LibraryTab" Text="Library" Tapped="LibraryTab_Tapped" VerticalAlignment="Center" />
+                        <Border x:Name="RbGlyph" Height="30" Padding="9,0" CornerRadius="8" Background="#FFE3E8EE"
+                                VerticalAlignment="Center" Tapped="SectionGlyph_Tapped" Tag="1">
+                            <TextBlock Text="RB" FontSize="14" FontWeight="Bold" Foreground="#FF0B0E13" VerticalAlignment="Center" />
+                        </Border>
+                    </StackPanel>
+                    <Canvas VerticalAlignment="Bottom" Height="3" Margin="0,0,0,-10" IsHitTestVisible="False">
+                        <Rectangle x:Name="TabUnderline" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{StaticResource AccentBrush}" />
+                    </Canvas>
+                </Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="26">
+                    <Ellipse x:Name="UpdateDot" Width="10" Height="10" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"
+                             Visibility="Collapsed" ToolTipService.ToolTip="Updates available (View › Updates)" />
+                    <FontIcon x:Name="NetworkIcon" FontSize="22" Foreground="#FFF4F7FA" Visibility="Collapsed" />
+                    <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
+                        <FontIcon x:Name="BatteryIcon" FontSize="22" Foreground="#FFF4F7FA" />
+                        <TextBlock x:Name="BatteryText" FontSize="20" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <TextBlock x:Name="ClockText" FontSize="20" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
+                    <Border x:Name="ProfileButton" CornerRadius="30" Padding="3" BorderBrush="White" BorderThickness="0"
+                            Tapped="ProfileButton_Tapped">
                         <StackPanel Orientation="Horizontal" Spacing="10">
-                            <Border x:Name="AvatarCircle" Width="40" Height="40" CornerRadius="20" Background="{StaticResource PanelBrush}">
+                            <Border x:Name="AvatarCircle" Width="44" Height="44" CornerRadius="22" Background="{StaticResource PanelBrush}">
                                 <Grid>
-                                    <TextBlock x:Name="AvatarInitials" FontSize="16" FontWeight="SemiBold"
+                                    <TextBlock x:Name="AvatarInitials" FontSize="17" FontWeight="SemiBold"
                                                HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     <Image x:Name="AvatarImage" Stretch="UniformToFill" />
                                 </Grid>
                             </Border>
                             <TextBlock x:Name="ProfileName" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" MaxWidth="260" />
+                                       TextTrimming="CharacterEllipsis" MaxWidth="260" Margin="0,0,12,0" />
                         </StackPanel>
                     </Border>
-                    <TextBlock x:Name="ClockText" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
-                    <FontIcon x:Name="NetworkIcon" FontSize="20" Foreground="{StaticResource MutedBrush}" Visibility="Collapsed" />
-                    <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
-                        <TextBlock x:Name="BatteryText" FontSize="17" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
-                        <FontIcon x:Name="BatteryIcon" FontSize="20" Foreground="{StaticResource MutedBrush}" />
-                    </StackPanel>
                 </StackPanel>
             </Grid>
 
@@ -70,6 +85,10 @@
             <Grid x:Name="DrawerLayer" Grid.RowSpan="2" Canvas.ZIndex="5" Visibility="Collapsed">
                 <Rectangle x:Name="DrawerScrim" Fill="#8C000000" Opacity="0" Tapped="DrawerScrim_Tapped" />
             </Grid>
+
+            <!-- While a drawer is open its hints replace the screen's whole bar (#19). -->
+            <controls:HintsBar x:Name="DrawerHints" Grid.Row="1" VerticalAlignment="Bottom" Canvas.ZIndex="6"
+                               Visibility="Collapsed" />
 
             <!-- Launch splash, like the Xbox app's: the game's art fills the screen, clear and undimmed;
                  only the bottom edge darkens enough to read the logo and status. -->

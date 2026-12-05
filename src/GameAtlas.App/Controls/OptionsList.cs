@@ -96,7 +96,7 @@ public sealed partial class OptionsList : UserControl
                 _rows.Children.Add(new TextBlock
                 {
                     Text = section.ToUpperInvariant(),
-                    FontSize = 13,
+                    FontSize = 15,
                     CharacterSpacing = 100,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = Brush("MutedBrush"),
@@ -167,7 +167,7 @@ public sealed partial class OptionsList : UserControl
         if (!row.Enabled || (row.Activate is null && row.Adjust is null && row.Value is null)) label.Foreground = Brush("MutedBrush");
         text.Children.Add(label);
         if (row.Detail is not null)
-            text.Children.Add(new TextBlock { Text = row.Detail, FontSize = 14, Foreground = Brush("MutedBrush"), TextWrapping = TextWrapping.Wrap });
+            text.Children.Add(new TextBlock { Text = row.Detail, FontSize = 15, Foreground = Brush("MutedBrush"), TextWrapping = TextWrapping.Wrap });
 
         var grid = new Grid { ColumnSpacing = 24 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

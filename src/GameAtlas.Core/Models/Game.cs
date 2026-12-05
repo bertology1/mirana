@@ -77,6 +77,10 @@ public sealed record GameArt(string? Cover = null, string? Hero = null, string? 
 [JsonConverter(typeof(JsonStringEnumConverter<ArtKind>))]
 public enum ArtKind { Cover, Hero, Logo, Icon, Square }
 
+/// <summary>Where a game stands on this PC (tile status badge, #21).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<InstallState>))]
+public enum InstallState { Installed, UpdateAvailable, Updating, Installing, NotInstalled }
+
 public sealed record Game
 {
     /// <summary>Stable id: "&lt;store&gt;:&lt;store-specific id&gt;".</summary>
@@ -93,6 +97,11 @@ public sealed record Game
     public DateTimeOffset? LastPlayed { get; init; }
     /// <summary>Total play time from the store, where the store records it locally (Steam).</summary>
     public int? PlaytimeMinutes { get; init; }
+    public InstallState Install { get; init; } = InstallState.Installed;
+    /// <summary>0–1 while <see cref="Install"/> is Updating or Installing, when the store reports it.</summary>
+    public double? InstallProgress { get; init; }
+    /// <summary>The game's files are on this PC and it can be started (the store finishes a pending update itself).</summary>
+    public bool IsInstalled => Install is InstallState.Installed or InstallState.UpdateAvailable or InstallState.Updating;
 }
 
 public sealed record StoreSyncResult(StoreId Store, bool Ok, int Count, string? Error = null);
@@ -144,6 +153,10 @@ public sealed record GameAtlasSettings
     public bool BackdropMotion { get; set; } = true;
     /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
     public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
+    /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>
+    public double TextScale { get; set; } = 1.0;
+    /// <summary>Turns off fades, slides, scaling and the backdrop's Ken Burns (#25). Windows' own setting also applies.</summary>
+    public bool ReduceMotion { get; set; }
     public Profile.ProfileSettings Profile { get; set; } = new();
     public DateTimeOffset? LastUpdateCheck { get; set; }
     public bool LaunchSplash { get; set; } = true;

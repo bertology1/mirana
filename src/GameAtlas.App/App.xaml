@@ -13,13 +13,15 @@
             <Color x:Key="GameAtlasSurface">#FF181B23</Color>
             <Color x:Key="GameAtlasPanel">#FF1F232D</Color>
             <Color x:Key="GameAtlasAccent">#FF5EE6D0</Color>
-            <Color x:Key="GameAtlasMuted">#FF8B93A5</Color>
+            <Color x:Key="GameAtlasMuted">#FF9AA6B5</Color>
             <SolidColorBrush x:Key="BgBrush" Color="{StaticResource GameAtlasBg}" />
             <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource GameAtlasSurface}" />
             <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource GameAtlasPanel}" />
             <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource GameAtlasAccent}" />
             <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource GameAtlasMuted}" />
             <SolidColorBrush x:Key="HairlineBrush" Color="#1FFFFFFF" />
+            <!-- Type (#17): Inter for the UI, bundled; Segoe UI Variable if it can't load. Display text uses Outfit (TypeScale). -->
+            <FontFamily x:Key="ContentControlThemeFontFamily">ms-appx:///Assets/Fonts/Inter.ttf#Inter, Segoe UI Variable Text, Segoe UI</FontFamily>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

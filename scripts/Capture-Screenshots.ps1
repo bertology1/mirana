@@ -112,8 +112,16 @@ Save-Screen '08-home-celeste'
 Send '{RIGHT}' 5000              # Stardew Valley
 Save-Screen '09-home-stardew'
 
+# The row stops when the last tile reaches the right edge (#30); status badges on Portal 2 and Cyberpunk (#21).
 1..10 | ForEach-Object { Send '{RIGHT}' 150 }
-Start-Sleep 2
-Save-Screen '07-home-all-games'
+Start-Sleep 3
+Save-Screen '07-home-row-end'
+Send '{DOWN}' 1200               # focus moves to Play (#18)
+Save-Screen '10-home-play-focused'
+Send '{ESC}' 600
+
+Send 'e' 3000                    # RB: the Library section (#20)
+Save-Screen '11-library'
+Send 'q' 1500                    # LB: back to Home
 
 Stop-Process -Id $appPid -ErrorAction SilentlyContinue

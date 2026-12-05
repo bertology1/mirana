@@ -1,0 +1,122 @@
+using System.Numerics;
+using Microsoft.UI.Composition;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using GameAtlas.App.Services;
+using GameAtlas.App.Views;
+using Windows.UI;
+
+namespace GameAtlas.App;
+
+/// <summary>
+/// The top bar (#20): sections on the left (LB Home · Library RB) with a 3 px teal underline that glides to the active
+/// one, and Wi-Fi, battery, clock and avatar on the right in tabular figures. Section switches slide the new screen
+/// in by 40 px over 220 ms (#25).
+/// </summary>
+public sealed partial class MainWindow
+{
+    private void SetupTopBar()
+    {
+        TabUnderline.Width = 100;
+        TabUnderline.TranslationTransition = new Vector3Transition { Duration = Motion.Section };
+        TabUnderline.ScaleTransition = new Vector3Transition { Duration = Motion.Section };
+        HomeTab.SizeChanged += (_, _) => UpdateTabs();
+        LibraryTab.SizeChanged += (_, _) => UpdateTabs();
+        StyleTopBar();
+        TypeScale.Changed += () => { StyleTopBar(); UpdateTabs(); };
+    }
+
+    private void StyleTopBar()
+    {
+        foreach (var tab in new[] { HomeTab, LibraryTab }) TypeScale.Style(tab, TypeScale.SectionToken);
+        foreach (var t in new[] { ClockText, BatteryText })
+        {
+            t.FontFamily = TypeScale.UiFont;
+            t.FontSize = TypeScale.Scaled(20);
+            TypeScale.Tabular(t);
+        }
+        AvatarInitials.FontFamily = TypeScale.UiFont;
+        ProfileName.FontFamily = TypeScale.UiFont;
+        ProfileName.FontSize = TypeScale.Scaled(17);
+    }
+
+    private bool IsSection(IInputView view) => view is HomeView or LibraryView;
+
+    /// <summary>Active tab in the primary colour, the others #9AA6B5; the underline glides under the active one.</summary>
+    private void UpdateTabs()
+    {
+        var visible = IsSection(_current);
+        Tabs.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        if (!visible) return;
+        var active = _current is LibraryView ? LibraryTab : HomeTab;
+        foreach (var tab in new[] { HomeTab, LibraryTab })
+            tab.Foreground = new SolidColorBrush(ReferenceEquals(tab, active) ? TypeScale.Primary : TypeScale.OverlineColor);
+        if (active.ActualWidth <= 0) return;
+        var x = active.TransformToVisual(Tabs).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
+        if (TabUnderline.TranslationTransition is { } t) t.Duration = Motion.Allowed ? Motion.Section : TimeSpan.FromMilliseconds(1);
+        if (TabUnderline.ScaleTransition is { } s) s.Duration = Motion.Allowed ? Motion.Section : TimeSpan.FromMilliseconds(1);
+        TabUnderline.Translation = new Vector3((float)x, 0, 0);
+        TabUnderline.Scale = new Vector3((float)(active.ActualWidth / 100), 1, 1);
+    }
+
+    /// <summary>LB / RB between Home and Library. True when used.</summary>
+    private bool HandleSectionAction(GameAction action)
+    {
+        if (action is not (GameAction.LB or GameAction.RB) || !IsSection(_current)) return false;
+        IInputView target = action == GameAction.RB ? Library : Home;
+        if (ReferenceEquals(target, _current)) { _services.Sounds.Play(UiSound.Bump); return true; }
+        SwitchSection(target);
+        return true;
+    }
+
+    private void SwitchSection(IInputView target)
+    {
+        if (ReferenceEquals(target, _current)) return;
+        _services.Sounds.Play(UiSound.Page);
+        var direction = ReferenceEquals(target, Library) ? 1 : -1;
+        _history.Clear(); // sections are peers: B from the Library goes Home, not "back"
+        Show(target);
+        SlideIn((UIElement)target, direction);
+    }
+
+    /// <summary>Fade in and slide 40 px from the side it comes from (#25). Instant with Reduce motion.</summary>
+    private static void SlideIn(UIElement view, int direction)
+    {
+        if (!Motion.Allowed) return;
+        try
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(view, true);
+            var visual = ElementCompositionPreview.GetElementVisual(view);
+            var c = visual.Compositor;
+            var ease = Motion.Ease(c);
+            var move = c.CreateVector3KeyFrameAnimation();
+            move.InsertKeyFrame(0, new Vector3(40 * direction, 0, 0));
+            move.InsertKeyFrame(1, Vector3.Zero, ease);
+            move.Duration = Motion.Section;
+            var fade = c.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(0, 0);
+            fade.InsertKeyFrame(1, 1, ease);
+            fade.Duration = Motion.Section;
+            visual.StartAnimation("Translation", move);
+            visual.StartAnimation("Opacity", fade);
+        }
+        catch (Exception ex) { CrashLog.Write("Section slide", ex); }
+    }
+
+    private void HomeTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchSection(Home);
+
+    private void LibraryTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchSection(Library);
+
+    private void SectionGlyph_Tapped(object sender, TappedRoutedEventArgs e) =>
+        HandleSectionAction((sender as FrameworkElement)?.Tag as string == "1" ? GameAction.RB : GameAction.LB);
+
+    /// <summary>Battery colour: amber at 20 % or less when not charging (#20).</summary>
+    private static Color BatteryColor(int percent, bool charging) =>
+        percent <= 20 && !charging ? Color.FromArgb(255, 0xE8, 0xB9, 0x31) : TypeScale.Primary;
+
+    /// <summary>Y on Home: library search. The search screen comes with the Library rework (stage 2 of #26).</summary>
+    private void OpenSearch() => ShowToast("Search arrives with the next build.");
+}

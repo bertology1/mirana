@@ -126,6 +126,26 @@ public sealed partial class SettingsView : UserControl, IInputView
             Adjust = _ => Change(s with { LaunchSplash = !s.LaunchSplash }),
         };
 
+        // Accessibility (#17, #25)
+        double[] sizes = [1.0, 1.25, 1.5];
+        var sizeIndex = Math.Max(0, Array.FindIndex(sizes, x => Math.Abs(x - s.TextScale) < 0.01));
+        yield return new OptionRow("textSize", "Text size")
+        {
+            Section = "Accessibility",
+            Detail = "Makes all text bigger. Screens rearrange to fit.",
+            Value = $"{Math.Round(sizes[sizeIndex] * 100)}%",
+            Adjust = d => Change(s with { TextScale = sizes[Math.Clamp(sizeIndex + Math.Sign(d), 0, 2)] }),
+            Activate = () => Change(s with { TextScale = sizes[(sizeIndex + 1) % 3] }),
+        };
+        yield return new OptionRow("reduceMotion", "Reduce motion")
+        {
+            Section = "Accessibility",
+            Detail = "Turns off fades, slides, zooms and the backdrop's drift. Windows' Animation effects setting also turns them off.",
+            Value = OnOff(s.ReduceMotion),
+            Activate = () => Change(s with { ReduceMotion = !s.ReduceMotion }),
+            Adjust = _ => Change(s with { ReduceMotion = !s.ReduceMotion }),
+        };
+
         // Sounds
         yield return new OptionRow("sounds", "Navigation sounds")
         {

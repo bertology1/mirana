@@ -513,6 +513,45 @@ public class ReadabilityTests
         return px;
     }
 
+    [Theory]
+    [InlineData(4, 100, 0, 0, InstallState.Installed)]
+    [InlineData(6, 100, 0, 0, InstallState.UpdateAvailable)]
+    [InlineData(1026, 100, 62, 100, InstallState.Updating)]
+    [InlineData(1026, 0, 40, 100, InstallState.Installing)]
+    [InlineData(1542, 0, 1, 2, InstallState.Updating)] // paused, with the installed bit: an update
+    [InlineData(2, 0, 0, 0, InstallState.NotInstalled)]
+    public void Steam_state_flags_map_to_install_states(int flags, long lastUpdated, long done, long total, InstallState expected)
+    {
+        var (state, progress) = GameAtlas.Core.Stores.SteamScanner.ReadState(flags, lastUpdated, done, total);
+        Assert.Equal(expected, state);
+        if (total > 0) Assert.Equal(done / (double)total, progress);
+    }
+
+    [Fact]
+    public void A_game_mid_update_is_still_listed_with_its_progress()
+    {
+        var m = GameAtlas.Core.Stores.SteamScanner.ParseAppManifest("""
+            "AppState" { "appid" "620" "name" "Portal 2" "installdir" "Portal 2" "StateFlags" "1026"
+              "LastUpdated" "1700000000" "BytesDownloaded" "310" "BytesToDownload" "500" }
+            """)!;
+        Assert.Equal(InstallState.Updating, m.State);
+        Assert.Equal(0.62, m.Progress);
+    }
+
+    [Fact]
+    public void Accent_colour_comes_from_the_saturated_pixels()
+    {
+        // Mostly grey with an orange quarter: the accent is orange, brightened.
+        const int w = 8, h = 8;
+        var px = Solid(w, h, 90, 90, 90);
+        for (var i = 0; i < w * h * 4 / 4; i += 4) { px[i] = 30; px[i + 1] = 90; px[i + 2] = 200; }
+        var c = Readability.AccentColor(px, w, h)!.Value;
+        Assert.Equal(230, c.R);
+        Assert.True(c.R > c.G && c.G > c.B);
+        Assert.Null(Readability.AccentColor(Solid(4, 4, 120, 120, 120), 4, 4)); // grey: no accent
+        Assert.Null(Readability.AccentColor(Solid(4, 4, 5, 5, 5), 4, 4)); // black: no accent
+    }
+
     [Fact]
     public void Luminance_and_contrast_match_wcag()
     {

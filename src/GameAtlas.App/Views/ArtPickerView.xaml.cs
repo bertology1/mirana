@@ -268,7 +268,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
             tab.Children.Add(new TextBlock
             {
                 Text = Categories[i].Label(),
-                FontSize = 14,
+                FontSize = 15,
                 FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
                 Foreground = accent,
                 HorizontalAlignment = HorizontalAlignment.Center,

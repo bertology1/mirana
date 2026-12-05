@@ -34,6 +34,9 @@ public static class DemoLibrary
             Art = Art(g.Id),
             DefaultArt = Art(g.Id),
             PlaytimeMinutes = g.Hours * 60,
+            // A couple of store states, so the tile badges (#21) show in screenshots.
+            Install = g.Id switch { "620" => InstallState.Updating, "1091500" => InstallState.UpdateAvailable, _ => InstallState.Installed },
+            InstallProgress = g.Id == "620" ? 0.62 : null,
             LastPlayed = now.AddDays(-g.DaysAgo).AddHours(-3),
         }).ToList(),
     };

@@ -48,7 +48,9 @@ public sealed partial class MainWindow
         _rightDrawer = new Drawer(left: false);
         DrawerLayer.Children.Add(_leftDrawer);
         DrawerLayer.Children.Add(_rightDrawer);
-        DrawerScrim.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(200) };
+        DrawerScrim.OpacityTransition = new ScalarTransition { Duration = Motion.Drawer };
+        _leftDrawer.HintsChanged += ShowDrawerHints;
+        _rightDrawer.HintsChanged += ShowDrawerHints;
         _drawers.Changed += RenderDrawers;
     }
 
@@ -101,6 +103,15 @@ public sealed partial class MainWindow
         if (open == DrawerSide.Left) { RenderLeft(resetFocus: true); _leftDrawer.Open(width); } else _leftDrawer.Close();
         if (open == DrawerSide.Right) { RenderRight(resetFocus: true, newlyOpened: !_rightDrawer.IsOpen); _rightDrawer.Open(width); } else _rightDrawer.Close();
         if (open == DrawerSide.None) _drawerGame = null;
+        Home.SetCovered(open != DrawerSide.None);
+        ShowDrawerHints();
+    }
+
+    private void ShowDrawerHints()
+    {
+        var drawer = _drawers.Open switch { DrawerSide.Left => _leftDrawer, DrawerSide.Right => _rightDrawer, _ => null };
+        DrawerHints.Visibility = drawer is null ? Visibility.Collapsed : Visibility.Visible;
+        if (drawer is not null) DrawerHints.SetHints(drawer.Hints);
     }
 
     // ---------------------------------------------------------------- Device drawer (left)
@@ -112,7 +123,7 @@ public sealed partial class MainWindow
         {
             case "device":
                 d.SetHeader("Device Settings", submenu: true);
-                d.SetHints(("◀▶", "Change"), ("B", "Back"), ("A", "Select"));
+                d.SetHints(("◀▶", "Adjust"), ("B", "Back"), ("A", "Select"));
                 d.List.SetRows(DeviceRows(), resetFocus);
                 if (resetFocus) _ = RefreshDeviceAsync();
                 break;
@@ -124,7 +135,7 @@ public sealed partial class MainWindow
                 break;
             default:
                 d.SetHeader("Device", VersionText.Text);
-                d.SetHints(("B", "Close"), ("A", "Open"));
+                d.SetHints(("B", "Close"), ("A", "Select"));
                 d.List.SetRows(
                 [
                     new OptionRow("device", "Device Settings")
@@ -411,7 +422,7 @@ public sealed partial class MainWindow
             });
             rows.AddRange(LosslessRows.Build(game, ls.For(game.Id), env, _drawerExe, _drawerExeLooked, SetDrawerLossless).Select(Sectioned));
         }
-        d.SetHints(("◀▶", "Change"), ("B", "Close"), ("A", "Select"));
+        d.SetHints(("◀▶", "Change"), ("B", "Close"), ("A", "Open"));
         d.List.SetRows(rows, resetFocus);
     }
 

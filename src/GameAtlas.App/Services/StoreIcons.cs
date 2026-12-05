@@ -38,6 +38,18 @@ public static class StoreIcons
         return source;
     }
 
+    /// <summary>
+    /// Stand-in for a missing mark in the tile's logo badge (#21): a monogram, so stores stay distinguishable at a
+    /// glance until the official files are added. Xbox uses the system's controller glyph instead (null here).
+    /// </summary>
+    public static string? Monogram(StoreId store) => store switch
+    {
+        StoreId.Steam => "S",
+        StoreId.Epic => "E",
+        StoreId.Gog => "G",
+        _ => null,
+    };
+
     /// <summary>Neutral fallback glyph (Segoe Fluent Icons: Game controller / Shop).</summary>
     public static string FallbackGlyph(StoreId store) => store == StoreId.Xbox ? "" : "";
 }

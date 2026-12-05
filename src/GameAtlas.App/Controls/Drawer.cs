@@ -9,7 +9,8 @@ using GameAtlas.App.Services;
 namespace GameAtlas.App.Controls;
 
 /// <summary>
-/// A side drawer (SteamOS-style): a header, a list of entries and a hints bar, sliding in from the left or right edge.
+/// A side drawer (SteamOS-style): a header and a list of entries, sliding in from the left or right edge. Its button
+/// hints are shown by MainWindow in a full-width bar that replaces the screen's own while the drawer is open (#19).
 /// The slide is an implicit compositor animation on Translation (200 ms); once it has slid out the drawer is
 /// collapsed, so nothing renders or runs while it's closed.
 /// </summary>
@@ -21,7 +22,6 @@ public sealed partial class Drawer : UserControl
     private readonly TextBlock _subtitle;
     private readonly Image _logo;
     private readonly FontIcon _backIcon;
-    private readonly HintsBar _hints;
     private readonly DispatcherQueueTimer _hideTimer;
     private string? _logoSource;
 
@@ -36,16 +36,16 @@ public sealed partial class Drawer : UserControl
         List = new OptionsList();
         List.UseCompactLayout();
 
-        _title = new TextBlock { FontSize = 24, FontWeight = FontWeights.SemiBold, TextTrimming = TextTrimming.CharacterEllipsis };
-        _subtitle = new TextBlock
-        {
-            FontSize = 15,
-            Foreground = (Brush)Application.Current.Resources["MutedBrush"],
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            Visibility = Visibility.Collapsed,
-        };
+        _title = TypeScale.Text("", TypeScale.TitleToken);
+        _title.TextTrimming = TextTrimming.CharacterEllipsis;
+        _subtitle = TypeScale.Text("", TypeScale.SecondaryToken);
+        _subtitle.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
+        _subtitle.TextTrimming = TextTrimming.CharacterEllipsis;
+        _subtitle.Visibility = Visibility.Collapsed;
+        TypeScale.Tabular(_subtitle);
+        TypeScale.Changed += () => { TypeScale.Style(_title, TypeScale.TitleToken); TypeScale.Style(_subtitle, TypeScale.SecondaryToken); };
         _logo = new Image { MaxHeight = 72, MaxWidth = 300, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left, Visibility = Visibility.Collapsed };
-        _backIcon = new FontIcon { Glyph = "", FontSize = 16, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
+        _backIcon = new FontIcon { Glyph = "", FontSize = 20, Visibility = Visibility.Collapsed, VerticalAlignment = VerticalAlignment.Center };
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         titleRow.Children.Add(_backIcon);
         titleRow.Children.Add(_title);
@@ -54,9 +54,6 @@ public sealed partial class Drawer : UserControl
         header.Children.Add(titleRow);
         header.Children.Add(_subtitle);
 
-        _hints = new HintsBar();
-        _hints.SetHints(("B", "Back"), ("A", "Select"));
-
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -64,8 +61,9 @@ public sealed partial class Drawer : UserControl
         grid.Children.Add(header);
         Grid.SetRow(List, 1);
         grid.Children.Add(List);
-        Grid.SetRow(_hints, 2);
-        grid.Children.Add(_hints);
+        // The full-width hint bar sits over the bottom of the drawer.
+        Grid.SetRow(_footerSpace, 2);
+        grid.Children.Add(_footerSpace);
 
         Content = new Border
         {
@@ -98,7 +96,18 @@ public sealed partial class Drawer : UserControl
         SetLogo(logo);
     }
 
-    public void SetHints(params (string Button, string Label)[] hints) => _hints.SetHints(hints);
+    private readonly Border _footerSpace = new() { Height = 72 };
+
+    /// <summary>What the buttons do in this drawer; shown in MainWindow's full-width bar.</summary>
+    public (string Button, string Label)[] Hints { get; private set; } = [("B", "Back"), ("A", "Select")];
+
+    public event Action? HintsChanged;
+
+    public void SetHints(params (string Button, string Label)[] hints)
+    {
+        Hints = hints;
+        HintsChanged?.Invoke();
+    }
 
     public void Open(double width)
     {
