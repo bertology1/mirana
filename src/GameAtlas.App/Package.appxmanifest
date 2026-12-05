@@ -67,5 +67,7 @@
     <rescap:Capability Name="runFullTrust" />
     <rescap:Capability Name="unvirtualizedResources" />
     <uap4:CustomCapability Name="Microsoft.appCategory.gamingHome_8wekyb3d8bbwe" />
+    <!-- Wi-Fi and Bluetooth on/off in the Device drawer. -->
+    <DeviceCapability Name="radios" />
   </Capabilities>
 </Package>

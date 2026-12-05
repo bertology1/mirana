@@ -36,6 +36,8 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="2.7.0" />
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+    <!-- WMI, for the built-in display's brightness in the Device drawer. -->
+    <PackageReference Include="System.Management" Version="10.0.15" />
   </ItemGroup>
 
   <!--

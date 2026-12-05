@@ -46,6 +46,11 @@ public sealed partial class Backdrop : UserControl
     public Backdrop()
     {
         InitializeComponent();
+        SizeChanged += (_, e) =>
+        {
+            TopFade.Height = Math.Round(e.NewSize.Height * 0.3);
+            BottomFade.Height = Math.Round(e.NewSize.Height * 0.25);
+        };
         LayerA.OpacityTransition = new ScalarTransition { Duration = Fade };
         LayerB.OpacityTransition = new ScalarTransition { Duration = Fade };
         Tint.OpacityTransition = new ScalarTransition { Duration = Fade };
@@ -142,7 +147,11 @@ public sealed partial class Backdrop : UserControl
         LayerA.Opacity = LayerB.Opacity = Tint.Opacity = 0;
     }
 
-    private double Strength => _mode == BackdropMode.Dimmed ? 0.4 : 0.85;
+    private double Strength => _mode == BackdropMode.Dimmed ? 0.4 : 1.0; // the vignette does the darkening now
+
+    /// <summary>Off / Subtle / Strong edge fade. Static brushes: no cost per frame.</summary>
+    public void SetVignette(VignetteStrength strength) =>
+        Vignette.Opacity = strength switch { VignetteStrength.Off => 0, VignetteStrength.Strong => 1, _ => 0.7 };
 
     private static bool SystemAllowsMotion(UISettings? ui)
     {

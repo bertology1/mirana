@@ -22,22 +22,19 @@
                    FontSize="20" Foreground="{StaticResource MutedBrush}" Visibility="Collapsed" />
 
         <!-- Details of the highlighted game. -->
-        <StackPanel x:Name="DetailsPanel" Grid.Row="1" Margin="80,28,80,0" Spacing="16" MaxWidth="980"
+        <StackPanel x:Name="DetailsPanel" Grid.Row="1" Margin="80,28,80,0" Spacing="20"
                     HorizontalAlignment="Left" VerticalAlignment="Top">
-            <Grid MinHeight="96">
+            <Grid x:Name="LogoHost" MinHeight="96">
                 <Image x:Name="LogoImage" HorizontalAlignment="Left" VerticalAlignment="Bottom"
                        MaxHeight="130" MaxWidth="460" Stretch="Uniform" Opacity="0" />
                 <TextBlock x:Name="TitleText" FontSize="44" FontWeight="Bold" VerticalAlignment="Bottom"
                            TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="WrapWholeWords" />
             </Grid>
             <StackPanel x:Name="Chips" Orientation="Horizontal" Spacing="10" />
-            <TextBlock x:Name="DescriptionText" FontSize="17" LineHeight="26" TextWrapping="Wrap" MaxLines="4"
+            <TextBlock x:Name="DescriptionText" FontSize="20" LineHeight="30" TextWrapping="Wrap" MaxLines="4"
                        TextTrimming="WordEllipsis" MaxWidth="820" HorizontalAlignment="Left" Opacity="0.92" />
             <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0" />
         </StackPanel>
-
-        <StackPanel x:Name="Dock" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Left"
-                    Spacing="20" Margin="80,0,0,28" />
 
         <controls:HintsBar x:Name="Hints" Grid.Row="3" />
 

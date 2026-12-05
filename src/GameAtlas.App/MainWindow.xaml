@@ -17,23 +17,29 @@
             <!-- Full-screen artwork of the highlighted game, behind everything. -->
             <controls:Backdrop x:Name="Backdrop" Grid.RowSpan="2" />
 
-            <!-- Top bar: profile on the left; clock, network and battery on the right. -->
+            <!-- Top bar: the app version on the left; profile, clock, network and battery on the right. -->
             <Grid Padding="40,20,40,8" Canvas.ZIndex="2">
-                <Border x:Name="ProfileButton" HorizontalAlignment="Left" CornerRadius="30" Padding="4,4,16,4"
-                        BorderBrush="{StaticResource AccentBrush}" BorderThickness="0" Tapped="ProfileButton_Tapped">
-                    <StackPanel Orientation="Horizontal" Spacing="12">
-                        <Border x:Name="AvatarCircle" Width="48" Height="48" CornerRadius="24" Background="{StaticResource PanelBrush}">
-                            <Grid>
-                                <TextBlock x:Name="AvatarInitials" FontSize="19" FontWeight="SemiBold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                <Image x:Name="AvatarImage" Stretch="UniformToFill" />
-                            </Grid>
-                        </Border>
-                        <TextBlock x:Name="ProfileName" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" MaxWidth="320" />
-                    </StackPanel>
-                </Border>
+                <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Left" VerticalAlignment="Center"
+                            IsHitTestVisible="False">
+                    <TextBlock x:Name="VersionText" FontSize="16" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" />
+                    <Ellipse x:Name="UpdateDot" Width="8" Height="8" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"
+                             Visibility="Collapsed" />
+                </StackPanel>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="22">
+                    <Border x:Name="ProfileButton" CornerRadius="30" Padding="4,4,16,4"
+                            BorderBrush="{StaticResource AccentBrush}" BorderThickness="0" Tapped="ProfileButton_Tapped">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Border x:Name="AvatarCircle" Width="40" Height="40" CornerRadius="20" Background="{StaticResource PanelBrush}">
+                                <Grid>
+                                    <TextBlock x:Name="AvatarInitials" FontSize="16" FontWeight="SemiBold"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    <Image x:Name="AvatarImage" Stretch="UniformToFill" />
+                                </Grid>
+                            </Border>
+                            <TextBlock x:Name="ProfileName" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" MaxWidth="260" />
+                        </StackPanel>
+                    </Border>
                     <TextBlock x:Name="ClockText" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center" />
                     <FontIcon x:Name="NetworkIcon" FontSize="20" Foreground="{StaticResource MutedBrush}" Visibility="Collapsed" />
                     <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
@@ -52,6 +58,17 @@
                 <views:LosslessView x:Name="Lossless" Visibility="Collapsed" />
                 <views:UpdatesView x:Name="Updates" Visibility="Collapsed" />
                 <views:DetailsMatchView x:Name="DetailsMatch" Visibility="Collapsed" />
+            </Grid>
+
+            <!-- Touch: swipe in from either edge to open a drawer. -->
+            <Border x:Name="LeftEdge" Grid.Row="1" Width="18" HorizontalAlignment="Left" Background="Transparent"
+                    Canvas.ZIndex="4" ManipulationMode="TranslateX" ManipulationCompleted="Edge_ManipulationCompleted" />
+            <Border x:Name="RightEdge" Grid.Row="1" Width="18" HorizontalAlignment="Right" Background="Transparent"
+                    Canvas.ZIndex="4" ManipulationMode="TranslateX" ManipulationCompleted="Edge_ManipulationCompleted" />
+
+            <!-- Drawers (View: device, Menu: game), over a scrim; tapping the scrim closes them. Built in code. -->
+            <Grid x:Name="DrawerLayer" Grid.RowSpan="2" Canvas.ZIndex="5" Visibility="Collapsed">
+                <Rectangle x:Name="DrawerScrim" Fill="#8C000000" Opacity="0" Tapped="DrawerScrim_Tapped" />
             </Grid>
 
             <!-- Launch splash, like the Xbox app's: the game's art fills the screen, clear and undimmed;

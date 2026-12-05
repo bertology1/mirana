@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using GameAtlas.App.Services;
 using GameAtlas.App.Views;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Navigation;
 using GameAtlas.Core.Profile;
 using GameAtlas.Core.Services;
 using GameAtlas.Core.Updates;
@@ -111,7 +112,8 @@ public sealed partial class MainWindow : Window
         Updates.BackRequested += GoBack;
         Updates.Toast += ShowToast;
         Updates.RestartRequested += () => _ = ConfirmRestartAsync();
-        Updates.AttentionChanged += Home.SetUpdatesBadge;
+        Updates.AttentionChanged += attention =>
+            UpdateDot.Visibility = attention ? Visibility.Visible : Visibility.Collapsed;
         Updates.WindowHandle = _hwnd;
         ArtPicker.BackRequested += GoBack;
         ArtPicker.Toast += ShowToast;
@@ -138,6 +140,8 @@ public sealed partial class MainWindow : Window
             }
         };
 
+        VersionText.Text = VersionLabel.Format(SystemIntegration.FullVersion, SystemIntegration.BuildKind);
+        SetupDrawers();
         UpdateClock();
         SetupBattery();
         SetupNetwork();
@@ -156,6 +160,7 @@ public sealed partial class MainWindow : Window
         _services.CurrentSettings = _settings;
         Backdrop.Mode = _settings.Backdrop;
         Backdrop.MotionEnabled = _settings.BackdropMotion;
+        Backdrop.SetVignette(_settings.Vignette);
         ShowProfile(_services.Profile.Cached()); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
         ApplyLibrary(await _services.Library.LoadAsync());
@@ -177,6 +182,12 @@ public sealed partial class MainWindow : Window
         Backdrop.SetActive(active && !_launching);
         if (active)
         {
+            if (_restoreFullScreen)
+            {
+                // Back from Desktop Mode: full screen again.
+                _restoreFullScreen = false;
+                try { AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen); } catch (Exception) { }
+            }
             UpdateClock();
             Shell.Focus(FocusState.Programmatic);
             if (_launchedSinceActive && !_launching)
@@ -199,6 +210,14 @@ public sealed partial class MainWindow : Window
     private void Shell_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (_dialog is not null) return; // let the dialog's text box have the keys
+        if (e.Key == Windows.System.VirtualKey.Escape && _drawers.IsOpen)
+        {
+            // Esc closes the drawer outright; B (and Backspace) go back a level first.
+            _services.Sounds.Play(UiSound.Back);
+            CloseDrawers();
+            e.Handled = true;
+            return;
+        }
         if (_input.HandleKey(e.Key)) e.Handled = true;
     }
 
@@ -219,6 +238,7 @@ public sealed partial class MainWindow : Window
             }
             return;
         }
+        if (HandleDrawerAction(action)) return;
         _current.OnAction(action);
     }
 
@@ -228,6 +248,8 @@ public sealed partial class MainWindow : Window
     {
         foreach (var v in AllViews) v.Visibility = ReferenceEquals(v, view) ? Visibility.Visible : Visibility.Collapsed;
         _current = view;
+        CloseDrawers();
+        LeftEdge.Visibility = RightEdge.Visibility = DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
         // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
         // plain background elsewhere.
@@ -276,14 +298,7 @@ public sealed partial class MainWindow : Window
 
     private void OnDock(DockAction action)
     {
-        switch (action)
-        {
-            case DockAction.Library: Open(Library); break;
-            case DockAction.Settings: Open(Settings); break;
-            case DockAction.Updates: Open(Updates); break;
-            case DockAction.Sync: _ = SyncAsync(announce: true); break;
-            case DockAction.Exit: Close(); break;
-        }
+        if (action == DockAction.Library) Open(Library);
     }
 
     private void OpenGameOptions(Game game)
@@ -311,6 +326,7 @@ public sealed partial class MainWindow : Window
         if (lsPathChanged) _services.RefreshLossless();
         Backdrop.Mode = next.Backdrop;
         Backdrop.MotionEnabled = next.BackdropMotion;
+        Backdrop.SetVignette(next.Vignette);
         if (profileChanged) _ = RefreshProfileAsync();
         Home.RefreshTiles();
         Library.RefreshTiles();
@@ -507,8 +523,10 @@ public sealed partial class MainWindow : Window
     private async void Launch(Game game)
     {
         if (_launching) return;
+        CloseDrawers();
         _launching = true;
         _launchedSinceActive = true;
+        _lastLaunched = game;
         Backdrop.SetActive(false);
         _services.Sounds.Play(UiSound.Launch);
         if (_settings.LaunchSplash) await ShowSplashAsync(game);

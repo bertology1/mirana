@@ -62,24 +62,32 @@ public sealed partial class LosslessView : UserControl, IInputView
         Rebuild();
     }
 
-    private void Rebuild(bool resetFocus = false)
+    private void Rebuild(bool resetFocus = false) =>
+        List.SetRows(LosslessRows.Build(_game, _options, _env, _exe, _exeLooked, Set), resetFocus);
+}
+
+/// <summary>The Lossless Scaling rows, shared by the full page and the Game drawer.</summary>
+public static class LosslessRows
+{
+    public static List<OptionRow> Build(Game? game, LsOptions options, LsEnvironment env, string? exe, bool exeLooked, Action<LsOptions> set)
     {
         var rows = new List<OptionRow>();
-        if (_game is not null)
+        if (game is not null)
         {
-            var on = _options.Enabled;
+            var on = options.Enabled;
             rows.Add(new OptionRow("enabled", "Use Lossless Scaling with this game")
             {
+                Glyph = "\uE740",
                 Value = on ? "On" : "Off",
-                Detail = !_exeLooked ? "Finding the game's program…"
-                    : _exe is null ? "Couldn't find this game's program, so Lossless Scaling can't match it."
-                    : $"Matches {_exe}. Lossless Scaling starts minimised when you launch the game and scales it automatically.",
-                Activate = () => Set(_options with { Enabled = !on }),
-                Adjust = _ => Set(_options with { Enabled = !on }),
+                Detail = !exeLooked ? "Finding the game's program…"
+                    : exe is null ? "Couldn't find this game's program, so Lossless Scaling can't match it."
+                    : $"Matches {exe}. Lossless Scaling starts minimised when you launch the game and scales it automatically.",
+                Activate = () => set(options with { Enabled = !on }),
+                Adjust = _ => set(options with { Enabled = !on }),
             });
         }
         string? section = null;
-        foreach (var field in LsForm.Fields(_options, _env))
+        foreach (var field in LsForm.Fields(options, env))
         {
             if (field.IsHeader) { section = field.Label; continue; }
             var f = field;
@@ -89,18 +97,19 @@ public sealed partial class LosslessView : UserControl, IInputView
                 Value = f.Value,
                 Help = f.Help,
                 Enabled = f.Enabled,
-                Adjust = f.Adjust is { } adjust ? d => Set(adjust(_options, d)) : null,
-                Activate = f.Activate is { } activate ? () => Set(activate(_options)) : null,
+                Adjust = f.Adjust is { } adjust ? d => set(adjust(options, d)) : null,
+                Activate = f.Activate is { } activate ? () => set(activate(options)) : null,
             });
         }
-        if (_game is not null)
+        if (game is not null)
         {
             rows.Add(new OptionRow("reset", "Reset to the default settings")
             {
                 Section = "Profile",
-                Activate = () => Set(App.Services.CurrentSettings.Lossless.Defaults with { Enabled = _options.Enabled }),
+                Glyph = "\uE777",
+                Activate = () => set(App.Services.CurrentSettings.Lossless.Defaults with { Enabled = options.Enabled }),
             });
         }
-        List.SetRows(rows, resetFocus);
+        return rows;
     }
 }

@@ -9,6 +9,9 @@
                 BorderBrush="{StaticResource AccentBrush}" Visibility="Collapsed" />
         <Border x:Name="Card" CornerRadius="14" Background="{StaticResource PanelBrush}">
             <Grid>
+                <!-- Square art fills the tile. Other shapes are shown whole over a blurred copy, never cropped. -->
+                <Image x:Name="BlurImage" Stretch="UniformToFill" Opacity="0.6" />
+                <Image x:Name="CoverImage" Stretch="UniformToFill" />
                 <TextBlock x:Name="FallbackTitle" TextWrapping="WrapWholeWords" TextAlignment="Center"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16"
                            FontWeight="Bold" FontSize="22" MaxLines="3" TextTrimming="CharacterEllipsis" />

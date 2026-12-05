@@ -41,6 +41,9 @@ public sealed partial class LibraryView : UserControl, IInputView
 
     public void OnShown() => Select(_index);
 
+    /// <summary>The highlighted game (the Game drawer applies to it).</summary>
+    internal Game? Selected => _index >= 0 && _index < _shown.Count ? _shown[_index] : null;
+
     public void OnAction(GameAction action)
     {
         var sounds = App.Services.Sounds;

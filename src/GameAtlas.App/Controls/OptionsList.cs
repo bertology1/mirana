@@ -23,6 +23,10 @@ public sealed record OptionRow(string Key, string Label)
     public string? Image { get; init; }
     /// <summary>Shown in the round picture's place when there's no image.</summary>
     public string? Initials { get; init; }
+    /// <summary>A Segoe Fluent Icons glyph before the label (the drawers give every entry one).</summary>
+    public string? Glyph { get; init; }
+    /// <summary>Shows a chevron: activating opens a submenu.</summary>
+    public bool Opens { get; init; }
 }
 
 /// <summary>
@@ -37,6 +41,7 @@ public sealed partial class OptionsList : UserControl
     private readonly List<(OptionRow Row, Border Element)> _items = [];
     private string? _focusedKey;
     private int _index;
+    private bool _compact;
 
     public OptionsList()
     {
@@ -64,6 +69,19 @@ public sealed partial class OptionsList : UserControl
 
     internal OptionRow? Focused => _items.ElementAtOrDefault(_index).Row;
 
+    /// <summary>Narrow layout for the drawers: full width, smaller margins, left-aligned help.</summary>
+    public void UseCompactLayout()
+    {
+        _compact = true;
+        _rows.MaxWidth = double.PositiveInfinity;
+        _rows.Margin = new Thickness(16, 0, 16, 12);
+        _help.MaxWidth = double.PositiveInfinity;
+        _help.Margin = new Thickness(20, 4, 20, 12);
+        _help.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _help.TextAlignment = TextAlignment.Left;
+        _help.MinHeight = 0;
+    }
+
     /// <summary>Replaces the rows, keeping focus on the same key when it is still there.</summary>
     public void SetRows(IEnumerable<OptionRow> rows, bool resetFocus = false)
     {
@@ -82,10 +100,10 @@ public sealed partial class OptionsList : UserControl
                     CharacterSpacing = 100,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = Brush("MutedBrush"),
-                    Margin = new Thickness(4, 24, 0, 8),
+                    Margin = new Thickness(4, _compact ? 16 : 24, 0, 8),
                 });
             }
-            var element = CreateRow(row);
+            var element = CreateRow(row, _compact);
             var index = _items.Count;
             element.Tapped += (_, _) => { Select(index); if (row.Enabled) row.Activate?.Invoke(); };
             _items.Add((row, element));
@@ -142,10 +160,10 @@ public sealed partial class OptionsList : UserControl
             _items[index].Element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true });
     }
 
-    private static Border CreateRow(OptionRow row)
+    private static Border CreateRow(OptionRow row, bool compact)
     {
         var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        var label = new TextBlock { Text = row.Label, FontSize = 19 };
+        var label = new TextBlock { Text = row.Label, FontSize = compact ? 17 : 19, TextWrapping = TextWrapping.Wrap };
         if (!row.Enabled || (row.Activate is null && row.Adjust is null && row.Value is null)) label.Foreground = Brush("MutedBrush");
         text.Children.Add(label);
         if (row.Detail is not null)
@@ -163,14 +181,27 @@ public sealed partial class OptionsList : UserControl
             withPicture.Children.Add(text);
             grid.Children.Add(withPicture);
         }
+        else if (row.Glyph is not null)
+        {
+            var withIcon = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
+            withIcon.Children.Add(new FontIcon { Glyph = row.Glyph, FontSize = 20, VerticalAlignment = VerticalAlignment.Center });
+            withIcon.Children.Add(text);
+            grid.Children.Add(withIcon);
+        }
         else grid.Children.Add(text);
+        if (row.Opens && row.Value is null)
+        {
+            var chevron = new FontIcon { Glyph = "\uE76C", FontSize = 14, Foreground = Brush("MutedBrush"), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(chevron, 1);
+            grid.Children.Add(chevron);
+        }
         if (row.Value is not null)
         {
             var adjustable = row.Enabled && row.Adjust is not null;
             var value = new TextBlock
             {
                 Text = adjustable ? $"‹  {row.Value}  ›" : row.Value,
-                FontSize = 16,
+                FontSize = compact ? 15 : 16,
                 FontWeight = FontWeights.SemiBold,
                 VerticalAlignment = VerticalAlignment.Center,
                 Foreground = Brush(!row.Enabled || row.Value == "Off" ? "MutedBrush" : "AccentBrush"),
@@ -180,7 +211,7 @@ public sealed partial class OptionsList : UserControl
         }
         return new Border
         {
-            Padding = new Thickness(20, 14, 20, 14),
+            Padding = compact ? new Thickness(16, 12, 16, 12) : new Thickness(20, 14, 20, 14),
             Margin = new Thickness(0, 0, 0, 6),
             CornerRadius = new CornerRadius(10),
             Background = Brush("SurfaceBrush"),

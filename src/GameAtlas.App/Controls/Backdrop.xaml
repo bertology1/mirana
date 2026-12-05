@@ -10,26 +10,66 @@
         <!-- Two layers so a new image fades in over the old one (compositor transitions, no looping animation). -->
         <Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" />
         <Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" />
-        <!-- Scrim: keeps the clock, titles, dock and hints readable over any artwork. -->
-        <Rectangle>
-            <Rectangle.Fill>
-                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                    <GradientStop Color="#C0101218" Offset="0" />
-                    <GradientStop Color="#40101218" Offset="0.3" />
-                    <GradientStop Color="#59101218" Offset="0.55" />
-                    <GradientStop Color="#F0101218" Offset="0.86" />
-                    <GradientStop Color="#FF101218" Offset="1" />
-                </LinearGradientBrush>
-            </Rectangle.Fill>
-        </Rectangle>
+        <!-- Base reading scrim, always on (keeps text readable with the vignette off). -->
         <Rectangle>
             <Rectangle.Fill>
                 <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                    <GradientStop Color="#99101218" Offset="0" />
-                    <GradientStop Color="#00101218" Offset="0.45" />
+                    <GradientStop Color="#8C101218" Offset="0" />
+                    <GradientStop Color="#00101218" Offset="0.6" />
                 </LinearGradientBrush>
             </Rectangle.Fill>
         </Rectangle>
+        <Rectangle VerticalAlignment="Bottom" Height="120">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                    <GradientStop Color="#00101218" Offset="0" />
+                    <GradientStop Color="#E6101218" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- Vignette: static brushes in the app's background colour, drawn once (no blur, no animation).
+             The opacity of this group is the Off / Subtle / Strong setting. -->
+        <Grid x:Name="Vignette">
+            <!-- Soft edge darkening, clear where the hero art usually is (centre right). -->
+            <Rectangle>
+                <Rectangle.Fill>
+                    <RadialGradientBrush Center="0.66,0.42" GradientOrigin="0.66,0.42" RadiusX="0.85" RadiusY="0.95">
+                        <GradientStop Color="#00101218" Offset="0.35" />
+                        <GradientStop Color="#40101218" Offset="0.7" />
+                        <GradientStop Color="#A6101218" Offset="1" />
+                    </RadialGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <!-- Left reading gradient behind the logo, chips and description. -->
+            <Rectangle>
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                        <GradientStop Color="#BF101218" Offset="0" />
+                        <GradientStop Color="#66101218" Offset="0.3" />
+                        <GradientStop Color="#00101218" Offset="0.55" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <!-- Top fade behind the top bar and game row. -->
+            <Rectangle x:Name="TopFade" VerticalAlignment="Top" Height="320">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                        <GradientStop Color="#B3101218" Offset="0" />
+                        <GradientStop Color="#00101218" Offset="1" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <!-- Bottom fade into the app background, so the hints bar feels attached. -->
+            <Rectangle x:Name="BottomFade" VerticalAlignment="Bottom" Height="260">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                        <GradientStop Color="#00101218" Offset="0" />
+                        <GradientStop Color="#FF101218" Offset="1" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+        </Grid>
         <!-- Extra dimming behind pages full of text (options, artwork picker, settings). -->
         <Rectangle x:Name="PageDim" Fill="#FF0A0C10" Opacity="0" />
     </Grid>

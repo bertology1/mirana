@@ -107,6 +107,16 @@ public sealed partial class SettingsView : UserControl, IInputView
             Activate = () => Change(s with { BackdropMotion = !s.BackdropMotion }),
             Adjust = _ => Change(s with { BackdropMotion = !s.BackdropMotion }),
         };
+        VignetteStrength[] vignettes = [VignetteStrength.Off, VignetteStrength.Subtle, VignetteStrength.Strong];
+        yield return new OptionRow("vignette", "Vignette")
+        {
+            Section = "Home screen",
+            Detail = "Darkens the artwork's edges so the text and tiles stand out.",
+            Value = s.Vignette.ToString(),
+            Enabled = s.Backdrop != BackdropMode.Off,
+            Adjust = d => Change(s with { Vignette = vignettes[Math.Clamp(Array.IndexOf(vignettes, s.Vignette) + Math.Sign(d), 0, 2)] }),
+            Activate = () => Change(s with { Vignette = vignettes[(Array.IndexOf(vignettes, s.Vignette) + 1) % 3] }),
+        };
         yield return new OptionRow("splash", "Launch splash screen")
         {
             Section = "Home screen",

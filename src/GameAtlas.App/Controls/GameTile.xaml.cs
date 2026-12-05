@@ -27,8 +27,19 @@ public sealed partial class GameTile : UserControl
     /// <summary>Carousel mode: unselected tiles shrink and fade slightly.</summary>
     public bool DimWhenUnselected { get; set; }
 
+    /// <summary>Scale of an unselected tile in carousel mode.</summary>
+    public float UnselectedScale { get; set; } = 0.9f;
+
     /// <summary>Width the artwork is decoded at (logical pixels).</summary>
     public int DecodeWidth { get; set; } = 360;
+
+    /// <summary>Re-decodes the art when the tile size changes (window resize), so it is never decoded bigger than shown.</summary>
+    public void SetDecodeWidth(int width)
+    {
+        if (width <= 0 || Math.Abs(width - DecodeWidth) < 8) return;
+        DecodeWidth = width;
+        if (_game is not null) Render();
+    }
 
     /// <summary>Internal (set via <see cref="SetGame"/>) so the XAML compiler's generated type info never tries to construct a Game.</summary>
     internal Game? Game => _game;
@@ -48,7 +59,7 @@ public sealed partial class GameTile : UserControl
             _selected = value;
             SelectionRing.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
             var dim = DimWhenUnselected && !value;
-            Root.Scale = dim ? new Vector3(0.9f, 0.9f, 1) : Vector3.One;
+            Root.Scale = dim ? new Vector3(UnselectedScale, UnselectedScale, 1) : Vector3.One;
             Root.Opacity = dim ? 0.72 : 1;
         }
     }
@@ -60,6 +71,8 @@ public sealed partial class GameTile : UserControl
     public void ShowAllGames(int count)
     {
         _game = null;
+        CoverImage.Source = null;
+        BlurImage.Source = null;
         LsBadge.Visibility = Visibility.Collapsed;
         FallbackTitle.Visibility = Visibility.Collapsed;
         Chip.Visibility = Visibility.Collapsed;
@@ -88,17 +101,41 @@ public sealed partial class GameTile : UserControl
         RefreshBadges();
         Card.Background = FallbackBrush(game.Title);
 
-        var art = await ImageLoader.LoadAsync(game.Art.Cover, DecodeWidth);
+        CoverImage.Source = null;
+        BlurImage.Source = null;
+        var source = game.Art.Tile;
+        var art = await ImageLoader.LoadAsync(source, DecodeWidth);
         if (art is null || !ReferenceEquals(game, _game)) return; // tile was recycled meanwhile
-        Card.Background = new ImageBrush { ImageSource = art, Stretch = Stretch.UniformToFill };
+        CoverImage.Source = art;
         FallbackTitle.Visibility = Visibility.Collapsed;
+        if (art.PixelWidth > 0) _ = FitAsync(art, source, game);
+        else art.ImageOpened += (_, _) => _ = FitAsync(art, source, game);
         art.ImageFailed += (_, _) =>
         {
-            ImageLoader.Forget(game.Art.Cover, DecodeWidth);
+            ImageLoader.Forget(source, DecodeWidth);
             if (!ReferenceEquals(game, _game)) return;
+            CoverImage.Source = null;
+            BlurImage.Source = null;
             Card.Background = FallbackBrush(game.Title);
             FallbackTitle.Visibility = Visibility.Visible;
         };
+    }
+
+    /// <summary>Fills the tile with square art; shows portrait or landscape art whole, over a blurred copy of itself.</summary>
+    private async Task FitAsync(Microsoft.UI.Xaml.Media.Imaging.BitmapImage art, string? source, Game game)
+    {
+        if (!ReferenceEquals(game, _game) || art.PixelHeight == 0) return;
+        var aspect = (double)art.PixelWidth / art.PixelHeight;
+        if (GameAtlas.Core.Art.ImageSize.IsSquare(aspect))
+        {
+            CoverImage.Stretch = Stretch.UniformToFill;
+            BlurImage.Source = null;
+            return;
+        }
+        CoverImage.Stretch = Stretch.Uniform;
+        // A tiny decode stretched to fill looks blurred, without any live blur effect.
+        var blur = await ImageLoader.LoadAsync(source, 24);
+        if (ReferenceEquals(game, _game)) BlurImage.Source = blur;
     }
 
     private static Color StoreColor(StoreId store) => store switch

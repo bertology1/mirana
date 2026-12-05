@@ -13,35 +13,27 @@ using Windows.UI;
 
 namespace GameAtlas.App.Views;
 
-public enum DockAction { Library, Sync, Updates, Settings, Exit }
+public enum DockAction { Library }
 
 /// <summary>What a game's action buttons on the home screen do.</summary>
 public enum HomeAction { Play, Options, Lossless, Artwork }
 
 /// <summary>
-/// Home: the game row at the top, the highlighted game's details below it (logo, chips, description,
-/// actions), and the dock. Focus moves between the profile picture (up), the row, the actions and the dock.
+/// Home: the game row at the top and the highlighted game's details below it (logo, chips, description,
+/// actions). Focus moves between the profile picture (up), the row and the actions. Device and game menus
+/// live in the drawers (View / Menu), which MainWindow opens. Everything is sized from the window, on resize only.
 /// Power: details come from the on-disk cache only, read after the selection has been still for 150 ms.
 /// </summary>
 public sealed partial class HomeView : UserControl, IInputView
 {
-    private enum Zone { Profile, Row, Actions, Dock }
+    private enum Zone { Profile, Row, Actions }
 
     private const int RecentCount = 16;
-    private const double GapRatio = 0.08;
-    private const double LeftMargin = 80;
-
-    private static readonly (DockAction Action, string Label, string Glyph)[] DockItems =
-    [
-        (DockAction.Library, "All Games", ""),
-        (DockAction.Sync, "Sync Library", ""),
-        (DockAction.Updates, "Updates", ""),
-        (DockAction.Settings, "Settings", ""),
-        (DockAction.Exit, "Exit", ""),
-    ];
+    /// <summary>Unselected tiles are this fraction of the selected size (24 % vs 28 % of the window height).</summary>
+    private const float UnselectedScale = 0.86f;
+    private double _left = 80;
 
     private readonly List<GameTile> _tiles = [];
-    private readonly List<Border> _dockButtons = [];
     private readonly List<(HomeAction Action, Border Element)> _actions = [];
     private readonly DispatcherQueueTimer _detailsTimer;
     private readonly DispatcherQueue _dispatcher;
@@ -49,12 +41,10 @@ public sealed partial class HomeView : UserControl, IInputView
     private IReadOnlyList<Game> _recent = [];
     private GameDetails? _details;
     private int _index;
-    private int _dockIndex;
     private int _actionIndex;
     private Zone _zone = Zone.Row;
     private bool _syncing;
     private bool _moreOpen;
-    private bool _updatesBadge;
     private double _tile = 200;
     private string? _logoSource;
     private string? _detailsFor;
@@ -86,14 +76,13 @@ public sealed partial class HomeView : UserControl, IInputView
         {
             if (id == Selected?.Id) { _detailsFor = null; _ = LoadDetailsAsync(); }
         });
-        BuildDock();
         SizeChanged += (_, _) => Layout();
         MoreHints.SetHints(("B", "Close"));
         UpdateHints();
     }
 
     /// <summary>The highlighted game, or null on All Games / the dock.</summary>
-    internal Game? Selected => _zone != Zone.Dock && _index < _recent.Count ? _recent[_index] : null;
+    internal Game? Selected => _index < _recent.Count ? _recent[_index] : null;
 
     public void SetGames(IReadOnlyList<Game> games)
     {
@@ -130,15 +119,6 @@ public sealed partial class HomeView : UserControl, IInputView
         UpdateEmpty();
     }
 
-    /// <summary>A dot on the Updates button when updates are waiting.</summary>
-    public void SetUpdatesBadge(bool show)
-    {
-        _updatesBadge = show;
-        var i = Array.FindIndex(DockItems, d => d.Action == DockAction.Updates);
-        if (_dockButtons.ElementAtOrDefault(i) is { Child: Grid g } && g.Children.Count > 1)
-            g.Children[1].Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     public void OnShown() => UpdateSelection();
 
     public void OnAction(GameAction action)
@@ -173,13 +153,13 @@ public sealed partial class HomeView : UserControl, IInputView
                     case GameAction.Right: Move(1); break;
                     case GameAction.LB: Move(-5); break;
                     case GameAction.RB: Move(5); break;
-                    case GameAction.Down: sounds.Play(UiSound.Move); SetZone(_actions.Count > 0 ? Zone.Actions : Zone.Dock); break;
+                    case GameAction.Down when _actions.Count > 0: sounds.Play(UiSound.Move); SetZone(Zone.Actions); break;
+                    case GameAction.Down: sounds.Play(UiSound.Bump); break;
                     case GameAction.Up: sounds.Play(UiSound.Move); SetZone(Zone.Profile); break;
                     case GameAction.A: Activate(_index); break;
                     case GameAction.Y when Selected is not null && !string.IsNullOrWhiteSpace(_details?.Description): sounds.Play(UiSound.Open); OpenMore(); break;
                     case GameAction.Y: sounds.Play(UiSound.Bump); break;
                     case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
-                    case GameAction.Menu: sounds.Play(UiSound.Open); DockRequested?.Invoke(DockAction.Settings); break;
                     case GameAction.B:
                         sounds.Play(_index == 0 ? UiSound.Bump : UiSound.Back);
                         _index = 0;
@@ -198,42 +178,22 @@ public sealed partial class HomeView : UserControl, IInputView
                         UpdateFocus();
                         break;
                     case GameAction.Up or GameAction.B: sounds.Play(UiSound.Move); SetZone(Zone.Row); break;
-                    case GameAction.Down: sounds.Play(UiSound.Move); SetZone(Zone.Dock); break;
+                    case GameAction.Down: sounds.Play(UiSound.Bump); break;
                     case GameAction.A: RunAction(_actions[_actionIndex].Action); break;
                     case GameAction.Y when !string.IsNullOrWhiteSpace(_details?.Description): sounds.Play(UiSound.Open); OpenMore(); break;
                     default: break;
                 }
                 break;
 
-            case Zone.Dock:
-                switch (action)
-                {
-                    case GameAction.Left or GameAction.Right:
-                        var next = Math.Clamp(_dockIndex + (action == GameAction.Left ? -1 : 1), 0, DockItems.Length - 1);
-                        sounds.Play(next == _dockIndex ? UiSound.Bump : UiSound.Move);
-                        _dockIndex = next;
-                        UpdateFocus();
-                        break;
-                    case GameAction.Down: sounds.Play(UiSound.Bump); break;
-                    case GameAction.Up: sounds.Play(UiSound.Move); SetZone(_actions.Count > 0 ? Zone.Actions : Zone.Row); break;
-                    case GameAction.B: sounds.Play(UiSound.Back); SetZone(Zone.Row); break;
-                    case GameAction.A:
-                        sounds.Play(DockItems[_dockIndex].Action is DockAction.Sync or DockAction.Exit ? UiSound.Confirm : UiSound.Open);
-                        DockRequested?.Invoke(DockItems[_dockIndex].Action);
-                        break;
-                }
-                break;
         }
     }
 
     private void SetZone(Zone zone)
     {
-        var wasDock = _zone == Zone.Dock;
         _zone = zone;
         if (zone == Zone.Actions) _actionIndex = Math.Clamp(_actionIndex, 0, Math.Max(0, _actions.Count - 1));
         ProfileFocusChanged?.Invoke(zone == Zone.Profile);
-        if (wasDock != (zone == Zone.Dock)) UpdateSelection(); // the backdrop and details follow the row, not the dock
-        else UpdateFocus();
+        UpdateFocus();
     }
 
     private void RunAction(HomeAction action)
@@ -252,7 +212,10 @@ public sealed partial class HomeView : UserControl, IInputView
     private void AddTile(Action<GameTile> init)
     {
         var index = _tiles.Count;
-        var tile = new GameTile { DimWhenUnselected = true, Width = _tile, Height = _tile, DecodeWidth = 300 };
+        var tile = new GameTile
+        {
+            DimWhenUnselected = true, UnselectedScale = UnselectedScale, Width = _tile, Height = _tile, DecodeWidth = (int)_tile,
+        };
         init(tile);
         tile.Tapped += (_, _) =>
         {
@@ -279,23 +242,46 @@ public sealed partial class HomeView : UserControl, IInputView
         UpdateSelection();
     }
 
+    /// <summary>
+    /// Sizes from the window: selected tile ~28 % of the height (unselected ~24 %), logo up to 20 % of the height
+    /// and 40 % of the width, text and buttons to match. Runs on resize only, never on selection changes.
+    /// </summary>
     private void Layout()
     {
-        if (ActualWidth <= 0) return;
-        _tile = Math.Round(Math.Clamp(Math.Min(ActualHeight * 0.24, ActualWidth * 0.12), 120, 260));
-        CarouselHost.Height = Math.Round(_tile * 1.12);
-        Track.Spacing = Math.Round(_tile * GapRatio);
-        foreach (var t in _tiles) { t.Width = _tile; t.Height = _tile; }
-        Canvas.SetTop(Track, Math.Round(_tile * 0.06));
-        var dock = Math.Round(Math.Clamp(_tile * 0.3, 48, 72));
-        foreach (var b in _dockButtons) b.Width = b.Height = dock;
+        if (ActualWidth <= 0 || XamlRoot is null) return;
+        var vw = XamlRoot.Size.Width;
+        var vh = XamlRoot.Size.Height;
+        _tile = Math.Round(Math.Clamp(vh * 0.28, 150, 420));
+        _left = Math.Round(Math.Clamp(vw * 0.045, 40, 112));
+        CarouselHost.Height = Math.Round(_tile * 1.04);
+        CarouselHost.Margin = new Thickness(0, Math.Round(vh * 0.015), 0, 0);
+        // Tiles are laid out at full size and scaled down when unselected, so the visible gap is the spacing
+        // plus the shrink; aim for ~1.5 % of the width between what you see.
+        Track.Spacing = Math.Max(0, Math.Round(Math.Clamp(vw * 0.015, 12, 40) - _tile * (1 - UnselectedScale)));
+        Canvas.SetTop(Track, Math.Round(_tile * 0.02));
+        foreach (var t in _tiles)
+        {
+            t.Width = t.Height = _tile;
+            t.SetDecodeWidth((int)_tile);
+        }
+
+        DetailsPanel.Margin = new Thickness(_left, Math.Round(vh * 0.03), _left, 0);
+        DetailsPanel.Spacing = Math.Round(Math.Clamp(vh * 0.022, 12, 32));
+        LogoImage.MaxHeight = Math.Round(vh * 0.20);
+        LogoImage.MaxWidth = Math.Round(vw * 0.40);
+        LogoHost.MinHeight = Math.Round(vh * 0.12);
+        TitleText.FontSize = Math.Round(Math.Clamp(vh * 0.06, 28, 72));
+        TitleText.MaxWidth = Math.Round(vw * 0.55);
+        DescriptionText.MaxWidth = Math.Round(Math.Clamp(vw * 0.45, 420, 1100));
+        DescriptionText.FontSize = vh >= 900 ? 20 : 18;
+        DescriptionText.LineHeight = DescriptionText.FontSize * 1.5;
         Position();
     }
 
-    /// <summary>Keeps the selected tile at the left margin, like a console home row.</summary>
+    /// <summary>Keeps the selected tile at the left inset, like a console home row; later tiles run off the right edge.</summary>
     private void Position()
     {
-        var x = LeftMargin - _index * (_tile + Track.Spacing);
+        var x = _left - _index * (_tile + Track.Spacing);
         Track.Translation = new Vector3((float)x, 0, 0);
     }
 
@@ -329,10 +315,8 @@ public sealed partial class HomeView : UserControl, IInputView
     private void UpdateFocus()
     {
         for (var i = 0; i < _tiles.Count; i++) _tiles[i].IsSelected = _zone is Zone.Row or Zone.Actions && i == _index;
-        for (var i = 0; i < _dockButtons.Count; i++) SetSelected(_dockButtons[i], _zone == Zone.Dock && i == _dockIndex, round: true);
         for (var i = 0; i < _actions.Count; i++) SetSelected(_actions[i].Element, _zone == Zone.Actions && i == _actionIndex, round: false);
-        if (_zone == Zone.Dock) Hints.Status = DockItems[_dockIndex].Label;
-        else Hints.Status = _syncing ? "Syncing stores…" : "";
+        Hints.Status = _syncing ? "Syncing stores…" : "";
         UpdateHints();
     }
 
@@ -388,14 +372,15 @@ public sealed partial class HomeView : UserControl, IInputView
     private void AddChip(string text, string? glyph = null, Color? score = null)
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (glyph is not null) content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 14, Opacity = 0.85 });
-        var label = new TextBlock { Text = text, FontSize = 15, FontWeight = score is null ? FontWeights.Normal : FontWeights.Bold };
+        if (glyph is not null) content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, Opacity = 0.85 });
+        var label = new TextBlock { Text = text, FontSize = 17, VerticalAlignment = VerticalAlignment.Center, FontWeight = score is null ? FontWeights.Normal : FontWeights.Bold };
         if (score is not null) label.Foreground = new SolidColorBrush(Color.FromArgb(255, 0x10, 0x12, 0x18));
         content.Children.Add(label);
         var chip = new Border
         {
-            Padding = new Thickness(12, 5, 12, 6),
-            CornerRadius = new CornerRadius(6),
+            Padding = new Thickness(14, 0, 14, 0),
+            MinHeight = 36,
+            CornerRadius = new CornerRadius(8),
             Background = new SolidColorBrush(score ?? Color.FromArgb(0x59, 0, 0, 0)),
             BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 255, 255, 255)),
             BorderThickness = new Thickness(score is null ? 1 : 0),
@@ -420,11 +405,15 @@ public sealed partial class HomeView : UserControl, IInputView
         void Add(HomeAction action, string label, string glyph, bool primary = false)
         {
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 18 });
-            content.Children.Add(new TextBlock { Text = label, FontSize = 17, FontWeight = FontWeights.SemiBold });
+            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 20 });
+            content.Children.Add(new TextBlock { Text = label, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
+            content.HorizontalAlignment = HorizontalAlignment.Center;
+            content.VerticalAlignment = VerticalAlignment.Center;
             var button = new Border
             {
-                Padding = new Thickness(22, 11, 22, 12),
+                Height = 52,
+                MinWidth = primary ? 200 : 0,
+                Padding = new Thickness(24, 0, 24, 0),
                 CornerRadius = new CornerRadius(8),
                 Background = primary ? (Brush)Application.Current.Resources["AccentBrush"] : new SolidColorBrush(Color.FromArgb(0x8C, 0x1F, 0x23, 0x2D)),
                 BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
@@ -490,13 +479,12 @@ public sealed partial class HomeView : UserControl, IInputView
         switch (_zone)
         {
             case Zone.Profile: Hints.SetHints(("B", "Back"), ("A", "Profile")); break;
-            case Zone.Dock: Hints.SetHints(("B", "Back"), ("A", "OK")); break;
             case Zone.Actions when more: Hints.SetHints(("Y", "More"), ("B", "Back"), ("A", "Select")); break;
             case Zone.Actions: Hints.SetHints(("B", "Back"), ("A", "Select")); break;
             default:
-                if (Selected is null) Hints.SetHints(("☰", "Settings"), ("A", "Open"));
-                else if (more) Hints.SetHints(("Y", "More"), ("X", "Options"), ("☰", "Settings"), ("A", "Play"));
-                else Hints.SetHints(("X", "Options"), ("☰", "Settings"), ("A", "Play"));
+                if (Selected is null) Hints.SetHints(("⧉", "Device"), ("☰", "Game"), ("A", "Open"));
+                else if (more) Hints.SetHints(("Y", "More"), ("X", "Options"), ("⧉", "Device"), ("☰", "Game"), ("A", "Play"));
+                else Hints.SetHints(("X", "Options"), ("⧉", "Device"), ("☰", "Game"), ("A", "Play"));
                 break;
         }
     }
@@ -505,44 +493,7 @@ public sealed partial class HomeView : UserControl, IInputView
     {
         EmptyText.Visibility = _games.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         DetailsPanel.Visibility = _games.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        EmptyText.Text = _syncing ? "Looking for your games…" : "No games found yet. Choose Sync Library below to look again.";
-    }
-
-    private void BuildDock()
-    {
-        for (var i = 0; i < DockItems.Length; i++)
-        {
-            var (action, label, glyph) = DockItems[i];
-            var index = i;
-            var content = new Grid();
-            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 22 });
-            content.Children.Add(new Ellipse
-            {
-                Width = 12,
-                Height = 12,
-                Fill = (Brush)Application.Current.Resources["AccentBrush"],
-                HorizontalAlignment = HorizontalAlignment.Right,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 6, 6, 0),
-                Visibility = Visibility.Collapsed,
-            });
-            var button = new Border
-            {
-                Width = 60,
-                Height = 60,
-                CornerRadius = new CornerRadius(999),
-                Background = new SolidColorBrush(Color.FromArgb(0x99, 0x1F, 0x23, 0x2D)),
-                BorderBrush = (Brush)Application.Current.Resources["AccentBrush"],
-                Child = content,
-            };
-            ToolTipService.SetToolTip(button, label);
-            button.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(150) };
-            button.SizeChanged += (_, e) => button.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
-            button.Tapped += (_, _) => { App.Services.Sounds.Play(UiSound.Confirm); _dockIndex = index; SetZone(Zone.Dock); DockRequested?.Invoke(action); };
-            _dockButtons.Add(button);
-            Dock.Children.Add(button);
-        }
-        SetUpdatesBadge(_updatesBadge);
+        EmptyText.Text = _syncing ? "Looking for your games…" : "No games found yet. Press View (⧉) › Device Settings › Sync Library to look again.";
     }
 
     private static void SetSelected(Border b, bool selected, bool round)

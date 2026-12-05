@@ -105,7 +105,9 @@ public sealed class InputRouter
             VirtualKey.Left or VirtualKey.A => GameAction.Left,
             VirtualKey.Right or VirtualKey.D => GameAction.Right,
             VirtualKey.Enter or VirtualKey.Space => GameAction.A,
-            VirtualKey.Escape or VirtualKey.Back => GameAction.B,
+            VirtualKey.Escape => GameAction.B,
+            // ` and Backspace open the Device drawer, like View on a controller.
+            VirtualKey.Back or (VirtualKey)192 => GameAction.View,
             VirtualKey.X => GameAction.X,
             VirtualKey.Y => GameAction.Y,
             VirtualKey.Q => GameAction.LB,
