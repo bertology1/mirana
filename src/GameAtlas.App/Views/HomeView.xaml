@@ -19,16 +19,7 @@
              the backdrop's brightness (once per image). Always on, whatever the vignette setting. A Canvas so the
              ellipse can run past the screen edge without being clipped. -->
         <Canvas x:Name="ScrimLayer" Grid.RowSpan="4" IsHitTestVisible="False">
-            <Rectangle x:Name="DetailsScrim" Opacity="0.85">
-                <Rectangle.Fill>
-                    <RadialGradientBrush Center="0.5,0.5" GradientOrigin="0.5,0.5" RadiusX="0.5" RadiusY="0.5">
-                        <GradientStop Color="#E60A0C10" Offset="0" />
-                        <GradientStop Color="#D90A0C10" Offset="0.55" />
-                        <GradientStop Color="#730A0C10" Offset="0.8" />
-                        <GradientStop Color="#000A0C10" Offset="1" />
-                    </RadialGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
+            <controls:RadialGradient x:Name="DetailsScrim" Opacity="0.85" />
         </Canvas>
 
         <!-- Game row, at the top. The selected tile stays at the left edge; the row slides on the compositor. -->

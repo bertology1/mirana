@@ -3,13 +3,18 @@
     x:Class="GameAtlas.App.Controls.Backdrop"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:GameAtlas.App.Controls"
     IsHitTestVisible="False">
     <Grid x:Name="Root">
-        <!-- Store-colour gradient when a game has no artwork at all. -->
-        <Rectangle x:Name="Tint" Opacity="0" />
-        <!-- Two layers so a new image fades in over the old one (compositor transitions, no looping animation). -->
-        <Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" />
-        <Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" />
+        <!-- The art in its own grid: the crossfade reorders LayerA/LayerB with ZIndex, which must stay below the
+             scrims and vignette that follow (they used to share a grid, so the art covered them). -->
+        <Grid x:Name="Layers">
+            <!-- Store-colour gradient when a game has no artwork at all. -->
+            <Rectangle x:Name="Tint" Opacity="0" />
+            <!-- Two layers so a new image fades in over the old one (compositor transitions, no looping animation). -->
+            <Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" />
+            <Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" />
+        </Grid>
         <!-- Base reading scrim, always on (keeps text readable with the vignette off). -->
         <Rectangle>
             <Rectangle.Fill>
@@ -31,16 +36,8 @@
         <!-- Vignette: static brushes in the app's background colour, drawn once (no blur, no animation).
              The opacity of this group is the Off / Subtle / Strong setting. -->
         <Grid x:Name="Vignette">
-            <!-- Soft edge darkening, clear where the hero art usually is (centre right). -->
-            <Rectangle>
-                <Rectangle.Fill>
-                    <RadialGradientBrush Center="0.66,0.42" GradientOrigin="0.66,0.42" RadiusX="0.85" RadiusY="0.95">
-                        <GradientStop Color="#00101218" Offset="0.35" />
-                        <GradientStop Color="#40101218" Offset="0.7" />
-                        <GradientStop Color="#A6101218" Offset="1" />
-                    </RadialGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
+            <!-- Soft edge darkening, clear where the hero art usually is (centre right). Composition gradient, set in code. -->
+            <local:RadialGradient x:Name="EdgeVignette" />
             <!-- Left reading gradient behind the logo, chips and description. -->
             <Rectangle>
                 <Rectangle.Fill>

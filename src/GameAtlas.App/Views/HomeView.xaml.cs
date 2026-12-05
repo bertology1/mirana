@@ -78,6 +78,12 @@ public sealed partial class HomeView : UserControl, IInputView
         });
         SizeChanged += (_, _) => Layout();
         DetailsPanel.SizeChanged += (_, _) => PlaceScrim();
+        // ~90 % near-black under the text, ~45 % at the panel's edge, clear well beyond it (times the 0.55–0.85 opacity).
+        DetailsScrim.SetGradient(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
+            (0f, Color.FromArgb(0xE6, 0x0A, 0x0C, 0x10)),
+            (0.55f, Color.FromArgb(0xD9, 0x0A, 0x0C, 0x10)),
+            (0.8f, Color.FromArgb(0x73, 0x0A, 0x0C, 0x10)),
+            (1f, Color.FromArgb(0x00, 0x0A, 0x0C, 0x10)));
         DetailsScrim.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(250) };
         Loaded += (_, _) => AttachTextShadow();
         MoreHints.SetHints(("B", "Close"));
