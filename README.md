@@ -5,6 +5,11 @@
 A native, controller-first game launcher for Windows handhelds (ROG Ally, Legion Go, MSI Claw, …),
 in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and WinUI 3, and packaged as MSIX.
 
+> **A hobby project, built with AI.** GameAtlas is something I made in my spare time to learn the latest AI
+> coding tools. Nearly all of its code and docs were written by [Claude Code](https://claude.com/claude-code),
+> Anthropic's coding agent, with me directing and reviewing the work. The app itself uses no AI. See
+> [How GameAtlas was made](docs/how-it-was-made.md) for the details and the other tools involved.
+
 ## Features
 
 - **One library from every store.** GameAtlas finds installed games from Steam, Xbox / PC Game Pass, Epic Games
