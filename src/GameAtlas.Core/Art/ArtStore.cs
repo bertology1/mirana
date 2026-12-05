@@ -9,6 +9,10 @@ public sealed record AutoArt
     public GameArt Art { get; init; } = new();
     public int? SgdbGameId { get; init; }
     public DateTimeOffset CheckedAt { get; init; }
+    /// <summary>Width / height of the cover, measured once from its header; null until measured.</summary>
+    public double? CoverAspect { get; init; }
+    /// <summary>True once the cover's shape was checked (and a square version looked for if needed).</summary>
+    public bool SquareChecked { get; init; }
 }
 
 /// <summary>

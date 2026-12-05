@@ -5,6 +5,7 @@ using GameAtlas.Core.Models;
 using GameAtlas.Core.Profile;
 using GameAtlas.Core.Stores;
 using GameAtlas.Core.Updates;
+using GameAtlas.Core.Navigation;
 
 namespace GameAtlas.Core.Tests;
 
@@ -330,5 +331,156 @@ public class UpdatesTests
                     new RawUpdate { Title = "Feature update to Windows 11, version 25H2", Categories = ["Upgrades"], BrowseOnly = true },
                   ]
                 : [new RawUpdate { Title = "Advanced Micro Devices, Inc. - Display - 32.0.12011.1036", Type = 2, DriverClass = "Display" }]);
+    }
+}
+
+public class ShellTests
+{
+    [Fact]
+    public void DrawersOpenOneAtATimeAndBGoesBackThenCloses()
+    {
+        var d = new GameAtlas.Core.Navigation.DrawerState();
+        var changes = 0;
+        d.Changed += () => changes++;
+        Assert.False(d.Back());
+
+        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Left);
+        d.Push("power");
+        Assert.Equal("power", d.Page);
+        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Right); // opening the other closes this one
+        Assert.Equal(GameAtlas.Core.Navigation.DrawerSide.Right, d.Open);
+        Assert.Equal("root", d.Page);
+
+        d.Push("lossless");
+        Assert.True(d.Back());
+        Assert.Equal("root", d.Page);
+        Assert.True(d.IsOpen);
+        Assert.True(d.Back());
+        Assert.False(d.IsOpen);
+
+        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Left);
+        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Left); // same button closes
+        Assert.False(d.IsOpen);
+        Assert.Equal(8, changes);
+    }
+
+    [Fact]
+    public void PowerMenuHidesHibernateWhenUnavailableAndWarnsDuringAGame()
+    {
+        var raw = new byte[80];
+        raw[5] = 1; // S3
+        var caps = PowerCapabilities.FromRaw(raw);
+        Assert.True(caps.CanSleep);
+        Assert.False(caps.CanHibernate);
+        Assert.Equal([PowerAction.Restart, PowerAction.Sleep, PowerAction.DesktopMode], PowerMenu.Entries(caps, null).Select(e => e.Action));
+
+        raw[5] = 0; raw[20] = 1; raw[6] = 1; raw[8] = 1; // modern standby + hibernate
+        caps = PowerCapabilities.FromRaw(raw);
+        var entries = PowerMenu.Entries(caps, "Hades");
+        Assert.Equal([PowerAction.Restart, PowerAction.Sleep, PowerAction.Hibernate, PowerAction.DesktopMode], entries.Select(e => e.Action));
+        Assert.True(entries[0].Confirm);
+        Assert.Equal("Hades is running. Unsaved progress may be lost.", entries[0].Warning);
+        Assert.NotNull(entries[2].Warning);
+        Assert.Null(entries[1].Warning);
+    }
+
+    [Fact]
+    public void FormatsTheVersion()
+    {
+        Assert.Equal("v0.4.0", GameAtlas.Core.Navigation.VersionLabel.Format(new Version(0, 4, 0, 0), GameAtlas.Core.Navigation.BuildKind.Store));
+        Assert.Equal("v0.4.1 · test", GameAtlas.Core.Navigation.VersionLabel.Format(new Version(0, 4, 1, 0), GameAtlas.Core.Navigation.BuildKind.Test));
+        Assert.Equal("v1.2.3.4 · dev", GameAtlas.Core.Navigation.VersionLabel.Format(new Version(1, 2, 3, 4), GameAtlas.Core.Navigation.BuildKind.Dev));
+    }
+}
+
+public class SquareArtTests
+{
+    private static byte[] Png(int w, int h)
+    {
+        var b = new byte[33];
+        new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R' }.CopyTo(b, 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(b.AsSpan(16), w);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(b.AsSpan(20), h);
+        return b;
+    }
+
+    private static byte[] Jpeg(int w, int h) =>
+    [
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00, // APP0 with a 2-byte body
+        0xFF, 0xC0, 0x00, 0x11, 0x08, (byte)(h >> 8), (byte)h, (byte)(w >> 8), (byte)w, 0x03,
+    ];
+
+    [Fact]
+    public void ReadsSizesFromHeaders()
+    {
+        Assert.Equal((600, 900), ImageSize.Read(new MemoryStream(Png(600, 900))));
+        Assert.Equal((920, 430), ImageSize.Read(new MemoryStream(Jpeg(920, 430))));
+        var gif = "GIF89a"u8.ToArray().Concat(new byte[] { 0x20, 0x00, 0x10, 0x00, 0, 0, 0, 0 }).ToArray();
+        Assert.Equal((32, 16), ImageSize.Read(new MemoryStream(gif)));
+        Assert.Null(ImageSize.Read(new MemoryStream("not an image at all"u8.ToArray())));
+        Assert.True(ImageSize.IsSquare(1.05));
+        Assert.False(ImageSize.IsSquare(600.0 / 900));
+    }
+
+    [Fact]
+    public void TilesPreferTheSquareVersion()
+    {
+        var art = new GameArt(Cover: "portrait.jpg");
+        Assert.Equal("portrait.jpg", art.Tile);
+        Assert.Equal("square.png", art.With(ArtKind.Square, "square.png").Tile);
+        Assert.Equal("mine.png", art.With(ArtKind.Square, "square.png").Overlay(new GameArt(Cover: "mine.png", Square: "mine.png")).Tile);
+    }
+
+    [Fact]
+    public async Task FetchesASquareGridWhenTheCoverIsntSquare()
+    {
+        using var t = new TempDir();
+        var fake = new FakeSgdb();
+        var inner = fake.Http.Respond;
+        fake.Http.Respond = r => r.RequestUri!.AbsolutePath == "/api/v2/grids/game/11"
+            ? FakeHttp.Json("""{"success":true,"data":[{"id":7,"style":"white_logo","url":"https://cdn2.steamgriddb.com/grid/w.png","thumb":"t","width":512,"height":512},{"id":8,"style":"official","url":"https://cdn2.steamgriddb.com/grid/o.png","thumb":"t","width":512,"height":512}]}""")
+            : inner(r);
+        var http = new HttpClient(fake.Http);
+        var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")),
+            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings());
+        var squareCover = t.Write("square.png", "");
+        File.WriteAllBytes(squareCover, Png(512, 512));
+        Game Steam(string id, string cover) => new()
+        {
+            Id = $"steam:{id}", Store = StoreId.Steam, StoreGameId = id, Title = "Portal 2", Launch = new UriLaunch("x:"),
+            Art = new GameArt(cover, "h", "l"),
+        };
+        IReadOnlyList<Game> games = [Steam("620", @"C:\Steam\appcache\librarycache\620\library_600x900.jpg"), Steam("400", squareCover)];
+
+        var result = await service.FetchMissingAsync(await service.ApplyKnownAsync(games, default), default);
+
+        var portal = result!.Single(g => g.Id == "steam:620");
+        Assert.Equal("png:https://cdn2.steamgriddb.com/grid/o.png", File.ReadAllText(portal.Art.Tile!)); // official style preferred
+        Assert.EndsWith("library_600x900.jpg", portal.Art.Cover); // the portrait cover is kept
+        Assert.Null(result!.Single(g => g.Id == "steam:400").Art.Square); // already square: nothing fetched
+        Assert.DoesNotContain(fake.Http.Requests, r => r.RequestUri!.AbsolutePath.Contains("/400"));
+
+        // Checked once: a later sync doesn't ask again.
+        Assert.Null(await service.FetchMissingAsync(result, default));
+    }
+
+    [Fact]
+    public async Task PickingACoverAlsoSetsTheTileAndResetClearsBoth()
+    {
+        using var t = new TempDir();
+        var fake = new FakeSgdb();
+        var http = new HttpClient(fake.Http);
+        var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")),
+            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings());
+        var game = new Game
+        {
+            Id = "epic:hk", Store = StoreId.Epic, StoreGameId = "hk", Title = "Hollow Knight", Launch = new UriLaunch("x:"),
+            Art = new GameArt("cover", Square: "auto-square"),
+        };
+        var choices = await service.ChoicesAsync(game, SgdbCategory.PortraitGrid, null);
+        var picked = await service.ApplyAsync(game, SgdbCategory.PortraitGrid, choices[0]);
+        Assert.Equal(picked!.Art.Cover, picked.Art.Tile);
+        var reset = await service.ResetAsync(picked, ArtKind.Cover);
+        Assert.Equal("auto-square", reset.Art.Tile);
     }
 }

@@ -40,14 +40,20 @@ public sealed record ExeLaunch(string Path, IReadOnlyList<string> Arguments, str
 public sealed record AppxLaunch(string Aumid) : LaunchTarget;
 
 /// <summary>Artwork as absolute local paths or https URLs.</summary>
-public sealed record GameArt(string? Cover = null, string? Hero = null, string? Logo = null, string? Icon = null)
+/// <remarks><see cref="Square"/> is a square version of the cover for home tiles; <see cref="Cover"/> keeps the
+/// store's own (often portrait) cover for places where that fits.</remarks>
+public sealed record GameArt(string? Cover = null, string? Hero = null, string? Logo = null, string? Icon = null, string? Square = null)
 {
+    /// <summary>What a square tile shows: the square version when there is one, otherwise the cover.</summary>
+    public string? Tile => Square ?? Cover;
+
     public string? Get(ArtKind kind) => kind switch
     {
         ArtKind.Cover => Cover,
         ArtKind.Hero => Hero,
         ArtKind.Logo => Logo,
         ArtKind.Icon => Icon,
+        ArtKind.Square => Square,
         _ => null,
     };
 
@@ -57,18 +63,19 @@ public sealed record GameArt(string? Cover = null, string? Hero = null, string? 
         ArtKind.Hero => this with { Hero = value },
         ArtKind.Logo => this with { Logo = value },
         ArtKind.Icon => this with { Icon = value },
+        ArtKind.Square => this with { Square = value },
         _ => this,
     };
 
     /// <summary>Slots set in <paramref name="top"/> win; the rest come from this.</summary>
     public GameArt Overlay(GameArt? top) => top is null ? this : new(
-        top.Cover ?? Cover, top.Hero ?? Hero, top.Logo ?? Logo, top.Icon ?? Icon);
+        top.Cover ?? Cover, top.Hero ?? Hero, top.Logo ?? Logo, top.Icon ?? Icon, top.Square ?? Square);
 
-    public bool IsEmpty => Cover is null && Hero is null && Logo is null && Icon is null;
+    public bool IsEmpty => Cover is null && Hero is null && Logo is null && Icon is null && Square is null;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<ArtKind>))]
-public enum ArtKind { Cover, Hero, Logo, Icon }
+public enum ArtKind { Cover, Hero, Logo, Icon, Square }
 
 public sealed record Game
 {
@@ -102,6 +109,9 @@ public sealed record GameLibrary
 [JsonConverter(typeof(JsonStringEnumConverter<BackdropMode>))]
 public enum BackdropMode { On, Dimmed, Off }
 
+[JsonConverter(typeof(JsonStringEnumConverter<VignetteStrength>))]
+public enum VignetteStrength { Off, Subtle, Strong }
+
 public sealed record SoundSettings
 {
     public bool Enabled { get; set; } = true;
@@ -132,6 +142,8 @@ public sealed record GameAtlasSettings
     public BackdropMode Backdrop { get; set; } = BackdropMode.On;
     /// <summary>Slow pan and zoom (Ken Burns) on the backdrop.</summary>
     public bool BackdropMotion { get; set; } = true;
+    /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
+    public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
     public Profile.ProfileSettings Profile { get; set; } = new();
     public DateTimeOffset? LastUpdateCheck { get; set; }
     public bool LaunchSplash { get; set; } = true;

@@ -29,22 +29,22 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
         if (!settings().AutoFill || !sgdb.IsAvailable) return null;
         var auto = await store.AutoAsync();
         var now = DateTimeOffset.UtcNow;
-        var todo = games
-            .Where(g => Missing(StoreArt(g)).Any())
-            .Where(g => !auto.TryGetValue(g.Id, out var a) || (Missing(StoreArt(g).Overlay(a.Art)).Any() && now - a.CheckedAt > RecheckAfter))
-            .Take(MaxLookupsPerSync)
-            .ToList();
+        var todo = games.Where(g => NeedsLookup(g, auto.GetValueOrDefault(g.Id), now)).Take(MaxLookupsPerSync).ToList();
         if (todo.Count == 0) return null;
 
         var found = new Dictionary<string, AutoArt>();
         foreach (var game in todo)
         {
             ct.ThrowIfCancellationRequested();
-            var gameId = auto.GetValueOrDefault(game.Id)?.SgdbGameId ?? await ResolveAsync(game, ct);
-            var art = auto.GetValueOrDefault(game.Id)?.Art ?? new GameArt();
-            if (gameId is { } id)
+            var previous = auto.GetValueOrDefault(game.Id);
+            int? gameId = previous?.SgdbGameId;
+            var art = previous?.Art ?? new GameArt();
+            double? aspect = previous?.CoverAspect;
+
+            var missing = Missing(StoreArt(game)).ToList();
+            if (missing.Count > 0 && (gameId ??= await ResolveAsync(game, ct)) is { } id)
             {
-                foreach (var kind in Missing(StoreArt(game)))
+                foreach (var kind in missing)
                 {
                     var category = kind switch
                     {
@@ -56,15 +56,52 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
                     if (images.Count == 0 && kind == ArtKind.Cover)
                         images = await sgdb.ImagesAsync(id, SgdbCategory.PortraitGrid, hideFlagged: settings().HideFlagged, ct: ct);
                     if (images.Count == 0) continue;
-                    var local = await cache.GetAsync(images[0].Url, ct);
+                    var local = await cache.GetAsync(Pick(images).Url, ct);
                     if (local is not null) art = art.With(kind, local);
                 }
             }
-            found[game.Id] = new AutoArt { Art = art, SgdbGameId = gameId, CheckedAt = now };
+
+            // Home tiles are square: a portrait or landscape cover gets a square version when SteamGridDB has one.
+            var merged = StoreArt(game).Overlay(art);
+            if (merged.Cover is { } cover && merged.Square is null)
+            {
+                aspect ??= await CoverAspectAsync(cover, ct);
+                if (aspect is { } a && !ImageSize.IsSquare(a) && (gameId ??= await ResolveAsync(game, ct)) is { } sid)
+                {
+                    var squares = await sgdb.ImagesAsync(sid, SgdbCategory.SquareGrid, hideFlagged: settings().HideFlagged, ct: ct);
+                    if (squares.Count > 0 && await cache.GetAsync(Pick(squares).Url, ct) is { } square) art = art.With(ArtKind.Square, square);
+                }
+            }
+            found[game.Id] = new AutoArt { Art = art, SgdbGameId = gameId, CheckedAt = now, CoverAspect = aspect, SquareChecked = true };
         }
         await store.SetAutoAsync(found);
         return await ApplyKnownAsync(games, ct);
     }
+
+    /// <summary>
+    /// Whether a game needs a SteamGridDB lookup: missing art, or a cover whose shape isn't known yet or isn't square
+    /// with no square version found. Games SteamGridDB had nothing for are retried after <see cref="RecheckAfter"/>.
+    /// </summary>
+    public static bool NeedsLookup(Game g, AutoArt? auto, DateTimeOffset now)
+    {
+        if (auto is null) return Missing(StoreArt(g)).Any() || StoreArt(g).Square is null && StoreArt(g).Cover is not null;
+        var merged = StoreArt(g).Overlay(auto.Art);
+        if (merged.Square is null && merged.Cover is not null && !auto.SquareChecked) return true; // shape never checked
+        var wantsSquare = merged.Square is null && auto.CoverAspect is { } a && !ImageSize.IsSquare(a);
+        return (Missing(merged).Any() || wantsSquare) && now - auto.CheckedAt > RecheckAfter;
+    }
+
+    /// <summary>The cover's width / height. Steam's library_600x900 is portrait by definition; others are measured once.</summary>
+    private async Task<double?> CoverAspectAsync(string cover, CancellationToken ct)
+    {
+        if (cover.Contains("library_600x900", StringComparison.OrdinalIgnoreCase)) return 600.0 / 900;
+        var local = cover.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? await cache.GetAsync(cover, ct) : cover;
+        return local is null ? null : ImageSize.Aspect(local);
+    }
+
+    /// <summary>SteamGridDB's top image, preferring the official and alternate styles.</summary>
+    private static SgdbImage Pick(IReadOnlyList<SgdbImage> images) =>
+        images.FirstOrDefault(i => i.Style is "official" or "alternate") ?? images[0];
 
     /// <summary>The SteamGridDB game: by Steam app id when there is one, otherwise the best title match.</summary>
     public async Task<int?> ResolveAsync(Game game, CancellationToken ct = default)
@@ -95,12 +132,15 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
         var local = await cache.GetAsync(image.Url, ct);
         if (local is null) return null;
         await store.SetOverrideAsync(game.Id, category.Kind(), local);
+        // A cover the user picked is also what the square tiles show, whatever its shape.
+        if (category.Kind() == ArtKind.Cover) await store.SetOverrideAsync(game.Id, ArtKind.Square, local);
         return Compose(game, await store.AutoAsync(), await store.OverridesAsync());
     }
 
     public async Task<Game> ResetAsync(Game game, ArtKind? kind = null)
     {
         await store.ResetAsync(game.Id, kind);
+        if (kind == ArtKind.Cover) await store.ResetAsync(game.Id, ArtKind.Square);
         return Compose(game, await store.AutoAsync(), await store.OverridesAsync());
     }
 
