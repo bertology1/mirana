@@ -30,7 +30,8 @@ public sealed partial class Backdrop : UserControl
     private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(250);
 
     private readonly DispatcherQueueTimer _debounce;
-    private readonly UISettings _ui = new();
+    private UISettings? _ui;
+    private bool _motionBroken; // a Windows API failed: no motion, everything else works
     private Game? _pending;
     private string? _shownKey;
     private string? _shownId;
@@ -49,17 +50,37 @@ public sealed partial class Backdrop : UserControl
         LayerB.OpacityTransition = new ScalarTransition { Duration = Fade };
         Tint.OpacityTransition = new ScalarTransition { Duration = Fade };
         PageDim.OpacityTransition = new ScalarTransition { Duration = Fade };
-        ElementCompositionPreview.SetIsTranslationEnabled(LayerA, true);
-        ElementCompositionPreview.SetIsTranslationEnabled(LayerB, true);
         _debounce = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _debounce.Interval = TimeSpan.FromMilliseconds(150);
         _debounce.IsRepeating = false;
         _debounce.Tick += async (_, _) => await LoadAsync(_pending);
 
+        // Motion setup runs once loaded, and any failure only turns the motion off: the backdrop must always work.
+        Loaded += (_, _) => SetupMotion();
+    }
+
+    private bool _motionSetUp;
+
+    private void SetupMotion()
+    {
+        if (_motionSetUp) return;
+        _motionSetUp = true;
         var dispatcher = DispatcherQueue.GetForCurrentThread();
-        _ui.AnimationsEnabledChanged += (_, _) => dispatcher.TryEnqueue(UpdateMotion);
+        try
+        {
+            ElementCompositionPreview.SetIsTranslationEnabled(LayerA, true);
+            ElementCompositionPreview.SetIsTranslationEnabled(LayerB, true);
+        }
+        catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion (translation)", ex); }
+        try
+        {
+            _ui = new UISettings();
+            _ui.AnimationsEnabledChanged += (_, _) => dispatcher.TryEnqueue(UpdateMotion);
+        }
+        catch (Exception ex) { CrashLog.Write("Backdrop motion (animation setting)", ex); } // falls back to "allowed"
         try { PowerManager.EnergySaverStatusChanged += (_, _) => dispatcher.TryEnqueue(UpdateMotion); }
-        catch (Exception) { } // not available on this edition
+        catch (Exception ex) { CrashLog.Write("Backdrop motion (battery saver)", ex); }
+        UpdateMotion();
     }
 
     public BackdropMode Mode
@@ -123,15 +144,16 @@ public sealed partial class Backdrop : UserControl
 
     private double Strength => _mode == BackdropMode.Dimmed ? 0.4 : 0.85;
 
-    private static bool SystemAllowsMotion(UISettings ui)
+    private static bool SystemAllowsMotion(UISettings? ui)
     {
-        if (!ui.AnimationsEnabled) return false;
+        try { if (ui is not null && !ui.AnimationsEnabled) return false; }
+        catch (Exception) { }
         try { if (PowerManager.EnergySaverStatus == EnergySaverStatus.On) return false; }
         catch (Exception) { }
         return true;
     }
 
-    private bool MotionAllowed => _motionSetting && _active && !_dimmed && _mode != BackdropMode.Off && SystemAllowsMotion(_ui);
+    private bool MotionAllowed => _motionSetUp && !_motionBroken && _motionSetting && _active && !_dimmed && _mode != BackdropMode.Off && SystemAllowsMotion(_ui);
 
     private async Task LoadAsync(Game? game)
     {
@@ -191,6 +213,12 @@ public sealed partial class Backdrop : UserControl
         _moving = layer;
         _motionPending = !MotionAllowed;
         if (_motionPending) return;
+        try { RunMotion(layer, seed); }
+        catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion", ex); }
+    }
+
+    private void RunMotion(Image layer, string seed)
+    {
 
         var visual = ElementCompositionPreview.GetElementVisual(layer);
         var size = new Vector2((float)Math.Max(ActualWidth, 1), (float)Math.Max(ActualHeight, 1));
@@ -218,7 +246,14 @@ public sealed partial class Backdrop : UserControl
         visual.StartAnimation("Translation", drift);
     }
 
-    private static void StopMotion(Image layer)
+    private void StopMotion(Image layer)
+    {
+        if (!_motionSetUp || _motionBroken) return;
+        try { ResetVisual(layer); }
+        catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion (stop)", ex); }
+    }
+
+    private static void ResetVisual(Image layer)
     {
         var visual = ElementCompositionPreview.GetElementVisual(layer);
         visual.StopAnimation("Scale");
@@ -230,7 +265,13 @@ public sealed partial class Backdrop : UserControl
     /// <summary>Pauses or resumes the running pass (it resumes where it left off, so nothing jumps).</summary>
     private void UpdateMotion()
     {
-        if (_moving is not { } layer) return;
+        if (_moving is not { } layer || !_motionSetUp || _motionBroken) return;
+        try { UpdateMotion(layer); }
+        catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion (pause)", ex); }
+    }
+
+    private void UpdateMotion(Image layer)
+    {
         var visual = ElementCompositionPreview.GetElementVisual(layer);
         var scale = visual.TryGetAnimationController("Scale");
         var drift = visual.TryGetAnimationController("Translation");
