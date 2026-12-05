@@ -184,9 +184,9 @@ public sealed partial class MainWindow
             yield return new OptionRow("powermode", "Power mode")
             {
                 Glyph = "\uE945",
-                Choices = ["Quiet", "Balanced", "Performance"],
+                Choices = ["Quiet", "Balanced", "Max"],
                 ChoiceIndex = (int)mode,
-                Help = "Quiet saves battery and runs cooler; Performance for demanding games. Uses Windows' power mode.",
+                Help = "Quiet saves battery and runs cooler; Max is best performance, for demanding games. Uses Windows' power mode.",
                 Adjust = delta => ChangeDevice(() =>
                     DeviceControls.SetPowerMode((PowerMode)Math.Clamp((int)mode + Math.Sign(delta), 0, 2))),
                 Activate = () => ChangeDevice(() => DeviceControls.SetPowerMode((PowerMode)(((int)mode + 1) % 3))),
