@@ -39,6 +39,22 @@ jobs:
           Export-Certificate -Cert $cert -FilePath artifacts\GameAtlas-Test.cer | Out-Null
           "CERT_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
 
+      # Fails the build if SteamGridDB rejects the key, so a bad key never ships. The key is never printed.
+      - name: Check the SteamGridDB key works
+        shell: pwsh
+        env:
+          STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
+        run: |
+          if (-not $env:STEAMGRIDDB_API_KEY) { Write-Host '::warning::No STEAMGRIDDB_API_KEY secret'; exit 0 }
+          try {
+            $r = Invoke-WebRequest -Uri 'https://www.steamgriddb.com/api/v2/games/steam/620' -Headers @{ Authorization = "Bearer $env:STEAMGRIDDB_API_KEY" } -UseBasicParsing
+            Write-Host "SteamGridDB key: accepted (HTTP $($r.StatusCode))"
+          } catch {
+            $code = $_.Exception.Response.StatusCode.value__
+            if ($code -in 401, 403) { throw "SteamGridDB rejected the STEAMGRIDDB_API_KEY secret (HTTP $code). Update the secret." }
+            Write-Host "::warning::Couldn't verify the SteamGridDB key (HTTP $code)"
+          }
+
       - name: Build MSIX (x64)
         shell: pwsh
         env:
@@ -95,6 +111,22 @@ jobs:
         with:
           global-json-file: global.json
       - uses: microsoft/setup-msbuild@v2
+
+      # Fails the build if SteamGridDB rejects the key, so a bad key never ships. The key is never printed.
+      - name: Check the SteamGridDB key works
+        shell: pwsh
+        env:
+          STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
+        run: |
+          if (-not $env:STEAMGRIDDB_API_KEY) { Write-Host '::warning::No STEAMGRIDDB_API_KEY secret'; exit 0 }
+          try {
+            $r = Invoke-WebRequest -Uri 'https://www.steamgriddb.com/api/v2/games/steam/620' -Headers @{ Authorization = "Bearer $env:STEAMGRIDDB_API_KEY" } -UseBasicParsing
+            Write-Host "SteamGridDB key: accepted (HTTP $($r.StatusCode))"
+          } catch {
+            $code = $_.Exception.Response.StatusCode.value__
+            if ($code -in 401, 403) { throw "SteamGridDB rejected the STEAMGRIDDB_API_KEY secret (HTTP $code). Update the secret." }
+            Write-Host "::warning::Couldn't verify the SteamGridDB key (HTTP $code)"
+          }
 
       # Unsigned on purpose: the Store signs the package after certification.
       - name: Build .msixupload
