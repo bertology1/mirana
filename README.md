@@ -20,6 +20,11 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   Settings) and *Power* (Restart, Sleep, Hibernate when available, Desktop Mode). **Menu** (☰) opens the *Game*
   drawer on the right: Game options, Change artwork, Wrong game? and the game's Lossless Scaling settings (the
   defaults when no game is selected). B goes back a level and then closes; on touch, swipe in from an edge.
+- **Tiles with depth.** Every tile has a soft drop shadow (deeper when selected), a faint top-lit edge and the
+  store in a chip: the store's official mark when it's added to `Assets/Stores` (see the README there), otherwise a
+  glyph and the store's name.
+- **Readable on any art.** A soft dark area sits behind the game's details. Its strength follows how bright the art is
+  behind them, measured once per image, and it stays on even with the vignette off.
 - **Square covers.** Tiles prefer square art: when a game's cover isn't square, Game Atlas fetches a square grid
   from SteamGridDB (official styles first). Without one, the cover is shown whole over a blurred copy of itself.
 - **Game details from [RAWG.io](https://rawg.io/).** Fetched in the background after a sync, cached per game for
