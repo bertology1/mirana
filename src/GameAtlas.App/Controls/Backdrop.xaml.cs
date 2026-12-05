@@ -30,7 +30,8 @@ public sealed partial class Backdrop : UserControl
 {
     private const int FallbackDecodeWidth = 40;
     private const float MaxScale = 1.08f;
-    private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(250);
+    /// <summary>#25: the hero crossfades over 320 ms once the selection has rested for 120 ms.</summary>
+    private static readonly TimeSpan Fade = Motion.HeroFade;
 
     private readonly DispatcherQueueTimer _debounce;
     private UISettings? _ui;
@@ -69,7 +70,7 @@ public sealed partial class Backdrop : UserControl
         Tint.OpacityTransition = new ScalarTransition { Duration = Fade };
         PageDim.OpacityTransition = new ScalarTransition { Duration = Fade };
         _debounce = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        _debounce.Interval = TimeSpan.FromMilliseconds(150);
+        _debounce.Interval = Motion.HeroDwell;
         _debounce.IsRepeating = false;
         _debounce.Tick += async (_, _) => await LoadAsync(_pending);
 
@@ -144,6 +145,9 @@ public sealed partial class Backdrop : UserControl
     {
         _pending = game;
         _debounce.Stop();
+        var fade = Motion.Allowed ? Fade : TimeSpan.FromMilliseconds(1);
+        foreach (var layer in new UIElement[] { LayerA, LayerB, Tint, PageDim })
+            if (layer.OpacityTransition is { } t) t.Duration = fade;
         if (_mode == BackdropMode.Off) return;
         if (immediately) _ = LoadAsync(game);
         else _debounce.Start();

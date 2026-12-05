@@ -187,6 +187,39 @@ public static class LsForm
         return f;
     }
 
+    /// <summary>Puts one field back to its value in <paramref name="defaults"/> (Y in the Game drawer, #23).</summary>
+    public static LsOptions ResetField(string key, LsOptions o, LsOptions defaults) => key switch
+    {
+        "scalingType" => o with { ScalingType = defaults.ScalingType },
+        "ls1Type" => o with { Ls1Type = defaults.Ls1Type },
+        "fsrOptimized" => o with { FsrOptimized = defaults.FsrOptimized },
+        "anime4k" => o with { Anime4KModel = defaults.Anime4KModel },
+        "sharpness" => o with { Sharpness = defaults.Sharpness },
+        "scalingMode" => o with { ScalingMode = defaults.ScalingMode },
+        "factor" => o with { Factor = defaults.Factor },
+        "resize" => o with { ResizeBeforeScaling = defaults.ResizeBeforeScaling },
+        "fitMode" => o with { FitMode = defaults.FitMode },
+        "frameGen" => o with { FrameGeneration = defaults.FrameGeneration },
+        "fgMode" => o with { FrameGenMode = defaults.FrameGenMode },
+        "multiplier" => o with { Multiplier = defaults.Multiplier },
+        "targetFps" => o with { TargetFps = defaults.TargetFps },
+        "flowScale" => o with { FlowScale = defaults.FlowScale },
+        "fgPerformance" => o with { FrameGenPerformance = defaults.FrameGenPerformance },
+        "captureApi" => o with { CaptureApi = defaults.CaptureApi },
+        "syncMode" => o with { SyncMode = defaults.SyncMode },
+        "vrs" => o with { VariableRateShading = defaults.VariableRateShading },
+        "drawFps" => o with { DrawFps = defaults.DrawFps },
+        _ => o,
+    };
+
+    /// <summary>Keys of the fields whose shown value differs from the defaults' (marked "Modified", #23).</summary>
+    public static IReadOnlySet<string> Modified(LsOptions o, LsOptions defaults, LsEnvironment env)
+    {
+        var mine = Fields(o, env).Where(f => !f.IsHeader && f.Enabled).ToDictionary(f => f.Key, f => f.Value);
+        var theirs = Fields(defaults, env).Where(f => !f.IsHeader).ToDictionary(f => f.Key, f => f.Value);
+        return mine.Where(kv => !theirs.TryGetValue(kv.Key, out var v) || v != kv.Value).Select(kv => kv.Key).ToHashSet();
+    }
+
     /// <summary>Puts values back in range, e.g. after reading a hand-edited file.</summary>
     public static LsOptions Normalize(LsOptions o) => o with
     {

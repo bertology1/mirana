@@ -50,6 +50,8 @@ public sealed partial class HomeView : UserControl, IInputView
     private double _left = 80;
     private double _scale = 1; // viewport factor for display sizes (logo box, title): 1 at 1080p
     private string? _logoSource;
+    private Windows.Foundation.Size _logoBox = new(640, 170);
+    private (double X0, double Y0, double X1, double Y1)? _logoBounds;
     private string? _detailsFor;
     private string? _staggeredFor;
 
@@ -263,7 +265,7 @@ public sealed partial class HomeView : UserControl, IInputView
                     case GameAction.Down when _actions.Count > 0: sounds.Play(UiSound.Move); SetZone(Zone.Actions); break;
                     case GameAction.Down: sounds.Play(UiSound.Bump); break;
                     case GameAction.Up: sounds.Play(UiSound.Move); SetZone(Zone.Profile); break;
-                    case GameAction.A when Selected is { } game: LaunchRequested?.Invoke(game); break;
+                    case GameAction.A when Selected is { } game: Motion.PressFeedback(_tiles[_index]); LaunchRequested?.Invoke(game); break;
                     case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
                     case GameAction.B:
                         sounds.Play(_index == 0 ? UiSound.Bump : UiSound.Back);
@@ -284,7 +286,9 @@ public sealed partial class HomeView : UserControl, IInputView
                         break;
                     case GameAction.Up or GameAction.B: sounds.Play(UiSound.Move); SetZone(Zone.Row); break;
                     case GameAction.Down: sounds.Play(UiSound.Bump); break;
-                    case GameAction.A: RunAction(_actions[_actionIndex].Action); break;
+                    case GameAction.A:
+                        if (_actionIndex < Actions.Children.Count) Motion.PressFeedback(Actions.Children[_actionIndex]);
+                        RunAction(_actions[_actionIndex].Action); break;
                     case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
                 }
                 break;
@@ -360,9 +364,9 @@ public sealed partial class HomeView : UserControl, IInputView
 
         DetailsPanel.Margin = new Thickness(_left, Math.Max(8, Math.Round(46 * _scale) - grow), _left, 0);
         DetailsPanel.Spacing = Math.Round(Math.Clamp(vh * 0.017, 10, 24));
-        LogoImage.MaxHeight = Math.Round(170 * _scale);
-        LogoImage.MaxWidth = Math.Round(Math.Min(640 * _scale, vw * 0.42));
-        LogoHost.MinHeight = LogoImage.MaxHeight;
+        _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(640 * _scale, vw * 0.42)), Math.Round(170 * _scale));
+        LogoHost.MinHeight = _logoBox.Height;
+        PlaceLogo();
         TitleText.FontSize = Math.Round(TypeScale.Display * _scale);
         TitleText.LineHeight = Math.Round(TitleText.FontSize * 1.05);
         TitleText.MaxWidth = Math.Round(vw * 0.6);
@@ -668,21 +672,53 @@ public sealed partial class HomeView : UserControl, IInputView
         var source = game?.Art.Logo;
         if (source == _logoSource && game is not null) return;
         _logoSource = source;
-        LogoImage.Visibility = Visibility.Collapsed;
+        LogoFrame.Visibility = Visibility.Collapsed;
         TitleText.Visibility = Visibility.Visible;
-        var width = (int)Math.Round(LogoImage.MaxWidth > 0 && !double.IsInfinity(LogoImage.MaxWidth) ? LogoImage.MaxWidth : 640);
-        var image = await ImageLoader.LoadAsync(source, width);
-        if (source != _logoSource) return; // selection moved on while loading
+        var image = await ImageLoader.LoadAsync(source, 1024);
+        if (source != _logoSource || image is null) return; // selection moved on while loading
+        var bounds = await ArtSampler.VisibleBoundsAsync(source);
+        if (source != _logoSource) return;
+        _logoBounds = bounds;
         LogoImage.Source = image;
-        if (image is null) return;
-        LogoImage.Visibility = Visibility.Visible;
-        TitleText.Visibility = Visibility.Collapsed;
+        void Show()
+        {
+            if (source != _logoSource || image.PixelHeight == 0) return;
+            PlaceLogo();
+            LogoFrame.Visibility = Visibility.Visible;
+            TitleText.Visibility = Visibility.Collapsed;
+        }
+        if (image.PixelHeight > 0) Show();
+        else image.ImageOpened += (_, _) => Show();
         image.ImageFailed += (_, _) =>
         {
             if (source != _logoSource) return;
-            LogoImage.Visibility = Visibility.Collapsed;
+            LogoFrame.Visibility = Visibility.Collapsed;
             TitleText.Visibility = Visibility.Visible;
         };
+    }
+
+    /// <summary>
+    /// Fits the logo's visible part (transparent margins trimmed) to the box, bottom-left: the whole image is drawn
+    /// bigger and shifted so the visible part lands exactly in the Canvas. Runs on load and resize only.
+    /// </summary>
+    private void PlaceLogo()
+    {
+        if (LogoImage.Source is not Microsoft.UI.Xaml.Media.Imaging.BitmapImage image || image.PixelHeight == 0) return;
+        var (x0, y0, x1, y1) = _logoBounds ?? (0, 0, 1, 1);
+        var aspect = image.PixelWidth / (double)image.PixelHeight * (x1 - x0) / Math.Max(0.01, y1 - y0);
+        double tw = _logoBox.Width, th = _logoBox.Width / aspect;
+        if (th > _logoBox.Height) { th = _logoBox.Height; tw = th * aspect; }
+        var fw = tw / (x1 - x0);
+        var fh = th / Math.Max(0.01, y1 - y0);
+        LogoFrame.Width = Math.Round(tw);
+        LogoFrame.Height = Math.Round(th);
+        foreach (var e in new FrameworkElement[] { LogoImage, LogoShadow })
+        {
+            e.Width = fw;
+            e.Height = fh;
+            Canvas.SetLeft(e, -x0 * fw);
+            Canvas.SetTop(e, -y0 * fh);
+        }
     }
 
     /// <summary>

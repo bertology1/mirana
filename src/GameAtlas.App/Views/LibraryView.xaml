@@ -12,39 +12,35 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16" Margin="0,8,0,0">
-            <Border Width="30" Height="30" CornerRadius="15" Background="#FF3A8DDE" VerticalAlignment="Center">
-                <TextBlock Text="X" FontSize="16" FontWeight="Bold" Foreground="#FF0B0E13"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-            </Border>
-            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="999" Padding="6">
-                <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="6" />
-            </Border>
-        </StackPanel>
-
-        <Grid Grid.Row="1" Margin="64,18,64,6">
-            <TextBlock x:Name="MetaText" Foreground="{StaticResource MutedBrush}" FontSize="15" />
-            <TextBlock x:Name="CurrentText" HorizontalAlignment="Right" Foreground="{StaticResource AccentBrush}"
-                       FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="600" />
+        <!-- #26: "All games" with counts; the sort on the right (Y). -->
+        <Grid x:Name="Header" Margin="80,6,80,0">
+            <StackPanel Spacing="4">
+                <TextBlock x:Name="TitleText" Text="All games" />
+                <TextBlock x:Name="MetaText" />
+            </StackPanel>
+            <StackPanel x:Name="SortPanel" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
         </Grid>
 
+        <!-- Filters with counts (X). -->
+        <StackPanel x:Name="FilterRow" Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="80,18,80,4" />
+
         <!-- ItemsRepeater virtualizes: only visible tiles exist and decode artwork. -->
-        <ScrollViewer x:Name="Scroller" Grid.Row="2" Padding="64,12,64,32"
+        <ScrollViewer x:Name="Scroller" Grid.Row="2" Padding="80,22,80,32"
                       VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
             <ItemsRepeater x:Name="Repeater" ElementPrepared="Repeater_ElementPrepared">
                 <ItemsRepeater.Layout>
-                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="20" MinColumnSpacing="20"
+                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="24" MinColumnSpacing="24"
                                        ItemsStretch="Fill" MaximumRowsOrColumns="6" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate>
-                        <controls:GameTile DecodeWidth="240" />
+                        <controls:GameTile DecodeWidth="300" />
                     </DataTemplate>
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
         </ScrollViewer>
-        <TextBlock x:Name="EmptyText" Grid.Row="2" Text="No games here yet." HorizontalAlignment="Center"
-                   VerticalAlignment="Center" FontSize="20" Foreground="{StaticResource MutedBrush}" Visibility="Collapsed" />
+        <TextBlock x:Name="EmptyText" Grid.Row="2" Text="No games here." HorizontalAlignment="Center"
+                   VerticalAlignment="Center" Visibility="Collapsed" />
 
         <controls:HintsBar x:Name="Hints" Grid.Row="3" />
     </Grid>

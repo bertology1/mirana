@@ -61,6 +61,29 @@ public static class Readability
         return (C(ar * k), C(ag * k), C(ab * k));
     }
 
+    /// <summary>
+    /// The visible part of a logo with transparent margins (#22), as fractions of the image (left, top, right, bottom),
+    /// so it can be fitted to its box by what you see. Null when the image is empty or has no margins worth trimming.
+    /// </summary>
+    public static (double X0, double Y0, double X1, double Y1)? AlphaBounds(ReadOnlySpan<byte> bgra, int width, int height, byte threshold = 24)
+    {
+        if (width <= 0 || height <= 0 || bgra.Length < width * height * 4) return null;
+        int minX = width, minY = height, maxX = -1, maxY = -1;
+        for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+                if (bgra[(y * width + x) * 4 + 3] > threshold)
+                {
+                    if (x < minX) minX = x;
+                    if (x > maxX) maxX = x;
+                    if (y < minY) minY = y;
+                    if (y > maxY) maxY = y;
+                }
+        if (maxX < 0) return null;
+        var bounds = (minX / (double)width, minY / (double)height, (maxX + 1) / (double)width, (maxY + 1) / (double)height);
+        var area = (bounds.Item3 - bounds.Item1) * (bounds.Item4 - bounds.Item2);
+        return area > 0.97 ? null : bounds;
+    }
+
     /// <summary>WCAG relative luminance of an sRGB colour.</summary>
     public static double Luminance(byte r, byte g, byte b) =>
         0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);

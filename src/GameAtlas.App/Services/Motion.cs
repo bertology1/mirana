@@ -54,4 +54,35 @@ public static class Motion
         try { return new UISettings(); }
         catch (Exception) { return null; }
     }
+
+    /// <summary>Press feedback (#25): down to 0.97 in 80 ms and back, on the compositor. Nothing with Reduce motion.</summary>
+    public static void PressFeedback(Microsoft.UI.Xaml.UIElement element)
+    {
+        if (!Allowed) return;
+        try
+        {
+            // Elements that already scale through XAML (focus) are pressed the same way, so the two don't fight.
+            if (element.ScaleTransition is not null)
+            {
+                var before = element.Scale;
+                element.Scale = before * PressScale;
+                var timer = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
+                timer.Interval = Press;
+                timer.IsRepeating = false;
+                timer.Tick += (_, _) => element.Scale = before;
+                timer.Start();
+                return;
+            }
+            var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(element);
+            var size = element.ActualSize;
+            visual.CenterPoint = new System.Numerics.Vector3(size.X / 2, size.Y / 2, 0);
+            var c = visual.Compositor;
+            var a = c.CreateVector3KeyFrameAnimation();
+            a.InsertKeyFrame(0.5f, new System.Numerics.Vector3(PressScale, PressScale, 1));
+            a.InsertKeyFrame(1f, System.Numerics.Vector3.One, Ease(c));
+            a.Duration = Press * 2;
+            visual.StartAnimation("Scale", a);
+        }
+        catch (Exception) { } // cosmetic only
+    }
 }

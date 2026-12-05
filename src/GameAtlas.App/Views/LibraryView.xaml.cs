@@ -1,22 +1,33 @@
+using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Navigation;
+using Windows.UI;
 
 namespace GameAtlas.App.Views;
 
+/// <summary>
+/// The Library section, "All games" (#26): a six-column grid of square tiles, 24 px apart. X changes the filter
+/// (All, Installed, each store, with counts), Y the sort (recently played, A–Z, play time), LT/RT page through the
+/// grid, B goes Home; the filter and the focused game are kept for next time.
+/// </summary>
 public sealed partial class LibraryView : UserControl, IInputView
 {
     private const int Columns = 6;
+    private static readonly LibrarySort[] Sorts = [LibrarySort.RecentlyPlayed, LibrarySort.Title, LibrarySort.PlayTime];
 
     private IReadOnlyList<Game> _games = [];
-    private List<Game> _shown = [];
-    private List<StoreId?> _filters = [null];
-    private int _filter;
-    private bool _byTitle;
+    private IReadOnlyList<Game> _shown = [];
+    private IReadOnlyList<(LibraryFilter Filter, int Count)> _filters = [];
+    private string _filterKey = LibraryFilter.All.Key;
+    private LibrarySort _sort = LibrarySort.RecentlyPlayed;
     private int _index;
+    private bool _covered;
 
     public event Action<Game>? LaunchRequested;
     public event Action? BackRequested;
@@ -26,23 +37,30 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         InitializeComponent();
         Scroller.SizeChanged += (_, e) => SizeTiles(e.NewSize.Width);
-        Hints.SetHints(("☰", "Game"), ("X", "Filter"), ("Y", "Sort"), ("B", "Home"), ("A", "Play"));
+        ApplyType();
+        TypeScale.Changed += () => { ApplyType(); BuildFilters(); BuildSort(); };
+        ControllerGlyphs.Changed += () => { BuildFilters(); BuildSort(); };
+        Hints.SetHints(("☰", "Menu"), ("X", "Filter"), ("Y", "Sort"), ("B", "Home"), ("A", "Play"));
     }
 
     public void SetGames(IReadOnlyList<Game> games)
     {
-        var current = _filters.ElementAtOrDefault(_filter);
         _games = games;
-        StoreId[] order = [StoreId.Steam, StoreId.Xbox, StoreId.Epic, StoreId.Gog];
-        _filters = [null, .. order.Where(s => games.Any(g => g.Store == s)).Select(s => (StoreId?)s)];
-        _filter = Math.Max(0, _filters.IndexOf(current));
         Apply(keepSelection: true);
     }
 
-    public void OnShown() => Select(_index);
+    public void OnShown() => Select(_index, scroll: true);
 
     /// <summary>The highlighted game (the Game drawer applies to it).</summary>
     internal Game? Selected => _index >= 0 && _index < _shown.Count ? _shown[_index] : null;
+
+    /// <summary>A drawer is open: the focused tile drops to a faint outline (#18).</summary>
+    public void SetCovered(bool covered)
+    {
+        if (_covered == covered) return;
+        _covered = covered;
+        SetTileFocus(_index, true);
+    }
 
     public void OnAction(GameAction action)
     {
@@ -54,11 +72,25 @@ public sealed partial class LibraryView : UserControl, IInputView
             case GameAction.Right: Move(_index + 1); break;
             case GameAction.Up: if (_index - Columns >= 0) Move(_index - Columns); else sounds.Play(UiSound.Bump); break;
             case GameAction.Down: if (_index < last) Move(Math.Min(last, _index + Columns)); else sounds.Play(UiSound.Bump); break;
+            case GameAction.LT: Page(-1); break;
+            case GameAction.RT: Page(1); break;
             // LB/RB switch sections (MainWindow); the game's options are in the Game drawer (Menu).
-            case GameAction.X: sounds.Play(UiSound.Page); _filter = (_filter + 1) % _filters.Count; Apply(false); break;
-            case GameAction.Y: sounds.Play(UiSound.Page); _byTitle = !_byTitle; Apply(false); break;
-            case GameAction.A when _index <= last && last >= 0: LaunchRequested?.Invoke(_shown[_index]); break;
+            case GameAction.X when _filters.Count > 1:
+                sounds.Play(UiSound.Page);
+                var i = _filters.ToList().FindIndex(f => f.Filter.Key == _filterKey);
+                _filterKey = _filters[(i + 1) % _filters.Count].Filter.Key;
+                Apply(keepSelection: true);
+                break;
+            case GameAction.Y:
+                sounds.Play(UiSound.Page);
+                _sort = Sorts[(Array.IndexOf(Sorts, _sort) + 1) % Sorts.Length];
+                Apply(keepSelection: true);
+                break;
+            case GameAction.A when _index <= last && last >= 0:
+                if (Repeater.TryGetElement(_index) is GameTile pressed) Motion.PressFeedback(pressed);
+                LaunchRequested?.Invoke(_shown[_index]); break;
             case GameAction.B: sounds.Play(UiSound.Back); BackRequested?.Invoke(); break;
+            default: break;
         }
     }
 
@@ -66,7 +98,19 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         var next = Math.Clamp(index, 0, Math.Max(0, _shown.Count - 1));
         App.Services.Sounds.Play(next == _index ? UiSound.Bump : UiSound.Move);
-        if (next != _index) Select(next);
+        if (next != _index) Select(next, scroll: true);
+    }
+
+    /// <summary>LT/RT: a screenful of rows up or down, keeping the column.</summary>
+    private void Page(int direction)
+    {
+        var step = GridLayout.MinItemHeight + GridLayout.MinRowSpacing;
+        var rows = step > 0 ? Math.Max(1, (int)Math.Floor(Scroller.ViewportHeight / step)) : 2;
+        var target = _index + direction * rows * Columns;
+        if (target < 0) target = _index % Columns;
+        if (target > _shown.Count - 1) target = _shown.Count - 1;
+        App.Services.Sounds.Play(target == _index ? UiSound.Bump : UiSound.Page);
+        if (target != _index) Select(target, scroll: true);
     }
 
     /// <summary>Re-renders visible tiles (e.g. the LS badge after a settings change).</summary>
@@ -76,49 +120,64 @@ public sealed partial class LibraryView : UserControl, IInputView
             if (Repeater.TryGetElement(i) is GameTile tile) tile.RefreshBadges();
     }
 
+    private void ApplyType()
+    {
+        TypeScale.Style(TitleText, TypeScale.TitleToken);
+        TypeScale.Style(MetaText, TypeScale.SecondaryToken);
+        MetaText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
+        TypeScale.Tabular(MetaText);
+        TypeScale.Style(EmptyText, TypeScale.BodyToken);
+        EmptyText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
+    }
+
     private void Apply(bool keepSelection)
     {
-        var selectedId = keepSelection ? _shown.ElementAtOrDefault(_index)?.Id : null;
-        var store = _filters[_filter];
-        IEnumerable<Game> list = store is null ? _games : _games.Where(g => g.Store == store);
-        if (_byTitle) list = list.OrderBy(g => g.Title, StringComparer.CurrentCultureIgnoreCase);
-        _shown = list.ToList();
+        var selectedId = keepSelection ? Selected?.Id : null;
+        _filters = LibraryGrid.Filters(_games);
+        var filter = _filters.FirstOrDefault(f => f.Filter.Key == _filterKey).Filter ?? LibraryFilter.All;
+        _filterKey = filter.Key;
+        _shown = LibraryGrid.Apply(_games, filter, _sort);
 
         Repeater.ItemsSource = _shown;
         EmptyText.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        MetaText.Text = $"{_shown.Count} games · sorted by {(_byTitle ? "title" : "last played")}";
-        BuildTabs();
+        var installed = _games.Count(g => g.IsInstalled);
+        MetaText.Text = $"{Count(_games.Count)} · {installed} installed";
+        BuildFilters();
+        BuildSort();
 
-        var keep = selectedId is null ? -1 : _shown.FindIndex(g => g.Id == selectedId);
+        var keep = selectedId is null ? -1 : _shown.ToList().FindIndex(g => g.Id == selectedId);
         _index = Math.Max(0, keep);
-        Scroller.ChangeView(null, 0, null, true);
-        Select(_index);
+        if (keep < 0) Scroller.ChangeView(null, 0, null, true);
+        Select(_index, scroll: keep >= 0);
     }
 
-    private void Select(int index)
-    {
-        if (_shown.Count == 0) { CurrentText.Text = ""; return; }
-        SetTileSelected(_index, false);
-        _index = Math.Clamp(index, 0, _shown.Count - 1);
-        SetTileSelected(_index, true);
-        CurrentText.Text = _shown[_index].Title;
+    private static string Count(int n) => n == 1 ? "1 game" : $"{n} games";
 
+    private void Select(int index, bool scroll)
+    {
+        if (_shown.Count == 0) return;
+        SetTileFocus(_index, false);
+        _index = Math.Clamp(index, 0, _shown.Count - 1);
+        SetTileFocus(_index, true);
+        if (!scroll) return;
         var element = Repeater.GetOrCreateElement(_index);
         element.UpdateLayout();
-        element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.4, AnimationDesired = true });
+        element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.4, AnimationDesired = Motion.Allowed });
     }
 
-    private void SetTileSelected(int index, bool selected)
+    private void SetTileFocus(int index, bool focused)
     {
-        if (Repeater.TryGetElement(index) is GameTile tile) tile.IsSelected = selected;
+        if (Repeater.TryGetElement(index) is GameTile tile) tile.FocusLevel = FocusFor(focused);
     }
+
+    private TileFocus FocusFor(bool mine) => !mine ? TileFocus.None : _covered ? TileFocus.Current : TileFocus.Focused;
 
     private void Repeater_ElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
     {
         if (args.Element is not GameTile tile) return;
         var index = args.Index;
         tile.SetGame(_shown[index]);
-        tile.IsSelected = index == _index;
+        tile.FocusLevel = FocusFor(index == _index);
         tile.Tapped -= OnTileTapped;
         tile.Tapped += OnTileTapped;
     }
@@ -128,10 +187,10 @@ public sealed partial class LibraryView : UserControl, IInputView
         var index = Repeater.GetElementIndex((UIElement)sender);
         if (index < 0) return;
         if (index == _index) LaunchRequested?.Invoke(_shown[index]);
-        else Select(index);
+        else Select(index, scroll: true);
     }
 
-    /// <summary>Exactly six square columns at any window size.</summary>
+    /// <summary>Exactly six square columns at any window size (about 279 px at 1080p).</summary>
     private void SizeTiles(double width)
     {
         var inner = width - Scroller.Padding.Left - Scroller.Padding.Right;
@@ -141,30 +200,82 @@ public sealed partial class LibraryView : UserControl, IInputView
         GridLayout.MinItemHeight = size;
     }
 
-    private void BuildTabs()
+    /// <summary>X glyph, then one pill per filter: the store's logo where there is one, the name and the count.</summary>
+    private void BuildFilters()
     {
-        Tabs.Children.Clear();
-        for (var i = 0; i < _filters.Count; i++)
+        FilterRow.Children.Clear();
+        FilterRow.Children.Add(Glyph("X", Color.FromArgb(255, 0x3A, 0x8D, 0xDE)));
+        foreach (var (filter, count) in _filters)
         {
-            var active = i == _filter;
-            var index = i;
-            var tab = new Border
+            var active = filter.Key == _filterKey;
+            var ink = active ? Color.FromArgb(255, 0x0B, 0x0E, 0x13) : TypeScale.SecondaryColor;
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            if (filter.Store is { } store && StoreIcons.Mark(store) is { } mark && !active)
+                content.Children.Add(new Image { Source = mark, Width = 20, Height = 20, VerticalAlignment = VerticalAlignment.Center });
+            content.Children.Add(PillText(filter.Label, ink, FontWeights.SemiBold));
+            content.Children.Add(PillText(count.ToString(), active ? ink : TypeScale.OverlineColor, FontWeights.Normal));
+            var key = filter.Key;
+            var pill = new Border
             {
-                Padding = new Thickness(20, 8, 20, 9),
+                Padding = new Thickness(18, 8, 18, 9),
                 CornerRadius = new CornerRadius(999),
-                Background = active ? (Brush)Application.Current.Resources["AccentBrush"] : null,
-                Child = new TextBlock
-                {
-                    Text = _filters[i]?.Display() ?? "All",
-                    FontSize = 17,
-                    FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
-                    Foreground = active
-                        ? (Brush)Application.Current.Resources["BgBrush"]
-                        : (Brush)Application.Current.Resources["MutedBrush"],
-                },
+                Background = active
+                    ? (Brush)Application.Current.Resources["AccentBrush"]
+                    : new SolidColorBrush(Color.FromArgb(0xCC, 0x16, 0x19, 0x21)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
+                BorderThickness = new Thickness(active ? 0 : 1),
+                Child = content,
             };
-            tab.Tapped += (_, _) => { _filter = index; Apply(false); };
-            Tabs.Children.Add(tab);
+            AutomationProperties.SetName(pill, $"{filter.Label}, {count} games{(active ? ", selected" : "")}");
+            pill.Tapped += (_, _) => { _filterKey = key; Apply(keepSelection: true); };
+            FilterRow.Children.Add(pill);
         }
+    }
+
+    private void BuildSort()
+    {
+        SortPanel.Children.Clear();
+        SortPanel.Children.Add(Glyph("Y", Color.FromArgb(255, 0xE8, 0xB9, 0x31)));
+        SortPanel.Children.Add(PillText("Sort:", TypeScale.SecondaryColor, FontWeights.Medium));
+        SortPanel.Children.Add(PillText(LibraryGrid.Label(_sort), TypeScale.Primary, FontWeights.SemiBold));
+    }
+
+    private static TextBlock PillText(string text, Color color, Windows.UI.Text.FontWeight weight)
+    {
+        var t = new TextBlock
+        {
+            Text = text,
+            FontFamily = TypeScale.UiFont,
+            FontSize = TypeScale.Scaled(18),
+            FontWeight = weight,
+            Foreground = new SolidColorBrush(color),
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        TypeScale.Tabular(t);
+        return t;
+    }
+
+    private static Border Glyph(string button, Color fill)
+    {
+        var size = Math.Round(30 * Math.Max(1, TypeScale.Factor * 0.9));
+        var ps = ControllerGlyphs.Kind == ControllerKind.PlayStation;
+        return new Border
+        {
+            Width = size,
+            Height = size,
+            CornerRadius = new CornerRadius(size / 2),
+            Background = new SolidColorBrush(ps ? Color.FromArgb(255, 0x1E, 0x23, 0x2C) : fill),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = ControllerGlyphs.Label(button),
+                FontFamily = TypeScale.UiFont,
+                FontSize = Math.Round(size * 0.56),
+                FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(ps ? TypeScale.Primary : Color.FromArgb(255, 0x0B, 0x0E, 0x13)),
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
     }
 }

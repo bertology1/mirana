@@ -117,6 +117,10 @@ public sealed partial class MainWindow
     private static Color BatteryColor(int percent, bool charging) =>
         percent <= 20 && !charging ? Color.FromArgb(255, 0xE8, 0xB9, 0x31) : TypeScale.Primary;
 
-    /// <summary>Y on Home: library search. The search screen comes with the Library rework (stage 2 of #26).</summary>
-    private void OpenSearch() => ShowToast("Search arrives with the next build.");
+    /// <summary>Y on Home: library search, starting empty with focus on the keyboard.</summary>
+    private void OpenSearch()
+    {
+        Search.Start();
+        Open(Search);
+    }
 }

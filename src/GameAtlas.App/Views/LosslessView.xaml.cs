@@ -75,17 +75,26 @@ public static class LosslessRows
         if (game is not null)
         {
             var on = options.Enabled;
+            // #23: when the game's program can't be found the switch is unavailable, and says why
+            // (unless it is already on, so it can still be turned off).
+            var usable = on || (exeLooked && exe is not null);
             rows.Add(new OptionRow("enabled", "Use Lossless Scaling with this game")
             {
                 Glyph = "\uE740",
                 Value = on ? "On" : "Off",
-                Detail = !exeLooked ? "Finding the game's program…"
-                    : exe is null ? "Couldn't find this game's program, so Lossless Scaling can't match it."
-                    : $"Matches {exe}. Lossless Scaling starts minimised when you launch the game and scales it automatically.",
+                Enabled = usable,
+                Reason = !exeLooked ? "Finding the game's program…"
+                    : exe is null ? "Couldn't find this game's program, so Lossless Scaling can't match it to the game." : null,
+                Detail = usable && exe is not null
+                    ? $"Matches {exe}. Lossless Scaling starts minimised when you launch the game and scales it automatically."
+                    : null,
                 Activate = () => set(options with { Enabled = !on }),
                 Adjust = _ => set(options with { Enabled = !on }),
             });
         }
+        // Modified (#23): against the user's defaults for a game, against Lossless Scaling's own for the defaults.
+        var baseline = game is null ? new LsOptions() : App.Services.CurrentSettings.Lossless.Defaults;
+        var modified = LsForm.Modified(options, baseline, env);
         string? section = null;
         foreach (var field in LsForm.Fields(options, env))
         {
@@ -95,8 +104,11 @@ public static class LosslessRows
             {
                 Section = section,
                 Value = f.Value,
-                Help = f.Help,
+                Help = f.Enabled ? f.Help : null,
                 Enabled = f.Enabled,
+                Reason = f.Enabled ? null : f.Help,
+                Modified = modified.Contains(f.Key),
+                Reset = () => set(LsForm.ResetField(f.Key, options, baseline)),
                 Adjust = f.Adjust is { } adjust ? d => set(adjust(options, d)) : null,
                 Activate = f.Activate is { } activate ? () => set(activate(options)) : null,
             });

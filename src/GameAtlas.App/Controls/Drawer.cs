@@ -49,7 +49,15 @@ public sealed partial class Drawer : UserControl
         var titleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         titleRow.Children.Add(_backIcon);
         titleRow.Children.Add(_title);
-        var header = new StackPanel { Spacing = 6, Margin = new Thickness(24, 28, 24, 8) };
+        _overline = TypeScale.Text("", TypeScale.OverlineToken);
+        _overline.Visibility = Visibility.Collapsed;
+        _footer = TypeScale.Text("", TypeScale.SecondaryToken);
+        _footer.Foreground = new SolidColorBrush(TypeScale.OverlineColor);
+        _footer.Margin = new Thickness(28, 4, 28, 8);
+        _footer.Visibility = Visibility.Collapsed;
+        TypeScale.Changed += () => { TypeScale.Style(_overline, TypeScale.OverlineToken); TypeScale.Style(_footer, TypeScale.SecondaryToken); };
+        var header = new StackPanel { Spacing = 6, Margin = new Thickness(28, 28, 28, 8) };
+        header.Children.Add(_overline);
         header.Children.Add(_logo);
         header.Children.Add(titleRow);
         header.Children.Add(_subtitle);
@@ -61,20 +69,26 @@ public sealed partial class Drawer : UserControl
         grid.Children.Add(header);
         Grid.SetRow(List, 1);
         grid.Children.Add(List);
-        // The full-width hint bar sits over the bottom of the drawer.
-        Grid.SetRow(_footerSpace, 2);
-        grid.Children.Add(_footerSpace);
+        // A footer line (the version in the Device drawer), then room for the full-width hint bar over the bottom.
+        var bottom = new StackPanel();
+        bottom.Children.Add(_footer);
+        bottom.Children.Add(_footerSpace);
+        Grid.SetRow(bottom, 2);
+        grid.Children.Add(bottom);
 
         Content = new Border
         {
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xF5, 0x16, 0x19, 0x21)),
+            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x14, 0x17, 0x1E)),
             BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
             BorderThickness = left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0),
             Child = grid,
         };
 
+        // #25: slides 32 px and fades over 200 ms (instant with Reduce motion).
         Translation = Offscreen();
+        Opacity = 0;
         TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(SlideMs) };
+        OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(SlideMs) };
         _hideTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
         _hideTimer.Interval = TimeSpan.FromMilliseconds(SlideMs + 30);
         _hideTimer.IsRepeating = false;
@@ -85,9 +99,21 @@ public sealed partial class Drawer : UserControl
 
     public bool IsOpen { get; private set; }
 
-    /// <summary>Sets the page: title (with a back arrow when it's a submenu), subtitle and optional logo.</summary>
-    public void SetHeader(string title, string? subtitle = null, string? logo = null, bool submenu = false)
+    private readonly TextBlock _overline;
+    private readonly TextBlock _footer;
+
+    /// <summary>A line at the bottom of the drawer (e.g. "Game Atlas v0.4.0 · test build"); null hides it.</summary>
+    public void SetFooter(string? text)
     {
+        _footer.Text = text ?? "";
+        _footer.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>Sets the page: an overline (e.g. GAME OPTIONS), title (with a back arrow when it's a submenu), subtitle and optional logo.</summary>
+    public void SetHeader(string title, string? subtitle = null, string? logo = null, bool submenu = false, string? overline = null)
+    {
+        _overline.Text = overline?.ToUpperInvariant() ?? "";
+        _overline.Visibility = string.IsNullOrEmpty(overline) ? Visibility.Collapsed : Visibility.Visible;
         _title.Text = title;
         _subtitle.Text = subtitle ?? "";
         _subtitle.Visibility = string.IsNullOrEmpty(subtitle) ? Visibility.Collapsed : Visibility.Visible;
@@ -115,18 +141,29 @@ public sealed partial class Drawer : UserControl
         Width = width;
         IsOpen = true;
         Visibility = Visibility.Visible;
+        Timing();
         Translation = Vector3.Zero; // slides from where Close left it
+        Opacity = 1;
     }
 
     public void Close()
     {
         if (!IsOpen) return;
         IsOpen = false;
+        Timing();
         Translation = Offscreen();
+        Opacity = 0;
         _hideTimer.Start();
     }
 
-    private Vector3 Offscreen() => new((float)((_left ? -1 : 1) * (Width + 24)), 0, 0);
+    private Vector3 Offscreen() => new((_left ? -1 : 1) * 32, 0, 0);
+
+    private void Timing()
+    {
+        var d = Motion.Allowed ? TimeSpan.FromMilliseconds(SlideMs) : TimeSpan.FromMilliseconds(1);
+        if (TranslationTransition is { } t) t.Duration = d;
+        if (OpacityTransition is { } o) o.Duration = d;
+    }
 
     private async void SetLogo(string? source)
     {

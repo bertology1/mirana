@@ -539,6 +539,18 @@ public class ReadabilityTests
     }
 
     [Fact]
+    public void Alpha_bounds_find_the_visible_part_of_a_logo()
+    {
+        const int w = 10, h = 10;
+        var px = new byte[w * h * 4];
+        for (var y = 2; y < 5; y++) for (var x = 1; x < 9; x++) px[(y * w + x) * 4 + 3] = 255;
+        Assert.Equal((0.1, 0.2, 0.9, 0.5), Readability.AlphaBounds(px, w, h));
+        Assert.Null(Readability.AlphaBounds(new byte[w * h * 4], w, h)); // empty
+        var full = Enumerable.Repeat((byte)255, w * h * 4).ToArray();
+        Assert.Null(Readability.AlphaBounds(full, w, h)); // nothing to trim
+    }
+
+    [Fact]
     public void Accent_colour_comes_from_the_saturated_pixels()
     {
         // Mostly grey with an orange quarter: the accent is orange, brightened.
@@ -597,5 +609,117 @@ public class ReadabilityTests
         byte Dim(byte c) => (byte)Math.Round(c * (1 - scrim));
         var behind = Readability.Luminance(Dim(240), Dim(140), Dim(60));
         Assert.True(Readability.Contrast(1.0, behind) >= 4.5);
+    }
+}
+
+public class LibrarySearchTests
+{
+    private static Game G(string title, int daysAgo = 10) => new()
+    {
+        Id = "steam:" + title, Store = StoreId.Steam, StoreGameId = title, Title = title,
+        Launch = new UriLaunch("steam://x"), LastPlayed = DateTimeOffset.UnixEpoch.AddDays(1000 - daysAgo),
+    };
+
+    private static readonly Game[] Games =
+    [
+        G("Hollow Knight"), G("Hades", 1), G("Resident Evil 4"), G("Pokémon Legends"), G("Half-Life 2", 3),
+        G("Hades II", 5), G("Celeste"),
+    ];
+
+    private static string[] Titles(string q) => LibrarySearch.Find(Games, q).Select(g => g.Title).ToArray();
+
+    [Fact]
+    public void Empty_query_finds_nothing() => Assert.Empty(Titles("  "));
+
+    [Fact]
+    public void Title_start_beats_word_start_beats_anywhere()
+    {
+        // "ha": Hades and Hades II start with it (Hades played more recently), Half-Life 2 too; none merely contain it.
+        Assert.Equal(["Hades", "Half-Life 2", "Hades II"], Titles("ha"));
+        Assert.Equal("Hollow Knight", Titles("knight").Single());
+        Assert.Equal("Celeste", Titles("lest").Single());
+    }
+
+    [Fact]
+    public void Exact_title_comes_first() => Assert.Equal("Hades II", Titles("hades ii")[0]);
+
+    [Fact]
+    public void Ignores_case_accents_and_punctuation()
+    {
+        Assert.Equal("Pokémon Legends", Titles("POKEMON").Single());
+        Assert.Equal("Hollow Knight", Titles("hollowknight").Single());
+        Assert.Equal("Half-Life 2", Titles("half life").Single());
+    }
+
+    [Fact]
+    public void Matches_initials() => Assert.Equal("Resident Evil 4", Titles("re4").Single());
+}
+
+public class LibraryGridTests
+{
+    private static Game G(string title, StoreId store, int? days = null, int? minutes = null, InstallState install = InstallState.Installed) => new()
+    {
+        Id = $"{store}:{title}", Store = store, StoreGameId = title, Title = title, Launch = new UriLaunch("x://"),
+        LastPlayed = days is { } d ? DateTimeOffset.UnixEpoch.AddDays(1000 - d) : null, PlaytimeMinutes = minutes, Install = install,
+    };
+
+    private static readonly Game[] Games =
+    [
+        G("Zeta", StoreId.Steam, 1, 60), G("Alpha", StoreId.Gog, null, 600), G("Mid", StoreId.Steam, 5, null, InstallState.NotInstalled),
+        G("Beta", StoreId.Xbox, 3, 30),
+    ];
+
+    [Fact]
+    public void Filters_list_all_installed_and_each_store_with_counts()
+    {
+        var f = LibraryGrid.Filters(Games).Select(x => $"{x.Filter.Label} {x.Count}");
+        Assert.Equal(["All 4", "Installed 3", "Steam 2", "Xbox 1", "GOG 1"], f);
+    }
+
+    [Fact]
+    public void Sorts_by_recent_title_and_play_time()
+    {
+        string[] Titles(LibrarySort s) => LibraryGrid.Apply(Games, LibraryFilter.All, s).Select(g => g.Title).ToArray();
+        Assert.Equal(["Zeta", "Beta", "Mid", "Alpha"], Titles(LibrarySort.RecentlyPlayed));
+        Assert.Equal(["Alpha", "Beta", "Mid", "Zeta"], Titles(LibrarySort.Title));
+        Assert.Equal(["Alpha", "Zeta", "Beta", "Mid"], Titles(LibrarySort.PlayTime));
+    }
+
+    [Fact]
+    public void Installed_filter_hides_games_not_on_this_pc() =>
+        Assert.DoesNotContain(LibraryGrid.Apply(Games, LibraryFilter.Installed, LibrarySort.Title), g => g.Title == "Mid");
+}
+
+public class LsResetTests
+{
+    private static readonly GameAtlas.Core.LosslessScaling.LsEnvironment Env = new(26100, false, 120, 1080);
+
+    /// <summary>Every field reachable in the form, with all its dependent fields shown.</summary>
+    private static readonly GameAtlas.Core.LosslessScaling.LsOptions Busy = new()
+    {
+        ScalingType = GameAtlas.Core.LosslessScaling.LsScalingType.LS1,
+        ScalingMode = GameAtlas.Core.LosslessScaling.LsScalingMode.Custom,
+        FrameGeneration = GameAtlas.Core.LosslessScaling.LsFrameGeneration.LSFG3,
+    };
+
+    [Fact]
+    public void Every_field_can_be_reset_to_the_default()
+    {
+        var defaults = new GameAtlas.Core.LosslessScaling.LsOptions();
+        foreach (var field in GameAtlas.Core.LosslessScaling.LsForm.Fields(Busy, Env).Where(f => !f.IsHeader && f.Adjust is not null))
+        {
+            var changed = field.Adjust!(Busy, 1);
+            var back = GameAtlas.Core.LosslessScaling.LsForm.ResetField(field.Key, changed, Busy);
+            Assert.True(back == Busy, $"{field.Key} did not reset");
+        }
+    }
+
+    [Fact]
+    public void Modified_lists_the_fields_that_differ()
+    {
+        var defaults = new GameAtlas.Core.LosslessScaling.LsOptions();
+        var mine = defaults with { SyncMode = GameAtlas.Core.LosslessScaling.LsSyncMode.Off, DrawFps = false };
+        var modified = GameAtlas.Core.LosslessScaling.LsForm.Modified(mine, defaults, Env);
+        Assert.Equal(["drawFps", "syncMode"], modified.Order());
     }
 }

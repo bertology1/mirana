@@ -73,6 +73,7 @@
                 <views:LosslessView x:Name="Lossless" Visibility="Collapsed" />
                 <views:UpdatesView x:Name="Updates" Visibility="Collapsed" />
                 <views:DetailsMatchView x:Name="DetailsMatch" Visibility="Collapsed" />
+                <views:SearchView x:Name="Search" Visibility="Collapsed" />
             </Grid>
 
             <!-- Touch: swipe in from either edge to open a drawer. -->
@@ -83,7 +84,7 @@
 
             <!-- Drawers (View: device, Menu: game), over a scrim; tapping the scrim closes them. Built in code. -->
             <Grid x:Name="DrawerLayer" Grid.RowSpan="2" Canvas.ZIndex="5" Visibility="Collapsed">
-                <Rectangle x:Name="DrawerScrim" Fill="#8C000000" Opacity="0" Tapped="DrawerScrim_Tapped" />
+                <Rectangle x:Name="DrawerScrim" Fill="#47000000" Opacity="0" Tapped="DrawerScrim_Tapped" />
             </Grid>
 
             <!-- While a drawer is open its hints replace the screen's whole bar (#19). -->

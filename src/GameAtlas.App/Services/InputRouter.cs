@@ -5,7 +5,7 @@ using VirtualKey = Windows.System.VirtualKey;
 
 namespace GameAtlas.App.Services;
 
-public enum GameAction { Up, Down, Left, Right, A, B, X, Y, LB, RB, Menu, View }
+public enum GameAction { Up, Down, Left, Right, A, B, X, Y, LB, RB, Menu, View, LT, RT }
 
 /// <summary>
 /// Turns gamepad and keyboard input into <see cref="GameAction"/>s.
@@ -74,6 +74,8 @@ public sealed class InputRouter
             if (r.LeftThumbstickX > Deadzone) pressed.Add(GameAction.Right);
             if (r.LeftThumbstickY > Deadzone) pressed.Add(GameAction.Up);
             if (r.LeftThumbstickY < -Deadzone) pressed.Add(GameAction.Down);
+            if (r.LeftTrigger > 0.5) pressed.Add(GameAction.LT);
+            if (r.RightTrigger > 0.5) pressed.Add(GameAction.RT);
         }
 
         var now = _clock.ElapsedMilliseconds;
@@ -113,6 +115,8 @@ public sealed class InputRouter
             VirtualKey.Q => GameAction.LB,
             VirtualKey.E => GameAction.RB,
             VirtualKey.Tab => GameAction.Menu,
+            VirtualKey.PageUp => GameAction.LT,
+            VirtualKey.PageDown => GameAction.RT,
             _ => null,
         };
         if (action is null) return false;

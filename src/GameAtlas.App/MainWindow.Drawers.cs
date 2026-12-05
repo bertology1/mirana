@@ -95,15 +95,18 @@ public sealed partial class MainWindow
     {
         if (_leftDrawer is null || _rightDrawer is null) return;
         var open = _drawers.Open;
-        var width = Math.Clamp((Shell.XamlRoot?.Size.Width ?? 1280) * 0.26, 320, 380);
+        var vw = Shell.XamlRoot?.Size.Width ?? 1280;
+        var leftWidth = Math.Clamp(vw * 0.23, 340, 440);
+        var rightWidth = Math.Clamp(vw * 0.25, 360, 480); // #23: 480 at 1080p
         DrawerLayer.Visibility = open == DrawerSide.None ? Visibility.Collapsed : Visibility.Visible;
         DrawerScrim.Opacity = open == DrawerSide.None ? 0 : 1;
         LeftEdge.Visibility = RightEdge.Visibility = open == DrawerSide.None && DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
 
-        if (open == DrawerSide.Left) { RenderLeft(resetFocus: true); _leftDrawer.Open(width); } else _leftDrawer.Close();
-        if (open == DrawerSide.Right) { RenderRight(resetFocus: true, newlyOpened: !_rightDrawer.IsOpen); _rightDrawer.Open(width); } else _rightDrawer.Close();
+        if (open == DrawerSide.Left) { RenderLeft(resetFocus: true); _leftDrawer.Open(leftWidth); } else _leftDrawer.Close();
+        if (open == DrawerSide.Right) { RenderRight(resetFocus: true, newlyOpened: !_rightDrawer.IsOpen); _rightDrawer.Open(rightWidth); } else _rightDrawer.Close();
         if (open == DrawerSide.None) _drawerGame = null;
         Home.SetCovered(open != DrawerSide.None);
+        Library.SetCovered(open != DrawerSide.None);
         ShowDrawerHints();
     }
 
@@ -116,16 +119,21 @@ public sealed partial class MainWindow
 
     // ---------------------------------------------------------------- Device drawer (left)
 
+    /// <summary>
+    /// The Device drawer (#24). Root: brightness and volume as inline sliders (◀▶ in 5 % steps, so either is two
+    /// presses from Home), the power mode as a three-way choice, Wi-Fi and Bluetooth (A toggles, X opens their Windows
+    /// settings), then All device settings › and Power ›. The version is in the footer.
+    /// </summary>
     private void RenderLeft(bool resetFocus = false)
     {
         var d = _leftDrawer!;
+        d.SetFooter($"Game Atlas {VersionText.Text}");
         switch (_drawers.Page)
         {
             case "device":
-                d.SetHeader("Device Settings", submenu: true);
-                d.SetHints(("◀▶", "Adjust"), ("B", "Back"), ("A", "Select"));
-                d.List.SetRows(DeviceRows(), resetFocus);
-                if (resetFocus) _ = RefreshDeviceAsync();
+                d.SetHeader("All device settings", submenu: true);
+                d.SetHints(("B", "Back"), ("A", "Select"));
+                d.List.SetRows(MoreDeviceRows(), resetFocus);
                 break;
             case "power":
                 d.SetHeader("Power", submenu: true);
@@ -134,63 +142,83 @@ public sealed partial class MainWindow
                 if (resetFocus) _ = RefreshPowerAsync();
                 break;
             default:
-                d.SetHeader("Device", VersionText.Text);
-                d.SetHints(("B", "Close"), ("A", "Select"));
-                d.List.SetRows(
-                [
-                    new OptionRow("device", "Device Settings")
-                    {
-                        Glyph = "", Opens = true, Detail = "Volume, brightness, Wi-Fi, power mode",
-                        Activate = () => _drawers.Push("device"),
-                    },
-                    new OptionRow("power", "Power")
-                    {
-                        Glyph = "", Opens = true, Detail = "Restart, sleep, desktop mode",
-                        Activate = () => _drawers.Push("power"),
-                    },
-                ], resetFocus);
+                var (_, pct) = PowerInfo.Battery();
+                var battery = IsDemo ? "78 %" : pct is { } p ? $"{p} %" : null;
+                var left = IsDemo ? null : PowerInfo.TimeLeft();
+                d.SetHeader("Device", battery is null ? null : left is null ? $"Battery {battery}" : $"Battery {battery} · {left}");
+                d.SetHints(("◀▶", "Adjust"), ("B", "Close"), ("A", "Select"));
+                d.List.SetRows(QuickRows(), resetFocus);
+                if (resetFocus) _ = RefreshDeviceAsync();
                 break;
         }
     }
 
-    private IEnumerable<OptionRow> DeviceRows()
+    private IEnumerable<OptionRow> QuickRows()
     {
         var d = _device;
-        if (!d.Loaded) yield return new OptionRow("loading", "Reading device settings…") { Glyph = "" };
+        if (!d.Loaded) yield return new OptionRow("loading", "Reading device settings…") { Glyph = "\uE895" };
+        if (d.Brightness is { } bright)
+        {
+            yield return new OptionRow("brightness", "Brightness")
+            {
+                Glyph = "\uE706",
+                Value = $"{bright} %",
+                Fraction = bright / 100.0,
+                Adjust = delta => ChangeDevice(() => DeviceControls.SetBrightness(Math.Max(5, bright + Step(delta)))),
+            };
+        }
         if (d.Volume is { } vol)
         {
             yield return new OptionRow("volume", "Volume")
             {
-                Glyph = vol.Muted || vol.Level == 0 ? "" : "",
+                Glyph = vol.Muted || vol.Level == 0 ? "\uE74F" : "\uE767",
                 Value = vol.Muted ? "Muted" : $"{vol.Level} %",
+                Fraction = vol.Muted ? 0 : vol.Level / 100.0,
                 Help = "◀▶ change the volume · A mutes or unmutes",
                 Adjust = delta => ChangeDevice(() => DeviceControls.SetVolume(vol.Level + Step(delta))),
                 Activate = () => ChangeDevice(() => DeviceControls.SetMute(!vol.Muted)),
             };
         }
-        if (d.Brightness is { } bright)
-        {
-            yield return new OptionRow("brightness", "Brightness")
-            {
-                Glyph = "",
-                Value = $"{bright} %",
-                Adjust = delta => ChangeDevice(() => DeviceControls.SetBrightness(Math.Max(5, bright + Step(delta)))),
-            };
-        }
-        if (d.WiFi is { } wifi) yield return RadioRow("wifi", "Wi-Fi", "", wifi);
-        if (d.Bluetooth is { } bt) yield return RadioRow("bluetooth", "Bluetooth", "", bt);
         if (d.PowerMode is { } mode)
         {
             yield return new OptionRow("powermode", "Power mode")
             {
-                Glyph = "",
-                Value = DeviceControls.Describe(mode),
-                Help = "Best power efficiency saves battery; Best performance for demanding games.",
+                Glyph = "\uE945",
+                Choices = ["Quiet", "Balanced", "Performance"],
+                ChoiceIndex = (int)mode,
+                Help = "Quiet saves battery and runs cooler; Performance for demanding games. Uses Windows' power mode.",
                 Adjust = delta => ChangeDevice(() =>
                     DeviceControls.SetPowerMode((PowerMode)Math.Clamp((int)mode + Math.Sign(delta), 0, 2))),
                 Activate = () => ChangeDevice(() => DeviceControls.SetPowerMode((PowerMode)(((int)mode + 1) % 3))),
             };
         }
+        if (d.WiFi is { } wifi) yield return RadioRow("wifi", "Wi-Fi", "\uE701", wifi, "ms-settings:network-wifi", NetworkName());
+        if (d.Bluetooth is { } bt) yield return RadioRow("bluetooth", "Bluetooth", "\uE702", bt, "ms-settings:bluetooth", null);
+        yield return new OptionRow("device", "All device settings")
+        {
+            Section = "More", Glyph = "\uE713", Opens = true, Detail = "Battery, sync, updates, profile",
+            Activate = () => _drawers.Push("device"),
+        };
+        yield return new OptionRow("power", "Power")
+        {
+            Section = "More", Glyph = "\uE7E8", Opens = true, Detail = "Restart, sleep, desktop mode",
+            Activate = () => _drawers.Push("power"),
+        };
+    }
+
+    /// <summary>The connected network's name, for the Wi-Fi row.</summary>
+    private static string? NetworkName()
+    {
+        try
+        {
+            var profile = Windows.Networking.Connectivity.NetworkInformation.GetInternetConnectionProfile();
+            return profile?.IsWlanConnectionProfile == true ? $"Connected to {profile.ProfileName}" : null;
+        }
+        catch (Exception) { return null; }
+    }
+
+    private IEnumerable<OptionRow> MoreDeviceRows()
+    {
         var (onBattery, pct) = PowerInfo.Battery();
         if (pct is { } p)
         {
@@ -198,33 +226,35 @@ public sealed partial class MainWindow
             {
                 Glyph = ((char)((onBattery ? 0xE850 : 0xEBAB) + p / 10)).ToString(),
                 Value = onBattery ? $"{p} %" : $"{p} % · Plugged in",
-                Detail = PowerInfo.BatterySaver ? "Battery saver is on" : null,
+                Fraction = p / 100.0,
+                Detail = PowerInfo.BatterySaver ? "Battery saver is on" : PowerInfo.TimeLeft(),
             };
         }
         yield return new OptionRow("settings", "Game Atlas Settings")
         {
-            Section = "Game Atlas", Glyph = "", Opens = true,
+            Section = "Game Atlas", Glyph = "\uE713", Opens = true,
             Activate = () => { CloseDrawers(); Open(Settings); },
         };
-        yield return new OptionRow("sync", _syncing ? "Syncing library…" : "Sync Library")
+        yield return new OptionRow("sync", _syncing ? "Syncing library…" : "Sync library")
         {
-            Section = "Game Atlas", Glyph = "",
+            Section = "Game Atlas", Glyph = "\uE895",
+            Enabled = !_syncing, Reason = _syncing ? "A sync is already running." : null,
             Activate = _syncing ? null : () => { CloseDrawers(); _ = SyncAsync(announce: true); },
         };
         yield return new OptionRow("updates", "Updates")
         {
-            Section = "Game Atlas", Glyph = "", Opens = true,
+            Section = "Game Atlas", Glyph = "\uE777", Opens = true,
             Value = UpdateDot.Visibility == Visibility.Visible ? "Available" : null,
             Activate = () => { CloseDrawers(); Open(Updates); },
         };
         yield return new OptionRow("profile", "Profile")
         {
-            Section = "Game Atlas", Glyph = "", Opens = true,
+            Section = "Game Atlas", Glyph = "\uE77B", Opens = true,
             Activate = () => { CloseDrawers(); OpenProfileSettings(); },
         };
         yield return new OptionRow("windows", "Windows Settings")
         {
-            Section = "Windows", Glyph = "",
+            Section = "Windows", Glyph = "\uE770",
             Help = "Opens the Windows Settings app.",
             Activate = () => { CloseDrawers(); _ = Launcher.LaunchUriAsync(new Uri("ms-settings:")); },
         };
@@ -232,13 +262,16 @@ public sealed partial class MainWindow
 
     private static int Step(int delta) => Math.Sign(delta) * (Math.Abs(delta) > 1 ? 20 : 5);
 
-    private OptionRow RadioRow(string key, string label, string glyph, Radio radio)
+    private OptionRow RadioRow(string key, string label, string glyph, Radio radio, string settingsUri, string? detail)
     {
         var on = radio.State == RadioState.On;
         return new OptionRow(key, label)
         {
             Glyph = glyph,
             Value = on ? "On" : "Off",
+            Detail = on ? detail : null,
+            Help = $"A turns {label} {(on ? "off" : "on")} · X opens {label} settings",
+            Secondary = () => { CloseDrawers(); _ = Launcher.LaunchUriAsync(new Uri(settingsUri)); },
             Activate = () => _ = ToggleRadioAsync(radio, !on),
             Adjust = d => _ = ToggleRadioAsync(radio, !on),
         };
@@ -275,7 +308,7 @@ public sealed partial class MainWindow
             CrashLog.Write("Device drawer", ex);
             _device = _device with { Loaded = true };
         }
-        if (_drawers.Open == DrawerSide.Left && _drawers.Page == "device") RenderLeft();
+        if (_drawers.Open == DrawerSide.Left && _drawers.Page is null or "" or "root") RenderLeft();
     }
 
     private IEnumerable<OptionRow> PowerRows()
@@ -399,15 +432,16 @@ public sealed partial class MainWindow
         var rows = new List<OptionRow>();
         if (game is null)
         {
-            d.SetHeader("Select a game", "Lossless Scaling defaults for new games");
+            d.SetHeader("Lossless Scaling", "Defaults for new games", overline: "Game options");
             rows.AddRange(LosslessRows.Build(null, ls.Defaults, env, null, true, SetDrawerLossless).Select(Sectioned));
         }
         else
         {
-            d.SetHeader(game.Title, game.Store.Display(), game.Art.Logo);
-            rows.Add(new OptionRow("options", "Game options")
+            var played = game.PlaytimeMinutes is int m and > 0 ? m >= 60 ? $" · {m / 60} h played" : $" · {m} min played" : "";
+            d.SetHeader(game.Title, game.Store.Display() + played, overline: "Game options");
+            rows.Add(new OptionRow("options", "Launch options")
             {
-                Section = "Game", Glyph = "", Opens = true,
+                Section = "Game", Glyph = "\uE768", Opens = true, Detail = "Play, artwork, details and the full description",
                 Activate = () => { CloseDrawers(); OpenGameOptions(game); },
             });
             rows.Add(new OptionRow("artwork", "Change artwork")
@@ -422,7 +456,7 @@ public sealed partial class MainWindow
             });
             rows.AddRange(LosslessRows.Build(game, ls.For(game.Id), env, _drawerExe, _drawerExeLooked, SetDrawerLossless).Select(Sectioned));
         }
-        d.SetHints(("◀▶", "Change"), ("B", "Close"), ("A", "Open"));
+        d.SetHints(("◀▶", "Change"), ("Y", "Reset to default"), ("B", "Close"), ("A", "Open"));
         d.List.SetRows(rows, resetFocus);
     }
 

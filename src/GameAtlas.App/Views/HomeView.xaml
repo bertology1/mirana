@@ -33,11 +33,12 @@
                     HorizontalAlignment="Left" VerticalAlignment="Top">
             <Grid x:Name="LogoHost" MinHeight="170">
                 <!-- The logo, fitted to its box, bottom-left, over a static shadow drawn from its own alpha. -->
-                <Grid x:Name="LogoFrame" HorizontalAlignment="Left" VerticalAlignment="Bottom">
+                <!-- A Canvas sized to the logo's visible part: transparent margins in the image overflow it unseen,
+                     so the logo fills its box by what you see. -->
+                <Canvas x:Name="LogoFrame" HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed">
                     <Border x:Name="LogoShadow" IsHitTestVisible="False" />
-                    <Image x:Name="LogoImage" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                           MaxHeight="170" MaxWidth="640" Visibility="Collapsed" />
-                </Grid>
+                    <Image x:Name="LogoImage" Stretch="Fill" />
+                </Canvas>
                 <TextBlock x:Name="TitleText" VerticalAlignment="Bottom" MaxLines="2" TextWrapping="WrapWholeWords"
                            TextTrimming="CharacterEllipsis" MaxWidth="1000" />
             </Grid>

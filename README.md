@@ -25,11 +25,14 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 - **Type.** Outfit for titles and Inter for everything else, both bundled (SIL Open Font License, see
   `Assets/Fonts`), with tabular figures for the clock, battery and play time. *Settings › Accessibility*: Text size
   100 / 125 / 150 %, and Reduce motion (Windows' Animation effects setting also applies).
-- **Drawers, SteamOS-style.** **View** (⧉) opens the *Device* drawer on the left: *Device Settings* (volume,
-  brightness, Wi-Fi, Bluetooth, power mode, battery, Game Atlas settings, Sync Library, Updates, Profile, Windows
-  Settings) and *Power* (Restart, Sleep, Hibernate when available, Desktop Mode). **Menu** (☰) opens the *Game*
-  drawer on the right: Game options, Change artwork, Wrong game? and the game's Lossless Scaling settings (the
-  defaults when no game is selected). B goes back a level and then closes; on touch, swipe in from an edge.
+- **Drawers, SteamOS-style.** **View** (⧉) opens the *Device* drawer on the left: battery and time left, then
+  brightness and volume sliders, power mode (Quiet / Balanced / Performance), Wi-Fi and Bluetooth (X opens their
+  Windows page), and *All device settings* and *Power* (Restart, Sleep, Hibernate when available, Desktop Mode).
+  **Menu** (☰) opens the *Game options* drawer on the right: Launch options, Change artwork, Wrong game? and the
+  game's Lossless Scaling settings (the defaults when no game is selected). Options that can't be used say why;
+  changed ones show a dot and Y resets them. B goes back a level and then closes; on touch, swipe in from an edge.
+- **Search (Y on Home).** An on-screen keyboard and instant results that match titles, words and initials
+  ("rdr" finds Red Dead Redemption). A plays the result; X opens its Game options. A keyboard works too.
 - **Tiles with depth.** Every tile has a soft drop shadow, a faint top-lit edge, the store's logo in a dark badge
   top-right (the official mark once it's added to `Assets/Stores`, see the README there; a monogram until then) and,
   top-left, its status when it isn't simply ready: *Updating 62 %* with a progress bar along the bottom, *Update
@@ -41,11 +44,13 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 - **Game details from [RAWG.io](https://rawg.io/).** Fetched in the background after a sync, cached per game for
   30 days, and shown offline from the cache. If a game is matched wrongly, *Game options › Game details* lets you
   pick the right one; the choice is kept.
-- **Library.** Every game in a grid. X filters by store; Y sorts by last played or by title.
+- **Library.** Every game in a grid, with the count and how many are installed. X cycles the filter (All,
+  Installed, each store, with counts); Y sorts by last played, title or play time; LT / RT jump a page.
 - **Full-screen backdrop with Ken Burns motion.** The highlighted game's artwork fills the screen and drifts
   slowly. A static vignette darkens the edges and the reading side so text stays legible. *Settings › Home screen*:
   Backdrop On, Dimmed or Off, Backdrop motion on/off, and Vignette Off, Subtle or Strong. Pages full of text
-  (game options, the artwork picker) darken it for readability.
+  (game options, the artwork picker) darken it for readability. The backdrop crossfades over 320 ms once the
+  selection rests for 120 ms; buttons and tiles dip slightly when pressed.
 - **Launch splash, like the Xbox app's.** The game's art fills the screen, clear and undimmed, with its logo and
   status at the bottom until the game takes focus. B returns to Game Atlas without stopping the game.
 - **Profile picture.** From your Windows account, Steam (the avatar Steam saved on this PC), or a picture of your
@@ -55,7 +60,7 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   MSI Center M). See *Updates* below.
 - **Navigation sounds.** Short, original UI sounds (CC0, see `src/GameAtlas.App/Assets/Sounds/LICENSE.md`), with
   an on/off switch and volume in *Settings › Sounds*.
-- **Game options (Y).** Change a game's cover, background, logo or icon from [SteamGridDB](https://www.steamgriddb.com/),
+- **Game options** (Menu, or the button on Home). Change a game's cover, background, logo or icon from [SteamGridDB](https://www.steamgriddb.com/),
   reset it to the store's artwork, or set up Lossless Scaling for it.
 - **SteamGridDB artwork.** Epic and GOG games (and anything else without art) get covers, backgrounds and logos
   filled in automatically during sync. Your own choices survive re-syncs.

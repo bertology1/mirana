@@ -124,4 +124,9 @@ Send 'e' 3000                    # RB: the Library section (#20)
 Save-Screen '11-library'
 Send 'q' 1500                    # LB: back to Home
 
+Send 'y' 1500                    # Y: Search
+Send 'ha' 2500                   # typed on a keyboard; a controller uses the on-screen keys
+Save-Screen '12-search'
+Send '{ESC}' 1000
+
 Stop-Process -Id $appPid -ErrorAction SilentlyContinue

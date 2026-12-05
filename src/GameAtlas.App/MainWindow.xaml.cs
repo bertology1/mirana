@@ -86,6 +86,9 @@ public sealed partial class MainWindow : Window
         Home.ProfileRequested += OpenProfileSettings;
         Home.ProfileFocusChanged += focused => ProfileButton.BorderThickness = new Thickness(focused ? 3 : 0);
         Home.SearchRequested += OpenSearch;
+        Search.LaunchRequested += Launch;
+        Search.OptionsRequested += OpenGameOptions;
+        Search.BackRequested += GoBack;
         Library.LaunchRequested += Launch;
         Library.OptionsRequested += OpenGameOptions;
         Library.BackRequested += GoBack;
@@ -187,11 +190,12 @@ public sealed partial class MainWindow : Window
         var games = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now).Games;
         Home.SetGames(games);
         Library.SetGames(games);
+        Search.SetGames(games);
         try
         {
             // Square tiles and descriptions, the same way a real sync fills them in.
             var withArt = await Task.Run(() => _services.Artwork.FetchMissingAsync(games, CancellationToken.None));
-            if (withArt is not null) { games = withArt; Home.SetGames(games); Library.SetGames(games); }
+            if (withArt is not null) { games = withArt; Home.SetGames(games); Library.SetGames(games); Search.SetGames(games); }
             await Task.Run(() => _services.Details.RefreshAsync(games));
             Home.SetGames(games);
         }
@@ -248,6 +252,7 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (!_drawers.IsOpen && _current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
         if (_input.HandleKey(e.Key)) e.Handled = true;
     }
 
@@ -273,7 +278,7 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, GameOptions, ArtPicker, Lossless, Updates, DetailsMatch];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, GameOptions, ArtPicker, Lossless, Updates, DetailsMatch, Search];
 
     private void Show(IInputView view)
     {
@@ -343,6 +348,7 @@ public sealed partial class MainWindow : Window
     {
         Home.SetGames(library.Games);
         Library.SetGames(library.Games);
+        Search.SetGames(library.Games);
         if (GameOptions.Game is { } g) GameOptions.Refresh(_services.Library.Find(g.Id));
         RefreshSettings();
     }
