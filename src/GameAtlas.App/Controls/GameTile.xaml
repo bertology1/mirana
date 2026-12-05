@@ -4,25 +4,32 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Grid x:Name="Root">
-        <!-- Static accent ring: no looping animation, so an idle screen costs no GPU work. -->
-        <Border x:Name="SelectionRing" Margin="-7" CornerRadius="21" BorderThickness="4"
-                BorderBrush="{StaticResource AccentBrush}" Visibility="Collapsed" />
+        <!-- Focus (#18): a 3 px white ring inside a thin dark outline (visible on white art too), plus an art-coloured
+             glow from the shadow and the 1.1x scale. Static: no looping animation, so an idle screen costs nothing. -->
+        <Border x:Name="SelectionRing" Margin="-8" CornerRadius="19" BorderThickness="1" BorderBrush="#73000000"
+                Visibility="Collapsed">
+            <Border CornerRadius="18" BorderThickness="3" BorderBrush="{StaticResource FocusRingBrush}" />
+        </Border>
+        <!-- Focus memory: where focus will return to while it's on the buttons or in a drawer. -->
+        <Border x:Name="MemoryRing" Margin="-5" CornerRadius="16" BorderThickness="1" BorderBrush="#66FFFFFF"
+                Visibility="Collapsed" />
         <!-- Drop shadow (#14): a composition DropShadow on a rounded-rectangle shape, set up once in code; static
              except for one short transition when the tile is selected. Scales with the tile. -->
         <Border x:Name="ShadowHost" IsHitTestVisible="False" />
-        <Border x:Name="Card" CornerRadius="14" Background="{StaticResource PanelBrush}">
+        <Border x:Name="Card" CornerRadius="12" Background="{StaticResource PanelBrush}">
             <Grid>
                 <!-- Square art fills the tile. Other shapes are shown whole over a blurred copy, never cropped. -->
                 <Image x:Name="BlurImage" Stretch="UniformToFill" Opacity="0.6" />
                 <Image x:Name="CoverImage" Stretch="UniformToFill" />
                 <TextBlock x:Name="FallbackTitle" TextWrapping="WrapWholeWords" TextAlignment="Center"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="16"
-                           FontWeight="Bold" FontSize="22" MaxLines="3" TextTrimming="CharacterEllipsis" />
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="18"
+                           FontFamily="{StaticResource DisplayFont}" FontWeight="Bold" FontSize="26" MaxLines="3"
+                           TextTrimming="CharacterEllipsis" />
                 <StackPanel x:Name="AllGamesPanel" Visibility="Collapsed" Spacing="8"
                             HorizontalAlignment="Center" VerticalAlignment="Center">
                     <FontIcon Glyph="&#xE80A;" FontSize="64" Foreground="{StaticResource AccentBrush}" />
-                    <TextBlock Text="All Games" FontSize="20" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                    <TextBlock x:Name="AllGamesCount" FontSize="15" Foreground="{StaticResource MutedBrush}" HorizontalAlignment="Center" />
+                    <TextBlock Text="All Games" FontFamily="{StaticResource DisplayFont}" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="AllGamesCount" FontSize="16" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
                 </StackPanel>
                 <!-- Depth: a gentle darkening over the bottom 30 % (under the store icon) and a faint top-lit edge. -->
                 <Rectangle x:Name="BottomShade" VerticalAlignment="Bottom" IsHitTestVisible="False">
@@ -33,7 +40,7 @@
                         </LinearGradientBrush>
                     </Rectangle.Fill>
                 </Rectangle>
-                <Border CornerRadius="14" BorderThickness="1" IsHitTestVisible="False">
+                <Border CornerRadius="12" BorderThickness="1" IsHitTestVisible="False">
                     <Border.BorderBrush>
                         <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
                             <GradientStop Color="#29FFFFFF" Offset="0" />
@@ -42,21 +49,19 @@
                         </LinearGradientBrush>
                     </Border.BorderBrush>
                 </Border>
-                <Border x:Name="LsBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="8"
-                        Padding="7,2,7,3" CornerRadius="10" Background="#B3000000" Visibility="Collapsed">
-                    <TextBlock Text="LS" FontSize="12" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" />
+                <!-- Status (#21): only when there's something to say, always as text (never colour alone). -->
+                <Border x:Name="StatusBadge" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10"
+                        Padding="10,3,10,4" CornerRadius="999" Background="#D90A0C10" Visibility="Collapsed">
+                    <TextBlock x:Name="StatusText" FontSize="15" FontWeight="SemiBold" />
                 </Border>
-                <!-- Store (#15): the official mark when it's in Assets/Stores, else a neutral glyph and the name. -->
-                <Border x:Name="Chip" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8"
-                        Padding="6" CornerRadius="10" Background="#99000000">
-                    <Grid>
-                        <Image x:Name="ChipMark" Width="20" Height="20" Stretch="Uniform" Visibility="Collapsed" />
-                        <StackPanel x:Name="ChipFallback" Orientation="Horizontal" Spacing="5" Margin="2,-2,2,-1">
-                            <FontIcon x:Name="ChipGlyph" FontSize="12" VerticalAlignment="Center" />
-                            <TextBlock x:Name="ChipText" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Grid>
+                <Border x:Name="LsBadge" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10"
+                        Padding="9,3,9,4" CornerRadius="999" Background="#D90A0C10" Visibility="Collapsed">
+                    <TextBlock Text="LS" FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" />
                 </Border>
+                <!-- Install/update progress: a 6 px bar along the bottom edge. -->
+                <Grid x:Name="ProgressTrack" Height="6" VerticalAlignment="Bottom" Background="#99000000" Visibility="Collapsed">
+                    <Rectangle x:Name="ProgressFill" HorizontalAlignment="Left" Fill="{StaticResource AccentBrush}" />
+                </Grid>
             </Grid>
         </Border>
     </Grid>

@@ -187,7 +187,6 @@ public static class LsForm
         return f;
     }
 
-    /// <summary>Puts values back in range, e.g. after reading a hand-edited file.</summary>
     /// <summary>
     /// The keys of the fields whose value differs from <paramref name="defaults"/> (shown as "Modified", #23).
     /// A field only shown because of another choice (e.g. Sharpness once a scaler is on) counts when its parent
@@ -202,6 +201,32 @@ public static class LsForm
             .ToHashSet();
     }
 
+    /// <summary>Puts one field back to its value in <paramref name="defaults"/> (Y on a modified row, #23).</summary>
+    public static LsOptions Reset(LsOptions o, LsOptions d, string key) => key switch
+    {
+        "scalingType" => o with { ScalingType = d.ScalingType },
+        "ls1Type" => o with { Ls1Type = d.Ls1Type },
+        "fsrOptimized" => o with { FsrOptimized = d.FsrOptimized },
+        "anime4k" => o with { Anime4KModel = d.Anime4KModel },
+        "sharpness" => o with { Sharpness = d.Sharpness },
+        "scalingMode" => o with { ScalingMode = d.ScalingMode },
+        "factor" => o with { Factor = d.Factor },
+        "resize" => o with { ResizeBeforeScaling = d.ResizeBeforeScaling },
+        "fitMode" => o with { FitMode = d.FitMode },
+        "frameGen" => o with { FrameGeneration = d.FrameGeneration },
+        "fgMode" => o with { FrameGenMode = d.FrameGenMode },
+        "multiplier" => o with { Multiplier = d.Multiplier },
+        "targetFps" => o with { TargetFps = d.TargetFps },
+        "flowScale" => o with { FlowScale = d.FlowScale },
+        "fgPerformance" => o with { FrameGenPerformance = d.FrameGenPerformance },
+        "captureApi" => o with { CaptureApi = d.CaptureApi },
+        "syncMode" => o with { SyncMode = d.SyncMode },
+        "vrs" => o with { VariableRateShading = d.VariableRateShading },
+        "drawFps" => o with { DrawFps = d.DrawFps },
+        _ => o,
+    };
+
+    /// <summary>Puts values back in range, e.g. after reading a hand-edited file.</summary>
     public static LsOptions Normalize(LsOptions o) => o with
     {
         Sharpness = Math.Clamp(o.Sharpness, 0, 10),

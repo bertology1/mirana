@@ -9,6 +9,7 @@ using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Details;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Ui;
 using Windows.UI;
 
 namespace GameAtlas.App.Views;
@@ -29,8 +30,8 @@ public sealed partial class HomeView : UserControl, IInputView
     private enum Zone { Profile, Row, Actions }
 
     private const int RecentCount = 16;
-    /// <summary>Unselected tiles are this fraction of the selected size (24 % vs 28 % of the window height).</summary>
-    private const float UnselectedScale = 0.86f;
+    /// <summary>Unfocused tiles are this fraction of the focused size, so focus reads as a 1.1x lift (#18).</summary>
+    private const float UnselectedScale = 1f / GameAtlas.Core.Ui.Motion.FocusScale;
     private double _left = 80;
 
     private readonly List<GameTile> _tiles = [];
@@ -48,6 +49,8 @@ public sealed partial class HomeView : UserControl, IInputView
     private double _tile = 200;
     private string? _logoSource;
     private string? _detailsFor;
+    private bool _backgroundFocus = true; // false while a drawer has focus
+    private Color _glow = Color.FromArgb(255, 0x5E, 0xE6, 0xD0);
 
     public event Action<Game>? LaunchRequested;
     public event Action<DockAction>? DockRequested;
@@ -65,9 +68,7 @@ public sealed partial class HomeView : UserControl, IInputView
     {
         InitializeComponent();
         _dispatcher = DispatcherQueue.GetForCurrentThread();
-        Track.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(220) };
-        LogoImage.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(200) };
-        DetailsPanel.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) };
+        Track.TranslationTransition = new Vector3Transition { Duration = UiStyle.Move(GameAtlas.Core.Ui.Motion.ShelfScroll) };
         _detailsTimer = _dispatcher.CreateTimer();
         _detailsTimer.Interval = TimeSpan.FromMilliseconds(150);
         _detailsTimer.IsRepeating = false;
@@ -85,8 +86,8 @@ public sealed partial class HomeView : UserControl, IInputView
             (0.8f, Color.FromArgb(0x73, 0x0A, 0x0C, 0x10)),
             (1f, Color.FromArgb(0x00, 0x0A, 0x0C, 0x10)));
         DetailsScrim.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(250) };
-        Loaded += (_, _) => AttachTextShadow();
-        MoreHints.SetHints(("B", "Close"));
+        Loaded += (_, _) => { AttachTextShadow(); AttachLogoShadow(); };
+        MoreHints.SetHints(("◀▶", "Scroll"), ("B", "Close"));
         UpdateHints();
     }
 
@@ -207,12 +208,16 @@ public sealed partial class HomeView : UserControl, IInputView
                 {
                     case GameAction.Left: Move(-1); break;
                     case GameAction.Right: Move(1); break;
-                    case GameAction.LB: Move(-5); break;
-                    case GameAction.RB: Move(5); break;
+                    // LB/RB switch sections (MainWindow); the triggers jump five games.
+                    case GameAction.LT: Move(-5); break;
+                    case GameAction.RT: Move(5); break;
                     case GameAction.Down when _actions.Count > 0: sounds.Play(UiSound.Move); SetZone(Zone.Actions); break;
                     case GameAction.Down: sounds.Play(UiSound.Bump); break;
                     case GameAction.Up: sounds.Play(UiSound.Move); SetZone(Zone.Profile); break;
-                    case GameAction.A: Activate(_index); break;
+                    case GameAction.A:
+                        if (_index < _tiles.Count) Anim.Press(_tiles[_index], 1f);
+                        Activate(_index);
+                        break;
                     case GameAction.Y when Selected is not null && !string.IsNullOrWhiteSpace(_details?.Description): sounds.Play(UiSound.Open); OpenMore(); break;
                     case GameAction.Y: sounds.Play(UiSound.Bump); break;
                     case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
@@ -235,7 +240,11 @@ public sealed partial class HomeView : UserControl, IInputView
                         break;
                     case GameAction.Up or GameAction.B: sounds.Play(UiSound.Move); SetZone(Zone.Row); break;
                     case GameAction.Down: sounds.Play(UiSound.Bump); break;
-                    case GameAction.A: RunAction(_actions[_actionIndex].Action); break;
+                    case GameAction.A:
+                        Anim.Press(_actions[_actionIndex].Element, GameAtlas.Core.Ui.Motion.FocusScaleSmall);
+                        RunAction(_actions[_actionIndex].Action);
+                        break;
+                    case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
                     case GameAction.Y when !string.IsNullOrWhiteSpace(_details?.Description): sounds.Play(UiSound.Open); OpenMore(); break;
                     default: break;
                 }
@@ -271,6 +280,7 @@ public sealed partial class HomeView : UserControl, IInputView
         var tile = new GameTile
         {
             DimWhenUnselected = true, UnselectedScale = UnselectedScale, Width = _tile, Height = _tile, DecodeWidth = (int)_tile,
+            GlowColor = _glow,
         };
         init(tile);
         tile.Tapped += (_, _) =>
@@ -299,40 +309,75 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     /// <summary>
-    /// Sizes from the window: selected tile ~28 % of the height (unselected ~24 %), logo up to 20 % of the height
-    /// and 40 % of the width, text and buttons to match. Runs on resize only, never on selection changes.
+    /// Sizes from the window (1080p base): tiles 240 px with 28 px gaps (264 px when focused, 1.1x), the logo in a
+    /// 640 × 180 box, text from the type scale. Runs on resize and when the Text size changes, never per selection.
     /// </summary>
     private void Layout()
     {
         if (ActualWidth <= 0 || XamlRoot is null) return;
         var vw = XamlRoot.Size.Width;
         var vh = XamlRoot.Size.Height;
-        _tile = Math.Round(Math.Clamp(vh * 0.28, 150, 420));
+        var k = vh / 1080.0;
+        _tile = Math.Round(Math.Clamp(264 * k, 150, 440)); // laid out at the focused size, scaled down when not
         _left = Math.Round(Math.Clamp(vw * 0.045, 40, 112));
-        CarouselHost.Height = Math.Round(_tile * 1.04);
-        CarouselHost.Margin = new Thickness(0, Math.Round(vh * 0.015), 0, 0);
-        // Tiles are laid out at full size and scaled down when unselected, so the visible gap is the spacing
-        // plus the shrink; aim for ~1.5 % of the width between what you see.
-        Track.Spacing = Math.Max(0, Math.Round(Math.Clamp(vw * 0.015, 12, 40) - _tile * (1 - UnselectedScale)));
-        Canvas.SetTop(Track, Math.Round(_tile * 0.02));
+        CarouselHost.Height = Math.Round(_tile * 1.08);
+        CarouselHost.Margin = new Thickness(0, Math.Round(vh * 0.012), 0, 0);
+        // The visible gap is the spacing plus what scaling down takes off: aim for 28 px at 1080p.
+        Track.Spacing = Math.Max(0, Math.Round(28 * k - _tile * (1 - UnselectedScale)));
+        Canvas.SetTop(Track, Math.Round(_tile * 0.04));
         foreach (var t in _tiles)
         {
             t.Width = t.Height = _tile;
             t.SetDecodeWidth((int)_tile);
         }
 
-        DetailsPanel.Margin = new Thickness(_left, Math.Round(vh * 0.03), _left, 0);
-        DetailsPanel.Spacing = Math.Round(Math.Clamp(vh * 0.022, 12, 32));
-        LogoImage.MaxHeight = Math.Round(vh * 0.20);
-        LogoImage.MaxWidth = Math.Round(vw * 0.40);
-        LogoHost.MinHeight = Math.Round(vh * 0.12);
-        TitleText.FontSize = Math.Round(Math.Clamp(vh * 0.06, 28, 72));
+        var scale = UiStyle.TextScale / 100.0;
+        DetailsPanel.Margin = new Thickness(_left, Math.Round(vh * 0.028), _left, 0);
+        DetailsPanel.Spacing = Math.Round(Math.Clamp(vh * 0.02, 12, 30));
+        LogoImage.MaxHeight = Math.Round(180 * k);
+        LogoImage.MaxWidth = Math.Round(Math.Min(640 * k, vw * 0.45));
+        LogoHost.MinHeight = Math.Round(120 * k);
+        TitleText.FontSize = UiStyle.Size(TextRole.Display, vh, 44, 110);
+        TitleText.LineHeight = Math.Round(TitleText.FontSize * 1.05);
         TitleText.MaxWidth = Math.Round(vw * 0.55);
-        DescriptionText.MaxWidth = Math.Round(Math.Clamp(vw * 0.45, 420, 1100));
-        DescriptionText.FontSize = vh >= 900 ? 20 : 18;
-        DescriptionText.LineHeight = DescriptionText.FontSize * 1.5;
+        StatsText.FontSize = Math.Round(Math.Max(15, 20 * k) * scale);
+        StatsIcon.FontSize = StatsText.FontSize;
+        ScoreText.FontSize = Math.Round(StatsText.FontSize * 0.85);
+        FactsText.FontSize = Math.Round(Math.Max(15, 18 * k) * scale);
+        DescriptionText.FontSize = Math.Round(Math.Max(16, 20 * k) * scale);
+        DescriptionText.LineHeight = Math.Round(DescriptionText.FontSize * GameAtlas.Core.Ui.TypeRamp.BodyLineHeight);
+        DescriptionText.MaxWidth = Math.Round(Math.Clamp(760 * k * scale, 420, vw * 0.6));
+        MoreText.FontSize = UiStyle.Size(TextRole.Body);
+        MoreText.LineHeight = Math.Round(MoreText.FontSize * GameAtlas.Core.Ui.TypeRamp.BodyLineHeight);
+        MoreFacts.FontSize = UiStyle.Size(TextRole.Secondary);
+        MoreTitle.FontSize = UiStyle.Size(TextRole.Title);
         Position();
         PlaceScrim();
+    }
+
+    /// <summary>The Text size or Reduce motion changed: lay out again and redraw the buttons and hints.</summary>
+    public void ApplyStyle()
+    {
+        Track.TranslationTransition = new Vector3Transition { Duration = UiStyle.Move(GameAtlas.Core.Ui.Motion.ShelfScroll) };
+        foreach (var t in _tiles) t.ApplyMotion();
+        Layout();
+        BuildActions();
+        UpdateFocus();
+        MoreHints.Refresh();
+    }
+
+    /// <summary>A drawer took focus (false) or gave it back (true): only one thing on screen looks focused.</summary>
+    public void SetBackgroundFocus(bool focused)
+    {
+        _backgroundFocus = focused;
+        UpdateFocus();
+    }
+
+    /// <summary>The focus glow colour, sampled from the highlighted game's art.</summary>
+    public void SetGlowColor(Color color)
+    {
+        _glow = color;
+        foreach (var t in _tiles) t.GlowColor = color;
     }
 
     /// <summary>Keeps the selected tile at the left inset, like a console home row; later tiles run off the right edge.</summary>
@@ -350,29 +395,46 @@ public sealed partial class HomeView : UserControl, IInputView
         _ = UpdateLogoAsync(game?.Art.Logo);
         TitleText.Text = game?.Title ?? (_index < _tiles.Count && _games.Count > 0 ? "All Games" : "");
         DescriptionText.Text = "";
-        Chips.Children.Clear();
         if (game is null)
         {
             _details = null;
             _detailsFor = null;
-            if (_index >= _recent.Count && _games.Count > 0) AddChip(_games.Count == 1 ? "1 game" : $"{_games.Count} games");
+            RenderStats(null, null);
         }
         else
         {
             // Local facts right away; RAWG details once the selection settles.
-            RenderChips(game, _detailsFor == game.Id ? _details : null);
+            RenderStats(game, _detailsFor == game.Id ? _details : null);
             if (_detailsFor == game.Id) RenderDescription();
             _detailsTimer.Stop();
             _detailsTimer.Start();
         }
         BuildActions();
         UpdateFocus();
+        StaggerDetails();
     }
 
+    /// <summary>The details fade and rise into place, 40 ms apart: title, stats, description, buttons (#25).</summary>
+    private void StaggerDetails()
+    {
+        UIElement[] parts = [LogoHost, StatsLine.Parent as UIElement ?? StatsLine, DescriptionHost, Actions];
+        for (var i = 0; i < parts.Length; i++)
+            Anim.FadeRise(parts[i], i * GameAtlas.Core.Ui.Motion.DetailsStaggerStep);
+    }
+
+    /// <summary>
+    /// Exactly one thing looks focused (#18): the tile (ring + glow + 1.1x) while the row has focus; on the buttons
+    /// or behind a drawer the tile keeps its size with a faint outline as a focus-memory hint.
+    /// </summary>
     private void UpdateFocus()
     {
-        for (var i = 0; i < _tiles.Count; i++) _tiles[i].IsSelected = _zone is Zone.Row or Zone.Actions && i == _index;
-        for (var i = 0; i < _actions.Count; i++) SetSelected(_actions[i].Element, _zone == Zone.Actions && i == _actionIndex, round: false);
+        var rowFocused = _zone == Zone.Row && _backgroundFocus;
+        for (var i = 0; i < _tiles.Count; i++)
+        {
+            _tiles[i].IsFocusMemory = !rowFocused;
+            _tiles[i].IsSelected = _zone is Zone.Row or Zone.Actions && i == _index;
+        }
+        for (var i = 0; i < _actions.Count; i++) SetSelected(_actions[i].Element, _backgroundFocus && _zone == Zone.Actions && i == _actionIndex, round: false);
         Hints.Status = _syncing ? "Syncing stores…" : "";
         UpdateHints();
     }
@@ -384,7 +446,7 @@ public sealed partial class HomeView : UserControl, IInputView
         if (Selected?.Id != game.Id) return; // moved on while reading
         _detailsFor = game.Id;
         _details = details is { Found: true } ? details : null;
-        RenderChips(game, _details);
+        RenderStats(game, _details);
         RenderDescription();
         UpdateHints();
     }
@@ -392,92 +454,90 @@ public sealed partial class HomeView : UserControl, IInputView
     private void RenderDescription() =>
         DescriptionText.Text = _details?.Description is { Length: > 0 } d ? d.Trim() : "";
 
-    private void RenderChips(Game game, GameDetails? details)
+    /// <summary>
+    /// Line 1: "⏱ 64 h played · Played today · Steam" and a labelled critic score. Line 2: "Action · Roguelike · 2021".
+    /// </summary>
+    private void RenderStats(Game? game, GameDetails? details)
     {
-        Chips.Children.Clear();
-        if (game.PlaytimeMinutes is int minutes and > 0)
-            AddChip(minutes >= 60 ? $"{minutes / 60} h played" : $"{minutes} min played", "");
-        if (game.LastPlayed is { } last) AddChip(LastPlayedText(last), "");
-        else AddChip(game.Store.Display());
-        if (details is not null)
+        if (game is null)
         {
-            foreach (var genre in details.Genres.Take(2)) AddChip(genre);
-            if (details.ReleaseYear is { } year) AddChip(year.ToString());
-            if (details.Metacritic is { } score) AddChip(score.ToString(), null, MetacriticColor(score));
+            StatsIcon.Visibility = Visibility.Collapsed;
+            StatsText.Text = _index >= _recent.Count && _games.Count > 0 ? (_games.Count == 1 ? "1 game" : $"{_games.Count} games") : "";
+            ScoreBadge.Visibility = Visibility.Collapsed;
+            FactsText.Text = "";
+            FactsText.Visibility = Visibility.Collapsed;
+            return;
         }
+        var stats = DetailsText.Stats(game, details, DateTime.Now);
+        StatsIcon.Visibility = game.PlaytimeMinutes is > 0 ? Visibility.Visible : Visibility.Collapsed;
+        StatsText.Text = string.Join("  ·  ", stats.Parts);
+        if (stats.CriticScore is { } score)
+        {
+            ScoreText.Text = DetailsText.ScoreLabel(score);
+            ScoreBadge.Background = new SolidColorBrush(MetacriticColor(score));
+            ScoreBadge.Visibility = Visibility.Visible;
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ScoreBadge, $"Critic score {score} out of 100");
+        }
+        else ScoreBadge.Visibility = Visibility.Collapsed;
+        var facts = DetailsText.Facts(details);
+        FactsText.Text = facts ?? "";
+        FactsText.Visibility = facts is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    internal static string LastPlayedText(DateTimeOffset when)
-    {
-        var days = (DateTime.Now.Date - when.ToLocalTime().Date).Days;
-        return days switch
-        {
-            <= 0 => "Played today",
-            1 => "Played yesterday",
-            < 7 => $"Played {days} days ago",
-            _ => $"Played {when.ToLocalTime():d MMM yyyy}",
-        };
-    }
+    internal static string LastPlayedText(DateTimeOffset when) => DetailsText.LastPlayed(when, DateTime.Now);
 
     private static Color MetacriticColor(int score) => score switch
     {
         >= 75 => Color.FromArgb(255, 0x66, 0xCC, 0x33),
         >= 50 => Color.FromArgb(255, 0xFF, 0xCC, 0x33),
-        _ => Color.FromArgb(255, 0xFF, 0x00, 0x00),
+        _ => Color.FromArgb(255, 0xFF, 0x6B, 0x5B),
     };
 
-    private void AddChip(string text, string? glyph = null, Color? score = null)
-    {
-        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        if (glyph is not null) content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 16, Opacity = 0.85 });
-        var label = new TextBlock { Text = text, FontSize = 17, VerticalAlignment = VerticalAlignment.Center, FontWeight = score is null ? FontWeights.Normal : FontWeights.Bold };
-        if (score is not null) label.Foreground = new SolidColorBrush(Color.FromArgb(255, 0x10, 0x12, 0x18));
-        content.Children.Add(label);
-        var chip = new Border
-        {
-            Padding = new Thickness(14, 0, 14, 0),
-            MinHeight = 36,
-            CornerRadius = new CornerRadius(8),
-            Background = new SolidColorBrush(score ?? Color.FromArgb(0x94, 0, 0, 0)), // ~58 % black: reads on any art (#16)
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 255, 255, 255)),
-            BorderThickness = new Thickness(score is null ? 1 : 0),
-            Child = content,
-        };
-        if (score is not null) ToolTipService.SetToolTip(chip, "Metacritic");
-        Chips.Children.Add(chip);
-    }
-
+    /// <summary>
+    /// Buttons (#22), 64 px: Play filled teal with the A glyph inside; the others a dark translucent fill with a
+    /// 1 px border, "Game options" with the X glyph. Only the focused button has the white ring.
+    /// </summary>
     private void BuildActions()
     {
         Actions.Children.Clear();
         _actions.Clear();
         if (Selected is not { } game) { if (_zone == Zone.Actions) _zone = Zone.Row; return; }
-        Add(HomeAction.Play, "Play", "", primary: true);
-        Add(HomeAction.Options, "Game options", "");
+        var k = (XamlRoot?.Size.Height ?? 1080) / 1080.0;
+        Add(HomeAction.Play, "Play", "A", primary: true);
+        Add(HomeAction.Options, "Game options", "X");
         if (App.Services.LosslessExe is not null)
-            Add(HomeAction.Lossless, App.Services.IsLosslessEnabled(game.Id) ? "Lossless Scaling · On" : "Lossless Scaling", "");
-        Add(HomeAction.Artwork, "Change artwork", "");
+            Add(HomeAction.Lossless, App.Services.IsLosslessEnabled(game.Id) ? "Lossless Scaling · On" : "Lossless Scaling", null);
+        Add(HomeAction.Artwork, "Change artwork", null);
         _actionIndex = Math.Clamp(_actionIndex, 0, _actions.Count - 1);
 
-        void Add(HomeAction action, string label, string glyph, bool primary = false)
+        void Add(HomeAction action, string label, string? glyph, bool primary = false)
         {
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            content.Children.Add(new FontIcon { Glyph = glyph, FontSize = 20 });
-            content.Children.Add(new TextBlock { Text = label, FontSize = 18, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
-            content.HorizontalAlignment = HorizontalAlignment.Center;
-            content.VerticalAlignment = VerticalAlignment.Center;
+            var height = Math.Round(Math.Max(52, 64 * k));
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            if (glyph is not null) content.Children.Add(ButtonGlyph(glyph, primary, Math.Round(height * 0.45)));
+            content.Children.Add(new TextBlock
+            {
+                Text = label,
+                FontSize = Math.Round(Math.Max(17, 20 * k) * UiStyle.TextScale / 100.0),
+                FontWeight = FontWeights.SemiBold,
+                VerticalAlignment = VerticalAlignment.Center,
+                Foreground = primary ? UiStyle.Brush("BgBrush") : UiStyle.Brush("TextPrimaryBrush"),
+            });
             var button = new Border
             {
-                Height = 52,
-                MinWidth = primary ? 200 : 0,
-                Padding = new Thickness(24, 0, 24, 0),
-                CornerRadius = new CornerRadius(8),
-                Background = primary ? (Brush)Application.Current.Resources["AccentBrush"] : new SolidColorBrush(Color.FromArgb(0x99, 0x0A, 0x0C, 0x10)),
-                BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
+                MinHeight = height,
+                MinWidth = primary ? Math.Round(220 * k) : 0,
+                Padding = new Thickness(Math.Round(26 * k), 6, Math.Round(28 * k), 6),
+                CornerRadius = new CornerRadius(10),
+                Background = primary ? UiStyle.Brush("AccentBrush") : new SolidColorBrush(Color.FromArgb(0xA6, 0x0A, 0x0C, 0x10)),
+                BorderBrush = primary ? null : new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255)),
+                BorderThickness = new Thickness(primary ? 0 : 1),
                 Child = content,
                 Tag = primary,
+                ScaleTransition = new Vector3Transition { Duration = UiStyle.Move(GameAtlas.Core.Ui.Motion.FocusMove) },
             };
-            if (primary) foreach (var child in content.Children) SetForeground(child, (Brush)Application.Current.Resources["BgBrush"]);
+            button.SizeChanged += (_, e) => button.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
             var index = _actions.Count;
             button.Tapped += (_, _) => { _zone = Zone.Actions; _actionIndex = index; UpdateFocus(); RunAction(action); };
             _actions.Add((action, button));
@@ -485,11 +545,24 @@ public sealed partial class HomeView : UserControl, IInputView
         }
     }
 
-    private static void SetForeground(UIElement e, Brush brush)
+    /// <summary>The controller button inside an action button (A on Play, X on Game options).</summary>
+    private static Border ButtonGlyph(string button, bool onAccent, double size) => new()
     {
-        if (e is TextBlock t) t.Foreground = brush;
-        else if (e is FontIcon f) f.Foreground = brush;
-    }
+        Width = size,
+        Height = size,
+        CornerRadius = new CornerRadius(size / 2),
+        Background = onAccent ? UiStyle.Brush("BgBrush") : new SolidColorBrush(button == "X" ? Color.FromArgb(255, 0x3A, 0x8D, 0xDE) : Color.FromArgb(255, 0x3F, 0xBF, 0x5A)),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock
+        {
+            Text = HintsBar.Style == ControllerStyle.PlayStation ? (button == "X" ? "□" : "✕") : button,
+            FontSize = Math.Round(size * 0.56),
+            FontWeight = FontWeights.Bold,
+            Foreground = onAccent ? UiStyle.Brush("AccentBrush") : new SolidColorBrush(Color.FromArgb(255, 17, 17, 17)),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+        },
+    };
 
     private void OpenMore()
     {
@@ -515,35 +588,81 @@ public sealed partial class HomeView : UserControl, IInputView
         MorePanel.Visibility = Visibility.Collapsed;
     }
 
+    /// <summary>The logo art when there is one, otherwise the title in Outfit: never both (#22).</summary>
     private async Task UpdateLogoAsync(string? source)
     {
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(LogoImage, TitleText.Text);
         if (source == _logoSource) return;
         _logoSource = source;
-        LogoImage.Opacity = 0;
-        TitleText.Opacity = 1;
-        var image = await ImageLoader.LoadAsync(source, 460);
+        ShowLogo(false);
+        var image = await ImageLoader.LoadAsync(source, (int)Math.Max(320, LogoImage.MaxWidth));
         if (source != _logoSource) return; // selection moved on while loading
         LogoImage.Source = image;
-        LogoImage.Opacity = image is null ? 0 : 1;
-        TitleText.Opacity = image is null ? 1 : 0;
+        ShowLogo(image is not null);
         if (image is not null)
-            image.ImageFailed += (_, _) => { if (source == _logoSource) { LogoImage.Opacity = 0; TitleText.Opacity = 1; } };
+            image.ImageFailed += (_, _) => { if (source == _logoSource) ShowLogo(false); };
     }
 
+    private void ShowLogo(bool logo)
+    {
+        LogoImage.Visibility = logo ? Visibility.Visible : Visibility.Collapsed;
+        LogoShadow.Visibility = logo ? Visibility.Visible : Visibility.Collapsed;
+        TitleText.Visibility = logo ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>A static soft shadow under the logo, from the logo image's own alpha (sized with it).</summary>
+    private void AttachLogoShadow()
+    {
+        try
+        {
+            var compositor = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(LogoShadow).Compositor;
+            var shadow = compositor.CreateDropShadow();
+            shadow.BlurRadius = 18;
+            shadow.Offset = new Vector3(0, 3, 0);
+            shadow.Color = Color.FromArgb(0xB3, 0, 0, 0);
+            shadow.Mask = LogoImage.GetAlphaMask();
+            var sprite = compositor.CreateSpriteVisual();
+            sprite.Shadow = shadow;
+            LogoImage.SizeChanged += (_, e) =>
+            {
+                sprite.Size = new Vector2((float)e.NewSize.Width, (float)e.NewSize.Height);
+                LogoShadow.Width = e.NewSize.Width;
+                LogoShadow.Height = e.NewSize.Height;
+            };
+            Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetElementChildVisual(LogoShadow, sprite);
+        }
+        catch (Exception ex) { CrashLog.Write("Logo shadow", ex); } // cosmetic only
+    }
+
+    /// <summary>
+    /// Hints (#19): every name means one thing. ⧉ Device drawer, X Game options (the right drawer; ☰ opens it
+    /// too), Y About this game (the full description), A Play. A is always rightmost.
+    /// </summary>
     private void UpdateHints()
     {
-        var more = Selected is not null && !string.IsNullOrWhiteSpace(_details?.Description);
+        var about = Selected is not null && !string.IsNullOrWhiteSpace(_details?.Description);
+        var hints = new List<(string, string)>();
         switch (_zone)
         {
-            case Zone.Profile: Hints.SetHints(("B", "Back"), ("A", "Profile")); break;
-            case Zone.Actions when more: Hints.SetHints(("Y", "More"), ("B", "Back"), ("A", "Select")); break;
-            case Zone.Actions: Hints.SetHints(("B", "Back"), ("A", "Select")); break;
+            case Zone.Profile:
+                hints.Add(("B", "Back"));
+                hints.Add(("A", "Profile"));
+                break;
+            case Zone.Actions:
+                if (about) hints.Add(("Y", "About"));
+                hints.Add(("X", "Game options"));
+                hints.Add(("B", "Back"));
+                hints.Add(("A", "Select"));
+                break;
             default:
-                if (Selected is null) Hints.SetHints(("⧉", "Device"), ("☰", "Game"), ("A", "Open"));
-                else if (more) Hints.SetHints(("Y", "More"), ("X", "Options"), ("⧉", "Device"), ("☰", "Game"), ("A", "Play"));
-                else Hints.SetHints(("X", "Options"), ("⧉", "Device"), ("☰", "Game"), ("A", "Play"));
+                hints.Add(("⧉", "Device"));
+                if (Selected is null) { hints.Add(("A", "Open")); break; }
+                if (about) hints.Add(("Y", "About"));
+                hints.Add(("X", "Game options"));
+                hints.Add(("A", "Play"));
                 break;
         }
+        Hints.SetHints([.. hints]);
     }
 
     private void UpdateEmpty()
@@ -554,9 +673,17 @@ public sealed partial class HomeView : UserControl, IInputView
         EmptyText.Text = _syncing ? "Looking for your games…" : "No games found yet. Press View (⧉) › Device Settings › Sync Library to look again.";
     }
 
+    /// <summary>A focused button: 3 px white ring and 1.04x (ring only with Reduce motion).</summary>
     private static void SetSelected(Border b, bool selected, bool round)
     {
-        b.BorderThickness = new Thickness(selected ? 3 : 0);
+        var primary = b.Tag is true;
+        b.BorderBrush = selected ? UiStyle.Brush("FocusRingBrush") : primary ? null : new SolidColorBrush(Color.FromArgb(0x40, 255, 255, 255));
+        b.BorderThickness = new Thickness(selected ? 3 : primary ? 0 : 1);
+        if (!round)
+        {
+            var scale = selected && !UiStyle.ReduceMotion ? GameAtlas.Core.Ui.Motion.FocusScaleSmall : 1f;
+            b.Scale = new Vector3(scale, scale, 1);
+        }
         if (round)
         {
             b.Scale = selected ? new Vector3(1.08f, 1.08f, 1) : Vector3.One;

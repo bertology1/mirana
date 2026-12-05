@@ -15,11 +15,11 @@
         <!-- Category tabs: icons on the dark background, the active one in the accent colour with its name under it. -->
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="28" Margin="0,12,0,0">
             <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
-                <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+                <TextBlock Text="LB" FontSize="15" FontWeight="Bold" Foreground="#FF111111" />
             </Border>
             <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="12" />
             <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
-                <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+                <TextBlock Text="RB" FontSize="15" FontWeight="Bold" Foreground="#FF111111" />
             </Border>
         </StackPanel>
 

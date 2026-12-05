@@ -29,23 +29,38 @@
         <TextBlock x:Name="EmptyText" Grid.Row="0" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center"
                    FontSize="20" Foreground="{StaticResource MutedBrush}" Visibility="Collapsed" />
 
-        <!-- Details of the highlighted game. -->
+        <!-- Details of the highlighted game (#22): logo (or title) → stats → genres → description → buttons. -->
         <StackPanel x:Name="DetailsPanel" Grid.Row="1" Margin="80,28,80,0" Spacing="20"
                     HorizontalAlignment="Left" VerticalAlignment="Top">
-            <Grid x:Name="LogoHost" MinHeight="96">
+            <Grid x:Name="LogoHost" MinHeight="96" HorizontalAlignment="Left">
+                <!-- A static soft shadow under the logo art, for contrast on busy backdrops. -->
+                <Border x:Name="LogoShadow" IsHitTestVisible="False" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
                 <Image x:Name="LogoImage" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                       MaxHeight="130" MaxWidth="460" Stretch="Uniform" Opacity="0" />
-                <TextBlock x:Name="TitleText" FontSize="44" FontWeight="Bold" VerticalAlignment="Bottom"
-                           TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="WrapWholeWords" />
+                       MaxHeight="180" MaxWidth="640" Stretch="Uniform" Visibility="Collapsed" />
+                <TextBlock x:Name="TitleText" FontFamily="{StaticResource DisplayFont}" FontSize="80" FontWeight="ExtraBold"
+                           CharacterSpacing="-25" LineHeight="84" LineStackingStrategy="BlockLineHeight"
+                           VerticalAlignment="Bottom" TextTrimming="CharacterEllipsis" MaxLines="2" TextWrapping="WrapWholeWords" />
             </Grid>
-            <StackPanel x:Name="Chips" Orientation="Horizontal" Spacing="10" />
-            <Grid HorizontalAlignment="Left">
+            <StackPanel Spacing="8">
+                <!-- Line 1: what you've done with it. Line 2: what it is. Text, not chips. -->
+                <StackPanel x:Name="StatsLine" Orientation="Horizontal" Spacing="10">
+                    <FontIcon x:Name="StatsIcon" Glyph="&#xE916;" FontSize="20" Foreground="{StaticResource StatsBrush}" VerticalAlignment="Center" />
+                    <TextBlock x:Name="StatsText" FontSize="20" FontWeight="Medium" Foreground="{StaticResource StatsBrush}"
+                               VerticalAlignment="Center" Typography.NumeralAlignment="Tabular" />
+                    <Border x:Name="ScoreBadge" CornerRadius="6" Padding="10,2,10,3" VerticalAlignment="Center" Margin="6,0,0,0"
+                            Visibility="Collapsed">
+                        <TextBlock x:Name="ScoreText" FontSize="17" FontWeight="Bold" Foreground="#FF101218" />
+                    </Border>
+                </StackPanel>
+                <TextBlock x:Name="FactsText" FontSize="18" FontWeight="Medium" Foreground="{StaticResource FactsBrush}" />
+            </StackPanel>
+            <Grid x:Name="DescriptionHost" HorizontalAlignment="Left">
                 <!-- A soft text shadow (composition DropShadow from the text's alpha mask), static. -->
                 <Border x:Name="DescriptionShadow" IsHitTestVisible="False" />
-                <TextBlock x:Name="DescriptionText" FontSize="20" LineHeight="30" TextWrapping="Wrap" MaxLines="4"
-                           TextTrimming="WordEllipsis" MaxWidth="820" HorizontalAlignment="Left" />
+                <TextBlock x:Name="DescriptionText" FontSize="20" LineHeight="31" LineStackingStrategy="BlockLineHeight"
+                           TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis" MaxWidth="760" HorizontalAlignment="Left" />
             </Grid>
-            <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0" />
+            <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="14" Margin="0,8,0,0" />
         </StackPanel>
 
         <controls:HintsBar x:Name="Hints" Grid.Row="3" />
@@ -61,7 +76,7 @@
                     <TextBlock x:Name="MoreTitle" FontSize="36" FontWeight="Bold" TextWrapping="WrapWholeWords" />
                     <TextBlock x:Name="MoreFacts" FontSize="16" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
                     <TextBlock x:Name="MoreText" FontSize="18" LineHeight="28" TextWrapping="Wrap" />
-                    <TextBlock Text="Data from RAWG.io" FontSize="14" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0" />
+                    <TextBlock Text="Data from RAWG.io" FontSize="15" Foreground="{StaticResource MutedBrush}" Margin="0,12,0,0" />
                 </StackPanel>
             </ScrollViewer>
             <controls:HintsBar x:Name="MoreHints" Grid.Row="1" />

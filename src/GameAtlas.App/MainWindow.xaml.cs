@@ -71,7 +71,7 @@ public sealed partial class MainWindow : Window
         Backdrop.BrightnessChanged += Home.SetBackdropBrightness;
         Home.LaunchRequested += Launch;
         Home.DockRequested += OnDock;
-        Home.OptionsRequested += OpenGameOptions;
+        Home.OptionsRequested += _ => OpenGameDrawer();
         Home.SelectionChanged += game => { if (ReferenceEquals(_current, Home)) Backdrop.Show(game); };
         Home.LosslessRequested += game =>
         {
@@ -82,7 +82,7 @@ public sealed partial class MainWindow : Window
         Home.ProfileRequested += OpenProfileSettings;
         Home.ProfileFocusChanged += focused => ProfileButton.BorderThickness = new Thickness(focused ? 3 : 0);
         Library.LaunchRequested += Launch;
-        Library.OptionsRequested += OpenGameOptions;
+        Library.OptionsRequested += _ => OpenGameDrawer();
         Library.BackRequested += GoBack;
         Settings.BackRequested += GoBack;
         Settings.SyncRequested += () => _ = SyncAsync(announce: true);
@@ -142,6 +142,8 @@ public sealed partial class MainWindow : Window
         };
 
         VersionText.Text = VersionLabel.Format(SystemIntegration.FullVersion, SystemIntegration.BuildKind);
+        UiStyle.Changed += OnStyleChanged;
+        SetupTabs();
         SetupDrawers();
         UpdateClock();
         SetupBattery();
@@ -159,8 +161,9 @@ public sealed partial class MainWindow : Window
         Shell.Focus(FocusState.Programmatic);
         _settings = await _services.Settings.LoadAsync();
         _services.CurrentSettings = _settings;
+        UiStyle.Apply(_settings.TextScale, _settings.ReduceMotion);
         Backdrop.Mode = _settings.Backdrop;
-        Backdrop.MotionEnabled = _settings.BackdropMotion;
+        Backdrop.MotionEnabled = _settings.BackdropMotion && !UiStyle.ReduceMotion;
         Backdrop.SetVignette(_settings.Vignette);
         ShowProfile(_services.Profile.Cached()); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
@@ -180,6 +183,7 @@ public sealed partial class MainWindow : Window
 
     private async Task StartDemoAsync()
     {
+        PowerInfo.UseDemoBattery(); // the CI runner has no battery; show one so the screenshots cover it
         var games = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now).Games;
         Home.SetGames(games);
         Library.SetGames(games);
@@ -215,6 +219,7 @@ public sealed partial class MainWindow : Window
                 try { AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen); } catch (Exception) { }
             }
             UpdateClock();
+            UiStyle.Refresh();
             Shell.Focus(FocusState.Programmatic);
             if (_launchedSinceActive && !_launching)
             {
@@ -265,6 +270,11 @@ public sealed partial class MainWindow : Window
             return;
         }
         if (HandleDrawerAction(action)) return;
+        if (action is GameAction.LB or GameAction.RB && SectionOf(_current) is { } section)
+        {
+            SwitchSection(section, action == GameAction.LB ? -1 : 1);
+            return;
+        }
         _current.OnAction(action);
     }
 
@@ -277,6 +287,7 @@ public sealed partial class MainWindow : Window
         CloseDrawers();
         LeftEdge.Visibility = RightEdge.Visibility = DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
+        UpdateTabs();
         // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
         // plain background elsewhere.
         Backdrop.Dimmed = view is not HomeView;
@@ -327,6 +338,13 @@ public sealed partial class MainWindow : Window
         if (action == DockAction.Library) Open(Library);
     }
 
+    /// <summary>X / Menu / the "Game options" button: the Game options drawer for the highlighted game.</summary>
+    private void OpenGameDrawer()
+    {
+        if (!DrawersAllowed || _drawers.Open == DrawerSide.Right) return;
+        _drawers.Toggle(DrawerSide.Right);
+    }
+
     private void OpenGameOptions(Game game)
     {
         GameOptions.SetGame(game);
@@ -350,8 +368,9 @@ public sealed partial class MainWindow : Window
         _settings = next;
         _services.CurrentSettings = next;
         if (lsPathChanged) _services.RefreshLossless();
+        UiStyle.Apply(next.TextScale, next.ReduceMotion);
         Backdrop.Mode = next.Backdrop;
-        Backdrop.MotionEnabled = next.BackdropMotion;
+        Backdrop.MotionEnabled = next.BackdropMotion && !UiStyle.ReduceMotion;
         Backdrop.SetVignette(next.Vignette);
         if (profileChanged) _ = RefreshProfileAsync();
         Home.RefreshTiles();
@@ -704,26 +723,122 @@ public sealed partial class MainWindow : Window
         Refresh();
     }
 
+    /// <summary>
+    /// Battery icon and percentage (#20): tabular figures, a charging icon, amber at 20 % and below. Updated by
+    /// Windows' battery report event; nothing polls.
+    /// </summary>
     private void SetupBattery()
     {
-        var battery = Battery.AggregateBattery;
         void Refresh()
         {
-            var report = battery.GetReport();
-            if (report.FullChargeCapacityInMilliwattHours is not > 0 || report.RemainingCapacityInMilliwattHours is null)
+            if (PowerInfo.Status() is not { } b)
             {
                 BatteryPanel.Visibility = Visibility.Collapsed; // desktop without a battery
                 return;
             }
-            var pct = (int)Math.Round(100.0 * report.RemainingCapacityInMilliwattHours.Value / report.FullChargeCapacityInMilliwattHours.Value);
-            pct = Math.Clamp(pct, 0, 100);
-            var charging = report.Status == Windows.System.Power.BatteryStatus.Charging;
-            BatteryText.Text = $"{pct}%";
+            BatteryText.Text = $"{b.Percent}%";
             // Segoe Fluent Icons: Battery0..10 = E850..E85A, BatteryCharging0..10 = EBAB..EBB5.
-            BatteryIcon.Glyph = ((char)((charging ? 0xEBAB : 0xE850) + pct / 10)).ToString();
+            BatteryIcon.Glyph = ((char)((b.Charging ? 0xEBAB : 0xE850) + b.Percent / 10)).ToString();
+            var low = GameAtlas.Core.Ui.BatteryText.IsLow(b.Percent, b.Charging);
+            BatteryIcon.Foreground = UiStyle.Brush(low ? "WarningBrush" : "TextSecondaryBrush");
+            BatteryText.Foreground = UiStyle.Brush(low ? "WarningBrush" : "TextPrimaryBrush");
+            var state = b.Charging ? "charging" : GameAtlas.Core.Ui.BatteryText.TimeLeft(b.TimeLeft, b.Charging)?.ToLowerInvariant();
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(BatteryPanel, $"Battery {b.Percent} percent" + (state is null ? "" : $", {state}"));
             BatteryPanel.Visibility = Visibility.Visible;
         }
-        battery.ReportUpdated += (_, _) => _dispatcher.TryEnqueue(Refresh);
+        try { Battery.AggregateBattery.ReportUpdated += (_, _) => _dispatcher.TryEnqueue(Refresh); }
+        catch (Exception) { }
+        PowerInfo.DemoChanged += () => _dispatcher.TryEnqueue(Refresh);
         Refresh();
+    }
+
+    // ---------------------------------------------------------------- Sections (LB/RB, #20)
+
+    private static GameAtlas.Core.Navigation.Section? SectionOf(IInputView view) => view switch
+    {
+        HomeView => GameAtlas.Core.Navigation.Section.Home,
+        LibraryView => GameAtlas.Core.Navigation.Section.Library,
+        _ => null,
+    };
+
+    private void SetupTabs()
+    {
+        foreach (var section in GameAtlas.Core.Navigation.Sections.All)
+        {
+            var tab = new TextBlock
+            {
+                Text = section.Label(),
+                FontFamily = UiStyle.DisplayFont,
+                FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Tag = section,
+            };
+            var target = section;
+            tab.Tapped += (_, _) =>
+            {
+                if (SectionOf(_current) is { } from && from != target)
+                    SwitchSection(from, target > from ? 1 : -1);
+            };
+            Tabs.Children.Add(tab);
+        }
+        TabUnderline.TranslationTransition = new Vector3Transition { Duration = UiStyle.Move(GameAtlas.Core.Ui.Motion.SectionSwitch) };
+        Tabs.LayoutUpdated += (_, _) => PlaceUnderline();
+        UpdateTabs();
+    }
+
+    private void UpdateTabs()
+    {
+        var active = SectionOf(_current);
+        TabsPanel.Visibility = active is null ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var child in Tabs.Children)
+        {
+            if (child is not TextBlock tab) continue;
+            tab.FontSize = UiStyle.Size(GameAtlas.Core.Ui.TextRole.Section);
+            tab.Foreground = UiStyle.Brush(Equals(tab.Tag, active) ? "TextPrimaryBrush" : "OverlineBrush");
+        }
+        PlaceUnderline();
+    }
+
+    private double _underlineX = double.NaN;
+
+    /// <summary>The underline sits under the active tab and glides when it changes (compositor transition).</summary>
+    private void PlaceUnderline()
+    {
+        var active = SectionOf(_current);
+        var tab = Tabs.Children.OfType<TextBlock>().FirstOrDefault(t => Equals(t.Tag, active));
+        if (tab is null || tab.ActualWidth <= 0) return;
+        var x = tab.TransformToVisual(TabHost).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
+        if (Math.Abs(x - _underlineX) < 0.5 && Math.Abs(TabUnderline.Width - tab.ActualWidth) < 0.5) return;
+        _underlineX = x;
+        TabUnderline.Width = tab.ActualWidth;
+        TabUnderline.Translation = new System.Numerics.Vector3((float)x, 0, 0);
+    }
+
+    /// <summary>LB/RB: the next section, sliding in from the bumper's side. A bump at either end.</summary>
+    private void SwitchSection(GameAtlas.Core.Navigation.Section from, int delta)
+    {
+        if (GameAtlas.Core.Navigation.Sections.Step(from, delta) is not { } to)
+        {
+            _services.Sounds.Play(UiSound.Bump);
+            return;
+        }
+        _services.Sounds.Play(UiSound.Page);
+        _history.Clear(); // sections are siblings: B from Library goes Home
+        IInputView view = to == GameAtlas.Core.Navigation.Section.Library ? Library : Home;
+        if (to == GameAtlas.Core.Navigation.Section.Library) _history.Push(Home);
+        Show(view);
+        Anim.SlideIn((UIElement)view, new System.Numerics.Vector3(delta * GameAtlas.Core.Ui.Motion.SectionSlide, 0, 0),
+            GameAtlas.Core.Ui.Motion.SectionSwitch);
+    }
+
+    // ---------------------------------------------------------------- Type and motion settings
+
+    private void OnStyleChanged()
+    {
+        Backdrop.MotionEnabled = _settings.BackdropMotion && !UiStyle.ReduceMotion;
+        TabUnderline.TranslationTransition = new Vector3Transition { Duration = UiStyle.Move(GameAtlas.Core.Ui.Motion.SectionSwitch) };
+        UpdateTabs();
+        Home.ApplyStyle();
+        Library.ApplyStyle();
+        if (_drawers.IsOpen) RenderDrawers();
     }
 }

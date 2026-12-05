@@ -14,20 +14,20 @@
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16" Margin="0,16,0,0">
             <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
-                <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+                <TextBlock Text="LT" FontSize="15" FontWeight="Bold" Foreground="#FF111111" />
             </Border>
             <Border Background="{StaticResource SurfaceBrush}" CornerRadius="999" Padding="6">
                 <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="6" />
             </Border>
             <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
-                <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+                <TextBlock Text="RT" FontSize="15" FontWeight="Bold" Foreground="#FF111111" />
             </Border>
         </StackPanel>
 
         <Grid Grid.Row="1" Margin="64,18,64,6">
-            <TextBlock x:Name="MetaText" Foreground="{StaticResource MutedBrush}" FontSize="15" />
+            <TextBlock x:Name="MetaText" Foreground="{StaticResource MutedBrush}" FontSize="16" />
             <TextBlock x:Name="CurrentText" HorizontalAlignment="Right" Foreground="{StaticResource AccentBrush}"
-                       FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="600" />
+                       FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="600" />
         </Grid>
 
         <!-- ItemsRepeater virtualizes: only visible tiles exist and decode artwork. -->

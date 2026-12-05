@@ -5,7 +5,7 @@ using VirtualKey = Windows.System.VirtualKey;
 
 namespace GameAtlas.App.Services;
 
-public enum GameAction { Up, Down, Left, Right, A, B, X, Y, LB, RB, Menu, View }
+public enum GameAction { Up, Down, Left, Right, A, B, X, Y, LB, RB, Menu, View, LT, RT }
 
 /// <summary>
 /// Turns gamepad and keyboard input into <see cref="GameAction"/>s.
@@ -57,9 +57,21 @@ public sealed class InputRouter
 
     private void UpdateTimer()
     {
+        DetectStyle();
         var shouldRun = _windowActive && Gamepad.Gamepads.Count > 0;
         if (shouldRun && !_timer.IsRunning) _timer.Start();
         else if (!shouldRun && _timer.IsRunning) _timer.Stop();
+    }
+
+    /// <summary>Hint glyphs follow the connected controller: Sony's vendor id gets PlayStation symbols.</summary>
+    private static void DetectStyle()
+    {
+        try
+        {
+            var sony = Gamepad.Gamepads.Any(p => RawGameController.FromGameController(p)?.HardwareVendorId == 0x054C);
+            GameAtlas.App.Controls.HintsBar.SetStyle(sony ? GameAtlas.App.Controls.ControllerStyle.PlayStation : GameAtlas.App.Controls.ControllerStyle.Xbox);
+        }
+        catch (Exception) { }
     }
 
     private void Poll()
@@ -74,6 +86,8 @@ public sealed class InputRouter
             if (r.LeftThumbstickX > Deadzone) pressed.Add(GameAction.Right);
             if (r.LeftThumbstickY > Deadzone) pressed.Add(GameAction.Up);
             if (r.LeftThumbstickY < -Deadzone) pressed.Add(GameAction.Down);
+            if (r.LeftTrigger > 0.5) pressed.Add(GameAction.LT);
+            if (r.RightTrigger > 0.5) pressed.Add(GameAction.RT);
         }
 
         var now = _clock.ElapsedMilliseconds;
@@ -112,6 +126,8 @@ public sealed class InputRouter
             VirtualKey.Y => GameAction.Y,
             VirtualKey.Q => GameAction.LB,
             VirtualKey.E => GameAction.RB,
+            VirtualKey.Z or VirtualKey.PageUp => GameAction.LT,
+            VirtualKey.C or VirtualKey.PageDown => GameAction.RT,
             VirtualKey.Tab => GameAction.Menu,
             _ => null,
         };

@@ -149,6 +149,18 @@ public class LsModifiedTests
         Assert.Empty(LsForm.Modified(defaults, defaults, Env));
         var changed = LsForm.Modified(defaults with { SyncMode = LsSyncMode.Off, Enabled = true }, defaults, Env);
         Assert.Single(changed);
+        Assert.Contains("syncMode", changed);
+    }
+
+    [Fact]
+    public void ResetPutsOneFieldBack()
+    {
+        var defaults = new LsOptions();
+        var o = defaults with { SyncMode = LsSyncMode.Off, DrawFps = false };
+        var reset = LsForm.Reset(o, defaults, "syncMode");
+        Assert.Equal(LsSyncMode.Default, reset.SyncMode);
+        Assert.False(reset.DrawFps);
+        Assert.Equal(["drawFps"], LsForm.Modified(reset, defaults, Env));
     }
 }
 

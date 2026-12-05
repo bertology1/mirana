@@ -13,13 +13,29 @@
             <Color x:Key="GameAtlasSurface">#FF181B23</Color>
             <Color x:Key="GameAtlasPanel">#FF1F232D</Color>
             <Color x:Key="GameAtlasAccent">#FF5EE6D0</Color>
-            <Color x:Key="GameAtlasMuted">#FF8B93A5</Color>
+            <!-- Overline grey (#9AA6B5, 7.4:1 on the panel surface), used for secondary labels everywhere. -->
+            <Color x:Key="GameAtlasMuted">#FF9AA6B5</Color>
             <SolidColorBrush x:Key="BgBrush" Color="{StaticResource GameAtlasBg}" />
             <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource GameAtlasSurface}" />
             <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource GameAtlasPanel}" />
             <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource GameAtlasAccent}" />
             <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource GameAtlasMuted}" />
             <SolidColorBrush x:Key="HairlineBrush" Color="#1FFFFFFF" />
+
+            <!-- Type (#17): Outfit for display text, Inter for everything else. Bundled, so they work offline;
+                 Segoe UI Variable covers anything outside their Latin character set. -->
+            <FontFamily x:Key="DisplayFont">ms-appx:///Assets/Fonts/Outfit-Variable.ttf#Outfit, Segoe UI Variable Display</FontFamily>
+            <FontFamily x:Key="UiFont">ms-appx:///Assets/Fonts/Inter-Variable.ttf#Inter, Segoe UI Variable Text</FontFamily>
+            <!-- Text colours, with contrast on the panel surface #10161E. -->
+            <SolidColorBrush x:Key="PanelSurfaceBrush" Color="#FF10161E" />
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF4F7FA" />    <!-- 16.9:1 -->
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFC9D2DC" />  <!-- 11.9:1 -->
+            <SolidColorBrush x:Key="OverlineBrush" Color="#FF9AA6B5" />       <!-- 7.4:1 -->
+            <SolidColorBrush x:Key="DisabledBrush" Color="#FF8592A1" />       <!-- 5.7:1 -->
+            <SolidColorBrush x:Key="StatsBrush" Color="#FFE3E8EE" />
+            <SolidColorBrush x:Key="FactsBrush" Color="#FFAEB8C4" />
+            <SolidColorBrush x:Key="WarningBrush" Color="#FFF2B84B" />
+            <SolidColorBrush x:Key="FocusRingBrush" Color="#FFFFFFFF" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

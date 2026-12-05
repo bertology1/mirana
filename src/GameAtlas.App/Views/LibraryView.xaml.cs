@@ -26,7 +26,14 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         InitializeComponent();
         Scroller.SizeChanged += (_, e) => SizeTiles(e.NewSize.Width);
-        Hints.SetHints(("X", "Sort"), ("Y", "Options"), ("B", "Back"), ("A", "Start"));
+        Hints.SetHints(("X", "Sort"), ("Y", "Game options"), ("B", "Home"), ("A", "Play"));
+    }
+
+    /// <summary>Text size changed: the hints and meta text follow it.</summary>
+    public void ApplyStyle()
+    {
+        MetaText.FontSize = CurrentText.FontSize = GameAtlas.App.Services.UiStyle.Size(GameAtlas.Core.Ui.TextRole.Secondary);
+        Hints.Refresh();
     }
 
     public void SetGames(IReadOnlyList<Game> games)
@@ -54,8 +61,9 @@ public sealed partial class LibraryView : UserControl, IInputView
             case GameAction.Right: Move(_index + 1); break;
             case GameAction.Up: if (_index - Columns >= 0) Move(_index - Columns); else sounds.Play(UiSound.Bump); break;
             case GameAction.Down: if (_index < last) Move(Math.Min(last, _index + Columns)); else sounds.Play(UiSound.Bump); break;
-            case GameAction.LB: sounds.Play(UiSound.Page); _filter = (_filter - 1 + _filters.Count) % _filters.Count; Apply(false); break;
-            case GameAction.RB: sounds.Play(UiSound.Page); _filter = (_filter + 1) % _filters.Count; Apply(false); break;
+            // LB/RB switch sections (MainWindow); the triggers switch the store filter.
+            case GameAction.LT: sounds.Play(UiSound.Page); _filter = (_filter - 1 + _filters.Count) % _filters.Count; Apply(false); break;
+            case GameAction.RT: sounds.Play(UiSound.Page); _filter = (_filter + 1) % _filters.Count; Apply(false); break;
             case GameAction.X: sounds.Play(UiSound.Page); _byTitle = !_byTitle; Apply(false); break;
             case GameAction.Y when _index <= last && last >= 0: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(_shown[_index]); break;
             case GameAction.A when _index <= last && last >= 0: LaunchRequested?.Invoke(_shown[_index]); break;
