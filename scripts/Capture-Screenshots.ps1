@@ -96,7 +96,8 @@ Save-Screen '03-device-drawer'
 Send '{UP}' 400                  # All device settings
 Send '~' 2000
 Save-Screen '04-device-settings'
-Send '{ESC}' 800                 # back to the quick settings
+Send '{ESC}' 800                 # B from a page closes the drawer
+Send '`' 2500                    # open it again, on the quick settings
 1..10 | ForEach-Object { Send '{DOWN}' 150 }
 Send '~' 2000                    # Power
 Save-Screen '05-power'
@@ -137,6 +138,8 @@ Send '`' 2500                    # Device drawer › All device settings › Gam
 Send '{UP}' 400
 Send '~' 1500
 Send '~' 2500
+1..9 | ForEach-Object { Send '{DOWN}' 200 }    # past Profile to Accounts
+Start-Sleep 1
 Save-Screen '13-settings-accounts'
 Send '{ESC}' 1000
 

@@ -350,6 +350,7 @@ public sealed partial class MainWindow : Window
 
     private void ApplyLibrary(GameLibrary library)
     {
+        if (_demoLibrary is not null) return; // --demo: the fixed library stays, whatever a launch writes
         Home.SetGames(library.Games);
         Library.SetGames(library.Games);
         Search.SetGames(library.Games);

@@ -349,20 +349,20 @@ public sealed partial class OptionsList : UserControl
     /// <summary>A three-way (or more) choice; the chosen one is filled and checked, so it never relies on colour alone.</summary>
     private static Grid Segments(IReadOnlyList<string> choices, int chosen)
     {
-        var g = new Grid { ColumnSpacing = 6, Margin = new Thickness(0, 8, 0, 0) };
+        var g = new Grid { ColumnSpacing = 4, Margin = new Thickness(0, 8, 0, 0) };
         for (var i = 0; i < choices.Count; i++)
         {
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var on = i == chosen;
             // The fill and dark text mark the chosen one; no check mark, so "Performance" fits in a narrow drawer.
-            var t = Ui(choices[i], 15, 600, on ? Color.FromArgb(255, 0x0B, 0x0E, 0x13) : TypeScale.SecondaryColor);
+            var t = Ui(choices[i], 14, 600, on ? Color.FromArgb(255, 0x0B, 0x0E, 0x13) : TypeScale.SecondaryColor);
             t.TextWrapping = TextWrapping.NoWrap;
             t.TextTrimming = TextTrimming.CharacterEllipsis;
             t.HorizontalAlignment = HorizontalAlignment.Center;
             var content = t;
             var cell = new Border
             {
-                Padding = new Thickness(4, 8, 4, 9),
+                Padding = new Thickness(2, 8, 2, 9),
                 CornerRadius = new CornerRadius(8),
                 Background = new SolidColorBrush(on ? Teal : Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
                 Child = content,
