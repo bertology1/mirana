@@ -63,6 +63,18 @@ Paste into the submission's *What's new in this version* field:
 • Backgrounds now drift slowly (can be turned off), and the launch screen shows the game's art full screen.
 • The artwork picker has a clearer, darker layout and explains SteamGridDB problems.
 
+## Restricted capabilities: text for Submission options
+
+Partner Center truncates long justifications, so paste this short version (about 480 characters) into the box:
+
+```
+runFullTrust: Game Atlas is a WinUI 3 desktop game launcher. It needs full trust to read the install records of Steam, Epic, GOG and the Xbox app, and to launch games through those stores. It collects no personal data.
+
+unvirtualizedResources: Game Atlas can set up Lossless Scaling per game. That app keeps its profiles in %LocalAppData%\Lossless Scaling\Settings.xml, so Game Atlas must edit that one file in place. Only that folder is unvirtualized; the file is backed up first.
+```
+
+Longer explanations, for certification questions:
+
 ## Restricted capability justification (runFullTrust)
 
 Game Atlas is a desktop game launcher built with WinUI 3 and the Windows App SDK. runFullTrust is required for
