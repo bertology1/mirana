@@ -69,6 +69,7 @@ public sealed partial class MainWindow : Window
         };
 
         Backdrop.BrightnessChanged += Home.SetBackdropBrightness;
+        Backdrop.GlowChanged += Home.SetGlowColor;
         Home.LaunchRequested += Launch;
         Home.DockRequested += OnDock;
         Home.OptionsRequested += _ => OpenGameDrawer();
@@ -621,6 +622,7 @@ public sealed partial class MainWindow : Window
         SplashRing.Visibility = Visibility.Visible;
         SplashRing.IsActive = true;
         Splash.Visibility = Visibility.Visible;
+        Anim.SlideIn(Splash, System.Numerics.Vector3.Zero, GameAtlas.Core.Ui.Motion.Launch); // #25: 500 ms fade to the art
         Backdrop.SetActive(false);
 
         // Full resolution, clear, no dimming: the art is the point of this screen.
@@ -839,6 +841,7 @@ public sealed partial class MainWindow : Window
         UpdateTabs();
         Home.ApplyStyle();
         Library.ApplyStyle();
-        if (_drawers.IsOpen) RenderDrawers();
+        HintsBar.RefreshAll();
+        RestyleDrawers();
     }
 }

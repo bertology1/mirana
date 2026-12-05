@@ -182,3 +182,23 @@ public class GlowColorTests
         Assert.Equal(((byte)0x5E, (byte)0xE6, (byte)0xD0), Readability.GlowColor(px, 2, 1));
     }
 }
+
+public class DisabledReasonTests
+{
+    [Theory]
+    [InlineData(true, "Turned on automatically because your display has HDR on")]
+    [InlineData(false, "Your display has HDR off, so this stays off")]
+    public void Hdr_says_why_it_cannot_change(bool hdr, string reason)
+    {
+        var field = LsForm.Fields(new LsOptions(), new LsEnvironment(26100, hdr, 60, 1080)).Single(f => f.Key == "hdr");
+        Assert.False(field.Enabled);
+        Assert.Equal(reason, field.Reason);
+    }
+
+    [Fact]
+    public void Every_disabled_field_has_a_reason()
+    {
+        var fields = LsForm.Fields(new LsOptions(), new LsEnvironment(19045, false, 60, 1080));
+        Assert.All(fields.Where(f => !f.IsHeader && !f.Enabled), f => Assert.False(string.IsNullOrEmpty(f.Reason)));
+    }
+}

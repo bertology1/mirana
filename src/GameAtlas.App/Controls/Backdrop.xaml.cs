@@ -30,7 +30,8 @@ public sealed partial class Backdrop : UserControl
 {
     private const int FallbackDecodeWidth = 40;
     private const float MaxScale = 1.08f;
-    private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(250);
+    // #25: 320 ms crossfade, after a 120 ms dwell so fast scrolling doesn't thrash.
+    private static TimeSpan Fade => GameAtlas.App.Services.UiStyle.Fade(GameAtlas.Core.Ui.Motion.HeroCrossfade);
 
     private readonly DispatcherQueueTimer _debounce;
     private UISettings? _ui;
@@ -51,6 +52,8 @@ public sealed partial class Backdrop : UserControl
     /// The home screen sets its details scrim from it (#16).
     /// </summary>
     public event Action<double?>? BrightnessChanged;
+    /// <summary>The focused tile's glow colour, sampled from the same art (#18).</summary>
+    public event Action<Windows.UI.Color>? GlowChanged;
 
     public Backdrop()
     {
@@ -69,7 +72,7 @@ public sealed partial class Backdrop : UserControl
         Tint.OpacityTransition = new ScalarTransition { Duration = Fade };
         PageDim.OpacityTransition = new ScalarTransition { Duration = Fade };
         _debounce = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        _debounce.Interval = TimeSpan.FromMilliseconds(150);
+        _debounce.Interval = TimeSpan.FromMilliseconds(GameAtlas.Core.Ui.Motion.HeroDwell);
         _debounce.IsRepeating = false;
         _debounce.Tick += async (_, _) => await LoadAsync(_pending);
 
@@ -182,6 +185,7 @@ public sealed partial class Backdrop : UserControl
     private async Task MeasureAsync(string? source, string key)
     {
         double? luminance = null;
+        (byte R, byte G, byte B)? glow = null;
         if (source is null) luminance = 0.03; // the dark store tint
         else
         {
@@ -198,12 +202,17 @@ public sealed partial class Backdrop : UserControl
                     var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Ignore,
                         new BitmapTransform { ScaledWidth = w, ScaledHeight = h, InterpolationMode = BitmapInterpolationMode.Linear },
                         ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
-                    luminance = Readability.MeanLuminance(data.DetachPixelData(), (int)w, (int)h, 0, 0.4, 0.55, 0.92);
+                    var pixels = data.DetachPixelData();
+                    luminance = Readability.MeanLuminance(pixels, (int)w, (int)h, 0, 0.4, 0.55, 0.92);
+                    glow = Readability.GlowColor(pixels, (int)w, (int)h);
                 }
             }
             catch (Exception) { } // unknown: the scrim stays at full strength
         }
-        if (key == _shownKey) BrightnessChanged?.Invoke(luminance);
+        if (key != _shownKey) return;
+        BrightnessChanged?.Invoke(luminance);
+        var (r, g, b) = glow ?? ((byte)0x5E, (byte)0xE6, (byte)0xD0);
+        GlowChanged?.Invoke(Windows.UI.Color.FromArgb(255, r, g, b));
     }
 
     private bool MotionAllowed => _motionSetUp && !_motionBroken && _motionSetting && _active && !_dimmed && _mode != BackdropMode.Off && SystemAllowsMotion(_ui);

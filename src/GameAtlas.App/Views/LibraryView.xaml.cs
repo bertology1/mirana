@@ -127,6 +127,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         if (args.Element is not GameTile tile) return;
         var index = args.Index;
         tile.SetGame(_shown[index]);
+        tile.DimWhenUnselected = true;
         tile.IsSelected = index == _index;
         tile.Tapped -= OnTileTapped;
         tile.Tapped += OnTileTapped;

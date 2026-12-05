@@ -137,6 +137,28 @@ public static class Anim
         catch (Exception ex) { CrashLog.Write("Animation", ex); element.Opacity = 1; element.Translation = Vector3.Zero; }
     }
 
+    /// <summary>The reverse of <see cref="SlideIn"/>: fade out while moving to an offset.</summary>
+    public static void SlideOut(UIElement element, Vector3 to, int durationMs)
+    {
+        try
+        {
+            var c = ElementCompositor(element);
+            var ease = Ease(c);
+            var fade = c.CreateScalarKeyFrameAnimation();
+            fade.Target = "Opacity";
+            fade.InsertKeyFrame(1f, 0f, ease);
+            fade.Duration = UiStyle.Fade(durationMs);
+            element.StartAnimation(fade);
+            if (UiStyle.ReduceMotion) return;
+            var move = c.CreateVector3KeyFrameAnimation();
+            move.Target = "Translation";
+            move.InsertKeyFrame(1f, to, ease);
+            move.Duration = TimeSpan.FromMilliseconds(durationMs);
+            element.StartAnimation(move);
+        }
+        catch (Exception ex) { CrashLog.Write("Animation", ex); element.Opacity = 0; }
+    }
+
     /// <summary>A quick press: down to 0.97 and back (80 ms each way). Skipped with reduced motion.</summary>
     public static void Press(UIElement element, float restScale)
     {

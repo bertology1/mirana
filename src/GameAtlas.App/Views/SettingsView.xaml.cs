@@ -89,6 +89,31 @@ public sealed partial class SettingsView : UserControl, IInputView
             };
         }
 
+        // Accessibility (#17, #25)
+        yield return new OptionRow("textSize", "Text size")
+        {
+            Section = "Accessibility",
+            Choices = ["100 %", "125 %", "150 %"],
+            SelectedChoice = Math.Max(0, Array.IndexOf(GameAtlas.Core.Ui.TypeRamp.Scales, GameAtlas.Core.Ui.TypeRamp.Normalize(s.TextScale))),
+            Help = "Makes the text, hints and labels larger. Game tiles stay the same size.",
+            Modified = GameAtlas.Core.Ui.TypeRamp.Normalize(s.TextScale) != 100,
+            Reset = () => Change(s with { TextScale = 100 }),
+            Adjust = d => Change(s with { TextScale = GameAtlas.Core.Ui.TypeRamp.Step(s.TextScale, Math.Sign(d)) }),
+            Activate = () => Change(s with { TextScale = GameAtlas.Core.Ui.TypeRamp.Scales[(Array.IndexOf(GameAtlas.Core.Ui.TypeRamp.Scales, GameAtlas.Core.Ui.TypeRamp.Normalize(s.TextScale)) + 1) % 3] }),
+        };
+        var systemReduced = UiStyle.ReduceMotion && !s.ReduceMotion;
+        yield return new OptionRow("reduceMotion", "Reduce motion")
+        {
+            Section = "Accessibility",
+            Detail = systemReduced
+                ? "On because Windows' Animation effects are off"
+                : "No zooming, sliding or drifting: focus shows as a ring, and pictures change without fading.",
+            Value = OnOff(s.ReduceMotion || systemReduced),
+            Enabled = !systemReduced,
+            Activate = () => Change(s with { ReduceMotion = !s.ReduceMotion }),
+            Adjust = _ => Change(s with { ReduceMotion = !s.ReduceMotion }),
+        };
+
         // Home screen
         BackdropMode[] modes = [BackdropMode.On, BackdropMode.Dimmed, BackdropMode.Off];
         yield return new OptionRow("backdrop", "Backdrop")
@@ -101,9 +126,11 @@ public sealed partial class SettingsView : UserControl, IInputView
         yield return new OptionRow("motion", "Backdrop motion")
         {
             Section = "Home screen",
-            Detail = "The artwork drifts slowly. Stops by itself, and never runs on battery saver, during games or with Windows animation effects off.",
+            Detail = s.Backdrop == BackdropMode.Off ? "Turn on Backdrop to use this"
+                : UiStyle.ReduceMotion ? "Off while Reduce motion is on"
+                : "The artwork drifts slowly. Stops by itself, and never runs on battery saver, during games or with Windows animation effects off.",
             Value = OnOff(s.BackdropMotion),
-            Enabled = s.Backdrop != BackdropMode.Off,
+            Enabled = s.Backdrop != BackdropMode.Off && !UiStyle.ReduceMotion,
             Activate = () => Change(s with { BackdropMotion = !s.BackdropMotion }),
             Adjust = _ => Change(s with { BackdropMotion = !s.BackdropMotion }),
         };
@@ -111,7 +138,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         yield return new OptionRow("vignette", "Vignette")
         {
             Section = "Home screen",
-            Detail = "Darkens the artwork's edges so the text and tiles stand out.",
+            Detail = s.Backdrop == BackdropMode.Off ? "Turn on Backdrop to use this" : "Darkens the artwork's edges so the text and tiles stand out.",
             Value = s.Vignette.ToString(),
             Enabled = s.Backdrop != BackdropMode.Off,
             Adjust = d => Change(s with { Vignette = vignettes[Math.Clamp(Array.IndexOf(vignettes, s.Vignette) + Math.Sign(d), 0, 2)] }),

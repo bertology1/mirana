@@ -12,6 +12,8 @@ public sealed record LsField(string Key, string Label, string Help, string Value
     public Func<LsOptions, int, LsOptions>? Adjust { get; init; }
     public Func<LsOptions, LsOptions>? Activate { get; init; }
     public bool IsHeader { get; init; }
+    /// <summary>Why a disabled field can't be changed, shown under its label (#23).</summary>
+    public string? Reason { get; init; }
 }
 
 /// <summary>
@@ -176,13 +178,18 @@ public static class LsForm
                 Adjust = null,
                 Activate = null,
                 Enabled = false,
+                Reason = "Needs Windows 11 24H2 or later, so DXGI is used",
             };
         f.Add(capture);
         f.Add(Choice("syncMode", "Sync Mode", "How frames are presented.", SyncModes, o.SyncMode, (x, v) => x with { SyncMode = v }));
         f.Add(Toggle("vrs", "Variable Rate Shading", "Uses variable rate shading where the GPU supports it.",
             o.VariableRateShading, x => x with { VariableRateShading = !x.VariableRateShading }));
         f.Add(new LsField("hdr", "HDR", "Game Atlas turns on LS's HDR Support when your display has HDR on. It uses more VRAM.",
-            env.HdrOn ? "Automatic (on)" : "Automatic (off)") { Enabled = false });
+            env.HdrOn ? "Automatic (on)" : "Automatic (off)")
+        {
+            Enabled = false,
+            Reason = env.HdrOn ? "Turned on automatically because your display has HDR on" : "Your display has HDR off, so this stays off",
+        });
         f.Add(Toggle("drawFps", "Show FPS Overlay", "LS's built-in FPS counter, top left.", o.DrawFps, x => x with { DrawFps = !x.DrawFps }));
         return f;
     }
