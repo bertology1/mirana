@@ -93,6 +93,34 @@ public sealed record Game
     public DateTimeOffset? LastPlayed { get; init; }
     /// <summary>Total play time from the store, where the store records it locally (Steam).</summary>
     public int? PlaytimeMinutes { get; init; }
+    /// <summary>Install or update in progress, an update waiting, or not installed. Null: installed and up to date.</summary>
+    public InstallState? State { get; init; }
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter<InstallStatus>))]
+public enum InstallStatus { NotInstalled, UpdateAvailable, Updating, UpdatePaused }
+
+/// <summary>What the store says about a game's files (#21). Read at sync; Steam is the only store that records it locally.</summary>
+public sealed record InstallState
+{
+    public InstallStatus Status { get; init; }
+    /// <summary>0–1 while updating, when the store reports byte counts.</summary>
+    public double? Progress { get; init; }
+
+    /// <summary>The tile's badge text, e.g. "Updating 62%".</summary>
+    [JsonIgnore]
+    public string Badge => Status switch
+    {
+        InstallStatus.Updating when Progress is { } p => $"Updating {(int)Math.Floor(Math.Clamp(p, 0, 1) * 100)}%",
+        InstallStatus.Updating => "Updating",
+        InstallStatus.UpdatePaused => "Update paused",
+        InstallStatus.UpdateAvailable => "Update available",
+        _ => "Not installed",
+    };
+
+    /// <summary>Whether the tile shows a progress bar.</summary>
+    [JsonIgnore]
+    public bool ShowsProgress => Status is InstallStatus.Updating or InstallStatus.UpdatePaused && Progress is not null;
 }
 
 public sealed record StoreSyncResult(StoreId Store, bool Ok, int Count, string? Error = null);
@@ -150,6 +178,10 @@ public sealed record GameAtlasSettings
     public SoundSettings Sounds { get; set; } = new();
     public ArtworkSettings Artwork { get; set; } = new();
     public LosslessScaling.LosslessSettings Lossless { get; set; } = new();
+    /// <summary>Text size in percent: 100, 125 or 150 (#17).</summary>
+    public int TextScale { get; set; } = 100;
+    /// <summary>No scaling or sliding animations; focus is a ring only and swaps are instant (#25).</summary>
+    public bool ReduceMotion { get; set; }
 
     public bool IsEnabled(StoreId store) => !EnabledStores.TryGetValue(store, out var on) || on;
 }

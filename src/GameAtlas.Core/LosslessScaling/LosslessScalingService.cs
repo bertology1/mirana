@@ -75,7 +75,7 @@ public sealed class LosslessScalingService(IRegistry registry, string? settingsP
         bool changed;
         if (options.Enabled)
         {
-            var process = GameExecutables.Guess(game);
+            var process = GameExecutables.For(game, options);
             if (process is null) return $"Couldn't find {game.Title}'s program, so Lossless Scaling wasn't set up.";
             changed = file.Upsert(game.Title, process, options, env.HdrOn, settings.AutoScaleDelay, env.RefreshRate);
         }
@@ -100,7 +100,7 @@ public sealed class LosslessScalingService(IRegistry registry, string? settingsP
     {
         var file = LsSettingsFile.Load(SettingsPath);
         if (options.Enabled)
-            file.Upsert(game.Title, GameExecutables.Guess(game)!, options, env.HdrOn, settings.AutoScaleDelay, env.RefreshRate);
+            file.Upsert(game.Title, GameExecutables.For(game, options)!, options, env.HdrOn, settings.AutoScaleDelay, env.RefreshRate);
         else
             file.Remove(game.Title);
         return file;

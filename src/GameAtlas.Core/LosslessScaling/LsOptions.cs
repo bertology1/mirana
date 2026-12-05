@@ -64,6 +64,10 @@ public sealed record LsOptions
     public LsSyncMode SyncMode { get; set; } = LsSyncMode.Default;
     public bool VariableRateShading { get; set; }
     public bool DrawFps { get; set; } = true;
+
+    /// <summary>Per game: the program file Lossless Scaling matches (e.g. "Game.exe"), chosen by the user when it
+    /// couldn't be found automatically. Null means "work it out" (<see cref="GameExecutables.Guess"/>).</summary>
+    public string? ProgramFile { get; set; }
 }
 
 public sealed record LosslessSettings

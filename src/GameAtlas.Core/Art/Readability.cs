@@ -35,6 +35,32 @@ public static class Readability
         return n == 0 ? 0 : sum / n;
     }
 
+    /// <summary>
+    /// A vibrant colour from the art for the focus glow (#18): pixels are weighted by how saturated and bright
+    /// they are, so a grey sky doesn't wash out an orange hero. The result is lifted to a readable brightness.
+    /// Falls back to the app's accent for flat grey art.
+    /// </summary>
+    public static (byte R, byte G, byte B) GlowColor(ReadOnlySpan<byte> bgra, int width, int height)
+    {
+        (byte, byte, byte) accent = (0x5E, 0xE6, 0xD0);
+        if (width <= 0 || height <= 0 || bgra.Length < width * height * 4) return accent;
+        double r = 0, g = 0, b = 0, total = 0;
+        for (var i = 0; i < width * height * 4; i += 4)
+        {
+            double bb = bgra[i] / 255.0, gg = bgra[i + 1] / 255.0, rr = bgra[i + 2] / 255.0;
+            var max = Math.Max(rr, Math.Max(gg, bb));
+            var min = Math.Min(rr, Math.Min(gg, bb));
+            var saturation = max <= 0 ? 0 : (max - min) / max;
+            var w = saturation * saturation * max;
+            r += rr * w; g += gg * w; b += bb * w; total += w;
+        }
+        if (total < width * height * 0.01) return accent; // almost no colour in the art
+        r /= total; g /= total; b /= total;
+        var peak = Math.Max(r, Math.Max(g, b));
+        var lift = peak > 0 ? Math.Max(1, 0.9 / peak) : 1; // bright enough to glow on a dark background
+        return ((byte)Math.Round(Math.Min(1, r * lift) * 255), (byte)Math.Round(Math.Min(1, g * lift) * 255), (byte)Math.Round(Math.Min(1, b * lift) * 255));
+    }
+
     /// <summary>WCAG relative luminance of an sRGB colour.</summary>
     public static double Luminance(byte r, byte g, byte b) =>
         0.2126 * Linear(r) + 0.7152 * Linear(g) + 0.0722 * Linear(b);

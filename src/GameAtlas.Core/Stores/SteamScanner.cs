@@ -70,6 +70,7 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
                     Art = FindArt(root, m.AppId),
                     LastPlayed = m.LastPlayed,
                     PlaytimeMinutes = playtimes.TryGetValue(m.AppId, out var minutes) ? minutes : null,
+                    State = m.State,
                 });
             }
         }
@@ -96,7 +97,27 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
         return result;
     }
 
-    public sealed record AppManifest(string AppId, string Name, string InstallDir, bool FullyInstalled, DateTimeOffset? LastPlayed);
+    public sealed record AppManifest(string AppId, string Name, string InstallDir, bool FullyInstalled, DateTimeOffset? LastPlayed,
+        InstallState? State = null);
+
+    // Steam's AppState StateFlags.
+    private const int UpdateRequired = 2, UpdateRunning = 256, UpdatePaused = 512, UpdateStarted = 1024,
+        Downloading = 1048576, Staging = 2097152, Committing = 4194304;
+
+    /// <summary>An update waiting, paused or in progress, from StateFlags and the byte counts (null: up to date).</summary>
+    public static InstallState? StateFrom(int flags, long bytesToDownload, long bytesDownloaded, long bytesToStage, long bytesStaged)
+    {
+        double? Progress()
+        {
+            var total = bytesToDownload + bytesToStage;
+            return total > 0 ? Math.Clamp((bytesDownloaded + bytesStaged) / (double)total, 0, 1) : null;
+        }
+        if ((flags & UpdatePaused) != 0) return new InstallState { Status = InstallStatus.UpdatePaused, Progress = Progress() };
+        if ((flags & (UpdateRunning | UpdateStarted | Downloading | Staging | Committing)) != 0)
+            return new InstallState { Status = InstallStatus.Updating, Progress = Progress() };
+        if ((flags & UpdateRequired) != 0) return new InstallState { Status = InstallStatus.UpdateAvailable };
+        return null;
+    }
 
     public static AppManifest? ParseAppManifest(string acf)
     {
@@ -106,12 +127,14 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
         if (state is null || appId is null || name is null) return null;
         _ = int.TryParse(state.GetString("StateFlags"), out var flags);
         _ = long.TryParse(state.GetString("LastPlayed"), out var lastPlayed);
+        long Bytes(string key) => long.TryParse(state.GetString(key), out var v) ? v : 0;
         return new AppManifest(
             appId,
             name,
             state.GetString("installdir") ?? "",
             (flags & 4) == 4, // StateFullyInstalled
-            lastPlayed > 0 ? DateTimeOffset.FromUnixTimeSeconds(lastPlayed) : null);
+            lastPlayed > 0 ? DateTimeOffset.FromUnixTimeSeconds(lastPlayed) : null,
+            StateFrom(flags, Bytes("BytesToDownload"), Bytes("BytesDownloaded"), Bytes("BytesToStage"), Bytes("BytesStaged")));
     }
 
     /// <summary>Prefer Steam's local library cache; fall back to the public CDN.</summary>

@@ -13,6 +13,10 @@ public static class GameExecutables
         "service", "benchmark", "config", "settings", "editor", "server",
     ];
 
+    /// <summary>The program file the user chose for this game, otherwise <see cref="Guess"/>.</summary>
+    public static string? For(Game game, LsOptions? options) =>
+        string.IsNullOrWhiteSpace(options?.ProgramFile) ? Guess(game) : Path.GetFileName(options.ProgramFile);
+
     /// <summary>The executable's file name (e.g. "Game-Win64-Shipping.exe"), or null when none could be found.</summary>
     public static string? Guess(Game game)
     {

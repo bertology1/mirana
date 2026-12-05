@@ -35,6 +35,13 @@ public static class DemoLibrary
             DefaultArt = Art(g.Id),
             PlaytimeMinutes = g.Hours * 60,
             LastPlayed = now.AddDays(-g.DaysAgo).AddHours(-3),
+            // Two tiles show the update badges (#21), so the CI screenshots cover them.
+            State = g.Id switch
+            {
+                "367520" => new InstallState { Status = InstallStatus.Updating, Progress = 0.62 },
+                "620" => new InstallState { Status = InstallStatus.UpdateAvailable },
+                _ => null,
+            },
         }).ToList(),
     };
 

@@ -188,6 +188,20 @@ public static class LsForm
     }
 
     /// <summary>Puts values back in range, e.g. after reading a hand-edited file.</summary>
+    /// <summary>
+    /// The keys of the fields whose value differs from <paramref name="defaults"/> (shown as "Modified", #23).
+    /// A field only shown because of another choice (e.g. Sharpness once a scaler is on) counts when its parent
+    /// differs, so it's compared with the defaults' value where the defaults also show it.
+    /// </summary>
+    public static IReadOnlySet<string> Modified(LsOptions options, LsOptions defaults, LsEnvironment env)
+    {
+        var baseline = Fields(defaults, env).Where(f => !f.IsHeader).ToDictionary(f => f.Key, f => f.Value);
+        return Fields(options, env)
+            .Where(f => !f.IsHeader && f.Enabled && baseline.TryGetValue(f.Key, out var v) && v != f.Value)
+            .Select(f => f.Key)
+            .ToHashSet();
+    }
+
     public static LsOptions Normalize(LsOptions o) => o with
     {
         Sharpness = Math.Clamp(o.Sharpness, 0, 10),
