@@ -179,6 +179,11 @@ public sealed record GameAtlasSettings
         [StoreId.Gog] = true,
     };
 
+    /// <summary>Crash reports (#36): Ask (default), Always send or Never.</summary>
+    public Diagnostics.CrashReportMode CrashReports { get; set; } = Diagnostics.CrashReportMode.Ask;
+    /// <summary>How far into crash.txt has already been reported or declined, so each entry is offered once.</summary>
+    public long CrashLogReportedUpTo { get; set; }
+
     public bool IsEnabled(StoreId store) => !EnabledStores.TryGetValue(store, out var on) || on;
 
     public bool ShowsOwned(StoreId store) => IsEnabled(store) && OwnedGames.TryGetValue(store, out var on) && on;

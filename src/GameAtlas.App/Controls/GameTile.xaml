@@ -38,11 +38,16 @@
                 <!-- Status (#21), top-left: always an icon and words, never colour alone. -->
                 <Border x:Name="StatusBadge" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="10"
                         Padding="10,6,12,7" CornerRadius="10" Background="#D1080B10" Visibility="Collapsed">
-                    <StackPanel Orientation="Horizontal" Spacing="7">
+                    <!-- A grid, not a StackPanel: the text gets the width that's left, so it trims with "…" (#34). -->
+                    <Grid ColumnSpacing="7">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
                         <FontIcon x:Name="StatusGlyph" FontSize="16" VerticalAlignment="Center" />
-                        <TextBlock x:Name="StatusText" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
+                        <TextBlock x:Name="StatusText" Grid.Column="1" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                    </StackPanel>
+                    </Grid>
                 </Border>
 
                 <!-- Store (#21), top-right: the store's logo alone in a dark pill; the name is its accessible name. -->

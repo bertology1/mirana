@@ -247,6 +247,29 @@ public sealed partial class SettingsView : UserControl, IInputView
                 : "Needs Windows 11 version 24H2 or later.",
             Value = SystemIntegration.SupportsFullScreenExperience ? "Available" : null,
         };
+        GameAtlas.Core.Diagnostics.CrashReportMode[] crashModes =
+            [GameAtlas.Core.Diagnostics.CrashReportMode.Ask, GameAtlas.Core.Diagnostics.CrashReportMode.Always, GameAtlas.Core.Diagnostics.CrashReportMode.Never];
+        var canReport = CrashReporter.CanSend;
+        yield return new OptionRow("crashReports", "Crash reports")
+        {
+            Section = "System",
+            Detail = !canReport ? "Not available in this build."
+                : s.CrashReports switch
+                {
+                    GameAtlas.Core.Diagnostics.CrashReportMode.Always => "Sent automatically after a crash. No names, accounts, game titles, folders or keys.",
+                    GameAtlas.Core.Diagnostics.CrashReportMode.Never => "Never sent. Details stay in crash.txt on this PC.",
+                    _ => "After a crash, Game Atlas asks before sending a report. You can see exactly what's in it first.",
+                },
+            Value = !canReport ? null : s.CrashReports switch
+            {
+                GameAtlas.Core.Diagnostics.CrashReportMode.Always => "Always send",
+                GameAtlas.Core.Diagnostics.CrashReportMode.Never => "Never",
+                _ => "Ask",
+            },
+            Enabled = canReport,
+            Adjust = d => Change(s with { CrashReports = crashModes[Math.Clamp(Array.IndexOf(crashModes, s.CrashReports) + Math.Sign(d), 0, 2)] }),
+            Activate = () => Change(s with { CrashReports = crashModes[(Array.IndexOf(crashModes, s.CrashReports) + 1) % 3] }),
+        };
         yield return new OptionRow("exit", "Exit Game Atlas") { Section = "System", Activate = () => ExitRequested?.Invoke() };
 
         yield return new OptionRow("updates", "Updates")

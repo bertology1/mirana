@@ -194,8 +194,27 @@ Send '~' 1600                    # A: the tile flies into the splash cover (#32)
 Save-Screen '18-launch-splash'
 Send '{ESC}' 1500                # B: the cover flies back and Home returns
 Save-Screen '19-launch-back'
+$log = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\log.txt"
+if (Test-Path $log) { Write-Host '--- log.txt ---'; Get-Content $log -Tail 30 | Write-Host }
+$crashFile = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
+if (Test-Path $crashFile) { Write-Host '--- crash.txt ---'; Get-Content $crashFile -Tail 40 | Write-Host }
 
 Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+
+# The crash report prompt (#36), with a made-up crash; nothing is sent.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-crash-report')
+Start-Sleep 12
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    Save-Screen '20-crash-report'
+    Send 'y' 1500                # Y: exactly what would be sent
+    Save-Screen '21-crash-report-view'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the crash report screenshots' }
 
 # The same screens at 150 % display scaling, as on most handhelds (#34): smaller tiles, owned games in the Library.
 $scale = [Dpi]::Set(150)

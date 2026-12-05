@@ -145,7 +145,12 @@ public sealed partial class MainWindow : Window
         _foreground = new ForegroundWatcher(_hwnd, _dispatcher);
         _foreground.Changed += SetActive;
         _foreground.NeedsTap += () => ShowToast("Tap the screen to start using your controller.");
-        Closed += (_, _) => _foreground.Dispose();
+        Closed += (_, _) =>
+        {
+            _foreground.Dispose();
+            CrashReporter.EndSession();
+        };
+        CrashReport.Decided += choice => _ = FinishCrashReportAsync(choice);
         Shell.Loaded += async (_, _) =>
         {
             try { await StartAsync(); }
@@ -186,6 +191,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         ApplyLibrary(await _services.Library.LoadAsync());
+        MaybeOfferCrashReport();
         _ = SyncAsync(announce: false); // refresh in the background on every start
         MaybeCheckForUpdates();
     }
@@ -201,6 +207,8 @@ public sealed partial class MainWindow : Window
         Home.SetGames(games);
         Library.SetGames(games);
         Search.SetGames(games);
+        if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-crash-report", StringComparison.OrdinalIgnoreCase)))
+            ShowDemoCrashReport(); // CI screenshots of the prompt (#36); nothing is sent
         try
         {
             // Square tiles and descriptions, the same way a real sync fills them in.
@@ -279,6 +287,7 @@ public sealed partial class MainWindow : Window
 
     private void OnAction(GameAction action)
     {
+        CrashReporter.Add("action", action.ToString());
         if (_dialog is not null)
         {
             if (action == GameAction.B) _dialog.Hide();
@@ -299,12 +308,13 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, GameOptions, ArtPicker, Lossless, Updates, DetailsMatch, Search];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, GameOptions, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport];
 
     private void Show(IInputView view)
     {
         foreach (var v in AllViews) v.Visibility = ReferenceEquals(v, view) ? Visibility.Visible : Visibility.Collapsed;
         _current = view;
+        CrashReporter.Add("view", view.GetType().Name.Replace("View", ""));
         CloseDrawers();
         LeftEdge.Visibility = RightEdge.Visibility = DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
@@ -621,6 +631,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         _launching = true;
+        CrashReporter.Add("launch", "via " + game.Store.Display());
         _launchedSinceActive = true;
         _lastLaunched = game;
         Backdrop.SetActive(false);

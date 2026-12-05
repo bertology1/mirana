@@ -124,6 +124,9 @@ Both keys are injected at build time and never committed. RAWG works the same wa
 `RAWGIO_API_KEY` secret (and an optional `RAWG_PROXY_URL` variable); users can add their own key in
 *Settings › Online services*. RAWG data is attributed in *Game options* and in *Settings › About*.
 
+Crash reports (#36) go to Sentry, only with the user's consent: CI builds the DSN in from the `SENTRY_DSN`
+repository secret, the same way. Without it, no crash report is ever offered (and the setting shows "Not available").
+
 The SteamGridDB key is never committed. CI builds it in from the `STEAMGRIDDB_API_KEY` repository secret
 (*Settings › Secrets and variables › Actions*); the build writes it to a generated `BuildSecrets.g.cs` under `obj/`.
 For local builds, set the `STEAMGRIDDB_API_KEY` environment variable. Builds without a key still work: artwork

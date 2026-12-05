@@ -74,6 +74,7 @@
                 <views:UpdatesView x:Name="Updates" Visibility="Collapsed" />
                 <views:DetailsMatchView x:Name="DetailsMatch" Visibility="Collapsed" />
                 <views:SearchView x:Name="Search" Visibility="Collapsed" />
+                <views:CrashReportView x:Name="CrashReport" Visibility="Collapsed" />
             </Grid>
 
             <!-- Touch: swipe in from either edge to open a drawer. -->

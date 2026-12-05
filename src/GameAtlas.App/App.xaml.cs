@@ -16,9 +16,14 @@ public partial class App : Application
         UnhandledException += (_, e) =>
         {
             CrashLog.Write("UI", e.Exception);
+            CrashReporter.Flush();
             e.Handled = true; // keep running; the log says what went wrong
         };
-        AppDomain.CurrentDomain.UnhandledException += (_, e) => CrashLog.Write("Process", e.ExceptionObject as Exception);
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+        {
+            CrashLog.Write("Process", e.ExceptionObject as Exception);
+            CrashReporter.Flush();
+        };
         TaskScheduler.UnobservedTaskException += (_, e) => { CrashLog.Write("Task", e.Exception); e.SetObserved(); };
     }
 
@@ -39,6 +44,7 @@ public partial class App : Application
             return;
         }
 
+        CrashReporter.StartSession(); // #36: notes whether the last session ended cleanly
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         main.Activated += (_, _) => dispatcher.TryEnqueue(() => _window?.BringToFront());
 

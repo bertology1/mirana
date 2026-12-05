@@ -38,11 +38,13 @@
     <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
     <!-- WMI, for the built-in display's brightness in the Device drawer. -->
     <PackageReference Include="System.Management" Version="10.0.15" />
+    <PackageReference Include="System.Diagnostics.EventLog" Version="10.0.15" />
   </ItemGroup>
 
   <!--
     SteamGridDB and RAWG access, injected at build time and never committed. CI sets STEAMGRIDDB_API_KEY from a
     repository secret, and RAWGIO_API_KEY likewise (optionally STEAMGRIDDB_PROXY_URL / RAWG_PROXY_URL for a proxy that holds the key instead).
+    SENTRY_DSN (a secret too) is where crash reports go, only with the user's consent (#36); without it none are offered.
     The generated file lives in obj/, which is gitignored; its contents are never written to the log.
   -->
   <PropertyGroup>
@@ -50,6 +52,7 @@
     <SteamGridDbProxyUrl Condition="'$(SteamGridDbProxyUrl)' == ''">$(STEAMGRIDDB_PROXY_URL)</SteamGridDbProxyUrl>
     <RawgApiKey Condition="'$(RawgApiKey)' == ''">$(RAWGIO_API_KEY)</RawgApiKey>
     <RawgProxyUrl Condition="'$(RawgProxyUrl)' == ''">$(RAWG_PROXY_URL)</RawgProxyUrl>
+    <SentryDsn Condition="'$(SentryDsn)' == ''">$(SENTRY_DSN)</SentryDsn>
   </PropertyGroup>
   <Target Name="GenerateBuildSecrets" BeforeTargets="CoreCompile;XamlPreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>
@@ -58,6 +61,7 @@
       <_SgdbProxy>$([System.Text.RegularExpressions.Regex]::Replace('$(SteamGridDbProxyUrl)', '[^A-Za-z0-9_:/\.\-]', ''))</_SgdbProxy>
       <_RawgKey>$([System.Text.RegularExpressions.Regex]::Replace('$(RawgApiKey)', '[^A-Za-z0-9_\-]', ''))</_RawgKey>
       <_RawgProxy>$([System.Text.RegularExpressions.Regex]::Replace('$(RawgProxyUrl)', '[^A-Za-z0-9_:/\.\-]', ''))</_RawgProxy>
+      <_SentryDsn>$([System.Text.RegularExpressions.Regex]::Replace('$(SentryDsn)', '[^A-Za-z0-9_:/@\.\-]', ''))</_SentryDsn>
       <_BuildSecretsText>namespace GameAtlas.App%3B
 internal static class BuildSecrets
 {
@@ -65,6 +69,7 @@ internal static class BuildSecrets
     public const string SteamGridDbProxyUrl = "$(_SgdbProxy)"%3B
     public const string RawgApiKey = "$(_RawgKey)"%3B
     public const string RawgProxyUrl = "$(_RawgProxy)"%3B
+    public const string SentryDsn = "$(_SentryDsn)"%3B
 }
 </_BuildSecretsText>
     </PropertyGroup>

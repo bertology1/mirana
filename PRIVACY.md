@@ -41,7 +41,8 @@ For your profile picture and play time, Game Atlas reads your Windows account pi
 ## What Game Atlas sends
 
 Nothing about you. Game Atlas has no account, no analytics, no ads and no tracking, and it does not send your
-library or any personal information anywhere.
+library or any personal information anywhere. The one thing it can send, only if you say yes, is a crash report
+(below).
 
 The only network requests it makes are:
 
@@ -60,7 +61,19 @@ The only network requests it makes are:
   Microsoft Store and Windows Update whether new versions exist. Game Atlas reads which graphics card and device
   model you have from Windows to suggest the right driver tools; this isn't sent anywhere.
 
-These services have their own privacy policies (Valve, SteamGridDB, RAWG and Microsoft).
+- **Crash reports (only with your consent):** if Game Atlas crashed, the next time it starts it asks whether to send
+  a report. Nothing is sent unless you press *Send* or *Always send*; *Don't send* sends nothing, and you can choose
+  *Ask*, *Always send* or *Never* in *Settings › System › Crash reports*. Press Y on the prompt to see exactly what
+  would be sent. A report contains the error and where in Game Atlas it happened, Windows' own record of the crash
+  (error code and module), the last screens and buttons used (no titles or names), Game Atlas's version, the Windows
+  build, the device model, the display scale, how many games you have and which stores are on. Before it is shown
+  or sent, it is cleaned of your Windows user and PC name, store account and profile names, game titles, folder
+  paths, e-mail addresses, Steam IDs and keys. Reports go to Sentry (`sentry.io`), which stores them for us so we can
+  fix the crash. The details also stay in `crash.txt` in Game Atlas's app data folder on your PC. Windows itself may
+  also share crash data with Microsoft (and through it with us, as Partner Center health reports) according to
+  your Windows diagnostic data settings.
+
+These services have their own privacy policies (Valve, SteamGridDB, RAWG, Sentry and Microsoft).
 
 ## Children
 

@@ -1,5 +1,6 @@
 using System.Numerics;
 using Microsoft.UI.Composition;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
@@ -208,6 +209,7 @@ public sealed partial class MainWindow
     {
         if (_leaving) return;
         _leaving = true;
+        CrashLog.Note("Launch", "B: leaving the splash");
         var run = _splashRun;
         var to = Bounds(_launchSource);
         if (!Motion.Allowed || to is null || SplashCoverCard.ActualWidth <= 0)
@@ -265,6 +267,15 @@ public sealed partial class MainWindow
         SplashCover.Source = null;
         ResetLaunchVisuals();
         Backdrop.SetActive(_windowActive);
+        // Once more after XAML's next frame: the page must never stay hidden behind a finished launch.
+        _dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () =>
+        {
+            if (_launching) return;
+            var page = Vis(Pages).Opacity;
+            var bar = Vis(TopBar).Opacity;
+            CrashLog.Note("Launch", $"ended; page opacity {page:0.##}, top bar {bar:0.##}, splash {Splash.Visibility}");
+            if (page < 1 || bar < 1) ResetLaunchVisuals();
+        });
     }
 
     /// <summary>Everything the transition touched back to rest: the page, the top bar, the tile and the splash parts.</summary>
