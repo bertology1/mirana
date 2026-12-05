@@ -4,6 +4,8 @@ Copy-paste text for Partner Center.
 
 ## Properties
 
+The package display name is **GameAtlas**, matching the reserved product name used on the listing.
+
 - **Category:** Utilities & tools (subcategory: none). Games & entertainment is also accepted, but certification
   then tests it as a game.
 - **Privacy policy URL:** https://github.com/bertology1/mirana/blob/claude/friendly-faraday-1f9y9d/PRIVACY.md

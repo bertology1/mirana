@@ -14,7 +14,7 @@
   <Identity Name="mshroom.GameAtlas" Publisher="CN=22D0AF92-BAA7-42DA-B545-D39B1E2FEDA5" Version="0.4.0.0" />
 
   <Properties>
-    <DisplayName>Game Atlas</DisplayName>
+    <DisplayName>GameAtlas</DisplayName>
     <PublisherDisplayName>mshroom</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <!-- Lossless Scaling integration: GameAtlas edits LS's own Settings.xml, so writes to that one
@@ -37,7 +37,7 @@
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="Game Atlas"
+        DisplayName="GameAtlas"
         Description="A controller-first game launcher for Windows handhelds."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -51,13 +51,13 @@
           <uap3:AppExtension
             Name="windows.gamingApp"
             Id="App"
-            DisplayName="Game Atlas"
-            Description="Game Atlas game launcher"
+            DisplayName="GameAtlas"
+            Description="GameAtlas game launcher"
             PublicFolder="Public" />
         </uap3:Extension>
         <!-- "Start GameAtlas when Windows starts" toggle (off until the user turns it on). -->
         <desktop:Extension Category="windows.startupTask" Executable="GameAtlas.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="GameAtlasStartup" Enabled="false" DisplayName="Game Atlas" />
+          <desktop:StartupTask TaskId="GameAtlasStartup" Enabled="false" DisplayName="GameAtlas" />
         </desktop:Extension>
       </Extensions>
     </Application>
