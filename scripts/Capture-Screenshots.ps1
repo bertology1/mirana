@@ -1,0 +1,112 @@
+<#
+.SYNOPSIS
+  CI only: installs the test package, starts Game Atlas with its demo library and saves screenshots of the
+  main screens (home, the Device and Game drawers) to the given folder.
+.DESCRIPTION
+  Runs on a GitHub-hosted Windows runner. Input is sent as key presses, the same ones a keyboard user would press.
+  Never fails the build: problems are reported as warnings.
+#>
+param(
+    [Parameter(Mandatory)] [string] $Package,
+    [Parameter(Mandatory)] [string] $Certificate,
+    [string] $Out = 'screenshots'
+)
+
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Force $Out | Out-Null
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class GaActivator
+{
+    [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IApplicationActivationManager
+    {
+        int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string appUserModelId,
+            [MarshalAs(UnmanagedType.LPWStr)] string arguments, int options, out uint processId);
+    }
+
+    [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")]
+    class ApplicationActivationManager { }
+
+    public static uint Start(string aumid, string args)
+    {
+        var manager = (IApplicationActivationManager)new ApplicationActivationManager();
+        uint pid;
+        Marshal.ThrowExceptionForHR(manager.ActivateApplication(aumid, args, 0, out pid));
+        return pid;
+    }
+}
+
+public static class Display
+{
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+}
+'@
+
+function Save-Screen([string] $name) {
+    $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+    $path = Join-Path $Out "$name.png"
+    $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $graphics.Dispose(); $bitmap.Dispose()
+    Write-Host "Saved $path ($($bounds.Width)x$($bounds.Height))"
+}
+
+function Send([string] $keys, [int] $waitMs = 900) {
+    [System.Windows.Forms.SendKeys]::SendWait($keys)
+    Start-Sleep -Milliseconds $waitMs
+}
+
+# A bigger desktop than the runner's default 1024x768, where the server SKU allows it.
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; Start-Sleep 3 }
+catch { Write-Host "Display resolution unchanged: $($_.Exception.Message)" }
+
+Import-Certificate -FilePath $Certificate -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Add-AppxPackage -Path $Package
+$pkg = Get-AppxPackage -Name 'mshroom.GameAtlas'
+$aumid = "$($pkg.PackageFamilyName)!App"
+Write-Host "Installed $($pkg.PackageFullName)"
+
+$appPid = [GaActivator]::Start($aumid, '--demo')
+Write-Host "Started Game Atlas (pid $appPid) with the demo library"
+Start-Sleep 30   # artwork and descriptions download; the backdrop settles
+
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if (-not $process) {
+    $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
+    if (Test-Path $crash) { Get-Content $crash | Write-Host }
+    throw 'Game Atlas exited before the screenshots'
+}
+[Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+Start-Sleep 1
+
+Save-Screen '01-home'
+Send '{RIGHT}' 4000
+Save-Screen '02-home-next-game'
+
+Send '`' 1200                    # View: Device drawer
+Save-Screen '03-device-drawer'
+Send '~' 4000                    # A: Device Settings (values are read when the page opens)
+Save-Screen '04-device-settings'
+Send '{ESC}' 600
+Send '`' 1000
+Send '{DOWN}' 400
+Send '~' 2500                    # Power
+Save-Screen '05-power'
+Send '{ESC}' 800
+
+Send '{TAB}' 2500                # Menu: Game drawer
+Save-Screen '06-game-drawer'
+Send '{ESC}' 800
+
+1..10 | ForEach-Object { Send '{RIGHT}' 150 }
+Start-Sleep 2
+Save-Screen '07-home-all-games'
+
+Stop-Process -Id $appPid -ErrorAction SilentlyContinue

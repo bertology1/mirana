@@ -484,3 +484,22 @@ public class SquareArtTests
         Assert.Equal("auto-square", reset.Art.Tile);
     }
 }
+
+public class DemoLibraryTests
+{
+    [Fact]
+    public void Demo_library_has_ordered_steam_games_with_art()
+    {
+        var now = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
+        var lib = GameAtlas.Core.Demo.DemoLibrary.Create(now);
+        Assert.True(lib.Games.Count >= 6);
+        Assert.All(lib.Games, g =>
+        {
+            Assert.Equal(StoreId.Steam, g.Store);
+            Assert.StartsWith("https://", g.Art.Cover);
+            Assert.NotNull(g.Art.Hero);
+        });
+        Assert.Equal(lib.Games.OrderByDescending(g => g.LastPlayed).Select(g => g.Id), lib.Games.Select(g => g.Id));
+        Assert.Equal(lib.Games.Count, lib.Games.Select(g => g.Id).Distinct().Count());
+    }
+}

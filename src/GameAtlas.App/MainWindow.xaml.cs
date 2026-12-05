@@ -163,9 +163,34 @@ public sealed partial class MainWindow : Window
         Backdrop.SetVignette(_settings.Vignette);
         ShowProfile(_services.Profile.Cached()); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
+        if (IsDemo)
+        {
+            await StartDemoAsync();
+            return;
+        }
         ApplyLibrary(await _services.Library.LoadAsync());
         _ = SyncAsync(announce: false); // refresh in the background on every start
         MaybeCheckForUpdates();
+    }
+
+    /// <summary>Started with --demo (CI screenshots): a fixed library, no store scan, no update check.</summary>
+    private static bool IsDemo =>
+        Environment.GetCommandLineArgs().Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase));
+
+    private async Task StartDemoAsync()
+    {
+        var games = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now).Games;
+        Home.SetGames(games);
+        Library.SetGames(games);
+        try
+        {
+            // Square tiles and descriptions, the same way a real sync fills them in.
+            var withArt = await Task.Run(() => _services.Artwork.FetchMissingAsync(games, CancellationToken.None));
+            if (withArt is not null) { games = withArt; Home.SetGames(games); Library.SetGames(games); }
+            await Task.Run(() => _services.Details.RefreshAsync(games));
+            Home.SetGames(games);
+        }
+        catch (Exception ex) { CrashLog.Write("Demo", ex); }
     }
 
     /// <summary>
