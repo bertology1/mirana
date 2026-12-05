@@ -229,7 +229,7 @@ public sealed partial class MainWindow
             Glyph = glyph,
             Value = on ? "On" : "Off",
             Activate = () => _ = ToggleRadioAsync(radio, !on),
-            Adjust = _ => _ = ToggleRadioAsync(radio, !on),
+            Adjust = d => _ = ToggleRadioAsync(radio, !on),
         };
     }
 
