@@ -77,7 +77,28 @@ try {
     throw
   }
 
-  Write-Host 'Installed. Start GameAtlas from the Start menu.' -ForegroundColor Green
+  $pkg = Get-AppxPackage -Name 'mshroom.GameAtlas'
+  if (-not $pkg) { throw 'Windows reported success, but GameAtlas is not installed for this user. If you signed in as a different administrator to allow this, run the script again from your own account.' }
+  Write-Host "Installed GameAtlas $($pkg.Version). In the Start menu it's called 'GameAtlas'." -ForegroundColor Green
+
+  # Start it once and check it stays up, so a startup problem shows here instead of the app just not appearing.
+  Write-Host 'Starting GameAtlas to check it opens...'
+  $started = Get-Date
+  Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!App"
+  Start-Sleep -Seconds 10
+  if (Get-Process -Name GameAtlas -ErrorAction SilentlyContinue) {
+    Write-Host 'GameAtlas is running.' -ForegroundColor Green
+  } else {
+    Write-Host 'GameAtlas did not stay open.' -ForegroundColor Red
+  }
+  $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
+  if (Test-Path $crash) {
+    Write-Host "Errors GameAtlas logged ($crash):" -ForegroundColor Yellow
+    Get-Content $crash -Tail 40
+  }
+  $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $started.AddSeconds(-5) } -ErrorAction SilentlyContinue |
+    Where-Object { $_.Message -match 'GameAtlas' -and $_.LevelDisplayName -eq 'Error' } | Select-Object -First 3
+  foreach ($e in $events) { Write-Host "Windows event ($($e.ProviderName)):" -ForegroundColor Yellow; Write-Host $e.Message }
   Write-Host 'To go back to the Store version later: uninstall it in Settings › Apps, then install GameAtlas from the Microsoft Store.'
   Stop-Transcript | Out-Null
   Pause-AndExit 0

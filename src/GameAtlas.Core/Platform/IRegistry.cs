@@ -17,16 +17,25 @@ public sealed class WindowsRegistry : IRegistry
 {
     private static RegistryKey Base(RegistryRoot root) => root == RegistryRoot.CurrentUser ? Registry.CurrentUser : Registry.LocalMachine;
 
+    // Some keys (e.g. a device class's Properties) are readable only by SYSTEM: treat them as missing.
     public string? GetValue(RegistryRoot root, string key, string name)
     {
-        using var k = Base(root).OpenSubKey(key);
-        return k?.GetValue(name)?.ToString();
+        try
+        {
+            using var k = Base(root).OpenSubKey(key);
+            return k?.GetValue(name)?.ToString();
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return null; }
     }
 
     public IReadOnlyList<string> GetSubKeyNames(RegistryRoot root, string key)
     {
-        using var k = Base(root).OpenSubKey(key);
-        return k?.GetSubKeyNames() ?? [];
+        try
+        {
+            using var k = Base(root).OpenSubKey(key);
+            return k?.GetSubKeyNames() ?? [];
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return []; }
     }
 }
 

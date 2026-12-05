@@ -128,7 +128,15 @@ public sealed partial class MainWindow : Window
 
         _services.Library.Changed += (_, lib) => _dispatcher.TryEnqueue(() => ApplyLibrary(lib));
         Activated += OnActivated;
-        Shell.Loaded += async (_, _) => await StartAsync();
+        Shell.Loaded += async (_, _) =>
+        {
+            try { await StartAsync(); }
+            catch (Exception ex)
+            {
+                CrashLog.Write("Start", ex);
+                ShowToast("Something went wrong while starting. Details are in crash.txt.");
+            }
+        };
 
         UpdateClock();
         SetupBattery();
