@@ -12,8 +12,10 @@
             <!-- Store-colour gradient when a game has no artwork at all. -->
             <Rectangle x:Name="Tint" Opacity="0" />
             <!-- Two layers so a new image fades in over the old one (compositor transitions, no looping animation). -->
-            <Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" />
-            <Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" />
+            <!-- Each image fades with an OpacityTransition; Ken Burns moves the grid around it, because Windows doesn't
+                 allow composition translation on an element that has an OpacityTransition. -->
+            <Grid x:Name="MoverA"><Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" /></Grid>
+            <Grid x:Name="MoverB"><Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" /></Grid>
         </Grid>
         <!-- Base reading scrim, always on (keeps text readable with the vignette off). -->
         <Rectangle>

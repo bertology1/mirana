@@ -40,7 +40,7 @@ public sealed partial class RadialGradient : Grid
         if (_sprite is not null) return;
         try
         {
-            var c = ElementCompositionPreview.GetElementVisual(this).Compositor;
+            var c = Microsoft.UI.Xaml.Media.CompositionTarget.GetCompositorForCurrentThread(); // not this element's visual: it may have an OpacityTransition
             _brush = c.CreateRadialGradientBrush();
             _brush.MappingMode = CompositionMappingMode.Relative;
             _sprite = c.CreateSpriteVisual();

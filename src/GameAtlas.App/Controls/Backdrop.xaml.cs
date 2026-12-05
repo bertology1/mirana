@@ -87,8 +87,8 @@ public sealed partial class Backdrop : UserControl
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         try
         {
-            ElementCompositionPreview.SetIsTranslationEnabled(LayerA, true);
-            ElementCompositionPreview.SetIsTranslationEnabled(LayerB, true);
+            ElementCompositionPreview.SetIsTranslationEnabled(MoverA, true);
+            ElementCompositionPreview.SetIsTranslationEnabled(MoverB, true);
         }
         catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion (translation)", ex); }
         try
@@ -232,8 +232,8 @@ public sealed partial class Backdrop : UserControl
         _useA = !_useA;
         show.Source = image;
         show.Tag = blurred;
-        Canvas.SetZIndex(show, 2);
-        Canvas.SetZIndex(hide, 1);
+        Canvas.SetZIndex(Mover(show), 2);
+        Canvas.SetZIndex(Mover(hide), 1);
         show.Opacity = blurred ? Strength * 0.7 : Strength;
         hide.Opacity = 0;
         Tint.Opacity = 0;
@@ -264,7 +264,7 @@ public sealed partial class Backdrop : UserControl
     private void RunMotion(Image layer, string seed)
     {
 
-        var visual = ElementCompositionPreview.GetElementVisual(layer);
+        var visual = ElementCompositionPreview.GetElementVisual(Mover(layer));
         var size = new Vector2((float)Math.Max(ActualWidth, 1), (float)Math.Max(ActualHeight, 1));
         visual.CenterPoint = new Vector3(size / 2, 0);
 
@@ -290,6 +290,9 @@ public sealed partial class Backdrop : UserControl
         visual.StartAnimation("Translation", drift);
     }
 
+    /// <summary>The grid that carries a layer's Ken Burns motion.</summary>
+    private Grid Mover(Image layer) => ReferenceEquals(layer, LayerA) ? MoverA : MoverB;
+
     private void StopMotion(Image layer)
     {
         if (!_motionSetUp || _motionBroken) return;
@@ -297,9 +300,9 @@ public sealed partial class Backdrop : UserControl
         catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion (stop)", ex); }
     }
 
-    private static void ResetVisual(Image layer)
+    private void ResetVisual(Image layer)
     {
-        var visual = ElementCompositionPreview.GetElementVisual(layer);
+        var visual = ElementCompositionPreview.GetElementVisual(Mover(layer));
         visual.StopAnimation("Scale");
         visual.StopAnimation("Translation");
         visual.Scale = Vector3.One;
@@ -316,7 +319,7 @@ public sealed partial class Backdrop : UserControl
 
     private void UpdateMotion(Image layer)
     {
-        var visual = ElementCompositionPreview.GetElementVisual(layer);
+        var visual = ElementCompositionPreview.GetElementVisual(Mover(layer));
         var scale = visual.TryGetAnimationController("Scale");
         var drift = visual.TryGetAnimationController("Translation");
         if (scale is null && drift is null)

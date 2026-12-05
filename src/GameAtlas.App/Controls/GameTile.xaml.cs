@@ -182,8 +182,9 @@ public sealed partial class GameTile : UserControl
         StatusText.FontSize = Math.Max(15, Math.Round(15 * k));
         StatusGlyph.FontSize = Math.Round(16 * k);
         FallbackTitle.FontSize = Math.Clamp(width * 0.1, 18, 40);
-        // The status badge never pushes past the tile (#34): on a small tile "Not installed" is trimmed instead.
-        StatusBadge.MaxWidth = Math.Max(0, width - StoreBadge.Width - 40);
+        // The status badge never pushes past the tile or under the store badge (#34): a right margin, not a width
+        // worked out from one size, so the layout gives it whatever room the tile has now.
+        StatusBadge.Margin = new Thickness(10, 10, StoreBadge.Width + 20, 10);
     }
 
     /// <summary>

@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Media.Animation;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Models;
@@ -111,11 +112,7 @@ public sealed partial class MainWindow
         var ease = Motion.Ease(c);
 
         // The page and top bar fade and drop 16 px (80–240 ms).
-        foreach (var e in new UIElement[] { Pages, TopBar })
-        {
-            Animate(e, "Opacity", 1f, 0f, PageFade, T80, ease);
-            Animate(e, "Translation", Vector3.Zero, new Vector3(0, 16, 0), PageFade, T80, ease);
-        }
+        PageMotion(0, 16, PageFade, T80);
         // The backdrop dims (80–340 ms); elsewhere the plain base comes in with it.
         Animate(SplashDim, "Opacity", 0f, DimLevel, DimIn, T80, ease);
         if (!backdropShowsIt) Animate(SplashBase, "Opacity", 0f, 1f, DimIn, T80, ease);
@@ -153,8 +150,7 @@ public sealed partial class MainWindow
         SetStatic(SplashHint, 0.8f);
         SetStatic(SplashCoverCard, 1);
         Animate(Splash, "Opacity", 0f, 1f, Crossfade, TimeSpan.Zero, c.CreateLinearEasingFunction());
-        Animate(Pages, "Opacity", 1f, 0f, Crossfade, TimeSpan.Zero, c.CreateLinearEasingFunction());
-        Animate(TopBar, "Opacity", 1f, 0f, Crossfade, TimeSpan.Zero, c.CreateLinearEasingFunction());
+        PageMotion(0, 0, Crossfade, TimeSpan.Zero);
     }
 
     /// <summary>The sharper cover, the logo and (away from Home) the game's own art, as they arrive.</summary>
@@ -227,11 +223,7 @@ public sealed partial class MainWindow
         Animate(SplashCoverCard, "Scale", null, new Vector3(scale, scale, 1), FlyBack, TimeSpan.Zero, ease);
         foreach (var e in new UIElement[] { SplashInfo, SplashHint, SplashDim, SplashBase })
             Animate(e, "Opacity", null, 0f, FlyBack, TimeSpan.Zero, ease);
-        foreach (var e in new UIElement[] { Pages, TopBar })
-        {
-            Animate(e, "Opacity", null, 1f, FlyBack, TimeSpan.Zero, ease);
-            Animate(e, "Translation", null, Vector3.Zero, FlyBack, TimeSpan.Zero, ease);
-        }
+        PageMotion(1, 0, FlyBack, TimeSpan.Zero);
         batch.End();
         batch.Completed += (_, _) => _dispatcher.TryEnqueue(() => { if (run == _splashRun && _launching) EndLaunch(); });
     }
@@ -271,8 +263,8 @@ public sealed partial class MainWindow
         _dispatcher.TryEnqueue(DispatcherQueuePriority.Low, () =>
         {
             if (_launching) return;
-            var page = Vis(Pages).Opacity;
-            var bar = Vis(TopBar).Opacity;
+            var page = Pages.Opacity;
+            var bar = TopBar.Opacity;
             CrashLog.Note("Launch", $"ended; page opacity {page:0.##}, top bar {bar:0.##}, splash {Splash.Visibility}");
             if (page < 1 || bar < 1) ResetLaunchVisuals();
         });
@@ -281,7 +273,15 @@ public sealed partial class MainWindow
     /// <summary>Everything the transition touched back to rest: the page, the top bar, the tile and the splash parts.</summary>
     private void ResetLaunchVisuals()
     {
-        foreach (var e in new UIElement[] { Pages, TopBar, Splash, SplashDim, SplashBase, SplashInfo, SplashHint, SplashCoverCard, SplashHero })
+        // The page and top bar: a XAML storyboard, stopped and put back (#32: a composition reset didn't hold on them).
+        _pageMotion?.Stop();
+        _pageMotion = null;
+        foreach (var e in new FrameworkElement[] { Pages, TopBar })
+        {
+            e.Opacity = 1;
+            if (e.RenderTransform is TranslateTransform t) t.Y = 0;
+        }
+        foreach (var e in new UIElement[] { Splash, SplashDim, SplashBase, SplashInfo, SplashHint, SplashCoverCard, SplashHero })
         {
             try
             {
@@ -301,6 +301,30 @@ public sealed partial class MainWindow
     }
 
     private static Visual Vis(UIElement e) => ElementCompositionPreview.GetElementVisual(e);
+
+    private Storyboard? _pageMotion;
+
+    /// <summary>Fades the page and top bar to <paramref name="opacity"/> and moves them to <paramref name="y"/>, from where they are.</summary>
+    private void PageMotion(double opacity, double y, TimeSpan duration, TimeSpan delay)
+    {
+        _pageMotion?.Pause();
+        var board = new Storyboard();
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        foreach (var e in new FrameworkElement[] { Pages, TopBar })
+        {
+            if (e.RenderTransform is not TranslateTransform) e.RenderTransform = new TranslateTransform();
+            var fade = new DoubleAnimation { To = opacity, Duration = duration, BeginTime = delay, EasingFunction = ease };
+            Storyboard.SetTarget(fade, e);
+            Storyboard.SetTargetProperty(fade, "Opacity");
+            board.Children.Add(fade);
+            var move = new DoubleAnimation { To = y, Duration = duration, BeginTime = delay, EasingFunction = ease };
+            Storyboard.SetTarget(move, e.RenderTransform);
+            Storyboard.SetTargetProperty(move, "Y");
+            board.Children.Add(move);
+        }
+        _pageMotion = board;
+        board.Begin();
+    }
 
     private static void SetStatic(UIElement e, float opacity)
     {
