@@ -25,9 +25,11 @@
         <StackPanel x:Name="FilterRow" Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="80,18,80,4" />
 
         <!-- ItemsRepeater virtualizes: only visible tiles exist and decode artwork. -->
-        <ScrollViewer x:Name="Scroller" Grid.Row="2" Padding="80,22,80,32"
+        <!-- The space around the grid is the repeater's margin, not the scroller's padding: the scroller clips at its
+             padding, which cut off the focused tile's ring and glow at the edges. -->
+        <ScrollViewer x:Name="Scroller" Grid.Row="2"
                       VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-            <ItemsRepeater x:Name="Repeater" ElementPrepared="Repeater_ElementPrepared">
+            <ItemsRepeater x:Name="Repeater" Margin="80,22,80,32" ElementPrepared="Repeater_ElementPrepared">
                 <ItemsRepeater.Layout>
                     <UniformGridLayout x:Name="GridLayout" MinRowSpacing="24" MinColumnSpacing="24"
                                        ItemsStretch="Fill" MaximumRowsOrColumns="6" />

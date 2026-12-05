@@ -26,7 +26,8 @@ public sealed class AppServices
             new ArtCache(http, Path.Combine(DataDir, "art")),
             new ArtStore(Path.Combine(DataDir, "art-overrides.json"), Path.Combine(DataDir, "art-auto.json")),
             () => _settings.Artwork);
-        Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork);
+        Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork,
+            LibraryService.DefaultOwnedSources(Registries.Default));
         Settings = new SettingsStore(Path.Combine(DataDir, "settings.json"));
         Lossless = new LosslessScalingService(Registries.Default);
         Details = new GameDetailsService(

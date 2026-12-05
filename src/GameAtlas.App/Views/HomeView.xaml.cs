@@ -106,7 +106,8 @@ public sealed partial class HomeView : UserControl, IInputView
     {
         var selectedId = Selected?.Id;
         _games = games;
-        _recent = games.Take(RecentCount).ToList();
+        // Home is for playing: games you own but haven't installed live in the Library (#27).
+        _recent = games.Where(g => g.IsInstalled).Take(RecentCount).ToList();
 
         Track.Children.Clear();
         _tiles.Clear();

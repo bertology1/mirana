@@ -40,7 +40,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         ApplyType();
         TypeScale.Changed += () => { ApplyType(); BuildFilters(); BuildSort(); };
         ControllerGlyphs.Changed += () => { BuildFilters(); BuildSort(); };
-        Hints.SetHints(("☰", "Menu"), ("X", "Filter"), ("Y", "Sort"), ("B", "Home"), ("A", "Play"));
+        UpdateHints();
     }
 
     public void SetGames(IReadOnlyList<Game> games)
@@ -159,10 +159,18 @@ public sealed partial class LibraryView : UserControl, IInputView
         SetTileFocus(_index, false);
         _index = Math.Clamp(index, 0, _shown.Count - 1);
         SetTileFocus(_index, true);
+        UpdateHints();
         if (!scroll) return;
         var element = Repeater.GetOrCreateElement(_index);
         element.UpdateLayout();
         element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.4, AnimationDesired = Motion.Allowed });
+    }
+
+    /// <summary>A on a game you own but haven't installed hands off to its store's installer (#27).</summary>
+    private void UpdateHints()
+    {
+        var install = _index < _shown.Count && !_shown[_index].IsInstalled;
+        Hints.SetHints(("☰", "Menu"), ("X", "Filter"), ("Y", "Sort"), ("B", "Home"), ("A", install ? "Install" : "Play"));
     }
 
     private void SetTileFocus(int index, bool focused)
@@ -193,7 +201,8 @@ public sealed partial class LibraryView : UserControl, IInputView
     /// <summary>Exactly six square columns at any window size (about 279 px at 1080p).</summary>
     private void SizeTiles(double width)
     {
-        var inner = width - Scroller.Padding.Left - Scroller.Padding.Right;
+        // 2 px of slack: a layout rounding up by a fraction of a pixel would otherwise drop to five wide columns.
+        var inner = width - Repeater.Margin.Left - Repeater.Margin.Right - 2;
         var size = Math.Floor((inner - (Columns - 1) * GridLayout.MinColumnSpacing) / Columns);
         if (size <= 0) return;
         GridLayout.MinItemWidth = size;

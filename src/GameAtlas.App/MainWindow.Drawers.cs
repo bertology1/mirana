@@ -219,17 +219,6 @@ public sealed partial class MainWindow
 
     private IEnumerable<OptionRow> MoreDeviceRows()
     {
-        var (onBattery, pct) = PowerInfo.Battery();
-        if (pct is { } p)
-        {
-            yield return new OptionRow("battery", "Battery")
-            {
-                Glyph = ((char)((onBattery ? 0xE850 : 0xEBAB) + p / 10)).ToString(),
-                Value = onBattery ? $"{p} %" : $"{p} % · Plugged in",
-                Fraction = p / 100.0,
-                Detail = PowerInfo.BatterySaver ? "Battery saver is on" : PowerInfo.TimeLeft(),
-            };
-        }
         yield return new OptionRow("settings", "Game Atlas Settings")
         {
             Section = "Game Atlas", Glyph = "\uE713", Opens = true,
@@ -258,6 +247,19 @@ public sealed partial class MainWindow
             Help = "Opens the Windows Settings app.",
             Activate = () => { CloseDrawers(); _ = Launcher.LaunchUriAsync(new Uri("ms-settings:")); },
         };
+        // Last: the header already shows the battery, and Settings should be the first stop.
+        var (onBattery, pct) = PowerInfo.Battery();
+        if (pct is { } p)
+        {
+            yield return new OptionRow("battery", "Battery")
+            {
+                Section = "Power",
+                Glyph = ((char)((onBattery ? 0xE850 : 0xEBAB) + p / 10)).ToString(),
+                Value = onBattery ? $"{p} %" : $"{p} % · Plugged in",
+                Fraction = p / 100.0,
+                Detail = PowerInfo.BatterySaver ? "Battery saver is on" : PowerInfo.TimeLeft(),
+            };
+        }
     }
 
     private static int Step(int delta) => Math.Sign(delta) * (Math.Abs(delta) > 1 ? 20 : 5);

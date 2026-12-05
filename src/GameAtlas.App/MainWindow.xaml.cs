@@ -187,7 +187,8 @@ public sealed partial class MainWindow : Window
 
     private async Task StartDemoAsync()
     {
-        var games = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now).Games;
+        _demoLibrary = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now);
+        var games = _demoLibrary.Games;
         Home.SetGames(games);
         Library.SetGames(games);
         Search.SetGames(games);
@@ -230,8 +231,11 @@ public sealed partial class MainWindow : Window
                 var ls = _settings.Lossless;
                 _ = Task.Run(() => _services.Lossless.OnReturnedToGameAtlas(ls));
             }
-            if (_services.Library.Current.SyncedAt is { } at && DateTimeOffset.UtcNow - at > ResyncAfter)
+            if (_installHandedOff || _services.Library.Current.SyncedAt is { } at && DateTimeOffset.UtcNow - at > ResyncAfter)
+            {
+                _installHandedOff = false; // back from the store's installer: pick up the new game (#27)
                 _ = SyncAsync(announce: false);
+            }
             MaybeCheckForUpdates();
         }
         else
@@ -363,7 +367,9 @@ public sealed partial class MainWindow : Window
         TypeScale.SetFactor(s.TextScale);
     }
 
-    private void RefreshSettings() => Settings.Update(_settings, _services.Library.Current, _syncing, _profile);
+    private GameLibrary? _demoLibrary;
+
+    private void RefreshSettings() => Settings.Update(_settings, _demoLibrary ?? _services.Library.Current, _syncing, _profile);
 
     private async Task ChangeSettingsAsync(GameAtlasSettings next)
     {
@@ -566,10 +572,36 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private bool _installHandedOff;
+
+    /// <summary>
+    /// A game you own but haven't installed (#27): hand off to the store's own installer (steam://install, GOG Galaxy's
+    /// game page). The library re-syncs when Game Atlas is back in front, so the tile updates without a restart.
+    /// </summary>
+    private async void Install(Game game)
+    {
+        _services.Sounds.Play(UiSound.Open);
+        ShowToast($"Opening {game.Store.Display()} to install {game.Title}…");
+        try
+        {
+            await Task.Run(() => GameLauncher.Launch(game.Launch));
+            _installHandedOff = true;
+        }
+        catch (Exception ex)
+        {
+            ShowToast(LaunchErrors.Describe(game, ex));
+        }
+    }
+
     private async void Launch(Game game)
     {
         if (_launching) return;
         CloseDrawers();
+        if (!game.IsInstalled)
+        {
+            Install(game);
+            return;
+        }
         _launching = true;
         _launchedSinceActive = true;
         _lastLaunched = game;

@@ -106,10 +106,18 @@ public sealed record Game
 
 public sealed record StoreSyncResult(StoreId Store, bool Ok, int Count, string? Error = null);
 
+/// <summary>How a store's account is linked (#31). Steam and GOG are read from their own apps on this PC.</summary>
+public enum AccountState { Connected, NotSignedIn, AppNotInstalled, Error, Off, ComingLater }
+
+/// <summary>A store account as Settings › Accounts shows it: state, account name and how many games it owns.</summary>
+public sealed record StoreAccount(StoreId Store, AccountState State, string? Name = null, int Owned = 0, string? Detail = null);
+
 public sealed record GameLibrary
 {
     public IReadOnlyList<Game> Games { get; init; } = [];
     public IReadOnlyList<StoreSyncResult> Results { get; init; } = [];
+    /// <summary>Account status per store, from the last sync (#31).</summary>
+    public IReadOnlyList<StoreAccount> Accounts { get; init; } = [];
     public DateTimeOffset? SyncedAt { get; init; }
 
     public static GameLibrary Empty { get; } = new();
@@ -164,5 +172,14 @@ public sealed record GameAtlasSettings
     public ArtworkSettings Artwork { get; set; } = new();
     public LosslessScaling.LosslessSettings Lossless { get; set; } = new();
 
+    /// <summary>Show games the user owns but hasn't installed (#27). Steam and GOG only for now.</summary>
+    public Dictionary<StoreId, bool> OwnedGames { get; set; } = new()
+    {
+        [StoreId.Steam] = true,
+        [StoreId.Gog] = true,
+    };
+
     public bool IsEnabled(StoreId store) => !EnabledStores.TryGetValue(store, out var on) || on;
+
+    public bool ShowsOwned(StoreId store) => IsEnabled(store) && OwnedGames.TryGetValue(store, out var on) && on;
 }

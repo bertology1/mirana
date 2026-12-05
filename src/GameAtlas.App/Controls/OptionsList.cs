@@ -354,15 +354,15 @@ public sealed partial class OptionsList : UserControl
         {
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var on = i == chosen;
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, HorizontalAlignment = HorizontalAlignment.Center };
-            if (on) content.Children.Add(new FontIcon { Glyph = "", FontSize = TypeScale.Scaled(14), Foreground = new SolidColorBrush(Color.FromArgb(255, 0x0B, 0x0E, 0x13)) });
-            var t = Ui(choices[i], 16, 600, on ? Color.FromArgb(255, 0x0B, 0x0E, 0x13) : TypeScale.SecondaryColor);
+            // The fill and dark text mark the chosen one; no check mark, so "Performance" fits in a narrow drawer.
+            var t = Ui(choices[i], 15, 600, on ? Color.FromArgb(255, 0x0B, 0x0E, 0x13) : TypeScale.SecondaryColor);
             t.TextWrapping = TextWrapping.NoWrap;
             t.TextTrimming = TextTrimming.CharacterEllipsis;
-            content.Children.Add(t);
+            t.HorizontalAlignment = HorizontalAlignment.Center;
+            var content = t;
             var cell = new Border
             {
-                Padding = new Thickness(6, 8, 6, 9),
+                Padding = new Thickness(4, 8, 4, 9),
                 CornerRadius = new CornerRadius(8),
                 Background = new SolidColorBrush(on ? Teal : Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
                 Child = content,

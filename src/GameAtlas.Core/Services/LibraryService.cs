@@ -12,7 +12,8 @@ public interface ILibraryEnricher
     Task<IReadOnlyList<Game>?> FetchMissingAsync(IReadOnlyList<Game> games, CancellationToken ct);
 }
 
-public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner> scanners, ILibraryEnricher? enricher = null)
+public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner> scanners, ILibraryEnricher? enricher = null,
+    IReadOnlyList<IOwnedGamesSource>? owned = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private GameLibrary _library = GameLibrary.Empty;
@@ -23,6 +24,10 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
 
     public static IReadOnlyList<IStoreScanner> DefaultScanners(IRegistry registry) =>
         [new SteamScanner(registry), new EpicScanner(), new GogScanner(registry), new XboxScanner()];
+
+    /// <summary>Owned-game sources (#27): Steam and GOG, read from their apps on this PC.</summary>
+    public static IReadOnlyList<IOwnedGamesSource> DefaultOwnedSources(IRegistry registry) =>
+        [new SteamOwnedSource(new SteamScanner(registry)), new GogOwnedSource()];
 
     public GameLibrary Current => _library;
 
@@ -67,12 +72,21 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
             catch (StoreNotInstalledException e) { return (s.Store, Games: (IReadOnlyList<Game>)[], Error: e.Message); }
             catch (Exception e) when (e is not OperationCanceledException) { return (s.Store, Games: (IReadOnlyList<Game>)[], Error: e.Message); }
         });
+        var ownedReads = (owned ?? []).Select(async o =>
+        {
+            if (!settings.IsEnabled(o.Store)) return OwnedGames.None(o.Store, AccountState.Off, "Store turned off");
+            if (!settings.ShowsOwned(o.Store)) return OwnedGames.None(o.Store, AccountState.Off, "Not shown");
+            try { return await o.ReadAsync(ct); }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                return OwnedGames.None(o.Store, AccountState.Error, e.Message);
+            }
+        });
         var results = await Task.WhenAll(scans);
+        var ownedResults = await Task.WhenAll(ownedReads);
 
         var lastPlayed = previous.Games.ToDictionary(g => g.Id, g => g.LastPlayed);
-        var games = results
-            .SelectMany(r => r.Games)
-            .GroupBy(g => g.Id).Select(g => g.First()) // a game listed in two Steam libraries
+        var games = Merge(results.SelectMany(r => r.Games), ownedResults.SelectMany(o => o.Games))
             .Select(g => g with { LastPlayed = Max(g.LastPlayed, lastPlayed.GetValueOrDefault(g.Id)) });
 
         IReadOnlyList<Game> list = games.ToList();
@@ -82,6 +96,7 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
         {
             Games = Sort(list),
             Results = results.Select(r => new StoreSyncResult(r.Store, r.Error is null, r.Games.Count, r.Error)).ToList(),
+            Accounts = Accounts(ownedResults.Select(o => o.Account)),
             SyncedAt = DateTimeOffset.UtcNow,
         };
         await SetAsync(library, ct);
@@ -128,6 +143,38 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
         try { await Json.WriteAsync(cacheFile, library, GameAtlasJson.Default.GameLibrary, ct); }
         finally { _gate.Release(); }
         Changed?.Invoke(this, library);
+    }
+
+    /// <summary>
+    /// Installed games first (deduplicated, e.g. a game listed in two Steam libraries), then owned games that aren't
+    /// installed. An installed game keeps its own data but takes the owned copy's play time when it has none.
+    /// </summary>
+    public static IReadOnlyList<Game> Merge(IEnumerable<Game> installed, IEnumerable<Game> ownedGames)
+    {
+        var byId = new Dictionary<string, Game>();
+        var order = new List<string>();
+        foreach (var g in installed)
+            if (byId.TryAdd(g.Id, g)) order.Add(g.Id);
+        foreach (var g in ownedGames)
+        {
+            if (byId.TryGetValue(g.Id, out var have))
+            {
+                if (have.PlaytimeMinutes is null && g.PlaytimeMinutes is not null) byId[g.Id] = have with { PlaytimeMinutes = g.PlaytimeMinutes };
+                continue;
+            }
+            byId[g.Id] = g;
+            order.Add(g.Id);
+        }
+        return order.Select(id => byId[id]).ToList();
+    }
+
+    /// <summary>One entry per store for Settings › Accounts. Epic and Xbox come later (#27).</summary>
+    public static IReadOnlyList<StoreAccount> Accounts(IEnumerable<StoreAccount> fromSources)
+    {
+        var list = fromSources.ToDictionary(a => a.Store);
+        foreach (var store in new[] { StoreId.Epic, StoreId.Xbox })
+            list.TryAdd(store, new StoreAccount(store, AccountState.ComingLater, Detail: "Owned games coming later. Installed games show now."));
+        return Enum.GetValues<StoreId>().Where(list.ContainsKey).Select(s => list[s]).ToList();
     }
 
     /// <summary>Most recently played first, then alphabetical.</summary>

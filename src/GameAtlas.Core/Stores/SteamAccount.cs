@@ -80,4 +80,20 @@ public static class SteamAccount
             if (int.TryParse(node.GetString("Playtime"), out var minutes) && minutes > 0) result[appId] = minutes;
         return result;
     }
+
+    /// <summary>Apps in the account's local config (played, or with cloud saves): app id, minutes played, last played.</summary>
+    public static IReadOnlyList<(string AppId, int Minutes, DateTimeOffset? LastPlayed)> ParseLocalApps(string vdf)
+    {
+        var apps = VdfNode.Parse(vdf).Get("UserLocalConfigStore", "Software", "Valve", "Steam", "apps");
+        var result = new List<(string, int, DateTimeOffset?)>();
+        if (apps is null) return result;
+        foreach (var (appId, node) in apps.Children)
+        {
+            if (!appId.All(char.IsDigit)) continue;
+            _ = int.TryParse(node.GetString("Playtime"), out var minutes);
+            _ = long.TryParse(node.GetString("LastPlayed"), out var last);
+            result.Add((appId, minutes, last > 0 ? DateTimeOffset.FromUnixTimeSeconds(last) : null));
+        }
+        return result;
+    }
 }

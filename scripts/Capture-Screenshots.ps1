@@ -90,15 +90,17 @@ Save-Screen '01-home'
 Send '{RIGHT}' 4000
 Save-Screen '02-home-next-game'
 
-Send '`' 1200                    # View: Device drawer
+Send '`' 3000                    # View: Device drawer (quick settings are read when it opens)
 Save-Screen '03-device-drawer'
-Send '~' 4000                    # A: Device Settings (values are read when the page opens)
+1..10 | ForEach-Object { Send '{DOWN}' 150 }   # to the last row, Power
+Send '{UP}' 400                  # All device settings
+Send '~' 2000
 Save-Screen '04-device-settings'
-Send '{ESC}' 600
-Send '`' 1000
-Send '{DOWN}' 400
-Send '~' 2500                    # Power
+Send '{ESC}' 800                 # back to the quick settings
+1..10 | ForEach-Object { Send '{DOWN}' 150 }
+Send '~' 2000                    # Power
 Save-Screen '05-power'
+Send '{ESC}' 600
 Send '{ESC}' 800
 
 Send '{TAB}' 2500                # Menu: Game drawer
@@ -128,5 +130,19 @@ Send 'y' 1500                    # Y: Search
 Send 'ha' 2500                   # typed on a keyboard; a controller uses the on-screen keys
 Save-Screen '12-search'
 Send '{ESC}' 1000
+Send '{ESC}' 1000
+
+Send '`' 2500                    # Device drawer › All device settings › Game Atlas Settings: Accounts (#31)
+1..10 | ForEach-Object { Send '{DOWN}' 150 }
+Send '{UP}' 400
+Send '~' 1500
+Send '~' 2500
+Save-Screen '13-settings-accounts'
+Send '{ESC}' 1000
+
+Send 'e' 2500                    # Library, scrolled to the owned games that aren't installed (#27)
+1..12 | ForEach-Object { Send '{DOWN}' 200 }
+Start-Sleep 2
+Save-Screen '14-library-not-installed'
 
 Stop-Process -Id $appPid -ErrorAction SilentlyContinue

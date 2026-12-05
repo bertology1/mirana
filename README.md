@@ -31,6 +31,11 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   **Menu** (☰) opens the *Game options* drawer on the right: Launch options, Change artwork, Wrong game? and the
   game's Lossless Scaling settings (the defaults when no game is selected). Options that can't be used say why;
   changed ones show a dot and Y resets them. B goes back a level and then closes; on touch, swipe in from an edge.
+- **Games you own, not just installed ones.** The Library also lists Steam and GOG games you own but haven't
+  installed, with a *Not installed* badge; A hands off to Steam or GOG Galaxy to install, and the tile updates when you
+  come back. *Settings › Accounts* shows each store's account and game count: Steam follows the Steam app's
+  sign-in and GOG reads GOG Galaxy's library, so there's nothing to sign in to in Game Atlas. Epic and Xbox owned
+  games come later; their installed games already show. Home only shows installed games.
 - **Search (Y on Home).** An on-screen keyboard and instant results that match titles, words and initials
   ("rdr" finds Red Dead Redemption). A plays the result; X opens its Game options. A keyboard works too.
 - **Tiles with depth.** Every tile has a soft drop shadow, a faint top-lit edge, the store's logo in a dark badge
@@ -105,6 +110,8 @@ GameAtlas is built to cost nothing while you're playing:
 | Steam | `HKCU\Software\Valve\Steam` → `steamapps\libraryfolders.vdf` → `appmanifest_*.acf` in every library | `steam://rungameid/<appid>` |
 | Epic | `%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests\*.item` (skips DLC and non-games) | `com.epicgames.launcher://apps/<ns>:<item>:<app>?action=launch&silent=true` |
 | GOG | `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\*` | GOG Galaxy `/command=runGame` if Galaxy is installed, otherwise the game's exe |
+| Steam (owned, not installed) | The signed-in account (`config\loginusers.vdf`); app IDs from `appcache\librarycache` and `userdata\<id>\config\localconfig.vdf`; names and types from the binary `appcache\appinfo.vdf` (formats 27–29), games only | `steam://install/<appid>` |
+| GOG (owned, not installed) | GOG Galaxy 2.0's `galaxy-2.0.db` (read-only): `LibraryReleases` `gog_*`, titles from `GamePieces`, without DLC or hidden releases | `goggalaxy://openGameView/<id>` |
 | Xbox | The Xbox app's gaming folders (from each drive's `.GamingRoot`, default `XboxGames`): `Content\appxmanifest.xml` + `MicrosoftGame.config` | `shell:AppsFolder\<PackageFamilyName>!<AppId>` |
 
 Artwork comes from Steam's local `librarycache`, with the Steam CDN as a fallback, and from the Xbox games' own

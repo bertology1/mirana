@@ -71,6 +71,7 @@ public sealed partial class SettingsView : UserControl, IInputView
     {
         var s = _settings;
         foreach (var row in ProfileRows(s)) yield return row;
+        foreach (var row in AccountRows(s)) yield return row;
         var synced = _library.SyncedAt is { } t ? $"Last synced {t.ToLocalTime():g}" : "Never synced";
         yield return new OptionRow("sync", _syncing ? "Syncing…" : "Sync library now")
         {
@@ -84,7 +85,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             yield return new OptionRow($"store-{store}", store.Display())
             {
                 Section = "Library",
-                Detail = !on ? "Not synced" : r is null ? "Not synced yet" : r.Ok ? $"{r.Count} installed games" : r.Error,
+                Detail = !on ? "Not synced" : r is null ? "Not synced yet" : r.Ok ? $"{r.Count} installed {(r.Count == 1 ? "game" : "games")}" : r.Error,
                 Value = OnOff(on), Activate = Flip, Adjust = _ => Flip(),
             };
         }
@@ -313,6 +314,70 @@ public sealed partial class SettingsView : UserControl, IInputView
             Activate = () => Change(s with { Profile = p with { ShowName = !p.ShowName } }),
             Adjust = _ => Change(s with { Profile = p with { ShowName = !p.ShowName } }),
         };
+    }
+
+    /// <summary>
+    /// Settings › Accounts (#31): Steam follows the Steam app's sign-in, GOG reads GOG Galaxy's library; nothing is
+    /// signed in to here. Epic and Xbox show their installed games now; owned games come later.
+    /// </summary>
+    private IEnumerable<OptionRow> AccountRows(GameAtlasSettings s)
+    {
+        foreach (var store in Enum.GetValues<StoreId>())
+        {
+            var account = _library.Accounts.FirstOrDefault(a => a.Store == store)
+                ?? new StoreAccount(store, store is StoreId.Steam or StoreId.Gog ? AccountState.Off : AccountState.ComingLater,
+                    Detail: store is StoreId.Steam or StoreId.Gog ? "Sync to check" : "Owned games coming later. Installed games show now.");
+            var initials = StoreIcons.Monogram(store);
+            if (account.State == AccountState.ComingLater)
+            {
+                yield return new OptionRow($"account-{store}", store.Display())
+                {
+                    Section = "Accounts", Initials = initials, Value = "Coming later", Enabled = false,
+                    Reason = "Owned games from " + store.Display() + " come in a later update. Installed games already show.",
+                };
+                continue;
+            }
+
+            var showing = s.ShowsOwned(store);
+            var (value, detail, action, help) = account.State switch
+            {
+                AccountState.Connected => ("Connected",
+                    $"{account.Name} · {account.Owned} {(account.Owned == 1 ? "game" : "games")} owned",
+                    (Action?)(() => SyncRequested?.Invoke()),
+                    "A refreshes the list. Game Atlas reads it from " + (store == StoreId.Steam ? "the Steam app" : "GOG Galaxy") + " on this PC and never sees your password."),
+                AccountState.NotSignedIn => ("Not signed in", account.Detail,
+                    () => Open(store == StoreId.Steam ? "steam://open/main" : "goggalaxy://openGalaxy"),
+                    store == StoreId.Steam ? "A opens Steam so you can sign in. Game Atlas picks it up on the next sync." : "A opens GOG Galaxy so you can sign in."),
+                AccountState.AppNotInstalled => ("Not installed", account.Detail,
+                    () => Open(store == StoreId.Steam ? "https://store.steampowered.com/about/" : "https://www.gog.com/galaxy"),
+                    "A opens the download page."),
+                AccountState.Error => ("Problem", account.Detail, () => SyncRequested?.Invoke(), "A tries again."),
+                _ => (showing ? "Not synced yet" : "Hidden", showing ? "Sync to check" : "Games you own but haven't installed are hidden.",
+                    (Action?)(() => SyncRequested?.Invoke()), null),
+            };
+            yield return new OptionRow($"account-{store}", store.Display())
+            {
+                Section = "Accounts", Initials = initials, Value = value, Detail = detail, Help = help,
+                Activate = _syncing ? null : action,
+                Reason = _syncing ? "Syncing…" : null,
+                Enabled = s.IsEnabled(store) && !_syncing,
+            };
+            if (!s.IsEnabled(store)) continue;
+            void Flip() => Change(s with { OwnedGames = new(s.OwnedGames) { [store] = !showing } });
+            yield return new OptionRow($"owned-{store}", "Show games you haven't installed")
+            {
+                Section = "Accounts",
+                Detail = store.Display(),
+                Value = OnOff(showing), Activate = Flip, Adjust = _ => Flip(),
+                Modified = !showing, Reset = showing ? null : Flip,
+            };
+        }
+    }
+
+    private void Open(string uri)
+    {
+        try { _ = Windows.System.Launcher.LaunchUriAsync(new Uri(uri)); }
+        catch (Exception) { Toast?.Invoke("Couldn't open it."); }
     }
 
     private IEnumerable<OptionRow> ServiceRows()

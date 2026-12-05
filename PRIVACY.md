@@ -10,6 +10,19 @@ To build your library, Game Atlas reads the install information that Steam, Epic
 already keep on your PC: their registry entries, library folders and install manifests. It reads only what is
 needed to list your installed games, show their artwork and launch them.
 
+**Games you own but haven't installed.** Unless you turn it off in *Settings › Accounts*, Game Atlas also lists
+games you own in Steam and GOG. It reads them from those apps' own files on your PC, never from the internet:
+
+- **Steam:** the account signed in to the Steam app (`config\loginusers.vdf`), the app IDs in Steam's library cache
+  (`appcache\librarycache`) and your local config (`userdata\<id>\config\localconfig.vdf`), and those games'
+  names from Steam's app cache (`appcache\appinfo.vdf`).
+- **GOG:** GOG Galaxy's local library database (`%ProgramData%\GOG.com\Galaxy\storage\galaxy-2.0.db`), opened
+  read-only.
+
+Game Atlas never asks for a store password and doesn't sign in to any store; it has no store tokens to store.
+Turning a store's owned games off removes them from the list at the next sync. Installing hands off to the store's
+own app (`steam://install/<appid>`, or the game's page in GOG Galaxy).
+
 If Lossless Scaling is installed and you turn it on for a game, Game Atlas reads and edits Lossless Scaling's
 settings file (`%LocalAppData%\Lossless Scaling\Settings.xml`) on your PC to add that game's profile. It keeps a
 backup of the original file next to it and only changes profiles it created.

@@ -7,7 +7,7 @@ namespace GameAtlas.Core.Stores;
 public sealed class SteamScanner(IRegistry registry, string? steamRootOverride = null) : IStoreScanner
 {
     /// <summary>App ids that are tools or runtimes, not games.</summary>
-    private static readonly HashSet<string> NonGameAppIds =
+    internal static readonly HashSet<string> NonGameAppIds =
     [
         "228980", // Steamworks Common Redistributables
         "1070560", "1391110", "1628350", // Steam Linux Runtimes
@@ -142,7 +142,7 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
     }
 
     /// <summary>Prefer Steam's local library cache; fall back to the public CDN.</summary>
-    private static GameArt FindArt(string root, string appId)
+    internal static GameArt FindArt(string root, string appId)
     {
         var cache = Path.Combine(root, "appcache", "librarycache");
         var cdn = $"https://shared.steamstatic.com/store_item_assets/steam/apps/{appId}";

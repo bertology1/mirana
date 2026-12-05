@@ -21,6 +21,9 @@ public static class DemoLibrary
         ("1794680", "Vampire Survivors", 30, 15),
     ];
 
+    /// <summary>Owned but not installed (#27), so the Library's "Not installed" tiles and install hand-off show.</summary>
+    private static readonly (string Id, string Title)[] Owned = [("105600", "Terraria"), ("220", "Half-Life 2")];
+
     public static GameLibrary Create(DateTimeOffset now) => new()
     {
         SyncedAt = now,
@@ -38,7 +41,23 @@ public static class DemoLibrary
             Install = g.Id switch { "620" => InstallState.Updating, "1091500" => InstallState.UpdateAvailable, _ => InstallState.Installed },
             InstallProgress = g.Id == "620" ? 0.62 : null,
             LastPlayed = now.AddDays(-g.DaysAgo).AddHours(-3),
-        }).ToList(),
+        }).Concat(Owned.Select(g => new Game
+        {
+            Id = $"steam:{g.Id}",
+            Store = StoreId.Steam,
+            StoreGameId = g.Id,
+            Title = g.Title,
+            Launch = new UriLaunch($"steam://install/{g.Id}"),
+            Art = Art(g.Id),
+            DefaultArt = Art(g.Id),
+            Install = InstallState.NotInstalled,
+        })).ToList(),
+        Results = [new StoreSyncResult(StoreId.Steam, true, Games.Length)],
+        Accounts = Services.LibraryService.Accounts(
+        [
+            new StoreAccount(StoreId.Steam, AccountState.Connected, "Player One", Games.Length + Owned.Length),
+            new StoreAccount(StoreId.Gog, AccountState.AppNotInstalled, Detail: "Install GOG Galaxy to see the games you own"),
+        ]),
     };
 
     private static GameArt Art(string appId)
