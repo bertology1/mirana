@@ -841,7 +841,7 @@ public sealed partial class MainWindow : Window
         UpdateTabs();
         Home.ApplyStyle();
         Library.ApplyStyle();
-        HintsBar.RefreshAll();
+        GameAtlas.App.Controls.HintsBar.RefreshAll();
         RestyleDrawers();
     }
 }
