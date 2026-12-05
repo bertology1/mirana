@@ -276,6 +276,14 @@ public sealed partial class MainWindow
 
     private async Task RefreshDeviceAsync()
     {
+        if (IsDemo && !_device.Loaded)
+        {
+            // The CI runner has no screen backlight, audio or radios: show typical values so the screenshots
+            // cover every row. Changing them does nothing in the demo.
+            _device = new DeviceSnapshot { Volume = (60, false), Brightness = 70, PowerMode = PowerMode.Balanced, Loaded = true };
+            if (_drawers.Open == DrawerSide.Left && _drawers.Page == "root") RenderLeft();
+            return;
+        }
         try
         {
             var (volume, brightness, mode) = await Task.Run(() =>
@@ -453,7 +461,8 @@ public sealed partial class MainWindow
                 rows.AddRange(LosslessRows.Build(game, ls.For(game.Id), ls.Defaults, env, _drawerExe, _drawerExeLooked, SetDrawerLossless,
                     () => _ = ChooseProgramFileAsync(game)).Select(Sectioned));
         }
-        d.SetHints(("◀▶", "Change"), ("Y", "Reset to default"), ("B", "Back"), ("A", "Open"));
+        // Four hints don't fit 480 px at 125 %+; ◀▶ shows on the values themselves (‹ ›).
+        d.SetHints(("Y", "Reset"), ("B", "Back"), ("A", "Select"));
         d.List.SetRows(rows, resetFocus);
     }
 
