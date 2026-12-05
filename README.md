@@ -1,4 +1,4 @@
-# GameAtlas
+# Game Atlas
 
 *All your games, at last.*
 

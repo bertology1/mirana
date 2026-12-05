@@ -40,7 +40,7 @@ public sealed partial class MainWindow : Window
         _hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
 
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
-        AppWindow.Title = "GameAtlas";
+        AppWindow.Title = "Game Atlas";
 
         _input = new InputRouter(_dispatcher);
         _input.ActionRaised += OnAction;
@@ -294,7 +294,7 @@ public sealed partial class MainWindow : Window
             if (result == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(box.Password))
             {
                 ApiKeyVault.SetUserKey(box.Password);
-                ShowToast("Saved. GameAtlas now uses your SteamGridDB key.");
+                ShowToast("Saved. Game Atlas now uses your SteamGridDB key.");
             }
             else if (result == ContentDialogResult.Secondary)
             {
@@ -389,7 +389,7 @@ public sealed partial class MainWindow : Window
         SplashLogo.Source = null;
         SplashHero.Source = null;
         SplashStatus.Text = LaunchErrors.Status(game);
-        SplashHint.Text = "Press B to return to GameAtlas";
+        SplashHint.Text = "Press B to return to Game Atlas";
         SplashRing.Visibility = Visibility.Visible;
         SplashRing.IsActive = true;
         Splash.Visibility = Visibility.Visible;

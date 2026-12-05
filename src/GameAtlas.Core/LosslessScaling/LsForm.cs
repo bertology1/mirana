@@ -181,7 +181,7 @@ public static class LsForm
         f.Add(Choice("syncMode", "Sync Mode", "How frames are presented.", SyncModes, o.SyncMode, (x, v) => x with { SyncMode = v }));
         f.Add(Toggle("vrs", "Variable Rate Shading", "Uses variable rate shading where the GPU supports it.",
             o.VariableRateShading, x => x with { VariableRateShading = !x.VariableRateShading }));
-        f.Add(new LsField("hdr", "HDR", "GameAtlas turns on LS's HDR Support when your display has HDR on. It uses more VRAM.",
+        f.Add(new LsField("hdr", "HDR", "Game Atlas turns on LS's HDR Support when your display has HDR on. It uses more VRAM.",
             env.HdrOn ? "Automatic (on)" : "Automatic (off)") { Enabled = false });
         f.Add(Toggle("drawFps", "Show FPS Overlay", "LS's built-in FPS counter, top left.", o.DrawFps, x => x with { DrawFps = !x.DrawFps }));
         return f;

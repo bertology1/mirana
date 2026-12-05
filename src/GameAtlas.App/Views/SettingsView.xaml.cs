@@ -129,7 +129,7 @@ public sealed partial class SettingsView : UserControl, IInputView
 
         // Artwork
         var keyDetail = ApiKeyVault.HasUserKey ? "Using your own key."
-            : App.Services.Artwork.Client.IsAvailable ? "Using GameAtlas's built-in access. Add your own key to use it instead."
+            : App.Services.Artwork.Client.IsAvailable ? "Using Game Atlas's built-in access. Add your own key to use it instead."
             : "This build has no SteamGridDB access. Add your own free key from steamgriddb.com to use artwork features.";
         yield return new OptionRow("autoArt", "Fill in missing artwork")
         {
@@ -162,7 +162,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             yield return new OptionRow("lsMissing", "Lossless Scaling isn't installed")
             {
                 Section = "Lossless Scaling",
-                Detail = "Install it from Steam to set it up for each game from GameAtlas, or choose where it is.",
+                Detail = "Install it from Steam to set it up for each game from Game Atlas, or choose where it is.",
                 Activate = PickLosslessExe,
             };
         }
@@ -178,7 +178,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             yield return new OptionRow("lsClose", "Close Lossless Scaling when you return")
             {
                 Section = "Lossless Scaling",
-                Detail = "Closes it when you come back to GameAtlas, if GameAtlas started it.",
+                Detail = "Closes it when you come back to Game Atlas, if Game Atlas started it.",
                 Value = OnOff(ls.CloseOnReturn),
                 Activate = () => Change(s with { Lossless = ls with { CloseOnReturn = !ls.CloseOnReturn } }),
                 Adjust = _ => Change(s with { Lossless = ls with { CloseOnReturn = !ls.CloseOnReturn } }),
@@ -198,10 +198,10 @@ public sealed partial class SettingsView : UserControl, IInputView
             };
         }
 
-        yield return new OptionRow("startup", "Start GameAtlas when Windows starts")
+        yield return new OptionRow("startup", "Start Game Atlas when Windows starts")
         {
             Section = "System",
-            Detail = _startWithWindows is null ? "Available when GameAtlas is installed as a package" : null,
+            Detail = _startWithWindows is null ? "Available when Game Atlas is installed as a package" : null,
             Value = _startWithWindows switch { true => "On", false => "Off", null => null },
             Activate = _startWithWindows is null ? null : ToggleStartup,
         };
@@ -209,16 +209,16 @@ public sealed partial class SettingsView : UserControl, IInputView
         {
             Section = "System",
             Detail = SystemIntegration.SupportsFullScreenExperience
-                ? "Choose GameAtlas in Settings › Gaming › Full screen experience › Home app."
+                ? "Choose Game Atlas in Settings › Gaming › Full screen experience › Home app."
                 : "Needs Windows 11 version 24H2 or later.",
             Value = SystemIntegration.SupportsFullScreenExperience ? "Available" : null,
         };
-        yield return new OptionRow("exit", "Exit GameAtlas") { Section = "System", Activate = () => ExitRequested?.Invoke() };
+        yield return new OptionRow("exit", "Exit Game Atlas") { Section = "System", Activate = () => ExitRequested?.Invoke() };
 
         yield return new OptionRow("update", _updateLabel)
         {
             Section = "About",
-            Detail = _updateDetail ?? $"GameAtlas {SystemIntegration.Version}",
+            Detail = _updateDetail ?? $"Game Atlas {SystemIntegration.Version}",
             Activate = _busy ? null : CheckOrInstallUpdates,
         };
     }
@@ -273,10 +273,10 @@ public sealed partial class SettingsView : UserControl, IInputView
             _pendingUpdates = updates;
             (_updateLabel, _updateDetail) = result switch
             {
-                SystemIntegration.UpdateCheck.Available => ("Install update", $"GameAtlas {SystemIntegration.Version} · a new version is available"),
-                SystemIntegration.UpdateCheck.UpToDate => ("Check for updates", $"GameAtlas {SystemIntegration.Version} · up to date"),
-                SystemIntegration.UpdateCheck.NotFromStore => ("Check for updates", $"GameAtlas {SystemIntegration.Version} · updates arrive through the Microsoft Store"),
-                _ => ("Check for updates", $"GameAtlas {SystemIntegration.Version} · couldn't reach the Microsoft Store"),
+                SystemIntegration.UpdateCheck.Available => ("Install update", $"Game Atlas {SystemIntegration.Version} · a new version is available"),
+                SystemIntegration.UpdateCheck.UpToDate => ("Check for updates", $"Game Atlas {SystemIntegration.Version} · up to date"),
+                SystemIntegration.UpdateCheck.NotFromStore => ("Check for updates", $"Game Atlas {SystemIntegration.Version} · updates arrive through the Microsoft Store"),
+                _ => ("Check for updates", $"Game Atlas {SystemIntegration.Version} · couldn't reach the Microsoft Store"),
             };
         }
         _busy = false;

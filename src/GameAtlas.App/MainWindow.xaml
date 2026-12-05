@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:views="using:GameAtlas.App.Views"
     xmlns:controls="using:GameAtlas.App.Controls"
-    Title="GameAtlas">
+    Title="Game Atlas">
     <!-- A focusable root so keyboard input always reaches GameAtlas; navigation itself is custom. -->
     <UserControl x:Name="Shell" IsTabStop="True" UseSystemFocusVisuals="False" KeyDown="Shell_KeyDown">
         <Grid Background="{StaticResource BgBrush}">

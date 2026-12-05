@@ -49,7 +49,7 @@ try {
   Write-Host "Installing $($msix.Name)..."
   Add-AppxPackage -Path $msix.FullName -ForceApplicationShutdown -ForceUpdateFromAnyVersion
 
-  Write-Host 'Installed. Start GameAtlas from the Start menu.' -ForegroundColor Green
+  Write-Host 'Installed. Start Game Atlas from the Start menu.' -ForegroundColor Green
   Stop-Transcript | Out-Null
   Pause-AndExit 0
 } catch {
