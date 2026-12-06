@@ -43,6 +43,8 @@ public sealed partial class SettingsView : UserControl, IInputView
 
     public event Action? BackRequested;
     public event Action? SyncRequested;
+    /// <summary>Library › Clear saved artwork (#64).</summary>
+    public event Action? ClearArtworkRequested;
     public event Action? ExitRequested;
     public event Action<GameAtlasSettings>? SettingsChanged;
     public event Action<string>? Toast;
@@ -315,6 +317,12 @@ public sealed partial class SettingsView : UserControl, IInputView
         yield return new OptionRow("sync", _syncing ? "Syncing…" : "Sync library now")
         {
             Section = "Library", Detail = synced, Activate = _syncing ? null : () => SyncRequested?.Invoke(),
+        };
+        yield return new OptionRow("clear-art", "Clear saved artwork")
+        {
+            Section = "Library",
+            Detail = "Deletes the artwork saved on this PC, except images you picked. The next sync saves it again.",
+            Activate = _syncing ? null : () => ClearArtworkRequested?.Invoke(),
         };
         foreach (var store in Enum.GetValues<StoreId>())
         {

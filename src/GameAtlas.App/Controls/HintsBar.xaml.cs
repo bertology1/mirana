@@ -17,6 +17,19 @@ public sealed partial class HintsBar : UserControl
 {
     private (string Button, string Label)[] _hints = [];
 
+    /// <summary>Library sync progress (#64), shared by every screen's hint bar. Null when no sync is running.</summary>
+    public sealed record SyncState(string? Game, int Done, int Total);
+
+    private static SyncState? _sync;
+    private static event Action? SyncChanged;
+
+    /// <summary>Shows (or, with null, hides) the sync progress on the left of every hint bar. UI thread only.</summary>
+    public static void SetSync(SyncState? state)
+    {
+        _sync = state;
+        SyncChanged?.Invoke();
+    }
+
     public HintsBar()
     {
         InitializeComponent();
@@ -24,6 +37,31 @@ public sealed partial class HintsBar : UserControl
         TypeScale.Tabular(LeftText);
         ControllerGlyphs.Changed += Render;
         TypeScale.Changed += Render;
+        SyncText.FontFamily = SyncCount.FontFamily = TypeScale.UiFont;
+        TypeScale.Tabular(SyncCount);
+        SyncChanged += ShowSync;
+        SyncTrack.SizeChanged += (_, _) => ShowSync();
+        SizeChanged += (_, e) => SyncPanel.Width = Math.Round(Math.Clamp(e.NewSize.Width * 0.32, 280, 620));
+        ShowSync();
+    }
+
+    /// <summary>"Syncing library · artwork for <b>Game</b>" with "3 of 10" and the bar; just "Syncing library…" before the artwork pass.</summary>
+    private void ShowSync()
+    {
+        var s = _sync;
+        SyncPanel.Visibility = s is null ? Visibility.Collapsed : Visibility.Visible;
+        LeftText.Visibility = s is null ? Visibility.Visible : Visibility.Collapsed;
+        if (s is null) return;
+        SyncText.Inlines.Clear();
+        if (s.Game is null) SyncText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "Syncing library…" });
+        else
+        {
+            SyncText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "Syncing library · artwork for " });
+            SyncText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = s.Game, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(TypeScale.Primary) });
+        }
+        SyncCount.Text = s.Total > 0 ? $"{s.Done} of {s.Total}" : "";
+        SyncFill.Width = s.Total > 0 ? Math.Max(0, SyncTrack.ActualWidth * Math.Clamp((double)s.Done / s.Total, 0, 1)) : 0;
+        AutomationProperties.SetName(SyncPanel, s.Game is null ? "Syncing library" : $"Syncing library, artwork for {s.Game}, {s.Done} of {s.Total}");
     }
 
     public string Status
