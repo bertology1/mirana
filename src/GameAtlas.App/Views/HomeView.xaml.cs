@@ -346,6 +346,9 @@ public sealed partial class HomeView : UserControl, IInputView
     /// 24 px apart at 1080p; the focused tile grows to 1.08 into room left for it. Details start ~46 px below the
     /// tile; the logo box is 640×170 at 1080p. Runs on resize only, never on selection changes.
     /// </summary>
+    /// <summary>Home's left and right content margin for a window width; the top bar lines up with it (#44).</summary>
+    internal static double Inset(double width) => Math.Round(Math.Clamp(width * 0.042, 40, 112));
+
     private void Layout()
     {
         if (ActualWidth <= 0 || XamlRoot is null) return;
@@ -353,7 +356,7 @@ public sealed partial class HomeView : UserControl, IInputView
         var vh = XamlRoot.Size.Height;
         _scale = Math.Clamp(vh / 1080, 0.7, 1.25);
         _tile = Math.Round(Math.Clamp(Math.Min(vh * 0.28, vw * 0.16), 140, 340));
-        _left = Math.Round(Math.Clamp(vw * 0.042, 40, 112));
+        _left = Inset(vw);
         // Room round the tile for the focus scale, ring and glow.
         var grow = Math.Ceiling(_tile * (FocusScale - 1) / 2) + 8;
         CarouselHost.Height = _tile + 2 * grow;
