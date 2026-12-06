@@ -21,15 +21,22 @@ namespace GameAtlas.App.Controls;
 /// Full-screen artwork of the highlighted game behind the home screen and a game's pages.
 /// Power: images load only once the selection has been still for 150 ms, are decoded at screen size
 /// and cached, and crossfade with a one-off compositor transition.
-/// Ken Burns motion: one slow compositor pass (scale 1.00 → 1.08 plus a drift whose direction comes from
-/// the game id) that then stops, so an idle screen costs nothing after it. It never runs while Game Atlas
-/// is in the background or a game is running, with battery saver on, with Windows animation effects off,
-/// behind text-heavy pages, or with the Backdrop motion setting off.
+/// Ken Burns motion (#42): the art is laid out at its filled size and glides across the part the screen can't show,
+/// starting with its centre at 65 % of the width (clear of the text fade), to one end, to the other and back, at about
+/// 45 px/s at 1080p (25–45 s a leg), with a gentle 1.00 → 1.06 zoom. Art no wider than the screen only zooms; tall art
+/// pans vertically. Compositor animations of Translation and Scale only. It eases to a stop after 90 s without input
+/// and never runs while Game Atlas is in the background or a game is running, with battery saver on, with Windows
+/// animation effects off, behind text-heavy pages, or with the Backdrop motion setting off.
 /// </summary>
 public sealed partial class Backdrop : UserControl
 {
     private const int FallbackDecodeWidth = 40;
-    private const float MaxScale = 1.08f;
+    private const float MaxScale = 1.06f;
+    /// <summary>Pan speed at 1080p, and the limits of one leg.</summary>
+    private const double PanSpeed = 45;
+    private static readonly TimeSpan MinLeg = TimeSpan.FromSeconds(25), MaxLeg = TimeSpan.FromSeconds(45);
+    /// <summary>No input for this long: the pan eases to a stop until the next input (#42).</summary>
+    private static readonly TimeSpan IdleAfter = TimeSpan.FromSeconds(90);
     /// <summary>#25: the hero crossfades over 320 ms once the selection has rested for 120 ms.</summary>
     private static readonly TimeSpan Fade = Motion.HeroFade;
 
@@ -46,6 +53,8 @@ public sealed partial class Backdrop : UserControl
     private bool _dimmed;
     private Image? _moving;
     private bool _motionPending; // shown while motion wasn't allowed; starts when it is
+    private bool _idle;
+    private DispatcherQueueTimer? _idleTimer;
 
     /// <summary>
     /// Relative luminance (0–1) of the art behind the home screen's details, once per image (null: unknown).
@@ -64,6 +73,9 @@ public sealed partial class Backdrop : UserControl
         {
             TopFade.Height = Math.Round(e.NewSize.Height * 0.3);
             BottomFade.Height = Math.Round(e.NewSize.Height * 0.25);
+            PlaceLayer(LayerA);
+            PlaceLayer(LayerB);
+            if (_moving is { } moving && _shownId is not null && moving.Opacity > 0) StartMotion(moving, _shownId, delay: false);
         };
         LayerA.OpacityTransition = new ScalarTransition { Duration = Fade };
         LayerB.OpacityTransition = new ScalarTransition { Duration = Fade };
@@ -196,7 +208,50 @@ public sealed partial class Backdrop : UserControl
         if (key == _shownKey) BrightnessChanged?.Invoke(luminance);
     }
 
-    private bool MotionAllowed => _motionSetUp && !_motionBroken && _motionSetting && _active && !_dimmed && _mode != BackdropMode.Off && SystemAllowsMotion(_ui);
+    private bool MotionAllowed => _motionSetUp && !_motionBroken && _motionSetting && _active && !_dimmed && !_idle && _mode != BackdropMode.Off && SystemAllowsMotion(_ui);
+
+    /// <summary>
+    /// Any controller, keyboard or touch input. After 90 s without one the pan eases to a stop; the next input
+    /// resumes it where it stopped (#42).
+    /// </summary>
+    public void NoteInput()
+    {
+        if (_idleTimer is null)
+        {
+            _idleTimer = DispatcherQueue.GetForCurrentThread().CreateTimer();
+            _idleTimer.Interval = IdleAfter;
+            _idleTimer.IsRepeating = false;
+            _idleTimer.Tick += (_, _) => { _idle = true; UpdateMotion(); };
+        }
+        _idleTimer.Stop();
+        _idleTimer.Start();
+        if (_idle) { _idle = false; UpdateMotion(); }
+    }
+
+    /// <summary>
+    /// Lays a layer's image out at its filled size (UniformToFill, uncropped), centred on the screen, so the part
+    /// the screen can't show is there for the pan. Before the image's size is known it just fills the screen.
+    /// </summary>
+    private void PlaceLayer(Image layer)
+    {
+        var w = ActualWidth; var h = ActualHeight;
+        if (w <= 0 || h <= 0) return;
+        if (layer.Source is BitmapImage { PixelWidth: > 0, PixelHeight: > 0 } bitmap)
+        {
+            var fill = Math.Max(w / bitmap.PixelWidth, h / bitmap.PixelHeight);
+            layer.Stretch = Stretch.Fill;
+            layer.Width = Math.Ceiling(bitmap.PixelWidth * fill);
+            layer.Height = Math.Ceiling(bitmap.PixelHeight * fill);
+        }
+        else
+        {
+            layer.Stretch = Stretch.UniformToFill;
+            layer.Width = w;
+            layer.Height = h;
+        }
+        Canvas.SetLeft(layer, Math.Round((w - layer.Width) / 2));
+        Canvas.SetTop(layer, Math.Round((h - layer.Height) / 2));
+    }
 
     private async Task LoadAsync(Game? game)
     {
@@ -232,6 +287,13 @@ public sealed partial class Backdrop : UserControl
         _useA = !_useA;
         show.Source = image;
         show.Tag = blurred;
+        PlaceLayer(show);
+        if (image.PixelWidth <= 0)
+            image.ImageOpened += (_, _) =>
+            {
+                PlaceLayer(show);
+                if (key == _shownKey && ReferenceEquals(_moving, show)) StartMotion(show, game.Id, delay: false);
+            };
         Canvas.SetZIndex(Mover(show), 2);
         Canvas.SetZIndex(Mover(hide), 1);
         show.Opacity = blurred ? Strength * 0.7 : Strength;
@@ -251,47 +313,71 @@ public sealed partial class Backdrop : UserControl
     }
 
     /// <summary>Starts the slow pass on the newly shown layer; the old layer keeps its pose while it fades out.</summary>
-    private void StartMotion(Image layer, string seed)
+    private void StartMotion(Image layer, string seed, bool delay = true)
     {
         StopMotion(layer);
         _moving = layer;
         _motionPending = !MotionAllowed;
         if (_motionPending) return;
-        try { RunMotion(layer, seed); }
+        try { RunMotion(layer, seed, delay); }
         catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion", ex); }
     }
 
-    private void RunMotion(Image layer, string seed)
+    private void RunMotion(Image layer, string seed, bool delay)
     {
-
         var visual = ElementCompositionPreview.GetElementVisual(Mover(layer));
-        var size = new Vector2((float)Math.Max(ActualWidth, 1), (float)Math.Max(ActualHeight, 1));
-        visual.CenterPoint = new Vector3(size / 2, 0);
-
-        // Direction and length from the game id, so a game always moves the same way.
-        var h = Fnv(seed);
-        var dx = ((h & 1) == 0 ? 1 : -1) * size.X * 0.025f;
-        var dy = ((h & 2) == 0 ? 1 : -1) * size.Y * 0.02f;
-        var duration = TimeSpan.FromSeconds(22 + h % 8); // 22–29 s
-
+        var screen = new Vector2((float)Math.Max(ActualWidth, 1), (float)Math.Max(ActualHeight, 1));
+        visual.CenterPoint = new Vector3(screen / 2, 0);
         var compositor = visual.Compositor;
-        var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.3f, 0f), new Vector2(0.7f, 1f));
-        var scale = compositor.CreateVector3KeyFrameAnimation();
-        scale.InsertKeyFrame(0f, Vector3.One);
-        scale.InsertKeyFrame(1f, new Vector3(MaxScale, MaxScale, 1f), ease);
-        scale.Duration = duration;
-        // The drift stays inside the 4% the zoom adds on each side, so no edge ever shows.
-        var drift = compositor.CreateVector3KeyFrameAnimation();
-        drift.InsertKeyFrame(0f, Vector3.Zero);
-        drift.InsertKeyFrame(1f, new Vector3(dx, dy, 0f), ease);
-        drift.Duration = duration;
+        var ease = compositor.CreateCubicBezierEasingFunction(new Vector2(0.42f, 0f), new Vector2(0.58f, 1f));
+        var startDelay = delay ? Fade : TimeSpan.Zero; // starts from its start position once the crossfade is done
 
-        visual.StartAnimation("Scale", scale);
-        visual.StartAnimation("Translation", drift);
+        // How far the art reaches past the screen on each side (zero when it's no bigger than the screen).
+        var hidden = new Vector2((float)Math.Max(0, (layer.Width - screen.X) / 2), (float)Math.Max(0, (layer.Height - screen.Y) / 2));
+        var horizontal = hidden.X >= hidden.Y;
+        var reach = horizontal ? hidden.X : hidden.Y;
+        var pxPerSecond = PanSpeed * screen.Y / 1080;
+        TimeSpan Leg(double distance) =>
+            TimeSpan.FromSeconds(Math.Clamp(distance / pxPerSecond, MinLeg.TotalSeconds, MaxLeg.TotalSeconds));
+
+        if (reach >= 1)
+        {
+            // Start with the art's centre at 65 % of the width (clear of the text fade), or a little above centre for
+            // tall art; then to one end, to the other, and back to the start, forever.
+            Vector3 At(float offset) => horizontal ? new Vector3(offset, 0, 0) : new Vector3(0, offset, 0);
+            var start = horizontal ? Math.Clamp(screen.X * 0.15f, -reach, reach) : 0f;
+            var first = (Fnv(seed) & 1) == 0 ? reach : -reach; // which end first comes from the game id
+            var legs = new double[] { Math.Abs(first - start), 2 * reach, Math.Abs(start + first) };
+            var times = legs.Select(Leg).ToArray();
+            var total = times.Aggregate(TimeSpan.Zero, (a, b) => a + b);
+            var pan = compositor.CreateVector3KeyFrameAnimation();
+            pan.InsertKeyFrame(0f, At(start));
+            pan.InsertKeyFrame((float)(times[0] / total), At(first), ease);
+            pan.InsertKeyFrame((float)((times[0] + times[1]) / total), At(-first), ease);
+            pan.InsertKeyFrame(1f, At(start), ease);
+            pan.Duration = total;
+            pan.IterationBehavior = AnimationIterationBehavior.Forever;
+            pan.DelayTime = startDelay;
+            pan.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+            visual.StartAnimation("Translation", pan);
+        }
+        else visual.Properties.InsertVector3("Translation", Vector3.Zero);
+
+        // A gentle zoom about the screen's centre, in and out. Zooming in only ever covers more of the screen, so
+        // together with a pan that stays inside the art's reach no edge ever shows.
+        var zoom = compositor.CreateVector3KeyFrameAnimation();
+        zoom.InsertKeyFrame(0f, Vector3.One);
+        zoom.InsertKeyFrame(1f, new Vector3(MaxScale, MaxScale, 1f), ease);
+        zoom.Duration = Leg(reach >= 1 ? 2 * reach : 0);
+        zoom.IterationBehavior = AnimationIterationBehavior.Forever;
+        zoom.Direction = AnimationDirection.Alternate;
+        zoom.DelayTime = startDelay;
+        zoom.DelayBehavior = AnimationDelayBehavior.SetInitialValueBeforeDelay;
+        visual.StartAnimation("Scale", zoom);
     }
 
-    /// <summary>The grid that carries a layer's Ken Burns motion.</summary>
-    private Grid Mover(Image layer) => ReferenceEquals(layer, LayerA) ? MoverA : MoverB;
+    /// <summary>The canvas that carries a layer's Ken Burns motion.</summary>
+    private Canvas Mover(Image layer) => ReferenceEquals(layer, LayerA) ? MoverA : MoverB;
 
     private void StopMotion(Image layer)
     {
@@ -329,8 +415,33 @@ public sealed partial class Backdrop : UserControl
             return; // or the pass already finished: it stays where it ended
 
         }
-        if (MotionAllowed) { scale?.Resume(); drift?.Resume(); }
+        if (MotionAllowed) { Ease(scale, resume: true); Ease(drift, resume: true); }
+        else if (_idle) { Ease(scale, resume: false); Ease(drift, resume: false); }
         else { scale?.Pause(); drift?.Pause(); }
+    }
+
+    /// <summary>
+    /// Idle stops and the resume after it ease the playback rate over a second instead of stopping dead (#42).
+    /// Other pauses (background, a game, a setting) stop at once.
+    /// </summary>
+    private void Ease(AnimationController? controller, bool resume)
+    {
+        if (controller is null) return;
+        var rate = controller.Compositor.CreateScalarKeyFrameAnimation();
+        rate.Duration = TimeSpan.FromSeconds(1);
+        if (resume)
+        {
+            controller.Resume();
+            rate.InsertKeyFrame(0f, 0f);
+            rate.InsertKeyFrame(1f, 1f);
+            controller.StartAnimation(nameof(AnimationController.PlaybackRate), rate);
+        }
+        else
+        {
+            rate.InsertKeyFrame(0f, controller.PlaybackRate);
+            rate.InsertKeyFrame(1f, 0f);
+            controller.StartAnimation(nameof(AnimationController.PlaybackRate), rate);
+        }
     }
 
     private static uint Fnv(string s)
