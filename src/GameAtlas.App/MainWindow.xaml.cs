@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using GameAtlas.App.Services;
+using HintsBar = GameAtlas.App.Controls.HintsBar;
 using GameAtlas.App.Views;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Navigation;
