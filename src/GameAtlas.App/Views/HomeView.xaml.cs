@@ -109,8 +109,10 @@ public sealed partial class HomeView : UserControl, IInputView
     {
         var selectedId = Selected?.Id;
         _games = games;
-        // Home is for playing: games you own but haven't installed live in the Library (#27).
-        _recent = games.Where(g => g.IsInstalled).Take(RecentCount).ToList();
+        // Home is for playing: games you own but haven't installed live in the Library (#27). Favourites lead and
+        // games hidden from Home are left out (#62).
+        var s = App.Services.CurrentSettings;
+        _recent = GameAtlas.Core.Navigation.HomeRow.Pick(games, s.Favourites, s.HiddenFromHome, RecentCount);
 
         Track.Children.Clear();
         _tiles.Clear();
