@@ -70,6 +70,8 @@ public sealed partial class OptionsList : UserControl
     private int _index;
     private bool _compact;
     private bool _focusVisible = true;
+    /// <summary>Settings' pane: wide rows don't grow on focus, or they'd spill past the pane's edge.</summary>
+    private bool _noGrow;
 
     public OptionsList()
     {
@@ -145,9 +147,10 @@ public sealed partial class OptionsList : UserControl
     public void UsePaneLayout()
     {
         _rows.MaxWidth = double.PositiveInfinity;
-        _rows.Margin = new Thickness(20, 4, 24, 24);
+        _rows.Margin = new Thickness(6, 4, 6, 24);
+        _noGrow = true;
         _help.MaxWidth = double.PositiveInfinity;
-        _help.Margin = new Thickness(20, 4, 24, 12);
+        _help.Margin = new Thickness(6, 4, 6, 12);
         _help.HorizontalAlignment = HorizontalAlignment.Stretch;
         _help.TextAlignment = TextAlignment.Left;
         if (_fade.Fill is LinearGradientBrush fade)
@@ -164,7 +167,7 @@ public sealed partial class OptionsList : UserControl
         set
         {
             _focusVisible = value;
-            for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, value && i == _index);
+            for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, value && i == _index, _noGrow);
             _help.Opacity = value ? 1 : 0;
         }
     }
@@ -243,7 +246,7 @@ public sealed partial class OptionsList : UserControl
     {
         if (_items.Count == 0) { _help.Text = ""; return; }
         index = Math.Clamp(index, 0, _items.Count - 1);
-        for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, _focusVisible && i == index);
+        for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, _focusVisible && i == index, _noGrow);
         _index = index;
         _focusedKey = _items[index].Row.Key;
         var row = _items[index].Row;
@@ -470,12 +473,12 @@ public sealed partial class OptionsList : UserControl
     }
 
     /// <summary>Focus (#18): a white 3 px ring, a lighter surface and 1.04 scale.</summary>
-    private static void Highlight(Border b, bool selected)
+    private static void Highlight(Border b, bool selected, bool noGrow = false)
     {
         b.BorderThickness = new Thickness(selected ? 3 : 0);
         b.Background = new SolidColorBrush(selected ? Color.FromArgb(255, 0x2A, 0x30, 0x3C) : Color.FromArgb(255, 0x1C, 0x20, 0x29));
         if (b.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
-        b.Scale = selected ? new Vector3(1.04f, 1.04f, 1) : Vector3.One;
+        b.Scale = selected && !noGrow ? new Vector3(1.04f, 1.04f, 1) : Vector3.One;
     }
 
     private static Brush Brush(string key) => (Brush)Application.Current.Resources[key];

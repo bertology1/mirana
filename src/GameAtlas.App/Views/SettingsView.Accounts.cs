@@ -140,7 +140,8 @@ public sealed partial class SettingsView
         var current = Math.Max(0, options.IndexOf(p.Source));
         void Step(int d) => Change(s with { Profile = p with { Source = options[(current + Math.Sign(d) + options.Count) % options.Count] } });
         rows.Children.Add(Inset(PaneRow("profile-picture", "", "Profile picture", Choice(PictureName(options[current]), true),
-            PickProfilePicture, Step, null, "Choose a picture", Color.FromArgb(0, 0, 0, 0))));
+            PickProfilePicture, Step, null, "Choose a picture", Color.FromArgb(0, 0, 0, 0),
+            detail: "Automatic tries your Windows picture, then your store profile, then your initials.")));
         rows.Children.Add(Divider());
 
         void Flip() => Change(s with { Profile = p with { ShowName = !p.ShowName } });
@@ -281,7 +282,7 @@ public sealed partial class SettingsView
 
         var text = Text(line, 18, 600, later ? TypeScale.SecondaryColor : TypeScale.Primary);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
-        text.TextWrapping = TextWrapping.NoWrap;
+        text.MaxLines = 2;
         Grid.SetColumn(text, 1);
         header.Children.Add(text);
         status.VerticalAlignment = VerticalAlignment.Center;
@@ -332,7 +333,7 @@ public sealed partial class SettingsView
 
     /// <summary>A focusable row: an icon, the label, and a value or chevron on the right.</summary>
     private Border PaneRow(string key, string glyph, string label, FrameworkElement value, Action? activate, Action<int>? adjust,
-        int? column, string? hint, Color rest, StoreId? store = null)
+        int? column, string? hint, Color rest, StoreId? store = null, string? detail = null)
     {
         var dim = activate is null && adjust is null;
         var grid = new Grid { ColumnSpacing = 14 };
@@ -343,7 +344,14 @@ public sealed partial class SettingsView
         grid.Children.Add(column is null
             ? new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF)), Child = icon }
             : icon);
-        var text = Text(label, 19, 600, dim ? TypeScale.Disabled : TypeScale.Primary);
+        FrameworkElement text = Text(label, 19, 600, dim ? TypeScale.Disabled : TypeScale.Primary);
+        if (detail is not null)
+        {
+            var both = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center, Padding = new Thickness(0, 10, 0, 10) };
+            both.Children.Add(text);
+            both.Children.Add(Text(detail, 16, 400, Muted));
+            text = both;
+        }
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
         value.VerticalAlignment = VerticalAlignment.Center;
