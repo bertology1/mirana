@@ -243,3 +243,48 @@ if ($scale -eq 'ok') {
     else { Write-Warning 'Game Atlas exited at 150 % before the screenshots' }
     Write-Host "Display scale back to 100 %: $([Dpi]::Set(100))"
 }
+
+# The mockup screens again at 1280x800, the other handheld size the issues are checked at.
+try {
+    Set-DisplayResolution -Width 1280 -Height 800 -Force -ErrorAction Stop; Start-Sleep 3
+    $appPid = [GaActivator]::Start($aumid, '--demo')
+    Start-Sleep 30
+    $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+    if ($process) {
+        [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+        Start-Sleep 1
+        Save-Screen '30-home-1280'
+        Send '{TAB}' 2500                # Menu: Game drawer
+        Save-Screen '31-game-drawer-1280'
+        Send '{ESC}' 800
+        Send '`' 3000                    # View: Device drawer
+        Save-Screen '32-device-drawer-1280'
+        1..10 | ForEach-Object { Send '{DOWN}' 150 }
+        Send '{UP}' 400
+        Send '~' 1500
+        Send '~' 2500                    # Game Atlas Settings
+        1..9 | ForEach-Object { Send '{DOWN}' 200 }
+        Start-Sleep 1
+        Save-Screen '33-settings-accounts-1280'
+        Send '{ESC}' 1000
+        Send 'e' 3000
+        Save-Screen '34-library-1280'
+        Send 'q' 2500
+        Send '~' 1600
+        Save-Screen '35-launch-splash-1280'
+        Send '{ESC}' 1500
+        Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+        Start-Sleep 2
+        $appPid = [GaActivator]::Start($aumid, '--demo --demo-crash-report')
+        Start-Sleep 12
+        $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+        if ($process) {
+            [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+            Start-Sleep 1
+            Save-Screen '36-crash-report-1280'
+            Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+        }
+    }
+    else { Write-Warning 'Game Atlas exited at 1280x800 before the screenshots' }
+}
+catch { Write-Host "1280x800 not available here: $($_.Exception.Message)" }
