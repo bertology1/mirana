@@ -80,7 +80,8 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
                     var squares = await sgdb.ImagesAsync(sid, SgdbCategory.SquareGrid, hideFlagged: settings().HideFlagged, ct: ct);
                     var square = squares.Count > 0 ? await cache.GetAsync(Pick(squares).Url, ct) : null;
                     if (square is not null) art = art.With(ArtKind.Square, square);
-                    squareNote = $"{squares.Count} found, {(square is null ? "none saved" : "saved")}";
+                    squareNote = squares.Count == 0 ? "0 found" : square is null ? $"{squares.Count} found, none saved"
+                        : $"{squares.Count} found, saved {Size(square)} ({Pick(squares).Style ?? "no style"})";
                 }
                 else squareNote = aspect is null ? "cover size unknown" : gameId is null ? "game not found" : "cover already square";
             }
@@ -112,6 +113,8 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
         var local = cover.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? await cache.GetAsync(cover, ct) : cover;
         return local is null ? null : ImageSize.Aspect(local);
     }
+
+    private static string Size(string path) => ImageSize.Read(path) is { } sz ? $"{sz.Width}x{sz.Height}" : "?";
 
     /// <summary>SteamGridDB's top image, preferring the official and alternate styles.</summary>
     private static SgdbImage Pick(IReadOnlyList<SgdbImage> images) =>

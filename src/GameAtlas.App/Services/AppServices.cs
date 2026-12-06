@@ -23,7 +23,7 @@ public sealed class AppServices
         var sgdb = new SteamGridDbClient(http, ApiKeyVault.SteamGridDb.EffectiveKey, ApiKeyVault.SteamGridDb.ProxyUri());
         Artwork = new ArtworkService(
             sgdb,
-            new ArtCache(http, Path.Combine(DataDir, "art")),
+            ArtFiles.Cache = new ArtCache(http, Path.Combine(DataDir, "art")),
             new ArtStore(Path.Combine(DataDir, "art-overrides.json"), Path.Combine(DataDir, "art-auto.json")),
             () => _settings.Artwork);
         Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork,
