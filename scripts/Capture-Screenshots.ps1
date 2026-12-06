@@ -183,7 +183,20 @@ Send '{ESC}' 800
 
 Send '{TAB}' 2500                # Menu: Game drawer
 Save-Screen '06-game-drawer'
+Send '{DOWN}' 400                # Change artwork (#56): the picker, then each type with RB
+Send '~' 8000
+Save-Screen '22-art-picker'
+Assert-Chrome '22-art-picker' @('Use this', 'Full screen')
+Send 'e' 5000
+Save-Screen '23-art-picker-poster'
+Send 'e' 5000
+Save-Screen '24-art-picker-background'
+Send 'e' 5000
+Save-Screen '25-art-picker-logo'
+Send 'x' 3000                    # X: full screen
+Save-Screen '26-art-picker-full'
 Send '{ESC}' 800
+Send '{ESC}' 1200
 
 # Bright art, for readability checks (#16)
 Send '{RIGHT}' 400
@@ -296,6 +309,11 @@ try {
         Assert-Chrome '30-home-1280' @('Search', 'Play')
         Send '{TAB}' 2500                # Menu: Game drawer
         Save-Screen '31-game-drawer-1280'
+        Send '{DOWN}' 400
+        Send '~' 8000
+        Save-Screen '34-art-picker-1280'
+        Send '{ESC}' 1200
+        Send '{TAB}' 2000
         Send '{ESC}' 800
         Send '`' 3000                    # View: Device drawer
         Save-Screen '32-device-drawer-1280'

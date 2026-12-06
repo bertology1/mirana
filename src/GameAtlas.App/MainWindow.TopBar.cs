@@ -28,6 +28,7 @@ public sealed partial class MainWindow
         StyleTopBar();
         TypeScale.Changed += () => { StyleTopBar(); UpdateTabs(); };
         Shell.SizeChanged += (_, _) => PlaceTopBar();
+        TopBar.SizeChanged += (_, _) => PlaceTopBar();
     }
 
     /// <summary>
@@ -45,9 +46,12 @@ public sealed partial class MainWindow
         {
             HomeView => HomeView.Inset(size.Width),
             LibraryView => 80,
+            ArtPickerView => size.Width < 1500 ? 40 : 64,
             _ => 40,
         };
         TopBar.Padding = new Thickness(side, top, side, 6);
+        // The picker's title sits in the top bar's row, left of the clock (#56).
+        ArtPicker.Margin = new Thickness(0, -Math.Max(TopBar.ActualHeight, 76), 0, 0);
     }
 
     private void StyleTopBar()
