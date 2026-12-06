@@ -46,8 +46,8 @@ public sealed partial class GameTile : UserControl
         DataContextChanged += (_, e) => { if (e.NewValue is Game g) SetGame(g); };
     }
 
-    /// <summary>Scale of the focused tile (#29: 1.08).</summary>
-    public float FocusScale { get; set; } = 1.08f;
+    /// <summary>Scale of the focused tile: the grid rule's 1.04 (#61); Home's row sets its own (#29: 1.08).</summary>
+    public float FocusScale { get; set; } = TileGrid.FocusScale;
 
     /// <summary>Width the artwork is decoded at (logical pixels).</summary>
     public int DecodeWidth { get; set; } = 360;
@@ -89,7 +89,7 @@ public sealed partial class GameTile : UserControl
             var changed = _focus != value;
             _focus = value;
             var focused = value == TileFocus.Focused;
-            FocusRing.Visibility = RingHalo.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
+            FocusRing.Visibility = GlowRing.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
             FaintRing.Visibility = value == TileFocus.Current ? Visibility.Visible : Visibility.Collapsed;
             if (Root.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
             Root.Scale = focused ? new Vector3(FocusScale, FocusScale, 1) : Vector3.One;
@@ -137,15 +137,16 @@ public sealed partial class GameTile : UserControl
     }
 
     /// <summary>
-    /// Resting: a black shadow, offset 8, blur 24, 50 %. Focused (#18): a glow in the art's colour, offset 10, blur 44,
-    /// 70 %, over the same 150 ms as the scale. The dark halo round the ring keeps the edge visible on any art.
+    /// Resting: a black shadow, offset 8, blur 24, 50 %. Focused (#18, #61): a lift in the art's colour, offset 6, blur 28,
+    /// 60 %, over the same 150 ms as the scale; the 6 px glow ring keeps the edge visible on any art.
     /// </summary>
     private void LiftShadow(bool lifted, bool animate = true)
     {
         if (_shadow is null) return;
-        var offset = new Vector3(0, lifted ? 10 : 8, 0);
-        var blur = lifted ? 44f : 24f;
-        var opacity = lifted ? 0.7f : 0.5f;
+        // Focused: a soft lift in the art's colour, kept small so it fits the grid's 16 px focus padding (#61).
+        var offset = new Vector3(0, lifted ? 6 : 8, 0);
+        var blur = lifted ? 28f : 24f;
+        var opacity = lifted ? 0.6f : 0.5f;
         var color = lifted ? _accent ?? DefaultGlow : Colors.Black;
         if (!animate || !Motion.Allowed)
         {
@@ -165,6 +166,13 @@ public sealed partial class GameTile : UserControl
         _shadow.StartAnimation(nameof(_shadow.BlurRadius), b);
         _shadow.StartAnimation(nameof(_shadow.Opacity), a);
         _shadow.StartAnimation(nameof(_shadow.Color), k);
+    }
+
+    /// <summary>The 6 px glow ring in the art's colour (#61), at 55 % so the white ring stays the brightest edge.</summary>
+    private void PaintGlow()
+    {
+        var c = _accent ?? DefaultGlow;
+        GlowRing.BorderBrush = new SolidColorBrush(Color.FromArgb(0x8C, c.R, c.G, c.B));
     }
 
     /// <summary>Shows or hides the "LS" badge (Lossless Scaling on for this game).</summary>
@@ -226,6 +234,7 @@ public sealed partial class GameTile : UserControl
         RefreshBadges();
         Card.Background = FallbackBrush(game.Title);
         _accent = null;
+        PaintGlow();
 
         CoverImage.Source = null;
         BlurImage.Source = null;
@@ -250,6 +259,7 @@ public sealed partial class GameTile : UserControl
         var accent = await ArtSampler.AccentAsync(source);
         if (!ReferenceEquals(game, _game)) return;
         _accent = accent;
+        PaintGlow();
         if (_focus == TileFocus.Focused && _shadow is not null) _shadow.Color = _accent ?? DefaultGlow;
     }
 
