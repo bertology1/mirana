@@ -262,6 +262,21 @@ if ($process) {
 }
 else { Write-Warning 'Game Atlas exited before the crash report screenshots' }
 
+# The library sync progress on the hint bar (#64), frozen part-way with --demo-sync.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-sync')
+Start-Sleep 30
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    Save-Screen '41-sync-progress-home'
+    Send 'e' 3000
+    Save-Screen '42-sync-progress-library'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the sync progress screenshots' }
+
 # The same screens at 150 % display scaling, as on most handhelds (#34): smaller tiles, owned games in the Library.
 $scale = [Dpi]::Set(150)
 Write-Host "Display scale 150 %: $scale"
@@ -332,6 +347,17 @@ try {
             [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
             Start-Sleep 1
             Save-Screen '36-crash-report-1280'
+            Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+        }
+        Start-Sleep 2
+        $appPid = [GaActivator]::Start($aumid, '--demo --demo-sync')
+        Start-Sleep 30
+        $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+        if ($process) {
+            [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+            Start-Sleep 1
+            Send 'e' 3000
+            Save-Screen '43-sync-progress-1280'
             Stop-Process -Id $appPid -ErrorAction SilentlyContinue
         }
     }
