@@ -65,10 +65,9 @@ public sealed partial class Backdrop : UserControl
     public Backdrop()
     {
         InitializeComponent();
-        EdgeVignette.SetGradient(new Vector2(0.66f, 0.42f), new Vector2(0.85f, 0.95f),
-            (0.35f, Color.FromArgb(0x00, 0x10, 0x12, 0x18)),
-            (0.7f, Color.FromArgb(0x40, 0x10, 0x12, 0x18)),
-            (1f, Color.FromArgb(0xA6, 0x10, 0x12, 0x18)));
+        Spotlight.SetGradient(new Vector2(0.70f, 0.46f), new Vector2(0.62f, 0.80f),
+            (0.40f, Color.FromArgb(0x00, 0x00, 0x00, 0x00)),
+            (1f, Color.FromArgb(0x99, 0x00, 0x00, 0x00)));
         SizeChanged += (_, e) =>
         {
             TopFade.Height = Math.Round(e.NewSize.Height * 0.3);
