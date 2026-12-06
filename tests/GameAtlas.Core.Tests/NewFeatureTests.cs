@@ -442,7 +442,7 @@ public class SquareArtTests
             : inner(r);
         var http = new HttpClient(fake.Http);
         var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")),
-            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings());
+            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings(), pace: TimeSpan.Zero);
         var squareCover = t.Write("square.png", "");
         File.WriteAllBytes(squareCover, Png(512, 512));
         Game Steam(string id, string cover) => new()
@@ -471,7 +471,7 @@ public class SquareArtTests
         var fake = new FakeSgdb();
         var http = new HttpClient(fake.Http);
         var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")),
-            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings());
+            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings(), pace: TimeSpan.Zero);
         var game = new Game
         {
             Id = "epic:hk", Store = StoreId.Epic, StoreGameId = "hk", Title = "Hollow Knight", Launch = new UriLaunch("x:"),

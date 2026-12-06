@@ -49,6 +49,13 @@ public static class ImageLoader
         return bitmap;
     }
 
+    /// <summary>Drops every decoded image (after Clear saved artwork, #64).</summary>
+    public static void ForgetAll()
+    {
+        Cache.Clear();
+        Order.Clear();
+    }
+
     public static void Forget(string? source, int decodeWidth)
     {
         if (source is null) return;
