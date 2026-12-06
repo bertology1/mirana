@@ -204,7 +204,8 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         if (args.Element is not GameTile tile) return;
         var index = args.Index;
-        if (_tileSize > 0) { tile.Width = tile.Height = _tileSize; tile.SetDecodeWidth((int)Math.Round(_tileSize * 1.08)); }
+        tile.FocusScale = GridFocusScale;
+        if (_tileSize > 0) { tile.Width = tile.Height = _tileSize; tile.SetDecodeWidth((int)Math.Round(_tileSize * GridFocusScale)); }
         tile.SetGame(_shown[index]);
         tile.FocusLevel = FocusFor(index == _index);
         tile.Tapped -= OnTileTapped;
@@ -226,19 +227,29 @@ public sealed partial class LibraryView : UserControl, IInputView
     /// whole device pixels, only applied when it changes, and set on the tiles themselves, so the grid never measures
     /// them bigger than this (#34).
     /// </summary>
+    /// <summary>Focused tiles in the grid grow a little less than on Home, so the ring never reaches a neighbour (#41).</summary>
+    private const float GridFocusScale = 1.05f;
+
+    /// <summary>
+    /// Six columns that fill the width exactly. The gap scales with the grid: 1.8 % of its width, 24-44 px (about 32 px
+    /// at 1080p), the same between rows and columns (#41).
+    /// </summary>
     private void SizeTiles(double width)
     {
         if (width <= 0) return;
         var scale = XamlRoot?.RasterizationScale ?? 1;
         // 2 px of slack, so rounding can't drop the grid to five columns.
         var inner = width - Repeater.Margin.Left - Repeater.Margin.Right - 2;
-        var size = Math.Floor((inner - (Columns - 1) * GridLayout.MinColumnSpacing) / Columns * scale) / scale;
-        if (size <= 0 || Math.Abs(size - _tileSize) < 0.5) return;
+        var gap = Math.Round(Math.Clamp(inner * 0.018, 24, 44));
+        var size = Math.Floor((inner - (Columns - 1) * gap) / Columns * scale) / scale;
+        if (size <= 0 || (Math.Abs(size - _tileSize) < 0.5 && GridLayout.MinColumnSpacing == gap)) return;
         _tileSize = size;
+        GridLayout.MinColumnSpacing = gap;
+        GridLayout.MinRowSpacing = gap;
         GridLayout.MinItemWidth = size;
         GridLayout.MinItemHeight = size;
         for (var i = 0; i < _shown.Count; i++)
-            if (Repeater.TryGetElement(i) is GameTile tile) { tile.Width = tile.Height = size; tile.SetDecodeWidth((int)Math.Round(size * 1.08)); }
+            if (Repeater.TryGetElement(i) is GameTile tile) { tile.Width = tile.Height = size; tile.SetDecodeWidth((int)Math.Round(size * GridFocusScale)); }
     }
 
     private static readonly Color PillSelected = Color.FromArgb(255, 0xF4, 0xF7, 0xFA);
