@@ -20,23 +20,23 @@ namespace GameAtlas.App.Views;
 public sealed partial class ArtPickerView : UserControl, IInputView
 {
     private sealed record PickerType(
-        string Label, SgdbCategory Category, ArtKind Slot, int Columns, double Ratio, double IconWidth, double IconHeight,
+        string Label, SgdbCategory Category, ArtKind Slot, int Span, double Ratio, double IconWidth, double IconHeight,
         string Where, string Note, string Empty, (string Label, string Style)[] Styles);
 
     private static readonly (string, string)[] GridStyles = [("Alternate", "alternate"), ("Blurred", "blurred"), ("No logo", "no_logo")];
 
     private static readonly PickerType[] Types =
     [
-        new("Cover", SgdbCategory.SquareGrid, ArtKind.Square, 5, 1, 18, 18, "Home row and Library tile",
+        new("Cover", SgdbCategory.SquareGrid, ArtKind.Square, 1, 1, 18, 18, "Home row and Library tile",
             "The focused image is shown on the selected tile, as it will look on Home.", "covers", GridStyles),
-        new("Poster", SgdbCategory.PortraitGrid, ArtKind.Cover, 6, 2.0 / 3, 14, 20, "Library poster view",
+        new("Poster", SgdbCategory.PortraitGrid, ArtKind.Cover, 1, 2.0 / 3, 14, 20, "Library poster view",
             "Portrait covers, used where the layout asks for posters.", "posters", GridStyles),
         new("Background", SgdbCategory.Hero, ArtKind.Hero, 2, 1920.0 / 620, 24, 14, "Home background",
             "Shown behind Home with the dark left fade and the slow pan.", "backgrounds", [("Alternate", "alternate"), ("Blurred", "blurred")]),
-        new("Logo", SgdbCategory.Logo, ArtKind.Logo, 3, 2, 24, 12, "Title on Home",
+        new("Logo", SgdbCategory.Logo, ArtKind.Logo, 2, 2, 24, 12, "Title on Home",
             "Transparent logos, shown on a checkerboard so you can see their edges.", "logos",
             [("Official", "official"), ("White", "white"), ("Black", "black"), ("Custom", "custom")]),
-        new("Icon", SgdbCategory.Icon, ArtKind.Icon, 8, 1, 16, 16, "Search and small lists",
+        new("Icon", SgdbCategory.Icon, ArtKind.Icon, 1, 1, 16, 16, "Search and small lists",
             "Small square icons for search results and the taskbar.", "icons", [("Official", "official"), ("Custom", "custom")]),
     ];
 
@@ -131,7 +131,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         }
 
         var last = _images.Count - 1;
-        var cols = Type.Columns;
+        var cols = _cols;
         switch (action)
         {
             case GameAction.LB: SwitchType(-1); return;
@@ -227,7 +227,6 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         BuildChips();
         UpdatePreviewFrame();
         UpdateHints();
-        GridLayout.MaximumRowsOrColumns = Type.Columns;
         SizeCells();
         ShowStatus(null);
         _source = await App.Services.Artwork.SourceAsync(game, SlotInUse(game));
@@ -244,7 +243,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         if (!_cache.TryGetValue((type, chip), out var images))
         {
             // Grey placeholders in the right shape while the images load.
-            ShowItems(Enumerable.Repeat<SgdbImage?>(null, Type.Columns * 2).ToList());
+            ShowItems(Enumerable.Repeat<SgdbImage?>(null, _cols * 2).ToList());
             MetaText.Text = "Looking on SteamGridDB…";
             try { images = await App.Services.Artwork.ChoicesAsync(game, Type.Category, StyleFilter, ct, AnimatedChip); }
             catch (OperationCanceledException) { return; }
@@ -389,7 +388,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         if (_zone == Zone.Grid) SetFocused(_index, true);
         UpdatePreview();
         // The top row keeps the grid at the top, so the first row is never cut off under the style chips.
-        if (_index < Type.Columns) { Scroller.ChangeView(null, 0, null, disableAnimation: !Motion.Allowed); return; }
+        if (_index < _cols) { Scroller.ChangeView(null, 0, null, disableAnimation: !Motion.Allowed); return; }
         var element = Repeater.GetOrCreateElement(_index);
         element.UpdateLayout();
         element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.4, AnimationDesired = Motion.Allowed });
@@ -403,7 +402,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         glow.Opacity = ring.Opacity = focused ? 1 : 0;
         cell.CenterPoint = new Vector3((float)cell.ActualWidth / 2, (float)cell.ActualHeight / 2, 0);
         cell.ScaleTransition ??= new Vector3Transition { Duration = Motion.Allowed ? TimeSpan.FromMilliseconds(150) : TimeSpan.FromMilliseconds(1) };
-        cell.Scale = focused ? new Vector3(1.04f, 1.04f, 1) : Vector3.One;
+        cell.Scale = focused ? new Vector3(TileGrid.FocusScale, TileGrid.FocusScale, 1) : Vector3.One;
         Canvas.SetZIndex(cell, focused ? 1 : 0);
         if (!focused || _images.ElementAtOrDefault(index) is not { } image) return;
         _ = GlowAsync(glow, image);
@@ -486,15 +485,30 @@ public sealed partial class ArtPickerView : UserControl, IInputView
     };
 
     private Windows.Foundation.Size _cell;
+    /// <summary>Images per row: 5 covers, posters or icons, 2 backgrounds or logos at 1080p.</summary>
+    private int _cols = 5;
 
+    /// <summary>
+    /// The shared tile grid (#61, #65): 224 px columns with 32 px gaps at 1080p, scaled with the window. Covers, posters
+    /// and icons take one column (224 × 224, 224 × 336), backgrounds and logos span two (480 px wide). The grid gets as
+    /// many columns as fit, so tiles never grow past the rule's size on a big screen.
+    /// </summary>
     private void SizeCells()
     {
-        var inner = Scroller.ActualWidth - Scroller.Padding.Left - Scroller.Padding.Right;
-        var cols = Type.Columns;
-        // One pixel of slack so rounding never drops a column.
-        var width = Math.Floor((inner - (cols - 1) * GridLayout.MinColumnSpacing) / cols) - 1;
-        if (width <= 0) return;
-        _cell = new Windows.Foundation.Size(width, Math.Round(width / Type.Ratio));
+        var inner = Scroller.ActualWidth - Repeater.Margin.Left - Repeater.Margin.Right - 1;
+        if (inner <= 0) return;
+        var k = Math.Max(0.5, Root.ActualWidth / 1920);
+        var column = Math.Round(TileGrid.Column * k);
+        var gap = Math.Round(TileGrid.Gap * k);
+        var columns = Math.Max(1, (int)Math.Floor((inner + gap) / (column + gap)));
+        var span = Math.Min(Type.Span, columns);
+        _cols = Math.Max(1, columns / span);
+        var width = TileGrid.Span(span, column, gap);
+        var height = Type.Ratio < 1 ? TileGrid.PosterHeight(column) : Math.Round(width / Type.Ratio);
+        _cell = new Windows.Foundation.Size(width, height);
+        GridLayout.MaximumRowsOrColumns = _cols;
+        GridLayout.MinColumnSpacing = gap;
+        GridLayout.MinRowSpacing = gap;
         GridLayout.MinItemWidth = _cell.Width;
         GridLayout.MinItemHeight = _cell.Height;
         // Every cell gets the size outright: the layout otherwise measures the first cell, whose picture's own size
@@ -516,7 +530,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         PreviewLogoBox.Margin = new Thickness(16, 0, 16, Math.Round(48 * k));
         var side = size.Width < 1500 ? 40 : 64;
         Header.Margin = new Thickness(side, Header.Margin.Top, side, 0);
-        Body.Margin = new Thickness(side, size.Height < 900 ? 18 : 28, side - 12, 0);
+        Body.Margin = new Thickness(side, size.Height < 900 ? 18 : 28, side - TileGrid.FocusPad, 0);
         ((FrameworkElement)Tabs.Parent).Margin = new Thickness(side, 16, side, 0);
     }
 
