@@ -19,7 +19,8 @@ public static class ArtSampler
         if (string.IsNullOrEmpty(source)) return null;
         try
         {
-            IRandomAccessStream stream = source.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+            source = await ArtFiles.LocalAsync(source);
+            IRandomAccessStream stream = ArtFiles.IsWeb(source)
                 ? await RandomAccessStreamReference.CreateFromUri(new Uri(source)).OpenReadAsync()
                 : File.OpenRead(source).AsRandomAccessStream();
             using (stream)

@@ -53,6 +53,7 @@ jobs:
             Write-Host "SteamGridDB key: accepted (HTTP $($r.StatusCode))"
           } catch {
             $code = $_.Exception.Response.StatusCode.value__
+            if ($code -eq 429) { Write-Host '::warning::SteamGridDB is rate-limiting this key (HTTP 429)'; exit 0 }
             if ($code -in 401, 403) { throw "SteamGridDB rejected the STEAMGRIDDB_API_KEY secret (HTTP $code). Update the secret." }
             Write-Host "::warning::Couldn't verify the SteamGridDB key (HTTP $code)"
           }
@@ -163,6 +164,7 @@ jobs:
             Write-Host "SteamGridDB key: accepted (HTTP $($r.StatusCode))"
           } catch {
             $code = $_.Exception.Response.StatusCode.value__
+            if ($code -eq 429) { Write-Host '::warning::SteamGridDB is rate-limiting this key (HTTP 429)'; exit 0 }
             if ($code -in 401, 403) { throw "SteamGridDB rejected the STEAMGRIDDB_API_KEY secret (HTTP $code). Update the secret." }
             Write-Host "::warning::Couldn't verify the SteamGridDB key (HTTP $code)"
           }

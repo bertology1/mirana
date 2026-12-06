@@ -10,6 +10,8 @@ public interface ILibraryEnricher
     Task<IReadOnlyList<Game>> ApplyKnownAsync(IReadOnlyList<Game> games, CancellationToken ct);
     /// <summary>Returns the updated games, or null when nothing changed.</summary>
     Task<IReadOnlyList<Game>?> FetchMissingAsync(IReadOnlyList<Game> games, CancellationToken ct);
+    /// <summary>Saves the stores' own artwork on this PC (#64, pass 1). Returns how many images were saved.</summary>
+    Task<int> SaveStoreArtAsync(IReadOnlyList<Game> games, CancellationToken ct) => Task.FromResult(0);
 }
 
 public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner> scanners, ILibraryEnricher? enricher = null,
@@ -101,9 +103,12 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
         };
         await SetAsync(library, ct);
 
-        // Show the library first, then fill in what needs the network.
+        // Show the library first, then fill in what needs the network: the stores' own art saved on this PC (pass 1),
+        // then SteamGridDB for installed games, one at a time (pass 2, #64).
         if (enricher is not null)
         {
+            try { await enricher.SaveStoreArtAsync(library.Games, ct); }
+            catch (Exception e) when (e is not OperationCanceledException) { } // shown from the network until next time
             try
             {
                 if (await enricher.FetchMissingAsync(library.Games, ct) is { } enriched)

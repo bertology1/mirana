@@ -63,6 +63,35 @@ public sealed class ArtStore(string overridesFile, string autoFile)
         await Json.WriteAsync(autoFile, _auto!, GameAtlasJson.Default.DictionaryStringAutoArt);
     }
 
+    /// <summary>Forgets everything the automatic artwork pass found (Clear saved artwork, #64). The user's picks stay.</summary>
+    public async Task ClearAutoAsync()
+    {
+        await LoadAsync();
+        _auto!.Clear();
+        await Json.WriteAsync(autoFile, _auto!, GameAtlasJson.Default.DictionaryStringAutoArt);
+    }
+
+    /// <summary>
+    /// One-time repair (#46): older versions saved games as "checked, no art" when a lookup failed, which kept them
+    /// from being looked up for 14 days. Entries with no art and no SteamGridDB game are dropped once, so they're
+    /// looked up again on the next sync.
+    /// </summary>
+    public async Task RepairAsync()
+    {
+        var marker = autoFile + ".repaired";
+        if (File.Exists(marker)) return;
+        await LoadAsync();
+        var stuck = _auto!.Where(e => e.Value.Art.IsEmpty && e.Value.SgdbGameId is null).Select(e => e.Key).ToList();
+        foreach (var id in stuck) _auto.Remove(id);
+        if (stuck.Count > 0) await Json.WriteAsync(autoFile, _auto, GameAtlasJson.Default.DictionaryStringAutoArt);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(marker))!);
+            await File.WriteAllTextAsync(marker, $"{stuck.Count}");
+        }
+        catch (IOException) { } // tried again next time
+    }
+
     private async Task LoadAsync()
     {
         if (_overrides is not null && _auto is not null) return;
