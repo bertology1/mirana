@@ -388,6 +388,8 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         _index = Math.Clamp(index, 0, _images.Count - 1);
         if (_zone == Zone.Grid) SetFocused(_index, true);
         UpdatePreview();
+        // The top row keeps the grid at the top, so the first row is never cut off under the style chips.
+        if (_index < Type.Columns) { Scroller.ChangeView(null, 0, null, disableAnimation: !Motion.Allowed); return; }
         var element = Repeater.GetOrCreateElement(_index);
         element.UpdateLayout();
         element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.4, AnimationDesired = Motion.Allowed });
