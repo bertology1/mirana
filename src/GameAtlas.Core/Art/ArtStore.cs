@@ -59,6 +59,29 @@ public sealed class ArtStore(string overridesFile, string autoFile)
         await Json.WriteAsync(autoFile, _auto!, GameAtlasJson.Default.DictionaryStringAutoArt);
     }
 
+    /// <summary>Written after the one-time repair below, so it runs once per install.</summary>
+    private string RepairMarker => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(autoFile))!, "art-auto.repaired");
+
+    /// <summary>
+    /// Earlier versions saved failed lookups (offline, rate-limited) as "SteamGridDB has nothing" and
+    /// waited 14 days to retry. Entries with no art and no SteamGridDB game are dropped once, so those
+    /// games are looked up again on the next sync.
+    /// </summary>
+    private async Task RepairOnceAsync(Dictionary<string, AutoArt> auto)
+    {
+        try
+        {
+            if (File.Exists(RepairMarker)) return;
+            var stuck = auto.Where(e => e.Value.Art.IsEmpty && e.Value.SgdbGameId is null).Select(e => e.Key).ToList();
+            foreach (var id in stuck) auto.Remove(id);
+            if (stuck.Count > 0) await Json.WriteAsync(autoFile, auto, GameAtlasJson.Default.DictionaryStringAutoArt);
+            Directory.CreateDirectory(Path.GetDirectoryName(RepairMarker)!);
+            await File.WriteAllTextAsync(RepairMarker, DateTimeOffset.UtcNow.ToString("O"));
+        }
+        // Never block loading the art: without the marker the repair just runs again next start.
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+
     private async Task LoadAsync()
     {
         if (_overrides is not null && _auto is not null) return;
@@ -66,7 +89,12 @@ public sealed class ArtStore(string overridesFile, string autoFile)
         try
         {
             _overrides ??= await Json.ReadAsync(overridesFile, GameAtlasJson.Default.DictionaryStringGameArt) ?? [];
-            _auto ??= await Json.ReadAsync(autoFile, GameAtlasJson.Default.DictionaryStringAutoArt) ?? [];
+            if (_auto is null)
+            {
+                var auto = await Json.ReadAsync(autoFile, GameAtlasJson.Default.DictionaryStringAutoArt) ?? [];
+                await RepairOnceAsync(auto);
+                _auto = auto; // published only once repaired
+            }
         }
         finally { _gate.Release(); }
     }

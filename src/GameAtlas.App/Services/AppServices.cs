@@ -6,6 +6,7 @@ using GameAtlas.Core.Platform;
 using GameAtlas.Core.Profile;
 using GameAtlas.Core.Services;
 using GameAtlas.Core.Updates;
+using Windows.Networking.Connectivity;
 using Windows.Storage;
 
 namespace GameAtlas.App.Services;
@@ -25,7 +26,8 @@ public sealed class AppServices
             sgdb,
             new ArtCache(http, Path.Combine(DataDir, "art")),
             new ArtStore(Path.Combine(DataDir, "art-overrides.json"), Path.Combine(DataDir, "art-auto.json")),
-            () => _settings.Artwork);
+            () => _settings.Artwork,
+            IsOnline);
         Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork);
         Settings = new SettingsStore(Path.Combine(DataDir, "settings.json"));
         Lossless = new LosslessScalingService(Registries.Default);
@@ -75,6 +77,17 @@ public sealed class AppServices
 
     public bool IsLosslessEnabled(string gameId) =>
         LosslessExe is not null && _settings.Lossless.Games.TryGetValue(gameId, out var o) && o.Enabled;
+
+    /// <summary>True when Windows reports internet access (artwork lookups wait for it).</summary>
+    public static bool IsOnline()
+    {
+        try
+        {
+            return NetworkInformation.GetInternetConnectionProfile()?.GetNetworkConnectivityLevel()
+                == NetworkConnectivityLevel.InternetAccess;
+        }
+        catch (Exception) { return true; } // can't tell: let the request decide
+    }
 
     private static string? WindowsSid()
     {

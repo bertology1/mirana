@@ -15,6 +15,7 @@ public interface ILibraryEnricher
 public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner> scanners, ILibraryEnricher? enricher = null)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly SemaphoreSlim _artGate = new(1, 1); // one artwork lookup batch at a time
     private GameLibrary _library = GameLibrary.Empty;
     private bool _loaded;
     private Task<GameLibrary>? _syncing;
@@ -87,24 +88,33 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
         await SetAsync(library, ct);
 
         // Show the library first, then fill in what needs the network.
-        if (enricher is not null)
+        return await FetchMissingArtAsync(ct);
+    }
+
+    /// <summary>
+    /// Looks up artwork the current library is missing, without rescanning the stores
+    /// (e.g. when the network comes back). Best-effort: errors leave the library as it is.
+    /// </summary>
+    public async Task<GameLibrary> FetchMissingArtAsync(CancellationToken ct = default)
+    {
+        if (enricher is null) return _library;
+        await _artGate.WaitAsync(ct);
+        try
         {
-            try
+            if (await enricher.FetchMissingAsync(_library.Games, ct) is { } enriched)
             {
-                if (await enricher.FetchMissingAsync(library.Games, ct) is { } enriched)
+                var byId = enriched.ToDictionary(g => g.Id);
+                // Keep anything that changed meanwhile (e.g. a game was launched), take only the art.
+                var library = _library with
                 {
-                    var byId = enriched.ToDictionary(g => g.Id);
-                    // Keep anything that changed meanwhile (e.g. a game was launched), take only the art.
-                    library = _library with
-                    {
-                        Games = _library.Games.Select(g => byId.TryGetValue(g.Id, out var e) ? g with { Art = e.Art, DefaultArt = e.DefaultArt } : g).ToList(),
-                    };
-                    await SetAsync(library, ct);
-                }
+                    Games = _library.Games.Select(g => byId.TryGetValue(g.Id, out var e) ? g with { Art = e.Art, DefaultArt = e.DefaultArt } : g).ToList(),
+                };
+                await SetAsync(library, ct);
             }
-            catch (Exception e) when (e is not OperationCanceledException) { } // artwork is best-effort
         }
-        return library;
+        catch (Exception e) when (e is not OperationCanceledException) { } // artwork is best-effort
+        finally { _artGate.Release(); }
+        return _library;
     }
 
     /// <summary>Replaces one game (e.g. after its artwork changed).</summary>
