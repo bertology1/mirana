@@ -61,7 +61,7 @@
                         </Rectangle>
                         <StackPanel x:Name="PreviewTiles" Orientation="Horizontal" Spacing="8" Margin="16,16,0,0"
                                     HorizontalAlignment="Left" VerticalAlignment="Top" />
-                        <Grid HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16,0,16,48" MaxWidth="300" MaxHeight="96">
+                        <Grid x:Name="PreviewLogoBox" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16,0,16,48" MaxWidth="300" MaxHeight="96">
                             <Image x:Name="PreviewLogo" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
                             <TextBlock x:Name="PreviewTitleText" FontSize="40" FontWeight="Bold" TextWrapping="NoWrap"
                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" />
@@ -109,7 +109,7 @@
                               VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
                     <ItemsRepeater x:Name="Repeater" ElementPrepared="Repeater_ElementPrepared">
                         <ItemsRepeater.Layout>
-                            <UniformGridLayout x:Name="GridLayout" MinRowSpacing="24" MinColumnSpacing="24" ItemsStretch="Fill" />
+                            <UniformGridLayout x:Name="GridLayout" MinRowSpacing="24" MinColumnSpacing="24" ItemsStretch="None" />
                         </ItemsRepeater.Layout>
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate>

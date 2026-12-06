@@ -432,6 +432,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         var picture = (Image)images.Children[1];
         var isLogo = Type.Category == SgdbCategory.Logo;
 
+        if (_cell.Width > 0) { cell.Width = _cell.Width; cell.Height = _cell.Height; }
         cell.Tapped -= OnTapped;
         cell.Tapped += OnTapped;
         checker.Source = isLogo ? new BitmapImage(new Uri(CheckerAsset)) : null;
@@ -482,14 +483,22 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         var s => char.ToUpperInvariant(s[0]) + s[1..].Replace('_', ' '),
     };
 
+    private Windows.Foundation.Size _cell;
+
     private void SizeCells()
     {
         var inner = Scroller.ActualWidth - Scroller.Padding.Left - Scroller.Padding.Right;
         var cols = Type.Columns;
-        var width = Math.Floor((inner - (cols - 1) * GridLayout.MinColumnSpacing) / cols);
+        // One pixel of slack so rounding never drops a column.
+        var width = Math.Floor((inner - (cols - 1) * GridLayout.MinColumnSpacing) / cols) - 1;
         if (width <= 0) return;
-        GridLayout.MinItemWidth = width;
-        GridLayout.MinItemHeight = Math.Round(width / Type.Ratio);
+        _cell = new Windows.Foundation.Size(width, Math.Round(width / Type.Ratio));
+        GridLayout.MinItemWidth = _cell.Width;
+        GridLayout.MinItemHeight = _cell.Height;
+        // Every cell gets the size outright: the layout otherwise measures the first cell, whose picture's own size
+        // can win and leave the grid with too few columns and the wrong shape.
+        for (var i = 0; i < _items.Count; i++)
+            if (Repeater.TryGetElement(i) is FrameworkElement cell) { cell.Width = _cell.Width; cell.Height = _cell.Height; }
     }
 
     /// <summary>The preview column narrows on small screens so the grid keeps its columns.</summary>
@@ -498,6 +507,11 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         var preview = Math.Round(Math.Clamp(size.Width * 0.24, 320, 460));
         PreviewColumn.Width = new GridLength(preview);
         PreviewFrame.Height = Math.Round(preview * 259 / 460);
+        // The logo scales with the frame so it stays clear of the tile row on small screens.
+        var k = preview / 460;
+        PreviewLogoBox.MaxWidth = Math.Round(300 * k);
+        PreviewLogoBox.MaxHeight = Math.Round(96 * k);
+        PreviewLogoBox.Margin = new Thickness(16, 0, 16, Math.Round(48 * k));
         var side = size.Width < 1500 ? 40 : 64;
         Header.Margin = new Thickness(side, Header.Margin.Top, side, 0);
         Body.Margin = new Thickness(side, size.Height < 900 ? 18 : 28, side - 12, 0);
