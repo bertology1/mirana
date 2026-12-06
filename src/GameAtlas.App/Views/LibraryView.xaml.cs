@@ -12,9 +12,12 @@ using Windows.UI;
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// The Library section, "All games" (#26): a seven-column grid on the shared 224 / 32 tile grid (#61). X changes the filter
-/// (All, Installed, each store, with counts), Y the sort (recently played, A–Z, play time), LT/RT page through the
-/// grid, B goes Home; the filter and the focused game are kept for next time.
+/// The Library section, "All games" (#26): seven columns of the stores' own 2:3 posters on the shared 224 / 32 tile
+/// grid (#61, #63). The Library never asks SteamGridDB for anything: posters come from the user's pick, the store's
+/// files on this PC, or the art saved by the last sync, and otherwise the title on a generated colour.
+/// X opens the game's options, Y changes the sort (recently played, A–Z, play time), LT/RT page through the grid and
+/// B goes Home. Up from the top row reaches the filter pills, where Left and Right change the filter. The filter and
+/// the focused game are kept for next time.
 /// </summary>
 public sealed partial class LibraryView : UserControl, IInputView
 {
@@ -29,6 +32,8 @@ public sealed partial class LibraryView : UserControl, IInputView
     private LibrarySort _sort = LibrarySort.RecentlyPlayed;
     private int _index;
     private bool _covered;
+    /// <summary>Focus is on the filter pills (Up from the top row), not the grid.</summary>
+    private bool _inFilters;
 
     public event Action<Game>? LaunchRequested;
     public event Action? BackRequested;
@@ -76,32 +81,73 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         var sounds = App.Services.Sounds;
         var last = _shown.Count - 1;
+        if (_inFilters)
+        {
+            switch (action)
+            {
+                case GameAction.Left: StepFilter(-1); break;
+                case GameAction.Right: StepFilter(+1); break;
+                case GameAction.Y: CycleSort(); break;
+                case GameAction.Down or GameAction.A or GameAction.B:
+                    sounds.Play(action == GameAction.B ? UiSound.Back : UiSound.Move);
+                    SetFilterFocus(false);
+                    break;
+                case GameAction.Up: sounds.Play(UiSound.Bump); break;
+                default: break;
+            }
+            return;
+        }
         switch (action)
         {
             case GameAction.Left: Move(_index - 1); break;
             case GameAction.Right: Move(_index + 1); break;
-            case GameAction.Up: if (_index - Columns >= 0) Move(_index - Columns); else sounds.Play(UiSound.Bump); break;
+            case GameAction.Up:
+                if (_index - Columns >= 0) Move(_index - Columns);
+                else if (_filters.Count > 1) { sounds.Play(UiSound.Move); SetFilterFocus(true); }
+                else sounds.Play(UiSound.Bump);
+                break;
             case GameAction.Down: if (_index < last) Move(Math.Min(last, _index + Columns)); else sounds.Play(UiSound.Bump); break;
             case GameAction.LT: Page(-1); break;
             case GameAction.RT: Page(1); break;
-            // LB/RB switch sections (MainWindow); the game's options are in the Game drawer (Menu).
-            case GameAction.X when _filters.Count > 1:
-                sounds.Play(UiSound.Page);
-                var i = _filters.ToList().FindIndex(f => f.Filter.Key == _filterKey);
-                _filterKey = _filters[(i + 1) % _filters.Count].Filter.Key;
-                Apply(keepSelection: true);
+            // LB/RB switch sections (MainWindow). X: the game's options (#62, #63).
+            case GameAction.X when _index <= last && last >= 0:
+                sounds.Play(UiSound.Open);
+                OptionsRequested?.Invoke(_shown[_index]);
                 break;
-            case GameAction.Y:
-                sounds.Play(UiSound.Page);
-                _sort = Sorts[(Array.IndexOf(Sorts, _sort) + 1) % Sorts.Length];
-                Apply(keepSelection: true);
-                break;
+            case GameAction.Y: CycleSort(); break;
             case GameAction.A when _index <= last && last >= 0:
                 if (Repeater.TryGetElement(_index) is GameTile pressed) Motion.PressFeedback(pressed);
                 LaunchRequested?.Invoke(_shown[_index]); break;
             case GameAction.B: sounds.Play(UiSound.Back); BackRequested?.Invoke(); break;
             default: break;
         }
+    }
+
+    private void CycleSort()
+    {
+        App.Services.Sounds.Play(UiSound.Page);
+        _sort = Sorts[(Array.IndexOf(Sorts, _sort) + 1) % Sorts.Length];
+        Apply(keepSelection: true);
+    }
+
+    /// <summary>Left/Right on the filter row: the next filter, shown at once.</summary>
+    private void StepFilter(int step)
+    {
+        var i = _filters.ToList().FindIndex(f => f.Filter.Key == _filterKey);
+        var next = i + step;
+        if (next < 0 || next >= _filters.Count) { App.Services.Sounds.Play(UiSound.Bump); return; }
+        App.Services.Sounds.Play(UiSound.Page);
+        _filterKey = _filters[next].Filter.Key;
+        Apply(keepSelection: true);
+    }
+
+    /// <summary>Exactly one focused element (#18): the selected pill gets the ring and the tile drops to a faint outline.</summary>
+    private void SetFilterFocus(bool on)
+    {
+        _inFilters = on;
+        SetTileFocus(_index, true);
+        BuildFilters();
+        UpdateHints();
     }
 
     private void Move(int index)
@@ -190,8 +236,10 @@ public sealed partial class LibraryView : UserControl, IInputView
     /// <summary>A on a game you own but haven't installed hands off to its store's installer (#27).</summary>
     private void UpdateHints()
     {
+        if (_inFilters) { Hints.SetHints(("◀▶", "Filter"), ("Y", "Sort"), ("B", "Back to games")); return; }
         var install = _index < _shown.Count && !_shown[_index].IsInstalled;
-        Hints.SetHints(("☰", "Menu"), ("LT/RT", "Page"), ("X", "Filter"), ("Y", "Sort"), ("B", "Home"), ("A", install ? "Install" : "Play"));
+        // As in the mockup (#63): LT/RT still page, but aren't listed.
+        Hints.SetHints(("≡", "Menu"), ("X", "Game options"), ("Y", "Sort"), ("B", "Home"), ("A", install ? "Install" : "Play"));
     }
 
     private void SetTileFocus(int index, bool focused)
@@ -199,14 +247,15 @@ public sealed partial class LibraryView : UserControl, IInputView
         if (Repeater.TryGetElement(index) is GameTile tile) tile.FocusLevel = FocusFor(focused);
     }
 
-    private TileFocus FocusFor(bool mine) => !mine ? TileFocus.None : _covered ? TileFocus.Current : TileFocus.Focused;
+    private TileFocus FocusFor(bool mine) => !mine ? TileFocus.None : _covered || _inFilters ? TileFocus.Current : TileFocus.Focused;
 
     private void Repeater_ElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
     {
         if (args.Element is not GameTile tile) return;
         var index = args.Index;
         tile.FocusScale = GridFocusScale;
-        if (_tileSize > 0) { tile.Width = tile.Height = _tileSize; tile.SetDecodeWidth((int)Math.Round(_tileSize * GridFocusScale)); }
+        tile.Shape = TileShape.Poster;
+        if (_tileSize > 0) SizeTile(tile);
         tile.SetGame(_shown[index]);
         tile.FocusLevel = FocusFor(index == _index);
         tile.Tapped -= OnTileTapped;
@@ -227,7 +276,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     private const float GridFocusScale = TileGrid.FocusScale;
 
     /// <summary>
-    /// Seven columns that fill the width exactly, at the shared grid's 224 : 32 ratio (#61): 224 px tiles 32 px apart at
+    /// Seven columns that fill the width exactly, at the shared grid's 224 : 32 ratio (#61): 224 × 336 posters 32 px apart at
     /// 1080p, both scaling with the window. The size is rounded to whole device pixels, only applied when it changes,
     /// and set on the tiles themselves, so the grid never measures them bigger than this (#34).
     /// </summary>
@@ -243,9 +292,17 @@ public sealed partial class LibraryView : UserControl, IInputView
         GridLayout.MinColumnSpacing = gap;
         GridLayout.MinRowSpacing = gap;
         GridLayout.MinItemWidth = size;
-        GridLayout.MinItemHeight = size;
+        GridLayout.MinItemHeight = TileGrid.PosterHeight(size);
         for (var i = 0; i < _shown.Count; i++)
-            if (Repeater.TryGetElement(i) is GameTile tile) { tile.Width = tile.Height = size; tile.SetDecodeWidth((int)Math.Round(size * GridFocusScale)); }
+            if (Repeater.TryGetElement(i) is GameTile tile) SizeTile(tile);
+    }
+
+    /// <summary>A 2:3 poster on the grid's column (#63): 224 × 336 at 1080p.</summary>
+    private void SizeTile(GameTile tile)
+    {
+        tile.Width = _tileSize;
+        tile.Height = TileGrid.PosterHeight(_tileSize);
+        tile.SetDecodeWidth((int)Math.Round(_tileSize * GridFocusScale * (XamlRoot?.RasterizationScale ?? 1)));
     }
 
     private static readonly Color PillSelected = Color.FromArgb(255, 0xF4, 0xF7, 0xFA);
@@ -277,19 +334,38 @@ public sealed partial class LibraryView : UserControl, IInputView
             content.Children.Add(countText);
             var key = filter.Key;
             var height = Math.Round(48 * Math.Max(1, TypeScale.Factor * 0.9));
+            var radius = Math.Min(Math.Round(height * 22 / 48), height / 2);
             var pill = new Border
             {
                 Height = height,
                 Padding = new Thickness(20, 0, 20, 0), // + the 1 px border: 21 px, as in the mockup
-                CornerRadius = new CornerRadius(Math.Min(Math.Round(height * 22 / 48), height / 2)),
+                CornerRadius = new CornerRadius(radius),
                 Background = new SolidColorBrush(active ? PillSelected : Color.FromArgb(255, 0x1C, 0x1F, 0x23)),
                 BorderBrush = new SolidColorBrush(active ? PillSelected : Color.FromArgb(255, 0x3C, 0x3F, 0x41)),
                 BorderThickness = new Thickness(1),
                 Child = content,
             };
+            UIElement item = pill;
+            if (active && _inFilters)
+            {
+                // Focused pill (Up from the grid): the same 3 px ring as a focused tile, just outside the pill.
+                item = new Grid
+                {
+                    Children =
+                    {
+                        pill,
+                        new Border
+                        {
+                            Margin = new Thickness(-5), CornerRadius = new CornerRadius(radius + 5),
+                            BorderThickness = new Thickness(TileGrid.Ring), BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
+                            IsHitTestVisible = false,
+                        },
+                    },
+                };
+            }
             AutomationProperties.SetName(pill, $"{filter.Label}, {Count(count)}{(active ? ", selected" : "")}");
             pill.Tapped += (_, _) => { _filterKey = key; Apply(keepSelection: true); };
-            FilterRow.Children.Add(pill);
+            FilterRow.Children.Add(item);
         }
     }
 

@@ -20,6 +20,9 @@ public enum TileFocus
     Focused,
 }
 
+/// <summary>A tile's shape on the shared grid (#61): square on Home, a 2:3 store poster in the Library (#63).</summary>
+public enum TileShape { Square, Poster }
+
 public sealed partial class GameTile : UserControl
 {
     /// <summary>Glow when the art has no clear colour: the app accent.</summary>
@@ -48,6 +51,27 @@ public sealed partial class GameTile : UserControl
 
     /// <summary>Scale of the focused tile: the grid rule's 1.04 (#61); Home's row sets its own (#29: 1.08).</summary>
     public float FocusScale { get; set; } = TileGrid.FocusScale;
+
+    /// <summary>
+    /// Square (Home) or Poster (Library, #63). A poster shows the store's own 2:3 poster, the user's pick first; art of
+    /// any other shape is never stretched or letterboxed: the tile shows the title on the art's colour instead.
+    /// </summary>
+    public TileShape Shape
+    {
+        get => _shape;
+        set
+        {
+            if (_shape == value) return;
+            _shape = value;
+            FallbackTitle.HorizontalAlignment = value == TileShape.Poster ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+            FallbackTitle.VerticalAlignment = value == TileShape.Poster ? VerticalAlignment.Bottom : VerticalAlignment.Center;
+            FallbackTitle.TextAlignment = value == TileShape.Poster ? TextAlignment.Left : TextAlignment.Center;
+            FallbackTitle.Margin = value == TileShape.Poster ? new Thickness(16, 16, 16, 18) : new Thickness(20);
+            if (_game is not null) Render();
+        }
+    }
+
+    private TileShape _shape;
 
     /// <summary>Width the artwork is decoded at (logical pixels).</summary>
     public int DecodeWidth { get; set; } = 360;
@@ -189,7 +213,7 @@ public sealed partial class GameTile : UserControl
         StoreGlyph.FontSize = Math.Round(20 * k);
         StatusText.FontSize = Math.Max(15, Math.Round(15 * k));
         StatusGlyph.FontSize = Math.Round(16 * k);
-        FallbackTitle.FontSize = Math.Clamp(width * 0.1, 18, 40);
+        FallbackTitle.FontSize = Math.Clamp(width * (_shape == TileShape.Poster ? 0.12 : 0.1), 18, 40);
         // The status badge never pushes past the tile or under the store badge (#34): a right margin, not a width
         // worked out from one size, so the layout gives it whatever room the tile has now.
         StatusBadge.Margin = new Thickness(10, 10, StoreBadge.Width + 20, 10);
@@ -232,13 +256,16 @@ public sealed partial class GameTile : UserControl
         ShowStore(game.Store);
         ShowStatus(game);
         RefreshBadges();
-        Card.Background = FallbackBrush(game.Title);
+        Card.Background = _shape == TileShape.Poster ? PosterBrush(Hsl(Hue(game.Title), 0.55, 0.38)) : FallbackBrush(game.Title);
         _accent = null;
         PaintGlow();
 
         CoverImage.Source = null;
         BlurImage.Source = null;
-        var source = game.Art.Tile;
+        CoverImage.Visibility = Visibility.Visible;
+        // Posters (#63): the user's pick, then the store's poster (Steam's own on this PC first), never SteamGridDB's
+        // square art. Squares (Home): the square version when there is one, otherwise the cover.
+        var source = _shape == TileShape.Poster ? game.Art.Cover : game.Art.Tile;
         var art = await ImageLoader.LoadAsync(source, DecodeWidth);
         if (art is null || !ReferenceEquals(game, _game)) return; // tile was recycled meanwhile
         CoverImage.Source = art;
@@ -251,7 +278,7 @@ public sealed partial class GameTile : UserControl
             if (!ReferenceEquals(game, _game)) return;
             CoverImage.Source = null;
             BlurImage.Source = null;
-            Card.Background = FallbackBrush(game.Title);
+            Card.Background = _shape == TileShape.Poster ? PosterBrush(Hsl(Hue(game.Title), 0.55, 0.38)) : FallbackBrush(game.Title);
             FallbackTitle.Visibility = Visibility.Visible;
         };
 
@@ -268,6 +295,19 @@ public sealed partial class GameTile : UserControl
     {
         if (!ReferenceEquals(game, _game) || art.PixelHeight == 0) return;
         var aspect = (double)art.PixelWidth / art.PixelHeight;
+        if (_shape == TileShape.Poster)
+        {
+            BlurImage.Source = null;
+            CoverImage.Stretch = Stretch.UniformToFill;
+            if (IsPoster(aspect)) return;
+            // Not a poster: the generated fallback, the title in the display face on the art's own colour.
+            var accent = await ArtSampler.AccentAsync(source);
+            if (!ReferenceEquals(game, _game)) return;
+            CoverImage.Visibility = Visibility.Collapsed;
+            Card.Background = PosterBrush(accent ?? Hsl(Hue(game.Title), 0.55, 0.38));
+            FallbackTitle.Visibility = Visibility.Visible;
+            return;
+        }
         if (GameAtlas.Core.Art.ImageSize.IsSquare(aspect))
         {
             CoverImage.Stretch = Stretch.UniformToFill;
@@ -278,6 +318,31 @@ public sealed partial class GameTile : UserControl
         // A tiny decode stretched to fill looks blurred, without any live blur effect.
         var blur = await ImageLoader.LoadAsync(source, 24);
         if (ReferenceEquals(game, _game)) BlurImage.Source = blur;
+    }
+
+    /// <summary>2:3 within a little: Steam's 600 × 900, Epic's tall box art and GOG's vertical covers.</summary>
+    private static bool IsPoster(double aspect) => aspect is >= 0.6 and <= 0.75;
+
+    /// <summary>The poster fallback (#63): the colour at the top, darkening towards the title at the bottom.</summary>
+    private static Brush PosterBrush(Color c) => new LinearGradientBrush
+    {
+        StartPoint = new Windows.Foundation.Point(0.5, 0),
+        EndPoint = new Windows.Foundation.Point(0.5, 1),
+        GradientStops =
+        {
+            new GradientStop { Color = c, Offset = 0 },
+            new GradientStop { Color = Mix(c, 0.55), Offset = 0.6 },
+            new GradientStop { Color = Mix(c, 0.22), Offset = 1 },
+        },
+    };
+
+    private static Color Mix(Color c, double k) => Color.FromArgb(255, (byte)(c.R * k), (byte)(c.G * k), (byte)(c.B * k));
+
+    private static uint Hue(string title)
+    {
+        uint h = 0;
+        foreach (var ch in title) h = unchecked(h * 31 + ch);
+        return h % 360;
     }
 
     /// <summary>The store's logo in a dark pill (#21); a monogram until the official file is packaged. No visible text.</summary>
