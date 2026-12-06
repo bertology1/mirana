@@ -88,6 +88,18 @@ public sealed class SteamGridDbClient
         LastStatus = SgdbStatus.Ok;
     }
 
+    /// <summary>
+    /// Call when the device comes back online: drops an offline back-off so lookups can resume at once.
+    /// A rate-limit or rejected-key back-off is kept.
+    /// </summary>
+    public void NetworkRestored()
+    {
+        if (_blockedStatus != SgdbStatus.Offline) return;
+        _blockedUntil = DateTimeOffset.MinValue;
+        _blockedStatus = SgdbStatus.Ok;
+        if (LastStatus == SgdbStatus.Offline) LastStatus = SgdbStatus.Ok;
+    }
+
     /// <param name="apiKey">Called for each request, so a key the user enters applies at once.</param>
     /// <param name="baseUri">The SteamGridDB API, or a proxy that adds the key itself.</param>
     public SteamGridDbClient(HttpClient http, Func<string?> apiKey, Uri? baseUri = null, TimeProvider? time = null)

@@ -656,7 +656,19 @@ public sealed partial class MainWindow : Window
                 NetworkIcon.Visibility = Visibility.Collapsed;
             }
         }
-        NetworkInformation.NetworkStatusChanged += _ => _dispatcher.TryEnqueue(Refresh);
+        var wasOnline = AppServices.IsOnline();
+        NetworkInformation.NetworkStatusChanged += _ =>
+        {
+            _dispatcher.TryEnqueue(Refresh);
+            // Back online (e.g. Wi-Fi came up after sign-in): fetch the artwork that couldn't be looked up offline.
+            var online = AppServices.IsOnline();
+            if (online && !wasOnline)
+            {
+                _services.Artwork.Client.NetworkRestored();
+                _ = Task.Run(async () => { try { await _services.Library.FetchMissingArtAsync(); } catch (Exception) { } });
+            }
+            wasOnline = online;
+        };
         Refresh();
     }
 

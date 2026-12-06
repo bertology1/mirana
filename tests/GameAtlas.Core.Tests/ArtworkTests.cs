@@ -114,6 +114,29 @@ public class SteamGridDbClientTests
         Assert.Equal(2, http.Requests.Count);
     }
 
+    [Fact]
+    public async Task NetworkRestoredClearsOnlyAnOfflineBackoff()
+    {
+        var http = new FakeHttp();
+        var client = new SteamGridDbClient(new HttpClient(http), () => "k", time: new ManualTime());
+
+        http.Respond = _ => throw new HttpRequestException("offline");
+        Assert.Empty(await client.SearchAsync("x"));
+        Assert.Equal(SgdbStatus.Offline, client.LastStatus);
+        client.NetworkRestored();
+        http.Respond = _ => FakeHttp.Json("""{"success":true,"data":[]}""");
+        Assert.Empty(await client.SearchAsync("x"));
+        Assert.Equal(2, http.Requests.Count); // not held back by the offline back-off
+        Assert.Equal(SgdbStatus.Ok, client.LastStatus);
+
+        http.Respond = _ => new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        await client.SearchAsync("x");
+        client.NetworkRestored();
+        await client.SearchAsync("x");
+        Assert.Equal(3, http.Requests.Count); // a rate limit is still respected
+        Assert.Equal(SgdbStatus.RateLimited, client.LastStatus);
+    }
+
     private sealed class ManualTime : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = DateTimeOffset.UnixEpoch;
@@ -128,14 +151,134 @@ public class ArtworkServiceTests
         Id = id, Store = store, StoreGameId = id.Split(':')[1], Title = title, Launch = new UriLaunch("x:"), Art = art ?? new(),
     };
 
-    private static (ArtworkService Service, FakeSgdb Fake, ArtStore Store) Create(TempDir t, ArtworkSettings? settings = null)
+    private static (ArtworkService Service, FakeSgdb Fake, ArtStore Store) Create(TempDir t, ArtworkSettings? settings = null,
+        Func<bool>? isOnline = null)
     {
         var fake = new FakeSgdb();
         var http = new HttpClient(fake.Http);
         var store = new ArtStore(Path.Combine(t.Path, "art-overrides.json"), Path.Combine(t.Path, "art-auto.json"));
         var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")), store,
-            () => settings ?? new ArtworkSettings());
+            () => settings ?? new ArtworkSettings(), isOnline, pace: TimeSpan.Zero);
         return (service, fake, store);
+    }
+
+    private static Game Installed(Game g) => g with { InstallDir = @"C:\Games\" + g.Title };
+
+    [Fact]
+    public async Task AFailedLookupLeavesNoSavedEntry()
+    {
+        using var t = new TempDir();
+        var (service, fake, store) = Create(t);
+        fake.Http.Respond = _ => throw new HttpRequestException("offline");
+
+        Assert.Null(await service.FetchMissingAsync([G("epic:hk", "Hollow Knight", StoreId.Epic)], default));
+        Assert.Empty(await store.AutoAsync());
+        var autoFile = Path.Combine(t.Path, "art-auto.json");
+        Assert.False(File.Exists(autoFile) && File.ReadAllText(autoFile).Contains("epic:hk"));
+
+        // After a restart with the network back, the game is looked up straight away, not in 14 days.
+        var (restarted, fake2, _) = Create(t);
+        var filled = await restarted.FetchMissingAsync([G("epic:hk", "Hollow Knight", StoreId.Epic)], default);
+        Assert.NotNull(filled!.Single().Art.Cover);
+        Assert.NotEmpty(fake2.Http.Requests);
+    }
+
+    [Fact]
+    public async Task ARateLimitStopsTheBatchAndTheSameGamesAreRetriedNextSync()
+    {
+        using var t = new TempDir();
+        var (service, fake, store) = Create(t);
+        IReadOnlyList<Game> games = [G("epic:hk", "Hollow Knight", StoreId.Epic), G("epic:a", "Alpha", StoreId.Epic), G("epic:b", "Beta", StoreId.Epic)];
+        var respond = fake.Http.Respond;
+        fake.Http.Respond = _ => new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Headers = { RetryAfter = new(TimeSpan.Zero) } };
+
+        Assert.Null(await service.FetchMissingAsync(games, default));
+        Assert.Single(fake.Http.Requests); // stopped at the first 429, didn't try the other games
+        Assert.Empty(await store.AutoAsync());
+
+        fake.Http.Respond = respond; // the limit has passed
+        var filled = await service.FetchMissingAsync(games, default);
+        Assert.NotNull(filled!.Single(g => g.Id == "epic:hk").Art.Cover);
+        Assert.Equal(["epic:a", "epic:b", "epic:hk"], (await store.AutoAsync()).Keys.Order());
+    }
+
+    [Fact]
+    public async Task ARateLimitMidBatchKeepsTheGamesFinishedBeforeIt()
+    {
+        using var t = new TempDir();
+        var (service, fake, store) = Create(t);
+        var respond = fake.Http.Respond;
+        fake.Http.Respond = r => r.RequestUri!.AbsolutePath.Contains("Beta")
+            ? new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            : respond(r);
+
+        await service.FetchMissingAsync([Installed(G("epic:hk", "Hollow Knight", StoreId.Epic)), G("epic:b", "Beta", StoreId.Epic)], default);
+        var auto = await store.AutoAsync();
+        Assert.True(auto.ContainsKey("epic:hk"));
+        Assert.False(auto.ContainsKey("epic:b"));
+    }
+
+    [Fact]
+    public async Task InstalledGamesAreLookedUpFirst()
+    {
+        using var t = new TempDir();
+        var (service, fake, _) = Create(t);
+        await service.FetchMissingAsync([G("epic:owned", "Owned Only", StoreId.Epic), Installed(G("epic:hk", "Hollow Knight", StoreId.Epic))], default);
+        Assert.Contains("Hollow", fake.Http.Requests[0].RequestUri!.AbsoluteUri);
+    }
+
+    [Fact]
+    public async Task WaitsForTheNetworkThenFetches()
+    {
+        using var t = new TempDir();
+        var online = false;
+        var (service, fake, store) = Create(t, isOnline: () => online);
+        IReadOnlyList<Game> games = [G("epic:hk", "Hollow Knight", StoreId.Epic)];
+
+        Assert.Null(await service.FetchMissingAsync(games, default));
+        Assert.Empty(fake.Http.Requests);
+        Assert.Empty(await store.AutoAsync());
+
+        online = true;
+        Assert.NotNull((await service.FetchMissingAsync(games, default))!.Single().Art.Cover);
+    }
+
+    [Fact]
+    public async Task AFailedImageDownloadIsNotSavedAsChecked()
+    {
+        using var t = new TempDir();
+        var (service, fake, store) = Create(t);
+        var respond = fake.Http.Respond;
+        fake.Http.Respond = r => r.RequestUri!.Host == "cdn2.steamgriddb.com"
+            ? new HttpResponseMessage(HttpStatusCode.InternalServerError)
+            : respond(r);
+
+        Assert.Null(await service.FetchMissingAsync([G("epic:hk", "Hollow Knight", StoreId.Epic)], default));
+        Assert.Empty(await store.AutoAsync());
+    }
+
+    [Fact]
+    public async Task StuckEntriesFromOlderVersionsAreClearedOnce()
+    {
+        using var t = new TempDir();
+        var overrides = Path.Combine(t.Path, "art-overrides.json");
+        var autoFile = Path.Combine(t.Path, "art-auto.json");
+        var marker = Path.Combine(t.Path, "art-auto.repaired");
+        var stuck = new Dictionary<string, AutoArt>
+        {
+            ["epic:stuck"] = new() { CheckedAt = DateTimeOffset.UtcNow },
+            ["epic:none"] = new() { SgdbGameId = 5, CheckedAt = DateTimeOffset.UtcNow }, // SteamGridDB really has nothing
+            ["epic:art"] = new() { Art = new GameArt("c"), CheckedAt = DateTimeOffset.UtcNow },
+        };
+        await new ArtStore(overrides, autoFile).SetAutoAsync(stuck);
+        File.Delete(marker); // as if written by a version without the repair
+
+        Assert.Equal(["epic:art", "epic:none"], (await new ArtStore(overrides, autoFile).AutoAsync()).Keys.Order());
+        Assert.True(File.Exists(marker));
+
+        // Only once: an entry saved after the repair stays.
+        await new ArtStore(overrides, autoFile).SetAutoAsync(stuck);
+        Assert.Equal(3, (await new ArtStore(overrides, autoFile).AutoAsync()).Count);
     }
 
     [Fact]
