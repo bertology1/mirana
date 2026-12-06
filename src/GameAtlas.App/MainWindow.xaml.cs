@@ -131,6 +131,7 @@ public sealed partial class MainWindow : Window
             UpdateDot.Visibility = attention ? Visibility.Visible : Visibility.Collapsed;
         Updates.WindowHandle = _hwnd;
         ArtPicker.BackRequested += GoBack;
+        ArtPicker.Library = () => (_demoLibrary ?? _services.Library.Current).Games;
         ArtPicker.Toast += ShowToast;
         ArtPicker.GameUpdated += game => _ = OnArtworkChangedAsync(game);
         Lossless.BackRequested += GoBack;
@@ -218,6 +219,10 @@ public sealed partial class MainWindow : Window
         {
             // Square tiles and descriptions, the same way a real sync fills them in.
             var withArt = await Task.Run(() => _services.Artwork.FetchMissingAsync(games, CancellationToken.None));
+            // CI prints this, so a build shows whether SteamGridDB filled in the square tiles.
+            var tiles = (withArt ?? games).Select(g => $"tile {g.Title}: {(g.Art.Square is not null && g.Art.Tile == g.Art.Square ? "square art" : "cover poster")}");
+            try { File.WriteAllLines(Path.Combine(_services.DataDir, "art-check.txt"), _services.Artwork.LastReport.Concat(tiles)); }
+            catch (IOException) { }
             if (withArt is not null) { games = withArt; Home.SetGames(games); Library.SetGames(games); Search.SetGames(games); }
             await Task.Run(() => _services.Details.RefreshAsync(games));
             Home.SetGames(games);
@@ -574,6 +579,22 @@ public sealed partial class MainWindow : Window
         catch (Exception) { } // keep the cached picture
     }
 
+    /// <summary>
+    /// Back online after an artwork lookup was cut short (started before Wi-Fi was up, or rate-limited): sync again
+    /// so those games get their art now rather than on the next start (#46).
+    /// </summary>
+    private void RetryArtworkWhenOnline()
+    {
+        if (_demoLibrary is not null || _syncing || !_services.Artwork.LastRunInterrupted) return;
+        try
+        {
+            var level = NetworkInformation.GetInternetConnectionProfile()?.GetNetworkConnectivityLevel();
+            if (level != NetworkConnectivityLevel.InternetAccess) return;
+        }
+        catch (Exception) { return; }
+        _ = SyncAsync(announce: false);
+    }
+
     private async Task SyncAsync(bool announce)
     {
         if (_syncing) return;
@@ -736,7 +757,11 @@ public sealed partial class MainWindow : Window
                 NetworkIcon.Visibility = Visibility.Collapsed;
             }
         }
-        NetworkInformation.NetworkStatusChanged += _ => _dispatcher.TryEnqueue(Refresh);
+        NetworkInformation.NetworkStatusChanged += _ => _dispatcher.TryEnqueue(() =>
+        {
+            Refresh();
+            RetryArtworkWhenOnline();
+        });
         Refresh();
     }
 

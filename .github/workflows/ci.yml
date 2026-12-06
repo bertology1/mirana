@@ -53,9 +53,24 @@ jobs:
             Write-Host "SteamGridDB key: accepted (HTTP $($r.StatusCode))"
           } catch {
             $code = $_.Exception.Response.StatusCode.value__
+            if ($code -eq 429) { Write-Host '::warning::SteamGridDB is rate-limiting this key (HTTP 429)'; exit 0 }
             if ($code -in 401, 403) { throw "SteamGridDB rejected the STEAMGRIDDB_API_KEY secret (HTTP $code). Update the secret." }
             Write-Host "::warning::Couldn't verify the SteamGridDB key (HTTP $code)"
           }
+
+      # Every build gets a higher version (<major>.<minor>.<run number>.0), even for small changes: installing it over
+      # an earlier build is then an in-place update (with the same version Windows refuses it, 0x80073CFB), and each
+      # Store upload is newer than the last. Major and minor come from Package.appxmanifest.
+      - name: Stamp the build version
+        shell: pwsh
+        run: |
+          $path = 'src\GameAtlas.App\Package.appxmanifest'
+          [xml]$manifest = Get-Content $path
+          $v = [version]$manifest.Package.Identity.Version
+          $build = ${{ github.run_number }} % 65535
+          $manifest.Package.Identity.Version = "$($v.Major).$($v.Minor).$build.0"
+          $manifest.Save((Resolve-Path $path))
+          Write-Host "Build version: $($manifest.Package.Identity.Version)"
 
       - name: Build MSIX (x64)
         shell: pwsh
@@ -163,9 +178,24 @@ jobs:
             Write-Host "SteamGridDB key: accepted (HTTP $($r.StatusCode))"
           } catch {
             $code = $_.Exception.Response.StatusCode.value__
+            if ($code -eq 429) { Write-Host '::warning::SteamGridDB is rate-limiting this key (HTTP 429)'; exit 0 }
             if ($code -in 401, 403) { throw "SteamGridDB rejected the STEAMGRIDDB_API_KEY secret (HTTP $code). Update the secret." }
             Write-Host "::warning::Couldn't verify the SteamGridDB key (HTTP $code)"
           }
+
+      # Every build gets a higher version (<major>.<minor>.<run number>.0), even for small changes: installing it over
+      # an earlier build is then an in-place update (with the same version Windows refuses it, 0x80073CFB), and each
+      # Store upload is newer than the last. Major and minor come from Package.appxmanifest.
+      - name: Stamp the build version
+        shell: pwsh
+        run: |
+          $path = 'src\GameAtlas.App\Package.appxmanifest'
+          [xml]$manifest = Get-Content $path
+          $v = [version]$manifest.Package.Identity.Version
+          $build = ${{ github.run_number }} % 65535
+          $manifest.Package.Identity.Version = "$($v.Major).$($v.Minor).$build.0"
+          $manifest.Save((Resolve-Path $path))
+          Write-Host "Build version: $($manifest.Package.Identity.Version)"
 
       # Unsigned on purpose: the Store signs the package after certification.
       - name: Build .msixupload
