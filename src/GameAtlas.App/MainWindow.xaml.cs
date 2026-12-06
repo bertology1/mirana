@@ -48,6 +48,7 @@ public sealed partial class MainWindow : Window
 
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         AppWindow.Title = "Game Atlas";
+        AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "GameAtlas.ico"));
         // Touch and mouse count as input for the backdrop's idle stop too (#42); the timer starts now.
         if (Content is UIElement root)
             root.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => Backdrop.NoteInput()), true);
