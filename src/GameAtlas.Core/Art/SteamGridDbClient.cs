@@ -21,6 +21,9 @@ public sealed record SgdbImage
     public bool Humor { get; init; }
     public bool Epilepsy { get; init; }
     public int Score { get; init; }
+    public string? Mime { get; init; }
+    /// <summary>Animated images are WebP or GIF on SteamGridDB; static ones are PNG or JPEG.</summary>
+    public bool Animated => Mime is "image/webp" or "image/gif";
 }
 
 /// <summary>Why the last request returned nothing, so the UI can say what to fix.</summary>
@@ -117,8 +120,9 @@ public sealed class SteamGridDbClient
             : [];
     }
 
+    /// <param name="animated">Only animated images (the picker's Animated filter); otherwise static and animated.</param>
     public async Task<IReadOnlyList<SgdbImage>> ImagesAsync(int gameId, SgdbCategory category, string? style = null,
-        bool hideFlagged = true, CancellationToken ct = default)
+        bool hideFlagged = true, CancellationToken ct = default, bool animated = false)
     {
         var path = category switch
         {
@@ -131,6 +135,7 @@ public sealed class SteamGridDbClient
         if (category == SgdbCategory.SquareGrid) query.Add("dimensions=512x512,1024x1024");
         if (category == SgdbCategory.PortraitGrid) query.Add("dimensions=600x900,342x482,660x930");
         if (!string.IsNullOrEmpty(style)) query.Add("styles=" + Uri.EscapeDataString(style));
+        if (animated) query.Add("types=animated");
         var flag = hideFlagged ? "false" : "any";
         query.Add($"nsfw={flag}");
         query.Add($"humor={flag}");

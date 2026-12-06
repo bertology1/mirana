@@ -135,8 +135,34 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
         return (exact ?? results.FirstOrDefault())?.Id;
     }
 
+    /// <summary>Where a downloaded image is kept, so the picker can tell which one is in use.</summary>
+    public string LocalPathFor(string url) => cache.PathFor(url);
+
+    /// <summary>SteamGridDB games whose name matches <paramref name="title"/>, for "Wrong game?".</summary>
+    public Task<IReadOnlyList<SgdbGame>> SearchGamesAsync(string title, CancellationToken ct = default) => sgdb.SearchAsync(title, ct);
+
+    /// <summary>The SteamGridDB game the picker shows images for: the user's choice, else the automatic match.</summary>
+    public async Task<int?> SgdbGameIdAsync(Game game, CancellationToken ct = default) =>
+        (await store.AutoAsync()).GetValueOrDefault(game.Id)?.SgdbGameId ?? await ResolveAsync(game, ct);
+
+    /// <summary>"Wrong game?": show images for another SteamGridDB game from now on. Art already found stays.</summary>
+    public async Task SetSgdbGameAsync(Game game, int sgdbGameId)
+    {
+        var current = (await store.AutoAsync()).GetValueOrDefault(game.Id) ?? new AutoArt { CheckedAt = DateTimeOffset.UtcNow };
+        await store.SetAutoAsync(new Dictionary<string, AutoArt> { [game.Id] = current with { SgdbGameId = sgdbGameId } });
+    }
+
+    /// <summary>Where the art in one slot comes from, for the picker's "Now using".</summary>
+    public async Task<string> SourceAsync(Game game, ArtKind kind)
+    {
+        if ((await store.OverridesAsync()).GetValueOrDefault(game.Id)?.Get(kind) is not null) return "Your pick";
+        if ((await store.AutoAsync()).GetValueOrDefault(game.Id)?.Art.Get(kind) is not null) return "SteamGridDB";
+        return StoreArt(game).Get(kind) is not null ? "Store artwork" : "Nothing yet";
+    }
+
     /// <summary>Choices for the picker.</summary>
-    public async Task<IReadOnlyList<SgdbImage>> ChoicesAsync(Game game, SgdbCategory category, string? style, CancellationToken ct = default)
+    public async Task<IReadOnlyList<SgdbImage>> ChoicesAsync(Game game, SgdbCategory category, string? style, CancellationToken ct = default,
+        bool animated = false)
     {
         var auto = await store.AutoAsync();
         var id = auto.GetValueOrDefault(game.Id)?.SgdbGameId ?? await ResolveAsync(game, ct);
@@ -146,7 +172,7 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
             {
                 [game.Id] = (auto.GetValueOrDefault(game.Id) ?? new AutoArt()) with { SgdbGameId = id },
             });
-        return await sgdb.ImagesAsync(id.Value, category, style, settings().HideFlagged, ct);
+        return await sgdb.ImagesAsync(id.Value, category, style, settings().HideFlagged, ct, animated);
     }
 
     /// <summary>Downloads the chosen image and saves it as the game's override. Returns the updated game, or null on failure.</summary>
