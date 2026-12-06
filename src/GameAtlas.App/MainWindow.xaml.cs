@@ -46,6 +46,7 @@ public sealed partial class MainWindow : Window
 
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         AppWindow.Title = "Game Atlas";
+        AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "GameAtlas.ico"));
 
         _input = new InputRouter(_dispatcher);
         _input.ActionRaised += OnAction;
