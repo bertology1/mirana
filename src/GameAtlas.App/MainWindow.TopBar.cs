@@ -27,6 +27,27 @@ public sealed partial class MainWindow
         LibraryTab.SizeChanged += (_, _) => UpdateTabs();
         StyleTopBar();
         TypeScale.Changed += () => { StyleTopBar(); UpdateTabs(); };
+        Shell.SizeChanged += (_, _) => PlaceTopBar();
+    }
+
+    /// <summary>
+    /// Clear space above the bar, about 3 % of the window height (24-44 px, 32 px at 1080p), and side padding equal to
+    /// the page's own content margin, so LB lines up with the first tile on Home and with "All games" on the Library
+    /// (#44). The pages sit below the bar, so they move down with it.
+    /// </summary>
+    private void PlaceTopBar()
+    {
+        if (Shell.XamlRoot is null) return;
+        var size = Shell.XamlRoot.Size;
+        if (size.Width <= 0) return;
+        var top = Math.Round(Math.Clamp(size.Height * 0.03, 24, 44));
+        var side = _current switch
+        {
+            HomeView => HomeView.Inset(size.Width),
+            LibraryView => 80,
+            _ => 40,
+        };
+        TopBar.Padding = new Thickness(side, top, side, 6);
     }
 
     private void StyleTopBar()
