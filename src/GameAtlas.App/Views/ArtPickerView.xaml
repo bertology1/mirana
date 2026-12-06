@@ -4,7 +4,8 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:GameAtlas.App.Controls">
-    <Grid>
+    <!-- Change artwork (#56): type tabs, a live preview on the left, the images in their real shape on the right. -->
+    <Grid x:Name="Root" Background="#FF0B0F14">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -12,45 +13,162 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- Category tabs: icons on the dark background, the active one in the accent colour with its name under it. -->
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="28" Margin="0,12,0,0">
-            <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
-                <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+        <Rectangle Grid.RowSpan="4" Fill="#FF0B0F14" />
+        <controls:RadialGradient x:Name="Glow" Grid.RowSpan="4" />
+
+        <!-- Header: sits in the top bar's row, left of the clock and battery. -->
+        <StackPanel x:Name="Header" Margin="64,24,64,0" Spacing="2" MinHeight="72" VerticalAlignment="Center">
+            <TextBlock x:Name="Overline" Text="CHANGE ARTWORK" FontSize="14" FontWeight="SemiBold" CharacterSpacing="80"
+                       Foreground="#FF9AA6B5" />
+            <TextBlock x:Name="GameText" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis" MaxWidth="1100"
+                       HorizontalAlignment="Left" />
+        </StackPanel>
+
+        <!-- Type tabs: LB [Cover 17] [Poster 24] [Background 9] [Logo 11] [Icon 6] RB -->
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="10" Margin="64,16,64,0">
+            <Border CornerRadius="7" Background="#FFC9D2DC" Padding="8,0" Height="30" VerticalAlignment="Center">
+                <TextBlock Text="LB" FontSize="13" FontWeight="Bold" Foreground="#FF0B0F14" VerticalAlignment="Center" />
             </Border>
-            <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="12" />
-            <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
-                <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
+            <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="10" />
+            <Border CornerRadius="7" Background="#FFC9D2DC" Padding="8,0" Height="30" VerticalAlignment="Center">
+                <TextBlock Text="RB" FontSize="13" FontWeight="Bold" Foreground="#FF0B0F14" VerticalAlignment="Center" />
             </Border>
         </StackPanel>
 
-        <Grid Grid.Row="1" Margin="64,18,64,6">
-            <TextBlock x:Name="GameText" Foreground="{StaticResource AccentBrush}" FontSize="15" FontWeight="SemiBold"
-                       TextTrimming="CharacterEllipsis" MaxWidth="700" HorizontalAlignment="Left" />
-            <TextBlock x:Name="MetaText" HorizontalAlignment="Right" Foreground="{StaticResource MutedBrush}" FontSize="15" />
+        <Grid x:Name="Body" Grid.Row="2" Margin="64,28,52,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="PreviewColumn" Width="460" />
+                <ColumnDefinition Width="36" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Preview and details -->
+            <StackPanel x:Name="PreviewPanel" Spacing="18">
+                <TextBlock x:Name="PreviewTitle" FontSize="14" FontWeight="SemiBold" CharacterSpacing="80" Foreground="#FF9AA6B5" />
+                <Border x:Name="PreviewFrame" CornerRadius="14" Height="259" Background="#FF08090C"
+                        BorderBrush="#14FFFFFF" BorderThickness="1">
+                    <Grid>
+                        <Image x:Name="PreviewBackground" Stretch="UniformToFill" />
+                        <Rectangle>
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                                    <GradientStop Color="#F5040507" Offset="0" />
+                                    <GradientStop Color="#E6040507" Offset="0.30" />
+                                    <GradientStop Color="#33040507" Offset="0.60" />
+                                    <GradientStop Color="#00040507" Offset="0.75" />
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <StackPanel x:Name="PreviewTiles" Orientation="Horizontal" Spacing="8" Margin="16,16,0,0"
+                                    HorizontalAlignment="Left" VerticalAlignment="Top" />
+                        <Grid HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16,0,16,48" MaxWidth="300" MaxHeight="96">
+                            <Image x:Name="PreviewLogo" Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                            <TextBlock x:Name="PreviewTitleText" FontSize="40" FontWeight="Bold" TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" />
+                        </Grid>
+                        <Border Width="70" Height="20" CornerRadius="6" Background="#FF3DDBC4" Margin="16,0,0,18"
+                                HorizontalAlignment="Left" VerticalAlignment="Bottom" />
+                    </Grid>
+                </Border>
+                <TextBlock x:Name="PreviewNote" FontSize="15" LineHeight="22" Foreground="#FFAEB8C4" TextWrapping="Wrap" />
+                <Border CornerRadius="14" Background="#FF10161E" Padding="20,16">
+                    <Grid x:Name="Facts" RowSpacing="10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition /><RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Style" FontSize="17" Foreground="#FFAEB8C4" />
+                        <TextBlock Grid.Row="1" Text="Size" FontSize="17" Foreground="#FFAEB8C4" />
+                        <TextBlock Grid.Row="2" Text="Type" FontSize="17" Foreground="#FFAEB8C4" />
+                        <TextBlock Grid.Row="3" Text="Community score" FontSize="17" Foreground="#FFAEB8C4" />
+                        <TextBlock Grid.Row="4" Text="Now using" FontSize="17" Foreground="#FFAEB8C4" />
+                        <TextBlock x:Name="StyleValue" Grid.Column="1" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SizeValue" Grid.Row="1" Grid.Column="1" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock x:Name="KindValue" Grid.Row="2" Grid.Column="1" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock x:Name="ScoreValue" Grid.Row="3" Grid.Column="1" FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SourceValue" Grid.Row="4" Grid.Column="1" FontSize="17" FontWeight="SemiBold" />
+                    </Grid>
+                </Border>
+            </StackPanel>
+
+            <!-- Results -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <Grid Margin="12,0,12,18">
+                    <StackPanel x:Name="Chips" Orientation="Horizontal" Spacing="8" />
+                    <TextBlock x:Name="MetaText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="16"
+                               Foreground="#FFAEB8C4" />
+                </Grid>
+                <ScrollViewer x:Name="Scroller" Grid.Row="1" Padding="12,12,12,32" Margin="0,-12,0,0"
+                              VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
+                    <ItemsRepeater x:Name="Repeater" ElementPrepared="Repeater_ElementPrepared">
+                        <ItemsRepeater.Layout>
+                            <UniformGridLayout x:Name="GridLayout" MinRowSpacing="24" MinColumnSpacing="24" ItemsStretch="Fill" />
+                        </ItemsRepeater.Layout>
+                        <ItemsRepeater.ItemTemplate>
+                            <DataTemplate>
+                                <!-- 0 glow, 1 card (checker, image), 2 focus ring, 3 In use, 4 Animated -->
+                                <Grid>
+                                    <Border Margin="-9" CornerRadius="21" BorderThickness="6" Opacity="0" />
+                                    <Border CornerRadius="12" Background="#FF1F232D" BorderBrush="#14FFFFFF" BorderThickness="1">
+                                        <Grid>
+                                            <Image Stretch="Fill" />
+                                            <Image Stretch="UniformToFill" />
+                                        </Grid>
+                                    </Border>
+                                    <Border Margin="-3" CornerRadius="15" BorderThickness="3" BorderBrush="#FFF4F7FA" Opacity="0" />
+                                    <Border CornerRadius="8" Background="#FF3DDBC4" Padding="10,0" Height="30" Margin="10"
+                                            HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
+                                        <TextBlock Text="✓ In use" FontSize="14" FontWeight="Bold" Foreground="#FF04211D" VerticalAlignment="Center" />
+                                    </Border>
+                                    <Border CornerRadius="8" Background="#D9080B10" Padding="10,0" Height="30" Margin="10"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed">
+                                        <TextBlock Text="▶ Animated" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsRepeater.ItemTemplate>
+                    </ItemsRepeater>
+                </ScrollViewer>
+                <StackPanel x:Name="StatusPanel" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" Padding="32,24">
+                    <TextBlock x:Name="StatusText" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="760" />
+                    <TextBlock x:Name="StatusDetail" FontSize="17" Foreground="#FFAEB8C4" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="760" />
+                </StackPanel>
+            </Grid>
         </Grid>
 
-        <ScrollViewer x:Name="Scroller" Grid.Row="2" Padding="64,12,64,32"
-                      VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-            <ItemsRepeater x:Name="Repeater" ElementPrepared="Repeater_ElementPrepared">
-                <ItemsRepeater.Layout>
-                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="18" MinColumnSpacing="18" ItemsStretch="Fill" />
-                </ItemsRepeater.Layout>
-                <ItemsRepeater.ItemTemplate>
-                    <DataTemplate>
-                        <Border CornerRadius="10" Background="{StaticResource PanelBrush}" BorderBrush="{StaticResource AccentBrush}" Padding="4">
-                            <Image Stretch="Uniform" />
-                        </Border>
-                    </DataTemplate>
-                </ItemsRepeater.ItemTemplate>
-            </ItemsRepeater>
-        </ScrollViewer>
-        <StackPanel x:Name="StatusPanel" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="16" Padding="32,24">
-            <ProgressRing x:Name="Ring" Width="40" Height="40" IsActive="False" Foreground="{StaticResource AccentBrush}" />
-            <TextBlock x:Name="StatusText" FontSize="20" TextWrapping="Wrap" TextAlignment="Center" MaxWidth="760" />
-            <TextBlock x:Name="StatusDetail" FontSize="16" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap"
-                       TextAlignment="Center" MaxWidth="760" />
-        </StackPanel>
-
         <controls:HintsBar x:Name="Hints" Grid.Row="3" />
+
+        <!-- X: the focused image full screen, to check details. -->
+        <Grid x:Name="FullView" Grid.RowSpan="4" Background="#F2000000" Visibility="Collapsed">
+            <Image x:Name="FullImage" Stretch="Uniform" Margin="64,64,64,96" />
+            <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="64,0,64,28">
+                <Border Width="30" Height="30" CornerRadius="15" Background="#FFE5533D">
+                    <TextBlock Text="B" FontSize="15" FontWeight="Bold" Foreground="#FF0B0F14" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Border>
+                <TextBlock Text="Close" FontSize="19" FontWeight="Medium" VerticalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <!-- Y: Wrong game? Choose the SteamGridDB game to show images for. -->
+        <Grid x:Name="MatchView" Grid.RowSpan="4" Background="#E6050709" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <StackPanel Margin="64,40,64,12" Spacing="2">
+                <TextBlock Text="WRONG GAME?" FontSize="14" FontWeight="SemiBold" CharacterSpacing="80" Foreground="#FF9AA6B5" />
+                <TextBlock x:Name="MatchTitle" FontSize="34" FontWeight="Bold" />
+            </StackPanel>
+            <controls:OptionsList x:Name="MatchList" Grid.Row="1" />
+            <controls:HintsBar x:Name="MatchHints" Grid.Row="2" />
+        </Grid>
     </Grid>
 </UserControl>

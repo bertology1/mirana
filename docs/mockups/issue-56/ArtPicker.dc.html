@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Change artwork (SteamGridDB picker)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+.cell{transition:transform 150ms cubic-bezier(.2,.8,.2,1),box-shadow 150ms ease-out;cursor:pointer}
+.tab{cursor:pointer}
+</style>
+</helmet>
+<div style="width:1920px;height:1080px;position:relative;overflow:hidden;background:radial-gradient(circle at 85% 0%,#1b2630 0%,#0B0F14 55%);font-family:Inter,system-ui,sans-serif;color:#F4F7FA">
+
+<header style="position:absolute;top:24px;left:64px;right:64px;height:72px;display:flex;align-items:center;justify-content:space-between">
+<div>
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5">Change artwork</div>
+<h1 style="margin:2px 0 0;font-family:Outfit,sans-serif;font-size:34px;font-weight:700">Ember Vault</h1>
+</div>
+<div style="display:flex;align-items:center;gap:22px;font-size:20px;font-weight:600"><span>79%</span><span>7:58 PM</span><span style="width:40px;height:40px;border-radius:50%;background:#26313E;display:flex;align-items:center;justify-content:center;font-size:17px">R</span></div>
+</header>
+
+<nav aria-label="Artwork type" style="position:absolute;top:112px;left:64px;display:flex;align-items:center;gap:10px">
+<span style="height:30px;padding:0 8px;border-radius:7px;background:#C9D2DC;color:#0B0F14;font-size:13px;font-weight:700;display:flex;align-items:center">LB</span>
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="5">
+<button class="tab" onClick="{{t.pick}}" aria-pressed="{{t.pressed}}" style="height:48px;padding:0 18px;border-radius:24px;border:1px solid {{t.border}};background:{{t.bg}};color:{{t.fg}};font-family:Inter,sans-serif;font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px">
+<span aria-hidden="true" style="width:{{t.iw}}px;height:{{t.ih}}px;border:2px solid {{t.fg}};border-radius:4px;box-sizing:border-box"></span>{{t.label}}<span style="font-weight:500;opacity:.7">{{t.count}}</span>
+</button>
+</sc-for>
+<span style="height:30px;padding:0 8px;border-radius:7px;background:#C9D2DC;color:#0B0F14;font-size:13px;font-weight:700;display:flex;align-items:center">RB</span>
+</nav>
+
+<aside aria-label="Preview and details" style="position:absolute;top:188px;left:64px;width:460px;bottom:88px;display:flex;flex-direction:column;gap:18px">
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5">Preview: {{where}}</div>
+<div style="position:relative;width:460px;height:259px;border-radius:14px;overflow:hidden;background:{{heroBg}};box-shadow:0 0 0 1px rgba(255,255,255,.08)">
+<div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,5,7,.96) 0%,rgba(4,5,7,.9) 30%,rgba(4,5,7,.2) 60%,rgba(4,5,7,0) 75%)"></div>
+<div style="position:absolute;top:16px;left:16px;display:flex;gap:8px">
+<div style="width:62px;height:62px;border-radius:6px;background:{{tileBg}};box-shadow:0 0 0 2px #F4F7FA,0 0 0 5px {{glow}}"></div>
+<div style="width:62px;height:62px;border-radius:6px;background:linear-gradient(165deg,#74abff,#24468c)"></div>
+<div style="width:62px;height:62px;border-radius:6px;background:linear-gradient(165deg,#cdf27e,#2f7a3c)"></div>
+<div style="width:62px;height:62px;border-radius:6px;background:linear-gradient(165deg,#ff96d4,#6c3cb8)"></div>
+</div>
+<div style="position:absolute;left:16px;bottom:48px;font-family:'Bebas Neue',sans-serif;font-size:44px;letter-spacing:.03em;line-height:1;background:{{logoInk}};-webkit-background-clip:text;background-clip:text;color:transparent">EMBER VAULT</div>
+<div style="position:absolute;left:16px;bottom:18px;width:70px;height:20px;border-radius:6px;background:#3DDBC4"></div>
+</div>
+<div style="font-size:15px;line-height:1.45;color:#AEB8C4">{{previewNote}}</div>
+
+<div style="border-radius:14px;background:#10161E;padding:16px 20px;display:flex;flex-direction:column;gap:10px;font-size:17px">
+<div style="display:flex;justify-content:space-between"><span style="color:#AEB8C4">Style</span><span style="font-weight:600">{{style}}</span></div>
+<div style="display:flex;justify-content:space-between"><span style="color:#AEB8C4">Size</span><span style="font-weight:600;font-variant-numeric:tabular-nums">{{size}}</span></div>
+<div style="display:flex;justify-content:space-between"><span style="color:#AEB8C4">Type</span><span style="font-weight:600">{{kind}}</span></div>
+<div style="display:flex;justify-content:space-between"><span style="color:#AEB8C4">Community score</span><span style="font-weight:600;font-variant-numeric:tabular-nums">{{score}}</span></div>
+<div style="display:flex;justify-content:space-between"><span style="color:#AEB8C4">Now using</span><span style="font-weight:600">Store artwork</span></div>
+</div>
+</aside>
+
+<section aria-label="Results" style="position:absolute;top:188px;left:560px;right:52px;bottom:64px;padding:0 12px;overflow:hidden">
+<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px">
+<div style="display:flex;gap:8px;font-size:16px;font-weight:600">
+<span style="height:38px;padding:0 14px;border-radius:19px;background:#F4F7FA;color:#0B0F14;display:flex;align-items:center">All styles</span>
+<span style="height:38px;padding:0 14px;border-radius:19px;background:#1C1F23;border:1px solid #3C3F41;display:flex;align-items:center">Alternate</span>
+<span style="height:38px;padding:0 14px;border-radius:19px;background:#1C1F23;border:1px solid #3C3F41;display:flex;align-items:center">Blurred</span>
+<span style="height:38px;padding:0 14px;border-radius:19px;background:#1C1F23;border:1px solid #3C3F41;display:flex;align-items:center">No logo</span>
+<span style="height:38px;padding:0 14px;border-radius:19px;background:#1C1F23;border:1px solid #3C3F41;display:flex;align-items:center">Animated</span>
+</div>
+<span style="font-size:16px;color:#AEB8C4">{{countLabel}} · from SteamGridDB</span>
+</div>
+<div style="display:grid;grid-template-columns:repeat({{cols}},minmax(0,1fr));gap:24px">
+<sc-for list="{{cells}}" as="c" hint-placeholder-count="10">
+<button class="cell" onClick="{{c.pick}}" aria-label="{{c.aria}}" style="position:relative;aspect-ratio:{{ratio}};padding:0;border:0;border-radius:12px;overflow:hidden;background:{{c.bg}};box-shadow:{{c.shadow}};transform:{{c.tf}};color:#F4F7FA">
+<sc-if value="{{c.isLogo}}" hint-placeholder-val="{{false}}"><span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:56px;letter-spacing:.03em;background:{{c.ink}};-webkit-background-clip:text;background-clip:text;color:transparent">EMBER VAULT</span></sc-if>
+<sc-if value="{{c.inUse}}" hint-placeholder-val="{{false}}"><span style="position:absolute;top:10px;left:10px;height:30px;padding:0 10px;border-radius:8px;background:#3DDBC4;color:#04211D;font-size:14px;font-weight:700;display:flex;align-items:center;gap:6px">✓ In use</span></sc-if>
+<sc-if value="{{c.anim}}" hint-placeholder-val="{{false}}"><span style="position:absolute;bottom:10px;right:10px;height:30px;padding:0 10px;border-radius:8px;background:rgba(8,11,16,.85);font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px">▶ Animated</span></sc-if>
+</button>
+</sc-for>
+</div>
+</section>
+
+<footer style="position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 64px;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:32px;background:#0B1016;border-top:1px solid rgba(255,255,255,.1);font-size:19px;font-weight:500;color:#E3E8EE">
+<span style="margin-right:auto;font-size:16px;color:#AEB8C4">Click the type tabs and the images to try it · placeholder art</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#C9D2DC;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">≡</span>Reset to store art</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#E8B931;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">Y</span>Wrong game?</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3A8DDE;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">X</span>Full screen</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#E5533D;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">B</span>Back</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3FBF5A;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">A</span>Use this</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { tab: 0, focus: 1 }; }
+  renderVals() {
+    const T = [
+      { label: 'Cover', iw: 18, ih: 18, count: 17, cols: 5, ratio: '1 / 1', n: 15, where: 'Home row and Library tile', note: 'The focused image is shown on the selected tile, as it will look on Home.', size: '1024 × 1024' },
+      { label: 'Poster', iw: 14, ih: 20, count: 24, cols: 6, ratio: '2 / 3', n: 18, where: 'Library poster view', note: 'Portrait covers, used where the layout asks for posters.', size: '600 × 900' },
+      { label: 'Background', iw: 24, ih: 14, count: 9, cols: 2, ratio: '1920 / 620', n: 6, where: 'Home background', note: 'Shown behind Home with the dark left fade and the slow pan.', size: '1920 × 620' },
+      { label: 'Logo', iw: 24, ih: 12, count: 11, cols: 3, ratio: '2 / 1', n: 9, where: 'Title on Home', note: 'Transparent logos, shown on a checkerboard so you can see their edges.', size: '1280 × 640' },
+      { label: 'Icon', iw: 16, ih: 16, count: 6, cols: 8, ratio: '1 / 1', n: 6, where: 'Search and small lists', note: 'Small square icons for search results and the taskbar.', size: '256 × 256' }
+    ];
+    const ART = [['#ff8a4c', '#9e2a1c'], ['#ffb36b', '#7a2f2a'], ['#ff6b4a', '#5a1020'], ['#ffd08a', '#a8552a'], ['#e9b552', '#7a5520'], ['#ff9e7a', '#7a2f4a'], ['#f4e2b8', '#8a7044'], ['#ff7a5a', '#3d1013'], ['#ffc49a', '#9e4a2c'], ['#ffa060', '#6a2418'], ['#ff8a8a', '#7a1f3a'], ['#ffd4a0', '#8a5a2c']];
+    const STY = ['Alternate', 'Blurred', 'No logo', 'Material', 'White logo'];
+    const ti = this.state.tab, t = T[ti], f = Math.min(this.state.focus, t.n - 1);
+    const isLogo = ti === 3;
+    const checker = 'repeating-conic-gradient(#1a2129 0% 25%, #131920 0% 50%) 0 0 / 24px 24px';
+    const cells = Array.from({ length: t.n }, (_, i) => {
+      const a = ART[i % ART.length], on = i === f;
+      return {
+        bg: isLogo ? checker : `linear-gradient(165deg,${a[0]} 0%,${a[1]} 60%,#0b0d12 100%)`,
+        ink: `linear-gradient(180deg,#ffe6b8 0%,${a[0]} 55%,${a[1]} 100%)`,
+        isLogo, inUse: i === 0, anim: i === 3 || i === 7,
+        aria: `${t.label} ${i + 1}, ${STY[i % STY.length]}${i === 0 ? ', in use' : ''}`,
+        tf: on ? 'scale(1.04)' : 'none',
+        shadow: on ? `0 0 0 3px #F4F7FA, 0 0 0 9px ${a[0]}99, 0 20px 40px rgba(0,0,0,.55)` : 'inset 0 0 0 1px rgba(255,255,255,.08)',
+        pick: () => this.setState({ focus: i })
+      };
+    });
+    const a = ART[f % ART.length];
+    const tabs = T.map((x, i) => ({ label: x.label, iw: x.iw, ih: x.ih, count: x.count,
+      pressed: i === ti ? 'true' : 'false',
+      bg: i === ti ? '#F4F7FA' : 'rgba(255,255,255,.06)', fg: i === ti ? '#0B0F14' : '#E3E8EE',
+      border: i === ti ? '#F4F7FA' : 'rgba(255,255,255,.14)',
+      pick: () => this.setState({ tab: i, focus: 1 }) }));
+    const art = `linear-gradient(165deg,${a[0]} 0%,${a[1]} 60%,#0b0d12 100%)`;
+    return { tabs, cells, cols: t.cols, ratio: t.ratio, where: t.where, previewNote: t.note,
+      countLabel: `${t.count} images`,
+      heroBg: ti === 2 ? art : 'radial-gradient(circle at 74% 40%,#ff8a4c 0%,#c23a22 27%,#3d1013 60%,#08090c 100%)',
+      tileBg: ti === 0 || ti === 1 || ti === 4 ? art : 'linear-gradient(165deg,#ff8a4c,#9e2a1c)',
+      glow: a[0] + '99',
+      logoInk: ti === 3 ? `linear-gradient(180deg,#ffe6b8 0%,${a[0]} 55%,${a[1]} 100%)` : 'linear-gradient(180deg,#ffe6b8 0%,#ff8a4c 55%,#c2321c 100%)',
+      style: STY[f % STY.length], size: t.size, kind: (f === 3 || f === 7) ? 'Animated' : 'Static', score: String(48 - f * 3) };
+  }
+}
+</script>
+</body>
+</html>

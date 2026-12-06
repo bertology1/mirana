@@ -131,6 +131,7 @@ public sealed partial class MainWindow : Window
             UpdateDot.Visibility = attention ? Visibility.Visible : Visibility.Collapsed;
         Updates.WindowHandle = _hwnd;
         ArtPicker.BackRequested += GoBack;
+        ArtPicker.Library = () => (_demoLibrary ?? _services.Library.Current).Games;
         ArtPicker.Toast += ShowToast;
         ArtPicker.GameUpdated += game => _ = OnArtworkChangedAsync(game);
         Lossless.BackRequested += GoBack;
