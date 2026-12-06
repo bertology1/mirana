@@ -245,7 +245,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     private static readonly Color PillInk = Color.FromArgb(255, 0x0B, 0x0E, 0x13);
 
     /// <summary>
-    /// One pill per filter (#35), as in the mockup: a 48 px rounded rectangle (17 px corners, measured from the mockup; never more than half the
+    /// One pill per filter (#35), as in the mockup: a 48 px rounded rectangle (22 px corners, measured against the mockup; never more than half the
     /// height, which WinUI draws as an ellipse), 20 px in from each side, 12 px apart. Store pills lead with the
     /// store's mark in a 26 px rounded square (the official file when packaged, else the same monogram as the tiles). The selected
     /// pill is white with dark text; teal stays for focus and the primary action. Counts are the label's colour at
@@ -275,7 +275,7 @@ public sealed partial class LibraryView : UserControl, IInputView
             {
                 Height = height,
                 Padding = new Thickness(20, 0, 20, 0), // + the 1 px border: 21 px, as in the mockup
-                CornerRadius = new CornerRadius(Math.Min(Math.Round(height * 17 / 48), height / 2)),
+                CornerRadius = new CornerRadius(Math.Min(Math.Round(height * 22 / 48), height / 2)),
                 Background = new SolidColorBrush(active ? PillSelected : Color.FromArgb(255, 0x1C, 0x1F, 0x23)),
                 BorderBrush = new SolidColorBrush(active ? PillSelected : Color.FromArgb(255, 0x3C, 0x3F, 0x41)),
                 BorderThickness = new Thickness(1),
