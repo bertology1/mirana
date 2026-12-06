@@ -179,6 +179,11 @@ public sealed record GameAtlasSettings
         [StoreId.Gog] = true,
     };
 
+    /// <summary>Games pinned to the start of Home (Game options › Favourite, #62), in the order they were pinned.</summary>
+    public List<string> Favourites { get; set; } = [];
+    /// <summary>Games left off Home (Game options › Hide from Home, #62). They stay in the Library.</summary>
+    public List<string> HiddenFromHome { get; set; } = [];
+
     /// <summary>Crash reports (#36): Ask (default), Always send or Never.</summary>
     public Diagnostics.CrashReportMode CrashReports { get; set; } = Diagnostics.CrashReportMode.Ask;
     /// <summary>How far into crash.txt has already been reported or declined, so each entry is offered once.</summary>

@@ -724,3 +724,34 @@ public class LsResetTests
         Assert.Equal(["drawFps", "syncMode"], modified.Order());
     }
 }
+
+/// <summary>#62: Favourite pins a game to the start of Home; Hide from Home leaves it out.</summary>
+public class HomeRowTests
+{
+    private static Game G(string id, int daysAgo, bool installed = true) => new()
+    {
+        Id = id, Store = StoreId.Steam, StoreGameId = id, Title = id, Launch = new UriLaunch("x:"),
+        LastPlayed = DateTimeOffset.UnixEpoch.AddDays(1000 - daysAgo),
+        Install = installed ? InstallState.Installed : InstallState.NotInstalled,
+    };
+
+    [Fact]
+    public void Favourites_lead_hidden_games_are_left_out_and_owned_only_games_stay_in_the_library()
+    {
+        IReadOnlyList<Game> games = [G("a", 1), G("b", 2), G("c", 3), G("d", 4), G("owned", 0, installed: false)];
+
+        var row = GameAtlas.Core.Navigation.HomeRow.Pick(games, favourites: ["c", "owned", "gone"], hidden: ["b"], count: 16);
+
+        Assert.Equal(["c", "a", "d"], row.Select(g => g.Id));
+    }
+
+    [Fact]
+    public void Settings_keep_favourites_and_hidden_games_across_a_save()
+    {
+        var s = new GameAtlasSettings { Favourites = ["x"], HiddenFromHome = ["y"] };
+        var json = System.Text.Json.JsonSerializer.Serialize(s, GameAtlas.Core.Services.GameAtlasJson.Default.GameAtlasSettings);
+        var back = System.Text.Json.JsonSerializer.Deserialize(json, GameAtlas.Core.Services.GameAtlasJson.Default.GameAtlasSettings)!;
+        Assert.Equal(["x"], back.Favourites);
+        Assert.Equal(["y"], back.HiddenFromHome);
+    }
+}
