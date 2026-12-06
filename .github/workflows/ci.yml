@@ -57,6 +57,19 @@ jobs:
             Write-Host "::warning::Couldn't verify the SteamGridDB key (HTTP $code)"
           }
 
+      # Each test build gets its own version (0.4.<run number>.0), so installing it over an earlier test build is an
+      # in-place update. With the same version and different contents Windows refuses it (0x80073CFB).
+      - name: Stamp the test build version
+        shell: pwsh
+        run: |
+          $path = 'src\GameAtlas.App\Package.appxmanifest'
+          [xml]$manifest = Get-Content $path
+          $v = [version]$manifest.Package.Identity.Version
+          $build = ${{ github.run_number }} % 65535
+          $manifest.Package.Identity.Version = "$($v.Major).$($v.Minor).$build.0"
+          $manifest.Save((Resolve-Path $path))
+          Write-Host "Test build version: $($manifest.Package.Identity.Version)"
+
       - name: Build MSIX (x64)
         shell: pwsh
         env:
