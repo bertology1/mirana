@@ -671,7 +671,10 @@ public sealed partial class MainWindow : Window
         else EndLaunch();
     }
 
-    private void ShowToast(string message, StoreId? store = null)
+    private void ShowToast(string message) => ShowToast(message, null);
+
+    /// <summary>A toast with the store's logo before the message (stores are shown by logo, never by name).</summary>
+    private void ShowToast(string message, StoreId? store)
     {
         ToastText.Text = message;
         ToastLogo.Content = store is { } s ? StoreIcons.Logo(s, 26) : null;
