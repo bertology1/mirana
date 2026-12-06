@@ -241,6 +241,13 @@ public sealed partial class MainWindow : Window
             Home.SetGames(games);
         }
         catch (Exception ex) { CrashLog.Write("Demo", ex); }
+        if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-sync", StringComparison.OrdinalIgnoreCase)))
+        {
+            // CI screenshots of the library sync progress (#64): a sync frozen part-way, so the bar can be captured.
+            var game = games.FirstOrDefault(g => g.IsInstalled) ?? games.FirstOrDefault();
+            HintsBar.SetSync(new HintsBar.SyncState(game?.Title, 3, 10));
+            Home.SetSyncing(true);
+        }
     }
 
     /// <summary>
