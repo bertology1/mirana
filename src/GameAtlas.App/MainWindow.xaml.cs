@@ -218,6 +218,9 @@ public sealed partial class MainWindow : Window
         {
             // Square tiles and descriptions, the same way a real sync fills them in.
             var withArt = await Task.Run(() => _services.Artwork.FetchMissingAsync(games, CancellationToken.None));
+            // CI prints this, so a build shows whether SteamGridDB filled in the square tiles.
+            try { File.WriteAllLines(Path.Combine(_services.DataDir, "art-check.txt"), _services.Artwork.LastReport); }
+            catch (IOException) { }
             if (withArt is not null) { games = withArt; Home.SetGames(games); Library.SetGames(games); Search.SetGames(games); }
             await Task.Run(() => _services.Details.RefreshAsync(games));
             Home.SetGames(games);

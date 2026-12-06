@@ -51,6 +51,9 @@ jobs:
           try {
             $r = Invoke-WebRequest -Uri 'https://www.steamgriddb.com/api/v2/games/steam/620' -Headers @{ Authorization = "Bearer $env:STEAMGRIDDB_API_KEY" } -UseBasicParsing
             Write-Host "SteamGridDB key: accepted (HTTP $($r.StatusCode))"
+            $sid = ($r.Content | ConvertFrom-Json).data.id
+            $g = Invoke-WebRequest -Uri "https://www.steamgriddb.com/api/v2/grids/game/$($sid)?dimensions=512x512,1024x1024" -Headers @{ Authorization = "Bearer $env:STEAMGRIDDB_API_KEY" } -UseBasicParsing
+            Write-Host "SteamGridDB square grids for Portal 2: $((($g.Content | ConvertFrom-Json).data).Count)"
           } catch {
             $code = $_.Exception.Response.StatusCode.value__
             if ($code -in 401, 403) { throw "SteamGridDB rejected the STEAMGRIDDB_API_KEY secret (HTTP $code). Update the secret." }
@@ -161,6 +164,9 @@ jobs:
           try {
             $r = Invoke-WebRequest -Uri 'https://www.steamgriddb.com/api/v2/games/steam/620' -Headers @{ Authorization = "Bearer $env:STEAMGRIDDB_API_KEY" } -UseBasicParsing
             Write-Host "SteamGridDB key: accepted (HTTP $($r.StatusCode))"
+            $sid = ($r.Content | ConvertFrom-Json).data.id
+            $g = Invoke-WebRequest -Uri "https://www.steamgriddb.com/api/v2/grids/game/$($sid)?dimensions=512x512,1024x1024" -Headers @{ Authorization = "Bearer $env:STEAMGRIDDB_API_KEY" } -UseBasicParsing
+            Write-Host "SteamGridDB square grids for Portal 2: $((($g.Content | ConvertFrom-Json).data).Count)"
           } catch {
             $code = $_.Exception.Response.StatusCode.value__
             if ($code -in 401, 403) { throw "SteamGridDB rejected the STEAMGRIDDB_API_KEY secret (HTTP $code). Update the secret." }

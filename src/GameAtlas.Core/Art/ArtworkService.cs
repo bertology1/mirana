@@ -17,6 +17,9 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
 
     public SteamGridDbClient Client => sgdb;
 
+    /// <summary>One line per game looked up in the last <see cref="FetchMissingAsync"/>: what SteamGridDB returned. No keys.</summary>
+    public IReadOnlyList<string> LastReport { get; private set; } = [];
+
     public async Task<IReadOnlyList<Game>> ApplyKnownAsync(IReadOnlyList<Game> games, CancellationToken ct)
     {
         var auto = await store.AutoAsync();
@@ -26,11 +29,16 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
 
     public async Task<IReadOnlyList<Game>?> FetchMissingAsync(IReadOnlyList<Game> games, CancellationToken ct)
     {
-        if (!settings().AutoFill || !sgdb.IsAvailable) return null;
+        if (!settings().AutoFill || !sgdb.IsAvailable)
+        {
+            LastReport = [settings().AutoFill ? "SteamGridDB: no key or proxy" : "SteamGridDB: automatic artwork is off"];
+            return null;
+        }
+        var report = new List<string>();
         var auto = await store.AutoAsync();
         var now = DateTimeOffset.UtcNow;
         var todo = games.Where(g => NeedsLookup(g, auto.GetValueOrDefault(g.Id), now)).Take(MaxLookupsPerSync).ToList();
-        if (todo.Count == 0) return null;
+        if (todo.Count == 0) { LastReport = ["SteamGridDB: nothing to look up"]; return null; }
 
         var found = new Dictionary<string, AutoArt>();
         foreach (var game in todo)
@@ -40,6 +48,7 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
             int? gameId = previous?.SgdbGameId;
             var art = previous?.Art ?? new GameArt();
             double? aspect = previous?.CoverAspect;
+            var squareNote = "not needed";
 
             var missing = Missing(StoreArt(game)).ToList();
             if (missing.Count > 0 && (gameId ??= await ResolveAsync(game, ct)) is { } id)
@@ -69,11 +78,16 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
                 if (aspect is { } a && !ImageSize.IsSquare(a) && (gameId ??= await ResolveAsync(game, ct)) is { } sid)
                 {
                     var squares = await sgdb.ImagesAsync(sid, SgdbCategory.SquareGrid, hideFlagged: settings().HideFlagged, ct: ct);
-                    if (squares.Count > 0 && await cache.GetAsync(Pick(squares).Url, ct) is { } square) art = art.With(ArtKind.Square, square);
+                    var square = squares.Count > 0 ? await cache.GetAsync(Pick(squares).Url, ct) : null;
+                    if (square is not null) art = art.With(ArtKind.Square, square);
+                    squareNote = $"{squares.Count} found, {(square is null ? "none saved" : "saved")}";
                 }
+                else squareNote = aspect is null ? "cover size unknown" : gameId is null ? "game not found" : "cover already square";
             }
+            report.Add($"{game.Id} \"{game.Title}\": sgdb={gameId?.ToString() ?? "none"} cover={aspect:0.00} square: {squareNote} status={sgdb.LastStatus}");
             found[game.Id] = new AutoArt { Art = art, SgdbGameId = gameId, CheckedAt = now, CoverAspect = aspect, SquareChecked = true };
         }
+        LastReport = report;
         await store.SetAutoAsync(found);
         return await ApplyKnownAsync(games, ct);
     }

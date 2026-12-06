@@ -162,6 +162,15 @@ if (-not $process) {
 [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
 Start-Sleep 1
 
+# Whether SteamGridDB filled in the square tiles (the demo's covers are Steam's portrait posters).
+$artCheck = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\art-check.txt"
+if (Test-Path $artCheck) {
+    Write-Host '--- SteamGridDB square art ---'
+    $lines = Get-Content $artCheck
+    $lines | Write-Host
+    if (-not ($lines -match 'square: \d+ found, saved')) { Write-Host '::warning::SteamGridDB returned no square art: Home tiles show the portrait posters' }
+} else { Write-Host '::warning::No art-check.txt: the SteamGridDB lookup did not finish before the screenshots' }
+
 Save-Screen '01-home'
 Assert-Chrome '01-home' @('Search', 'Play')
 Send '{RIGHT}' 4000
