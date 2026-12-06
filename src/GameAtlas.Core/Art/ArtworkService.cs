@@ -11,8 +11,9 @@ namespace GameAtlas.Core.Art;
 /// False pauses the background fill-in (every sync looking games up on SteamGridDB). Art the user picks still works,
 /// and art already found stays.
 /// </param>
+/// <param name="pace">Wait between games, to stay well under SteamGridDB's rate limit.</param>
 public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtStore store, Func<ArtworkSettings> settings,
-    bool autoLookups = true)
+    bool autoLookups = true, TimeSpan? pace = null)
     : ILibraryEnricher
 {
     /// <summary>How long to wait before looking up a game that SteamGridDB had nothing for.</summary>
@@ -24,6 +25,15 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
 
     /// <summary>One line per game looked up in the last <see cref="FetchMissingAsync"/>: what SteamGridDB returned. No keys.</summary>
     public IReadOnlyList<string> LastReport { get; private set; } = [];
+
+    /// <summary>
+    /// True when the last <see cref="FetchMissingAsync"/> stopped early because SteamGridDB or the network failed
+    /// (offline, rate-limited, a bad key or a failed download). Nothing was saved for the games it didn't finish,
+    /// so the app looks them up again once the network is back (#46).
+    /// </summary>
+    public bool LastRunInterrupted { get; private set; }
+
+    private readonly TimeSpan _pace = pace ?? TimeSpan.FromMilliseconds(400);
 
     public async Task<IReadOnlyList<Game>> ApplyKnownAsync(IReadOnlyList<Game> games, CancellationToken ct)
     {
@@ -41,15 +51,21 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
             return null;
         }
         var report = new List<string>();
+        LastRunInterrupted = false;
+        await store.RepairAsync();
         var auto = await store.AutoAsync();
         var now = DateTimeOffset.UtcNow;
-        var todo = games.Where(g => NeedsLookup(g, auto.GetValueOrDefault(g.Id), now)).Take(MaxLookupsPerSync).ToList();
+        // Installed games first: they're on Home. Owned-only games wait for later syncs.
+        var todo = games.OrderByDescending(g => g.IsInstalled)
+            .Where(g => NeedsLookup(g, auto.GetValueOrDefault(g.Id), now)).Take(MaxLookupsPerSync).ToList();
         if (todo.Count == 0) { LastReport = ["SteamGridDB: nothing to look up"]; return null; }
 
         var found = new Dictionary<string, AutoArt>();
         foreach (var game in todo)
         {
             ct.ThrowIfCancellationRequested();
+            if (found.Count > 0 || report.Count > 0) await Task.Delay(_pace, ct);
+            var complete = true; // false when a chosen image couldn't be downloaded
             var previous = auto.GetValueOrDefault(game.Id);
             int? gameId = previous?.SgdbGameId;
             var art = previous?.Art ?? new GameArt();
@@ -73,6 +89,7 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
                     if (images.Count == 0) continue;
                     var local = await cache.GetAsync(Pick(images).Url, ct);
                     if (local is not null) art = art.With(kind, local);
+                    else complete = false;
                 }
             }
 
@@ -86,15 +103,25 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
                     var squares = await sgdb.ImagesAsync(sid, SgdbCategory.SquareGrid, hideFlagged: settings().HideFlagged, ct: ct);
                     var square = squares.Count > 0 ? await cache.GetAsync(Pick(squares).Url, ct) : null;
                     if (square is not null) art = art.With(ArtKind.Square, square);
+                    else if (squares.Count > 0) complete = false;
                     squareNote = squares.Count == 0 ? "0 found" : square is null ? $"{squares.Count} found, none saved"
                         : $"{squares.Count} found, saved {Size(square)} ({Pick(squares).Style ?? "no style"})";
                 }
                 else squareNote = aspect is null ? "cover size unknown" : gameId is null ? "game not found" : "cover already square";
             }
             report.Add($"{game.Id} \"{game.Title}\": sgdb={gameId?.ToString() ?? "none"} cover={aspect:0.00} square: {squareNote} status={sgdb.LastStatus}");
+            // A failed request or download means "don't know", not "no art": save nothing and stop, so these games
+            // are looked up again on the next sync instead of in 14 days (#46).
+            if (sgdb.LastStatus != SgdbStatus.Ok || !complete)
+            {
+                LastRunInterrupted = true;
+                report.Add($"stopped: {(complete ? sgdb.LastStatus.ToString() : "download failed")}; nothing saved for {game.Id} and later games");
+                break;
+            }
             found[game.Id] = new AutoArt { Art = art, SgdbGameId = gameId, CheckedAt = now, CoverAspect = aspect, SquareChecked = true };
         }
         LastReport = report;
+        if (found.Count == 0) return null;
         await store.SetAutoAsync(found);
         return await ApplyKnownAsync(games, ct);
     }

@@ -578,6 +578,22 @@ public sealed partial class MainWindow : Window
         catch (Exception) { } // keep the cached picture
     }
 
+    /// <summary>
+    /// Back online after an artwork lookup was cut short (started before Wi-Fi was up, or rate-limited): sync again
+    /// so those games get their art now rather than on the next start (#46).
+    /// </summary>
+    private void RetryArtworkWhenOnline()
+    {
+        if (_demoLibrary is not null || _syncing || !_services.Artwork.LastRunInterrupted) return;
+        try
+        {
+            var level = NetworkInformation.GetInternetConnectionProfile()?.GetNetworkConnectivityLevel();
+            if (level != NetworkConnectivityLevel.InternetAccess) return;
+        }
+        catch (Exception) { return; }
+        _ = SyncAsync(announce: false);
+    }
+
     private async Task SyncAsync(bool announce)
     {
         if (_syncing) return;
@@ -740,7 +756,11 @@ public sealed partial class MainWindow : Window
                 NetworkIcon.Visibility = Visibility.Collapsed;
             }
         }
-        NetworkInformation.NetworkStatusChanged += _ => _dispatcher.TryEnqueue(Refresh);
+        NetworkInformation.NetworkStatusChanged += _ => _dispatcher.TryEnqueue(() =>
+        {
+            Refresh();
+            RetryArtworkWhenOnline();
+        });
         Refresh();
     }
 
