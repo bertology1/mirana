@@ -174,8 +174,12 @@ certificate by shipping through the **Microsoft Store**:
 
 `Package.appxmanifest` already carries the Partner Center identity (`mshroom.GameAtlas`). Every push also builds
 the Store upload package: download the **GameAtlas-store-upload** artifact from the CI run and upload the
-`.msixupload` inside it to a submission in Partner Center (*Packages*). Bump `Version` in the manifest for each
-new submission.
+`.msixupload` inside it to a submission in Partner Center (*Packages*).
+
+**Versions.** Every CI build is numbered `<major>.<minor>.<run number>.0`, so every build, even a one-line fix, is
+newer than the one before it. That lets a test build install over the previous one as an update, and makes each
+Store upload newer than the last. Major and minor come from `Version` in `Package.appxmanifest`: raise the minor
+for a feature release.
 
 > **Open question for Store submission:** GameAtlas declares the custom capability
 > `Microsoft.appCategory.gamingHome_8wekyb3d8bbwe`, which is what makes the Full screen experience list it. The
@@ -187,6 +191,9 @@ new submission.
 Every push builds a test package in GitHub Actions. On the run's page, download the **GameAtlas-test-x64** artifact,
 extract it, then right-click `Install-GameAtlas.ps1` › *Run with PowerShell*. It trusts the build's
 throwaway test certificate, then installs the `.msix`. It asks for admin rights once.
+
+Installing a newer test build over an older one is an in-place update: settings, chosen artwork and the saved
+library stay. If an older test build has the same version number, the script replaces it and copies its data over.
 
 A test build can't be installed over the Microsoft Store version (they're signed differently; error `0x80073CFB`).
 The script offers to remove the Store version first, which resets Game Atlas's settings on that PC. If the script
