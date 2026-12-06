@@ -23,9 +23,12 @@ public sealed class AppServices
         var sgdb = new SteamGridDbClient(http, ApiKeyVault.SteamGridDb.EffectiveKey, ApiKeyVault.SteamGridDb.ProxyUri());
         Artwork = new ArtworkService(
             sgdb,
-            new ArtCache(http, Path.Combine(DataDir, "art")),
+            ArtFiles.Cache = new ArtCache(http, Path.Combine(DataDir, "art")),
             new ArtStore(Path.Combine(DataDir, "art-overrides.json"), Path.Combine(DataDir, "art-auto.json")),
-            () => _settings.Artwork);
+            () => _settings.Artwork,
+            // Paused: every install shares one SteamGridDB key, and syncs looking up whole libraries used it up.
+            // Only art the user picks in Game options is fetched until this is turned back on.
+            autoLookups: false);
         Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork,
             LibraryService.DefaultOwnedSources(Registries.Default));
         Settings = new SettingsStore(Path.Combine(DataDir, "settings.json"));
