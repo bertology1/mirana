@@ -19,16 +19,18 @@ public static class ImageLoader
         if (Cache.TryGetValue(key, out var cached)) return cached;
 
         var bitmap = new BitmapImage { DecodePixelWidth = decodeWidth, DecodePixelType = DecodePixelType.Logical };
-        if (source.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+        var file = await ArtFiles.LocalAsync(source); // web art: downloaded once, then read from disk
+        if (Cache.TryGetValue(key, out cached)) return cached; // loaded by another caller meanwhile
+        if (ArtFiles.IsWeb(file))
         {
-            bitmap.UriSource = new Uri(source);
+            bitmap.UriSource = new Uri(file);
         }
         else
         {
-            if (!File.Exists(source)) return null;
+            if (!File.Exists(file)) return null;
             try
             {
-                await using var stream = File.OpenRead(source);
+                await using var stream = File.OpenRead(file);
                 await bitmap.SetSourceAsync(stream.AsRandomAccessStream());
             }
             catch (Exception)

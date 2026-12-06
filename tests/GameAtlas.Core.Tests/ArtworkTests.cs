@@ -165,6 +165,19 @@ public class ArtworkServiceTests
     }
 
     [Fact]
+    public async Task PausedLookupsNeverCallSteamGridDb()
+    {
+        using var t = new TempDir();
+        var fake = new FakeSgdb();
+        var http = new HttpClient(fake.Http);
+        var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")),
+            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings(), autoLookups: false);
+
+        Assert.Null(await service.FetchMissingAsync([G("epic:hk", "Hollow Knight", StoreId.Epic)], default));
+        Assert.Empty(fake.Http.Requests);
+    }
+
+    [Fact]
     public async Task AutoFillCanBeTurnedOff()
     {
         using var t = new TempDir();
