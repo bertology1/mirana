@@ -69,6 +69,7 @@ public sealed partial class OptionsList : UserControl
     private string? _focusedKey;
     private int _index;
     private bool _compact;
+    private bool _focusVisible = true;
 
     public OptionsList()
     {
@@ -135,6 +136,37 @@ public sealed partial class OptionsList : UserControl
         _help.HorizontalAlignment = HorizontalAlignment.Stretch;
         _help.TextAlignment = TextAlignment.Left;
         _help.MinHeight = 0;
+    }
+
+    /// <summary>
+    /// Settings' right-hand pane (#57): rows fill the pane from its left edge, help is left-aligned, and the scroll
+    /// fade matches the page's darker background.
+    /// </summary>
+    public void UsePaneLayout()
+    {
+        _rows.MaxWidth = double.PositiveInfinity;
+        _rows.Margin = new Thickness(20, 4, 24, 24);
+        _help.MaxWidth = double.PositiveInfinity;
+        _help.Margin = new Thickness(20, 4, 24, 12);
+        _help.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _help.TextAlignment = TextAlignment.Left;
+        if (_fade.Fill is LinearGradientBrush fade)
+        {
+            fade.GradientStops[0].Color = Color.FromArgb(0, 0x0B, 0x0F, 0x14);
+            fade.GradientStops[1].Color = Color.FromArgb(0xF0, 0x0B, 0x0F, 0x14);
+        }
+    }
+
+    /// <summary>False while focus is elsewhere on the page (Settings' category rail): no row shows the focus ring.</summary>
+    public bool FocusVisible
+    {
+        get => _focusVisible;
+        set
+        {
+            _focusVisible = value;
+            for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, value && i == _index);
+            _help.Opacity = value ? 1 : 0;
+        }
     }
 
     /// <summary>Replaces the rows, keeping focus on the same key when it is still there.</summary>
@@ -211,7 +243,7 @@ public sealed partial class OptionsList : UserControl
     {
         if (_items.Count == 0) { _help.Text = ""; return; }
         index = Math.Clamp(index, 0, _items.Count - 1);
-        for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, i == index);
+        for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, _focusVisible && i == index);
         _index = index;
         _focusedKey = _items[index].Row.Key;
         var row = _items[index].Row;
