@@ -302,10 +302,15 @@ public sealed partial class SettingsView
         }
         else if (later)
         {
-            var info = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Margin = new Thickness(24, 0, 24, 20) };
-            info.Children.Add(new FontIcon { Glyph = "", FontSize = 18, Foreground = new SolidColorBrush(Color.FromArgb(255, 0x8F, 0xB8, 0xFF)) });
-            info.Children.Add(Text(store == StoreId.Xbox ? "Owned games and Game Pass will appear here later."
-                : "Games you own but haven't installed will appear here later.", 16, 400, Muted));
+            var info = new Grid { ColumnSpacing = 10, Margin = new Thickness(24, 0, 24, 20) };
+            info.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            info.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            info.Children.Add(new FontIcon { Glyph = "\uE946", FontSize = 18, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0),
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 0x8F, 0xB8, 0xFF)) });
+            var note = Text(store == StoreId.Xbox ? "Owned games and Game Pass will appear here later."
+                : "Games you own but haven't installed will appear here later.", 16, 400, Muted);
+            Grid.SetColumn(note, 1);
+            info.Children.Add(note);
             body.Children.Add(info);
         }
 
