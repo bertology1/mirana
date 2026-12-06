@@ -324,6 +324,7 @@ public sealed partial class MainWindow : Window
         LeftEdge.Visibility = RightEdge.Visibility = DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
         UpdateTabs();
+        PlaceTopBar();
         // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
         // plain background elsewhere.
         Backdrop.Dimmed = view is not HomeView;
