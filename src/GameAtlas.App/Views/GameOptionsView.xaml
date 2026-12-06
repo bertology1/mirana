@@ -27,8 +27,8 @@
                     <Rectangle.Fill>
                         <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
                             <GradientStop Color="#0010151C" Offset="0" />
-                            <GradientStop Color="#3310151C" Offset="0.35" />
-                            <GradientStop Color="#D910151C" Offset="0.78" />
+                            <GradientStop Color="#0010151C" Offset="0.55" />
+                            <GradientStop Color="#CC10151C" Offset="0.85" />
                             <GradientStop Color="#FF10151C" Offset="1" />
                         </LinearGradientBrush>
                     </Rectangle.Fill>

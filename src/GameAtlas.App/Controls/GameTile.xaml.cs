@@ -244,10 +244,17 @@ public sealed partial class GameTile : UserControl
         catch (Exception ex) { CrashLog.Write("Tile render", ex); } // a bad image never takes the app down (#34)
     }
 
+    /// <summary>
+    /// Counts renders, so only the latest one applies its image. A tile can render twice in a row (its data arrives,
+    /// then the Library sets it to a poster), and the first render's image may finish loading last (#63).
+    /// </summary>
+    private int _render;
+
     private async Task RenderAsync()
     {
         var game = _game;
         if (game is null) return;
+        var render = ++_render;
 
         FallbackTitle.Text = game.Title;
         FallbackTitle.FontFamily = TypeScale.DisplayFont;
@@ -267,15 +274,15 @@ public sealed partial class GameTile : UserControl
         // square art. Squares (Home): the square version when there is one, otherwise the cover.
         var source = _shape == TileShape.Poster ? game.Art.Cover : game.Art.Tile;
         var art = await ImageLoader.LoadAsync(source, DecodeWidth);
-        if (art is null || !ReferenceEquals(game, _game)) return; // tile was recycled meanwhile
+        if (art is null || render != _render) return; // recycled or re-rendered meanwhile
         CoverImage.Source = art;
         FallbackTitle.Visibility = Visibility.Collapsed;
-        if (art.PixelWidth > 0) _ = FitAsync(art, source, game);
-        else art.ImageOpened += (_, _) => _ = FitAsync(art, source, game);
+        if (art.PixelWidth > 0) _ = FitAsync(art, source, game, render);
+        else art.ImageOpened += (_, _) => _ = FitAsync(art, source, game, render);
         art.ImageFailed += (_, _) =>
         {
             ImageLoader.Forget(source, DecodeWidth);
-            if (!ReferenceEquals(game, _game)) return;
+            if (render != _render) return;
             CoverImage.Source = null;
             BlurImage.Source = null;
             Card.Background = _shape == TileShape.Poster ? PosterBrush(Hsl(Hue(game.Title), 0.55, 0.38)) : FallbackBrush(game.Title);
@@ -284,16 +291,16 @@ public sealed partial class GameTile : UserControl
 
         // The focus glow takes the art's colour (#18), read from a tiny decode once per image.
         var accent = await ArtSampler.AccentAsync(source);
-        if (!ReferenceEquals(game, _game)) return;
+        if (render != _render) return;
         _accent = accent;
         PaintGlow();
         if (_focus == TileFocus.Focused && _shadow is not null) _shadow.Color = _accent ?? DefaultGlow;
     }
 
     /// <summary>Fills the tile with square art; shows portrait or landscape art whole, over a blurred copy of itself.</summary>
-    private async Task FitAsync(Microsoft.UI.Xaml.Media.Imaging.BitmapImage art, string? source, Game game)
+    private async Task FitAsync(Microsoft.UI.Xaml.Media.Imaging.BitmapImage art, string? source, Game game, int render)
     {
-        if (!ReferenceEquals(game, _game) || art.PixelHeight == 0) return;
+        if (render != _render || !ReferenceEquals(game, _game) || art.PixelHeight == 0) return;
         var aspect = (double)art.PixelWidth / art.PixelHeight;
         if (_shape == TileShape.Poster)
         {
@@ -302,7 +309,7 @@ public sealed partial class GameTile : UserControl
             if (IsPoster(aspect)) return;
             // Not a poster: the generated fallback, the title in the display face on the art's own colour.
             var accent = await ArtSampler.AccentAsync(source);
-            if (!ReferenceEquals(game, _game)) return;
+            if (render != _render) return;
             CoverImage.Visibility = Visibility.Collapsed;
             Card.Background = PosterBrush(accent ?? Hsl(Hue(game.Title), 0.55, 0.38));
             FallbackTitle.Visibility = Visibility.Visible;
@@ -317,7 +324,7 @@ public sealed partial class GameTile : UserControl
         CoverImage.Stretch = Stretch.Uniform;
         // A tiny decode stretched to fill looks blurred, without any live blur effect.
         var blur = await ImageLoader.LoadAsync(source, 24);
-        if (ReferenceEquals(game, _game)) BlurImage.Source = blur;
+        if (render == _render) BlurImage.Source = blur;
     }
 
     /// <summary>2:3 within a little: Steam's 600 × 900, Epic's tall box art and GOG's vertical covers.</summary>
