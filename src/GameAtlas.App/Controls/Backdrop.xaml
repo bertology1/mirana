@@ -17,12 +17,18 @@
             <Grid x:Name="MoverA"><Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" /></Grid>
             <Grid x:Name="MoverB"><Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" /></Grid>
         </Grid>
-        <!-- Base reading scrim, always on (keeps text readable with the vignette off). -->
+        <!-- Reading scrim, always on, as in the mockup: the left third is solid dark behind the logo, facts and
+             buttons, the middle fades, and the art shows fully from about three quarters across. -->
         <Rectangle>
             <Rectangle.Fill>
                 <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                    <GradientStop Color="#8C101218" Offset="0" />
-                    <GradientStop Color="#00101218" Offset="0.6" />
+                    <GradientStop Color="#FF0A0C10" Offset="0" />
+                    <GradientStop Color="#F50A0C10" Offset="0.30" />
+                    <GradientStop Color="#CC0A0C10" Offset="0.40" />
+                    <GradientStop Color="#850A0C10" Offset="0.50" />
+                    <GradientStop Color="#400A0C10" Offset="0.60" />
+                    <GradientStop Color="#120A0C10" Offset="0.70" />
+                    <GradientStop Color="#000A0C10" Offset="0.78" />
                 </LinearGradientBrush>
             </Rectangle.Fill>
         </Rectangle>
