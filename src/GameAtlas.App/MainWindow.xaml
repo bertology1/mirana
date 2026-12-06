@@ -68,13 +68,13 @@
                 <views:HomeView x:Name="Home" />
                 <views:LibraryView x:Name="Library" Visibility="Collapsed" />
                 <views:SettingsView x:Name="Settings" Visibility="Collapsed" />
-                <views:GameOptionsView x:Name="GameOptions" Visibility="Collapsed" />
                 <views:ArtPickerView x:Name="ArtPicker" Visibility="Collapsed" />
                 <views:LosslessView x:Name="Lossless" Visibility="Collapsed" />
                 <views:UpdatesView x:Name="Updates" Visibility="Collapsed" />
                 <views:DetailsMatchView x:Name="DetailsMatch" Visibility="Collapsed" />
                 <views:SearchView x:Name="Search" Visibility="Collapsed" />
                 <views:CrashReportView x:Name="CrashReport" Visibility="Collapsed" />
+                <views:AboutGameView x:Name="About" Visibility="Collapsed" />
             </Grid>
 
             <!-- Touch: swipe in from either edge to open a drawer. -->
@@ -87,6 +87,9 @@
             <Grid x:Name="DrawerLayer" Grid.RowSpan="2" Canvas.ZIndex="5" Visibility="Collapsed">
                 <Rectangle x:Name="DrawerScrim" Fill="#47000000" Opacity="0" Tapped="DrawerScrim_Tapped" />
             </Grid>
+
+            <!-- Game options (#62): a drawer on the right over the whole window, with its own hint bar. -->
+            <views:GameOptionsView x:Name="GameOptions" Grid.RowSpan="2" Canvas.ZIndex="7" />
 
             <!-- While a drawer is open its hints replace the screen's whole bar (#19). -->
             <controls:HintsBar x:Name="DrawerHints" Grid.Row="1" VerticalAlignment="Bottom" Canvas.ZIndex="6"

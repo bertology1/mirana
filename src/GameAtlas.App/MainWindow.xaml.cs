@@ -118,16 +118,23 @@ public sealed partial class MainWindow : Window
         };
         Settings.WindowHandle = _hwnd;
 
-        GameOptions.BackRequested += GoBack;
-        GameOptions.LaunchRequested += Launch;
-        GameOptions.ArtworkRequested += game => { ArtPicker.SetGame(game); Open(ArtPicker); };
+        // Game options (#62): the drawer closes before anything it opens, and B puts focus back on the same tile.
+        GameOptions.BackRequested += CloseGameOptions;
+        GameOptions.LaunchRequested += game => { CloseGameOptions(); Launch(game); };
+        GameOptions.ArtworkRequested += game => { CloseGameOptions(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
         GameOptions.ResetArtworkRequested += game => _ = ResetArtworkAsync(game);
         GameOptions.LosslessRequested += game =>
         {
+            CloseGameOptions();
             Lossless.Edit(game, _settings.Lossless, DisplayInfo.Environment(_hwnd));
-            Open(Lossless);
+            OpenForGame(game, Lossless);
         };
-        GameOptions.DetailsRequested += game => { DetailsMatch.SetGame(game); Open(DetailsMatch); };
+        GameOptions.LosslessToggled += game => _ = ToggleLosslessAsync(game);
+        GameOptions.DetailsRequested += game => { CloseGameOptions(); DetailsMatch.SetGame(game); OpenForGame(game, DetailsMatch); };
+        GameOptions.AboutRequested += game => { CloseGameOptions(); About.SetGame(game); OpenForGame(game, About); };
+        GameOptions.FavouriteToggled += game => _ = ToggleFavouriteAsync(game);
+        GameOptions.HideRequested += game => _ = ToggleHiddenAsync(game);
+        About.BackRequested += GoBack;
         DetailsMatch.BackRequested += GoBack;
         DetailsMatch.Toast += ShowToast;
         Updates.BackRequested += GoBack;
@@ -327,17 +334,23 @@ public sealed partial class MainWindow : Window
             }
             return;
         }
+        if (GameOptions.IsOpen)
+        {
+            GameOptions.OnAction(action); // nothing else takes input while it's open (#62)
+            return;
+        }
         if (HandleDrawerAction(action)) return;
         if (HandleSectionAction(action)) return;
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, GameOptions, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport, About];
 
     private void Show(IInputView view)
     {
         foreach (var v in AllViews) v.Visibility = ReferenceEquals(v, view) ? Visibility.Visible : Visibility.Collapsed;
         _current = view;
+        if (GameOptions.IsOpen) CloseGameOptions();
         CrashReporter.Add("view", view.GetType().Name.Replace("View", ""));
         CloseDrawers();
         LeftEdge.Visibility = RightEdge.Visibility = DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
@@ -350,8 +363,7 @@ public sealed partial class MainWindow : Window
         Backdrop.Show(view switch
         {
             HomeView => Home.Selected,
-            GameOptionsView => GameOptions.Game,
-            ArtPickerView or LosslessView or DetailsMatchView => _gamePageFor,
+            ArtPickerView or LosslessView or DetailsMatchView or AboutGameView => _gamePageFor,
             _ => null,
         }, immediately: !ReferenceEquals(view, Home));
         view.OnShown();
@@ -361,8 +373,7 @@ public sealed partial class MainWindow : Window
 
     private void Open(IInputView view)
     {
-        if (ReferenceEquals(view, GameOptions)) _gamePageFor = GameOptions.Game;
-        else if (view is not (ArtPickerView or LosslessView or DetailsMatchView)) _gamePageFor = null;
+        if (view is not (ArtPickerView or LosslessView or DetailsMatchView or AboutGameView)) _gamePageFor = null;
         _history.Push(_current);
         Show(view);
     }
@@ -394,11 +405,53 @@ public sealed partial class MainWindow : Window
         if (action == DockAction.Library) SwitchSection(Library);
     }
 
+    /// <summary>X on a tile (#62): the drawer slides in over the screen, Play focused; the tile keeps a faint outline.</summary>
     private void OpenGameOptions(Game game)
     {
-        GameOptions.SetGame(game);
-        Open(GameOptions);
+        CloseDrawers();
+        GameOptions.Open(game);
+        Home.SetCovered(true);
+        Library.SetCovered(true);
     }
+
+    private void CloseGameOptions()
+    {
+        GameOptions.Close();
+        Home.SetCovered(_drawers.IsOpen);
+        Library.SetCovered(_drawers.IsOpen);
+    }
+
+    private async Task ToggleFavouriteAsync(Game game)
+    {
+        var list = new List<string>(_settings.Favourites);
+        var on = !list.Remove(game.Id);
+        if (on) list.Add(game.Id);
+        await ChangeSettingsAsync(_settings with { Favourites = list });
+        RefreshHomeRow();
+        ShowToast(on ? $"{game.Title} is pinned to the start of Home" : $"{game.Title} is no longer pinned");
+    }
+
+    private async Task ToggleHiddenAsync(Game game)
+    {
+        var list = new List<string>(_settings.HiddenFromHome);
+        var hide = !list.Remove(game.Id);
+        if (hide) list.Add(game.Id);
+        await ChangeSettingsAsync(_settings with { HiddenFromHome = list });
+        RefreshHomeRow();
+        ShowToast(hide ? $"{game.Title} is hidden from Home. It's still in the Library." : $"{game.Title} is back on Home");
+    }
+
+    private async Task ToggleLosslessAsync(Game game)
+    {
+        var ls = _settings.Lossless;
+        var current = ls.For(game.Id);
+        await ChangeSettingsAsync(_settings with { Lossless = ls.WithGame(game.Id, current with { Enabled = !current.Enabled }) });
+        Home.RefreshTiles();
+        Library.RefreshTiles();
+    }
+
+    /// <summary>Home's row after Favourite or Hide from Home changed (#62).</summary>
+    private void RefreshHomeRow() => Home.SetGames(_demoLibrary?.Games ?? _services.Library.Current.Games);
 
     private void ApplyLibrary(GameLibrary library)
     {
@@ -436,7 +489,7 @@ public sealed partial class MainWindow : Window
         Home.RefreshTiles();
         Library.RefreshTiles();
         RefreshSettings();
-        if (ReferenceEquals(_current, GameOptions) || _history.Contains(GameOptions)) GameOptions.Refresh(null);
+        if (GameOptions.IsOpen) GameOptions.Refresh(null);
         await _services.Settings.SaveAsync(next);
     }
 

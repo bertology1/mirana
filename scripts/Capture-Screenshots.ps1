@@ -222,10 +222,22 @@ Send '{DOWN}' 1200               # focus moves to Play (#18)
 Save-Screen '10-home-play-focused'
 Send '{ESC}' 600
 
-Send 'e' 3000                    # RB: the Library section (#20)
+Send 'e' 3000                    # RB: the Library section (#20): store posters on the 224/32 grid (#61, #63)
 Save-Screen '11-library'
-Assert-Chrome '11-library' @('Filter', 'Play')
+Assert-Chrome '11-library' @('Game options', 'Play')
+Send 'x' 2500                    # X: Game options, the right drawer (#62)
+Save-Screen '36-game-options'
+1..5 | ForEach-Object { Send '{DOWN}' 250 }    # Play, Change artwork, Reset, Favourite, Wrong game?, About this game
+Send '~' 2500                    # A: About this game, its own page
+Save-Screen '37-about-game'
+Send '{ESC}' 1200                # B: back to the Library, same tile
+Send '{UP}' 1200                 # Up from the top row: the filter pills (#63)
+Save-Screen '38-library-filters'
+Send '{ESC}' 800
 Send 'q' 1500                    # LB: back to Home
+Send 'x' 2500                    # X on Home: the same drawer
+Save-Screen '39-home-game-options'
+Send '{ESC}' 1200
 
 Send 'y' 1500                    # Y: Search
 Send 'ha' 2500                   # typed on a keyboard; a controller uses the on-screen keys
@@ -311,7 +323,7 @@ if ($scale -eq 'ok') {
         Assert-Chrome '15-home-150' @('Search', 'Play')
         Send 'e' 3000
         Save-Screen '16-library-150'
-        Assert-Chrome '16-library-150' @('Filter', 'Play')
+        Assert-Chrome '16-library-150' @('Game options', 'Play')
         1..12 | ForEach-Object { Send '{DOWN}' 200 }
         Start-Sleep 2
         Save-Screen '17-library-150-not-installed'
@@ -360,7 +372,10 @@ try {
         Send '{ESC}' 1000
         Send 'e' 3000
         Save-Screen '34-library-1280'
-        Assert-Chrome '34-library-1280' @('Filter', 'Play')
+        Assert-Chrome '34-library-1280' @('Game options', 'Play')
+        Send 'x' 2500                    # Game options drawer (#62)
+        Save-Screen '40-game-options-1280'
+        Send '{ESC}' 1200
         Send 'q' 2500
         Send '~' 1600
         Save-Screen '35-launch-splash-1280'
