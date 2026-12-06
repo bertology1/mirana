@@ -7,7 +7,12 @@ namespace GameAtlas.Core.Art;
 /// Combines store artwork, automatic SteamGridDB fill-in and the user's own choices.
 /// The game's <see cref="Game.DefaultArt"/> is store + automatic art; <see cref="Game.Art"/> adds the overrides.
 /// </summary>
-public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtStore store, Func<ArtworkSettings> settings)
+/// <param name="autoLookups">
+/// False pauses the background fill-in (every sync looking games up on SteamGridDB). Art the user picks still works,
+/// and art already found stays.
+/// </param>
+public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtStore store, Func<ArtworkSettings> settings,
+    bool autoLookups = true)
     : ILibraryEnricher
 {
     /// <summary>How long to wait before looking up a game that SteamGridDB had nothing for.</summary>
@@ -29,6 +34,7 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
 
     public async Task<IReadOnlyList<Game>?> FetchMissingAsync(IReadOnlyList<Game> games, CancellationToken ct)
     {
+        if (!autoLookups) { LastReport = ["SteamGridDB: automatic lookups are paused"]; return null; }
         if (!settings().AutoFill || !sgdb.IsAvailable)
         {
             LastReport = [settings().AutoFill ? "SteamGridDB: no key or proxy" : "SteamGridDB: automatic artwork is off"];

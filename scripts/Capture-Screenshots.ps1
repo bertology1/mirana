@@ -168,7 +168,7 @@ if (Test-Path $artCheck) {
     Write-Host '--- SteamGridDB square art ---'
     $lines = Get-Content $artCheck
     $lines | Write-Host
-    if (-not ($lines -match 'square: \d+ found, saved ')) { Write-Host '::warning::SteamGridDB returned no square art: Home tiles show the portrait posters' }
+    if (-not ($lines -match 'square: \d+ found, saved |lookups are paused')) { Write-Host '::warning::SteamGridDB returned no square art: Home tiles show the portrait posters' }
 } else { Write-Host '::warning::No art-check.txt: the SteamGridDB lookup did not finish before the screenshots' }
 
 Save-Screen '01-home'
