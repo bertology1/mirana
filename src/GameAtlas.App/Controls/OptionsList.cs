@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
 using GameAtlas.App.Services;
+using GameAtlas.Core.Models;
 using Windows.UI;
 
 namespace GameAtlas.App.Controls;
@@ -31,6 +32,8 @@ public sealed record OptionRow(string Key, string Label)
     public string? Image { get; init; }
     /// <summary>Shown in the round picture's place when there's no image.</summary>
     public string? Initials { get; init; }
+    /// <summary>A store's logo before the label. With an empty label, the logo stands for the store on its own (no text).</summary>
+    public StoreId? Store { get; init; }
     /// <summary>A Segoe Fluent Icons glyph before the label (the drawers give every entry one).</summary>
     public string? Glyph { get; init; }
     /// <summary>Shows a chevron: activating opens a submenu.</summary>
@@ -246,8 +249,8 @@ public sealed partial class OptionsList : UserControl
     {
         var dim = !row.Enabled || (row.Activate is null && row.Adjust is null && row.Value is null && row.Fraction is null);
         var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        var label = Ui(row.Label, 20, 500, dim ? TypeScale.Disabled : TypeScale.Primary);
-        text.Children.Add(label);
+        if (!string.IsNullOrEmpty(row.Label))
+            text.Children.Add(Ui(row.Label, 20, 500, dim ? TypeScale.Disabled : TypeScale.Primary));
         if (row.Modified)
         {
             var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -273,7 +276,14 @@ public sealed partial class OptionsList : UserControl
         var grid = new Grid { ColumnSpacing = 20 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (row.Image is not null || row.Initials is not null)
+        if (row.Store is { } store)
+        {
+            var logo = StoreIcons.Logo(store, TypeScale.Scaled(44));
+            logo.Margin = new Thickness(0, 0, 16, 0);
+            if (dim) logo.Opacity = 0.5;
+            grid.Children.Add(Leading(logo, text));
+        }
+        else if (row.Image is not null || row.Initials is not null)
         {
             var picture = Avatar(row.Image, row.Initials, 44);
             picture.Margin = new Thickness(0, 0, 16, 0);
@@ -324,7 +334,8 @@ public sealed partial class OptionsList : UserControl
             ScaleTransition = new Vector3Transition { Duration = Motion.Focus },
         };
         border.SizeChanged += (_, e) => border.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
-        var name = row.Value is null ? row.Label : $"{row.Label}, {row.Value}";
+        var label = string.IsNullOrEmpty(row.Label) ? row.Store?.Display() ?? "" : row.Store is { } s ? $"{s.Display()}, {row.Label}" : row.Label;
+        var name = row.Value is null ? label : $"{label}, {row.Value}";
         if (!row.Enabled) name += row.Reason is null ? ", unavailable" : $", unavailable: {row.Reason}";
         if (row.Modified) name += ", modified";
         AutomationProperties.SetName(border, name);

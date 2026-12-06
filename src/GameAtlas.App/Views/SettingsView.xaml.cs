@@ -82,9 +82,9 @@ public sealed partial class SettingsView : UserControl, IInputView
             var on = s.IsEnabled(store);
             var r = _library.Results.FirstOrDefault(x => x.Store == store);
             void Flip() => Change(s with { EnabledStores = new(s.EnabledStores) { [store] = !on } });
-            yield return new OptionRow($"store-{store}", store.Display())
+            yield return new OptionRow($"store-{store}", "")
             {
-                Section = "Library",
+                Section = "Library", Store = store,
                 Detail = !on ? "Not synced" : r is null ? "Not synced yet" : r.Ok ? $"{r.Count} installed {(r.Count == 1 ? "game" : "games")}" : r.Error,
                 Value = OnOff(on), Activate = Flip, Adjust = _ => Flip(),
             };
@@ -350,13 +350,12 @@ public sealed partial class SettingsView : UserControl, IInputView
             var account = _library.Accounts.FirstOrDefault(a => a.Store == store)
                 ?? new StoreAccount(store, store is StoreId.Steam or StoreId.Gog ? AccountState.Off : AccountState.ComingLater,
                     Detail: store is StoreId.Steam or StoreId.Gog ? "Sync to check" : "Owned games coming later. Installed games show now.");
-            var initials = StoreIcons.Monogram(store);
             if (account.State == AccountState.ComingLater)
             {
-                yield return new OptionRow($"account-{store}", store.Display())
+                yield return new OptionRow($"account-{store}", "")
                 {
-                    Section = "Accounts", Initials = initials, Value = "Coming later", Enabled = false,
-                    Reason = "Owned games from " + store.Display() + " come in a later update. Installed games already show.",
+                    Section = "Accounts", Store = store, Value = "Coming later", Enabled = false,
+                    Reason = "Owned games come in a later update. Installed games already show.",
                 };
                 continue;
             }
@@ -367,10 +366,10 @@ public sealed partial class SettingsView : UserControl, IInputView
                 AccountState.Connected => ("Connected",
                     $"{account.Name} · {account.Owned} {(account.Owned == 1 ? "game" : "games")} owned",
                     (Action?)(() => SyncRequested?.Invoke()),
-                    "A refreshes the list. Game Atlas reads it from " + (store == StoreId.Steam ? "the Steam app" : "GOG Galaxy") + " on this PC and never sees your password."),
+                    "A refreshes the list. Game Atlas reads it from the store's app on this PC and never sees your password."),
                 AccountState.NotSignedIn => ("Not signed in", account.Detail,
                     () => Open(store == StoreId.Steam ? "steam://open/main" : "goggalaxy://openGalaxy"),
-                    store == StoreId.Steam ? "A opens Steam so you can sign in. Game Atlas picks it up on the next sync." : "A opens GOG Galaxy so you can sign in."),
+                    "A opens the store's app so you can sign in. Game Atlas picks it up on the next sync."),
                 AccountState.AppNotInstalled => ("Not installed", account.Detail,
                     () => Open(store == StoreId.Steam ? "https://store.steampowered.com/about/" : "https://www.gog.com/galaxy"),
                     "A opens the download page."),
@@ -378,9 +377,9 @@ public sealed partial class SettingsView : UserControl, IInputView
                 _ => (showing ? "Not synced yet" : "Hidden", showing ? "Sync to check" : "Games you own but haven't installed are hidden.",
                     (Action?)(() => SyncRequested?.Invoke()), null),
             };
-            yield return new OptionRow($"account-{store}", store.Display())
+            yield return new OptionRow($"account-{store}", "")
             {
-                Section = "Accounts", Initials = initials, Value = value, Detail = detail, Help = help,
+                Section = "Accounts", Store = store, Value = value, Detail = detail, Help = help,
                 Activate = _syncing ? null : action,
                 Reason = _syncing ? "Syncing…" : null,
                 Enabled = s.IsEnabled(store) && !_syncing,
@@ -389,8 +388,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             void Flip() => Change(s with { OwnedGames = new(s.OwnedGames) { [store] = !showing } });
             yield return new OptionRow($"owned-{store}", "Show games you haven't installed")
             {
-                Section = "Accounts",
-                Detail = store.Display(),
+                Section = "Accounts", Store = store,
                 Value = OnOff(showing), Activate = Flip, Adjust = _ => Flip(),
                 Modified = !showing, Reset = showing ? null : Flip,
             };

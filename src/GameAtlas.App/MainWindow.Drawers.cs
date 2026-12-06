@@ -439,8 +439,8 @@ public sealed partial class MainWindow
         }
         else
         {
-            var played = game.PlaytimeMinutes is int m and > 0 ? m >= 60 ? $" · {m / 60} h played" : $" · {m} min played" : "";
-            d.SetHeader(game.Title, game.Store.Display() + played, overline: "Game options");
+            var played = game.PlaytimeMinutes is int m and > 0 ? m >= 60 ? $"{m / 60} h played" : $"{m} min played" : null;
+            d.SetHeader(game.Title, played, overline: "Game options", store: game.Store);
             rows.Add(new OptionRow("options", "Launch options")
             {
                 Section = "Game", Glyph = "\uE768", Opens = true, Detail = "Play, artwork, details and the full description",

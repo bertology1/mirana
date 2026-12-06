@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Services;
+using GameAtlas.Core.Models;
 
 namespace GameAtlas.App.Controls;
 
@@ -20,6 +21,8 @@ public sealed partial class Drawer : UserControl
     private readonly bool _left;
     private readonly TextBlock _title;
     private readonly TextBlock _subtitle;
+    private readonly StackPanel _subtitleRow;
+    private readonly ContentControl _storeLogo = new() { IsTabStop = false, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
     private readonly Image _logo;
     private readonly FontIcon _backIcon;
     private readonly DispatcherQueueTimer _hideTimer;
@@ -60,7 +63,10 @@ public sealed partial class Drawer : UserControl
         header.Children.Add(_overline);
         header.Children.Add(_logo);
         header.Children.Add(titleRow);
-        header.Children.Add(_subtitle);
+        _subtitleRow = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        _subtitleRow.Children.Add(_storeLogo);
+        _subtitleRow.Children.Add(_subtitle);
+        header.Children.Add(_subtitleRow);
 
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -110,8 +116,10 @@ public sealed partial class Drawer : UserControl
     }
 
     /// <summary>Sets the page: an overline (e.g. GAME OPTIONS), title (with a back arrow when it's a submenu), subtitle and optional logo.</summary>
-    public void SetHeader(string title, string? subtitle = null, string? logo = null, bool submenu = false, string? overline = null)
+    public void SetHeader(string title, string? subtitle = null, string? logo = null, bool submenu = false, string? overline = null, StoreId? store = null)
     {
+        _storeLogo.Content = store is { } s ? StoreIcons.Logo(s, TypeScale.Scaled(24)) : null;
+        _storeLogo.Visibility = store is null ? Visibility.Collapsed : Visibility.Visible;
         _overline.Text = overline?.ToUpperInvariant() ?? "";
         _overline.Visibility = string.IsNullOrEmpty(overline) ? Visibility.Collapsed : Visibility.Visible;
         _title.Text = title;

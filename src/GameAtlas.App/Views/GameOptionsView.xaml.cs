@@ -52,7 +52,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     {
         _game = game;
         TitleText.Text = game.Title;
-        SubtitleText.Text = game.Store.Display();
+        SubtitleLogo.Content = StoreIcons.Logo(game.Store, 28);
         Rebuild(resetFocus: true);
         _hasOverride = await App.Services.Artwork.HasOverrideAsync(game.Id);
         _details = (await App.Services.Details.GetCachedAsync(game.Id)) is { Found: true } d ? d : null;

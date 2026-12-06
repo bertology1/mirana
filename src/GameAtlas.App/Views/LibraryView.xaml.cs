@@ -261,11 +261,10 @@ public sealed partial class LibraryView : UserControl, IInputView
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
             if (filter.Store is { } store)
             {
-                var square = StoreSquare(store, active);
-                square.Margin = new Thickness(0, 0, 1, 0); // 11 px to the label, 10 between label and count
-                content.Children.Add(square);
+                // Stores are shown by their logo only, never their name (the name is the accessible name).
+                content.Children.Add(StoreSquare(store, active));
             }
-            content.Children.Add(PillText(filter.Label, ink, FontWeights.SemiBold));
+            else content.Children.Add(PillText(filter.Label, ink, FontWeights.SemiBold));
             var countText = PillText(count.ToString(), ink, FontWeights.Normal);
             countText.Opacity = 0.75;
             content.Children.Add(countText);
@@ -291,11 +290,15 @@ public sealed partial class LibraryView : UserControl, IInputView
     private static Border StoreSquare(StoreId store, bool onLight)
     {
         var size = Math.Round(26 * Math.Max(1, TypeScale.Factor * 0.9));
+        // The store's own logo when it's packaged: shown as is, a little larger, with no square behind it.
+        if (StoreIcons.Mark(store) is not null)
+        {
+            var logo = StoreIcons.Logo(store, Math.Round(size * 1.08));
+            return new Border { Child = logo, VerticalAlignment = VerticalAlignment.Center };
+        }
         var markColor = TypeScale.Primary; // light on both: the square is dark on the white pill, translucent otherwise
         UIElement mark;
-        if (StoreIcons.Mark(store) is { } image)
-            mark = new Image { Source = image, Width = size * 0.66, Height = size * 0.66 };
-        else if (StoreIcons.Monogram(store) is { } letter)
+        if (StoreIcons.Monogram(store) is { } letter)
             mark = new TextBlock
             {
                 Text = letter,
