@@ -1,4 +1,7 @@
+using Microsoft.UI.Text;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.LosslessScaling;
@@ -6,16 +9,37 @@ using GameAtlas.Core.Models;
 using GameAtlas.Core.Art;
 using GameAtlas.Core.Profile;
 using Windows.Storage.Pickers;
+using Windows.UI;
 
 namespace GameAtlas.App.Views;
 
 public sealed partial class SettingsView : UserControl, IInputView
 {
+    /// <summary>A category in the rail (#57) and the row sections it shows.</summary>
+    private sealed record Category(string Name, string Glyph, string Text, string[] Sections);
+
+    private static readonly Category[] Categories =
+    [
+        new("Accounts & profile", "\uE77B", "Who you are on the Home screen, and which stores Game Atlas reads your games from.", []),
+        new("Library", "\uF0E2", "Which stores Game Atlas looks in for your games, and when it last checked.", ["Library"]),
+        new("Home screen", "\uE80F", "What the Home screen shows, and how easy it is to read.", ["Home screen", "Accessibility"]),
+        new("Artwork", "\uEB9F", "Where covers and backgrounds come from.", ["Artwork"]),
+        new("Sounds", "\uE767", "Navigation sounds and how loud they are.", ["Sounds"]),
+        new("Lossless Scaling", "\uE740", "Frame generation and upscaling while you play.", ["Lossless Scaling"]),
+        new("Online services", "\uE774", "The services that supply artwork and game details.", ["Online services"]),
+        new("System", "\uE713", "Starting with Windows, crash reports and leaving Game Atlas.", ["System"]),
+        new("About", "\uE946", "Updates, credits and trademarks.", ["About"]),
+    ];
+
     private GameAtlasSettings _settings = new();
     private GameLibrary _library = GameLibrary.Empty;
     private bool _syncing;
     private bool? _startWithWindows;
     private ProfileInfo? _profile;
+    private int _category;
+    /// <summary>False: focus is on the category rail. True: on the chosen category's rows.</summary>
+    private bool _inPane;
+    private readonly List<Border> _railItems = [];
 
     public event Action? BackRequested;
     public event Action? SyncRequested;
@@ -36,7 +60,12 @@ public sealed partial class SettingsView : UserControl, IInputView
     public SettingsView()
     {
         InitializeComponent();
-        Hints.SetHints(("◀▶", "Change"), ("B", "Back"), ("A", "Select"));
+        List.UsePaneLayout();
+        BuildRail();
+        StyleText();
+        TypeScale.Changed += () => { StyleText(); BuildRail(); ShowCategory(_category, keepFocus: true); };
+        SizeChanged += (_, e) => Fit(e.NewSize.Width);
+        UpdateRail();
     }
 
     public void Update(GameAtlasSettings settings, GameLibrary library, bool syncing, ProfileInfo? profile)
@@ -45,23 +74,235 @@ public sealed partial class SettingsView : UserControl, IInputView
         Rebuild();
     }
 
-    /// <summary>Opens with focus on a row, e.g. "profile" from the home screen's profile picture.</summary>
-    public void FocusRow(string key) => List.FocusKey(key);
+    /// <summary>
+    /// The page reaches up into the top bar's row so "Settings" sits where Home and Library sit: the band is the top
+    /// bar's height, and the title is centred in it below the bar's top padding.
+    /// </summary>
+    public void SetTitleBand(double height, double topPadding, double bottomPadding)
+    {
+        HeaderRow.Height = new GridLength(Math.Max(64, height));
+        PageTitle.Margin = new Thickness(PageTitle.Margin.Left, topPadding - bottomPadding, 0, 0);
+    }
 
+    /// <summary>Opens with focus on a row, e.g. "profile" from the home screen's profile picture.</summary>
+    public void FocusRow(string key)
+    {
+        if (key.StartsWith("profile", StringComparison.Ordinal))
+        {
+            ShowCategory(0);
+            _inPane = true;
+            SelectPaneItem(_paneItems.FindIndex(i => i.Key == "profile-picture"));
+            UpdateFocus();
+            return;
+        }
+        var rows = BuildRows().ToList();
+        var section = rows.FirstOrDefault(r => r.Key == key || r.Key.StartsWith(key, StringComparison.Ordinal))?.Section;
+        var index = Array.FindIndex(Categories, c => section is not null && c.Sections.Contains(section));
+        if (index < 0) return;
+        ShowCategory(index);
+        _inPane = true;
+        List.FocusKey(key);
+        UpdateFocus();
+    }
+
+    /// <summary>Comes back where it was left (after Updates or a key prompt, say); the first time, on the rail.</summary>
     public async void OnShown()
     {
-        Rebuild(resetFocus: true);
+        ShowCategory(_category, keepFocus: true);
         _startWithWindows = await SystemIntegration.GetStartWithWindowsAsync();
         Rebuild();
     }
 
+    /// <summary>
+    /// LB/RB switch category anywhere. On the rail: Up/Down choose a category, A or Right go into it, B leaves
+    /// Settings. In a category: its rows take the input, Left on a row with nothing to change and B go back to the rail.
+    /// </summary>
     public void OnAction(GameAction action)
     {
-        if (List.HandleAction(action)) return;
-        if (action is GameAction.B or GameAction.Menu)
+        var sounds = App.Services.Sounds;
+        if (action is GameAction.LB or GameAction.RB)
         {
-            App.Services.Sounds.Play(UiSound.Back);
+            sounds.Play(UiSound.Page);
+            ShowCategory((_category + (action == GameAction.RB ? 1 : -1) + Categories.Length) % Categories.Length);
+            return;
+        }
+        if (action == GameAction.Menu)
+        {
+            sounds.Play(UiSound.Back);
             BackRequested?.Invoke();
+            return;
+        }
+        if (!_inPane)
+        {
+            switch (action)
+            {
+                case GameAction.Up or GameAction.Down:
+                    var next = Math.Clamp(_category + (action == GameAction.Up ? -1 : 1), 0, Categories.Length - 1);
+                    sounds.Play(next == _category ? UiSound.Bump : UiSound.Move);
+                    if (next != _category) ShowCategory(next);
+                    break;
+                case GameAction.A or GameAction.Right:
+                    sounds.Play(UiSound.Confirm);
+                    _inPane = true;
+                    UpdateFocus();
+                    break;
+                case GameAction.B:
+                    sounds.Play(UiSound.Back);
+                    BackRequested?.Invoke();
+                    break;
+            }
+            return;
+        }
+        if (_category == 0 ? AccountsAction(action) : PaneAction(action)) return;
+        if (action == GameAction.B)
+        {
+            sounds.Play(UiSound.Back);
+            LeavePane();
+        }
+    }
+
+    private bool PaneAction(GameAction action)
+    {
+        if (action == GameAction.Left && List.Focused is not { Enabled: true, Adjust: not null })
+        {
+            App.Services.Sounds.Play(UiSound.Move);
+            LeavePane();
+            return true;
+        }
+        return List.HandleAction(action);
+    }
+
+    private void LeavePane()
+    {
+        _inPane = false;
+        UpdateFocus();
+    }
+
+    private void ShowCategory(int index, bool keepFocus = false)
+    {
+        var changed = index != _category;
+        _category = index;
+        var category = Categories[index];
+        PaneIcon.Glyph = category.Glyph;
+        PaneTitle.Text = category.Name;
+        PaneText.Text = category.Text;
+        var accounts = index == 0;
+        List.Visibility = accounts ? Visibility.Collapsed : Visibility.Visible;
+        AccountsScroller.Visibility = accounts ? Visibility.Visible : Visibility.Collapsed;
+        AccountsFade.Visibility = AccountsScroller.Visibility;
+        if (accounts)
+        {
+            if (changed || !keepFocus) { _paneIndex = 0; _paneKey = null; }
+            BuildAccounts();
+            if (!keepFocus) AccountsScroller.ChangeView(null, 0, null, disableAnimation: true);
+        }
+        else List.SetRows(RowsFor(category), resetFocus: !keepFocus);
+        UpdateRail();
+        UpdateFocus();
+    }
+
+    private IEnumerable<OptionRow> RowsFor(Category category) =>
+        BuildRows()
+            .Where(r => r.Section is not null && category.Sections.Contains(r.Section))
+            // The pane's title already names the first section; later ones (Accessibility) keep their header.
+            .Select(r => r.Section == category.Sections[0] ? r with { Section = null } : r);
+
+    private void Rebuild() => ShowCategory(_category, keepFocus: true);
+
+    private void UpdateFocus()
+    {
+        List.FocusVisible = _inPane;
+        HighlightPane();
+        UpdateRail();
+        UpdateHints();
+    }
+
+    private void UpdateHints()
+    {
+        if (!_inPane) Hints.SetHints(("B", "Back"), ("A", "Select"));
+        else if (_category == 0 && _paneItems.ElementAtOrDefault(_paneIndex)?.Hint is { } hint)
+            Hints.SetHints(("◀▶", "Change"), ("B", "Categories"), ("A", hint));
+        else Hints.SetHints(("◀▶", "Change"), ("B", "Categories"), ("A", "Select"));
+    }
+
+    private void StyleText()
+    {
+        PageTitle.FontFamily = TypeScale.DisplayFont;
+        PageTitle.FontSize = TypeScale.Scaled(34);
+        PaneTitle.FontFamily = TypeScale.DisplayFont;
+        PaneTitle.FontSize = TypeScale.Scaled(32);
+        PaneText.FontFamily = TypeScale.UiFont;
+        PaneText.FontSize = TypeScale.Scaled(18);
+        RailHintText.FontFamily = TypeScale.UiFont;
+        RailHintText.FontSize = TypeScale.Scaled(15);
+    }
+
+    /// <summary>64 px sides and a 380 px rail at full HD; 40 px and a narrower rail on smaller windows.</summary>
+    private void Fit(double width)
+    {
+        if (width <= 0) return;
+        var narrow = width < 1500;
+        var side = narrow ? 40 : 64;
+        Body.Margin = new Thickness(side, narrow ? 12 : 20, side, 0);
+        PageTitle.Margin = new Thickness(side, PageTitle.Margin.Top, 0, 0);
+        RailColumn.Width = new GridLength(narrow ? 300 : 380);
+        GapColumn.Width = new GridLength(narrow ? 32 : 48);
+    }
+
+    private void BuildRail()
+    {
+        Rail.Children.Clear();
+        _railItems.Clear();
+        for (var i = 0; i < Categories.Length; i++)
+        {
+            var index = i;
+            var icon = new FontIcon { Glyph = Categories[i].Glyph, FontSize = 20 };
+            var box = new Border { Width = 40, Height = 40, CornerRadius = new CornerRadius(10), Child = icon };
+            var label = new TextBlock
+            {
+                Text = Categories[i].Name,
+                FontFamily = TypeScale.UiFont,
+                FontSize = TypeScale.Scaled(19),
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+            };
+            var row = new Grid { ColumnSpacing = 16 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.Children.Add(box);
+            Grid.SetColumn(label, 1);
+            row.Children.Add(label);
+            var item = new Border
+            {
+                MinHeight = 62,
+                Padding = new Thickness(12, 8, 12, 8),
+                CornerRadius = new CornerRadius(12),
+                BorderBrush = new SolidColorBrush(TypeScale.Primary),
+                Child = row,
+            };
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(item, Categories[i].Name);
+            item.Tapped += (_, _) => { ShowCategory(index); _inPane = false; UpdateFocus(); };
+            _railItems.Add(item);
+            Rail.Children.Add(item);
+        }
+    }
+
+    /// <summary>The chosen category on a lighter fill with a teal icon; a white ring too while the rail has focus.</summary>
+    private void UpdateRail()
+    {
+        for (var i = 0; i < _railItems.Count; i++)
+        {
+            var on = i == _category;
+            var item = _railItems[i];
+            item.Background = new SolidColorBrush(on ? Color.FromArgb(0x17, 0xFF, 0xFF, 0xFF) : Microsoft.UI.Colors.Transparent);
+            item.BorderThickness = new Thickness(on && !_inPane ? 3 : 0);
+            var row = (Grid)item.Child;
+            var box = (Border)row.Children[0];
+            box.Background = new SolidColorBrush(on ? Color.FromArgb(0x2E, 0x3D, 0xDB, 0xC4) : Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
+            ((FontIcon)box.Child).Foreground = new SolidColorBrush(on ? Teal : TypeScale.SecondaryColor);
+            var label = (TextBlock)row.Children[1];
+            label.Foreground = new SolidColorBrush(on ? TypeScale.Primary : TypeScale.SecondaryColor);
+            label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Medium;
         }
     }
 
@@ -72,8 +313,6 @@ public sealed partial class SettingsView : UserControl, IInputView
     private IEnumerable<OptionRow> BuildRows()
     {
         var s = _settings;
-        foreach (var row in ProfileRows(s)) yield return row;
-        foreach (var row in AccountRows(s)) yield return row;
         var synced = _library.SyncedAt is { } t ? $"Last synced {t.ToLocalTime():g}" : "Never synced";
         yield return new OptionRow("sync", _syncing ? "Syncing…" : "Sync library now")
         {
@@ -306,104 +545,6 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
     }
 
-    private IEnumerable<OptionRow> ProfileRows(GameAtlasSettings s)
-    {
-        var profile = App.Services.Profile;
-        var p = s.Profile;
-        var current = p.Source ?? _profile?.Source;
-        var initials = _profile?.Initials ?? "";
-        foreach (var c in profile.Candidates(p))
-        {
-            var chosen = c.Available && current == c.Source && (c.Source != ProfileSource.Custom || c.Image is not null);
-            var source = c.Source;
-            yield return new OptionRow($"profile-{c.Source}", c.Source == ProfileSource.Steam ? "" : c.Label)
-            {
-                Section = "Profile",
-                Detail = c.Available ? (c.Reason ?? c.DisplayName) : c.Reason,
-                Enabled = c.Available,
-                Image = c.Image is { } img && !img.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? img : null,
-                Initials = c.Available ? (c.DisplayName is { } n ? new ProfileInfo(null, null, n).Initials : initials) : null,
-                Value = chosen ? "In use" : null,
-                Activate = !c.Available ? null
-                    : source == ProfileSource.Custom ? PickProfilePicture
-                    : () => Change(s with { Profile = p with { Source = source } }),
-                Store = source == ProfileSource.Steam ? StoreId.Steam : null,
-                Help = source == ProfileSource.Steam ? "Uses the avatar the store app saved on this PC, or your public profile picture there." : null,
-            };
-        }
-        yield return new OptionRow("profile-auto", "Choose automatically")
-        {
-            Section = "Profile",
-            Detail = "Windows account picture, then your store profile picture, then your initials.",
-            Value = p.Source is null ? "In use" : null,
-            Activate = () => Change(s with { Profile = p with { Source = null } }),
-        };
-        yield return new OptionRow("profile-name", "Show my name on the home screen")
-        {
-            Section = "Profile",
-            Detail = _profile?.DisplayName,
-            Value = OnOff(p.ShowName),
-            Activate = () => Change(s with { Profile = p with { ShowName = !p.ShowName } }),
-            Adjust = _ => Change(s with { Profile = p with { ShowName = !p.ShowName } }),
-        };
-    }
-
-    /// <summary>
-    /// Settings › Accounts (#31): Steam follows the Steam app's sign-in, GOG reads GOG Galaxy's library; nothing is
-    /// signed in to here. Epic and Xbox show their installed games now; owned games come later.
-    /// </summary>
-    private IEnumerable<OptionRow> AccountRows(GameAtlasSettings s)
-    {
-        foreach (var store in Enum.GetValues<StoreId>())
-        {
-            var account = _library.Accounts.FirstOrDefault(a => a.Store == store)
-                ?? new StoreAccount(store, store is StoreId.Steam or StoreId.Gog ? AccountState.Off : AccountState.ComingLater,
-                    Detail: store is StoreId.Steam or StoreId.Gog ? "Sync to check" : "Owned games coming later. Installed games show now.");
-            if (account.State == AccountState.ComingLater)
-            {
-                yield return new OptionRow($"account-{store}", "")
-                {
-                    Section = "Accounts", Store = store, Value = "Coming later", Enabled = false,
-                    Reason = "Owned games come in a later update. Installed games already show.",
-                };
-                continue;
-            }
-
-            var showing = s.ShowsOwned(store);
-            var (value, detail, action, help) = account.State switch
-            {
-                AccountState.Connected => ("Connected",
-                    $"{account.Name} · {account.Owned} {(account.Owned == 1 ? "game" : "games")} owned",
-                    (Action?)(() => SyncRequested?.Invoke()),
-                    "A refreshes the list. Game Atlas reads it from the store's app on this PC and never sees your password."),
-                AccountState.NotSignedIn => ("Not signed in", account.Detail,
-                    () => Open(store == StoreId.Steam ? "steam://open/main" : "goggalaxy://openGalaxy"),
-                    "A opens the store's app so you can sign in. Game Atlas picks it up on the next sync."),
-                AccountState.AppNotInstalled => ("Not installed", account.Detail,
-                    () => Open(store == StoreId.Steam ? "https://store.steampowered.com/about/" : "https://www.gog.com/galaxy"),
-                    "A opens the download page."),
-                AccountState.Error => ("Problem", account.Detail, () => SyncRequested?.Invoke(), "A tries again."),
-                _ => (showing ? "Not synced yet" : "Hidden", showing ? "Sync to check" : "Games you own but haven't installed are hidden.",
-                    (Action?)(() => SyncRequested?.Invoke()), null),
-            };
-            yield return new OptionRow($"account-{store}", "")
-            {
-                Section = "Accounts", Store = store, Value = value, Detail = detail, Help = help,
-                Activate = _syncing ? null : action,
-                Reason = _syncing ? "Syncing…" : null,
-                Enabled = s.IsEnabled(store) && !_syncing,
-            };
-            if (!s.IsEnabled(store)) continue;
-            void Flip() => Change(s with { OwnedGames = new(s.OwnedGames) { [store] = !showing } });
-            yield return new OptionRow($"owned-{store}", "Show games you haven't installed")
-            {
-                Section = "Accounts", Store = store,
-                Value = OnOff(showing), Activate = Flip, Adjust = _ => Flip(),
-                Modified = !showing, Reset = showing ? null : Flip,
-            };
-        }
-    }
-
     private void Open(string uri)
     {
         try { _ = Windows.System.Launcher.LaunchUriAsync(new Uri(uri)); }
@@ -482,5 +623,4 @@ public sealed partial class SettingsView : UserControl, IInputView
         Rebuild();
     }
 
-    private void Rebuild(bool resetFocus = false) => List.SetRows(BuildRows(), resetFocus);
 }
