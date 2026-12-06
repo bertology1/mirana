@@ -14,7 +14,12 @@ param(
 
 $ErrorActionPreference = 'Stop'
 New-Item -ItemType Directory -Force $Out | Out-Null
-Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing, UIAutomationClient, UIAutomationTypes
+
+# Per-monitor DPI aware, so the screen size and captures are in physical pixels: at 150 % scaling the captures used
+# to be only the top-left 1280x720 of a 1920x1080 screen, which cut off the hint bar and the top-right status (#45).
+Add-Type -Namespace Native -Name DpiAwareness -MemberDefinition '[DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr value);'
+[Native.DpiAwareness]::SetProcessDpiAwarenessContext([IntPtr]-4) | Out-Null
 
 Add-Type -TypeDefinition @'
 using System;
@@ -99,6 +104,36 @@ function Save-Screen([string] $name) {
     Write-Host "Saved $path ($($bounds.Width)x$($bounds.Height))"
 }
 
+# The hint bar and the top-right status must be on screen (#45): checked through UI Automation after each Home and
+# Library capture. A miss is reported as a CI warning annotation (this script never fails the build).
+function Assert-Chrome([string] $name, [string[]] $hints) {
+    try {
+        $proc = Get-Process -Id $appPid -ErrorAction Stop
+        $window = [System.Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+        $screen = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+        $all = $window.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+        $byId = @{}; $texts = @()
+        foreach ($e in $all) {
+            $c = $e.Current
+            if ($c.AutomationId) { $byId[$c.AutomationId] = $c }
+            if ($c.Name -and -not $c.IsOffscreen) { $texts += $c }
+        }
+        $missing = @()
+        foreach ($id in 'ClockText', 'BatteryText') {
+            $c = $byId[$id]
+            if (-not $c -or $c.IsOffscreen -or -not $c.Name -or $c.BoundingRectangle.Right -gt $screen.Width) { $missing += $id }
+        }
+        if (-not ($byId['AvatarInitials'] -or $byId['AvatarImage'])) { $missing += 'avatar' }
+        foreach ($h in $hints) {
+            $found = $texts | Where-Object { $_.Name -eq $h -and $_.BoundingRectangle.Bottom -gt $screen.Height * 0.85 -and $_.BoundingRectangle.Bottom -le $screen.Height }
+            if (-not $found) { $missing += "hint '$h'" }
+        }
+        if ($missing.Count) { Write-Host "::warning::${name} is missing: $($missing -join ', ')" }
+        else { Write-Host "${name}: hint bar and top-right status present" }
+    }
+    catch { Write-Host "::warning::${name}: couldn't check the hint bar and status ($($_.Exception.Message))" }
+}
+
 function Send([string] $keys, [int] $waitMs = 900) {
     [System.Windows.Forms.SendKeys]::SendWait($keys)
     Start-Sleep -Milliseconds $waitMs
@@ -128,6 +163,7 @@ if (-not $process) {
 Start-Sleep 1
 
 Save-Screen '01-home'
+Assert-Chrome '01-home' @('Search', 'Play')
 Send '{RIGHT}' 4000
 Save-Screen '02-home-next-game'
 
@@ -166,6 +202,7 @@ Send '{ESC}' 600
 
 Send 'e' 3000                    # RB: the Library section (#20)
 Save-Screen '11-library'
+Assert-Chrome '11-library' @('Filter', 'Play')
 Send 'q' 1500                    # LB: back to Home
 
 Send 'y' 1500                    # Y: Search
@@ -228,8 +265,10 @@ if ($scale -eq 'ok') {
         [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
         Start-Sleep 1
         Save-Screen '15-home-150'
+        Assert-Chrome '15-home-150' @('Search', 'Play')
         Send 'e' 3000
         Save-Screen '16-library-150'
+        Assert-Chrome '16-library-150' @('Filter', 'Play')
         1..12 | ForEach-Object { Send '{DOWN}' 200 }
         Start-Sleep 2
         Save-Screen '17-library-150-not-installed'
@@ -254,6 +293,7 @@ try {
         [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
         Start-Sleep 1
         Save-Screen '30-home-1280'
+        Assert-Chrome '30-home-1280' @('Search', 'Play')
         Send '{TAB}' 2500                # Menu: Game drawer
         Save-Screen '31-game-drawer-1280'
         Send '{ESC}' 800
@@ -269,6 +309,7 @@ try {
         Send '{ESC}' 1000
         Send 'e' 3000
         Save-Screen '34-library-1280'
+        Assert-Chrome '34-library-1280' @('Filter', 'Play')
         Send 'q' 2500
         Send '~' 1600
         Save-Screen '35-launch-splash-1280'
