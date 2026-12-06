@@ -7,6 +7,10 @@
     <Grid x:Name="Bar" MinHeight="64" Padding="40,0" Background="#FF0B0E13"
           BorderBrush="#26FFFFFF" BorderThickness="0,1,0,0">
         <TextBlock x:Name="LeftText" VerticalAlignment="Center" Foreground="#FF9AA6B5" FontSize="16" FontWeight="Medium" />
-        <StackPanel x:Name="Hints" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="28" />
+        <!-- When the hints are wider than the bar (large text on a small screen), they shrink to fit rather than lose
+             the ones on the right (#65). -->
+        <Viewbox x:Name="HintsBox" HorizontalAlignment="Right" VerticalAlignment="Center" StretchDirection="DownOnly" Stretch="Uniform">
+            <StackPanel x:Name="Hints" Orientation="Horizontal" Spacing="28" />
+        </Viewbox>
     </Grid>
 </UserControl>
