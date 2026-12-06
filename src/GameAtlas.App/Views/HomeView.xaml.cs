@@ -83,7 +83,7 @@ public sealed partial class HomeView : UserControl, IInputView
             if (id == Selected?.Id) { _detailsFor = null; _ = LoadDetailsAsync(); }
         });
         SizeChanged += (_, _) => Layout();
-        DetailsPanel.SizeChanged += (_, _) => PlaceScrim();
+        DetailsPanel.SizeChanged += (_, _) => { AnchorDetails(); PlaceScrim(); };
         // ~90 % near-black under the text, ~45 % at the panel's edge, clear well beyond it (times the 0.55–0.85 opacity).
         DetailsScrim.SetGradient(new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f),
             (0f, Color.FromArgb(0xE6, 0x0A, 0x0C, 0x10)),
@@ -354,8 +354,8 @@ public sealed partial class HomeView : UserControl, IInputView
         if (ActualWidth <= 0 || XamlRoot is null) return;
         var vw = XamlRoot.Size.Width;
         var vh = XamlRoot.Size.Height;
-        _scale = Math.Clamp(vh / 1080, 0.7, 1.25);
-        _tile = Math.Round(Math.Clamp(Math.Min(vh * 0.28, vw * 0.16), 140, 340));
+        _scale = Math.Clamp(vh / 1080, 0.7, 1.4);
+        _tile = Math.Round(Math.Clamp(Math.Min(vh * 0.28, vw * 0.16), 140, 380));
         _left = Inset(vw);
         // Room round the tile for the focus scale, ring and glow.
         var grow = Math.Ceiling(_tile * (FocusScale - 1) / 2) + 8;
@@ -369,7 +369,9 @@ public sealed partial class HomeView : UserControl, IInputView
             t.SetDecodeWidth((int)Math.Round(_tile * FocusScale));
         }
 
-        DetailsPanel.Margin = new Thickness(_left, Math.Max(8, Math.Round(46 * _scale) - grow), _left, 0);
+        _topGap = Math.Max(8, Math.Round(46 * _scale) - grow);
+        _bottomGap = Math.Round(Math.Clamp(vh * 0.053, 32, 72)); // 64 px above the hint bar at 1200p (#40)
+        AnchorDetails();
         DetailsPanel.Spacing = Math.Round(Math.Clamp(vh * 0.017, 10, 24));
         _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(640 * _scale, vw * 0.42)), Math.Round(170 * _scale));
         LogoHost.MinHeight = _logoBox.Height;
@@ -380,6 +382,22 @@ public sealed partial class HomeView : UserControl, IInputView
         DescriptionText.MaxWidth = Math.Min(760 * Math.Max(1, TypeScale.Factor * 0.9), vw - 2 * _left);
         Position();
         PlaceScrim();
+    }
+
+    private double _topGap = 26, _bottomGap = 64;
+
+    /// <summary>
+    /// The details sit at the bottom, a little above the hint bar, so the room between them and the row is a stage for
+    /// the hero art that grows on taller screens (#40). With less than 24 px left between the row (its focus growth
+    /// included) and the details, they go back under the row instead.
+    /// </summary>
+    private void AnchorDetails()
+    {
+        if (DetailsPanel.Parent is not Grid root || root.RowDefinitions.Count < 2) return;
+        var room = root.RowDefinitions[1].ActualHeight;
+        var fits = room > 0 && DetailsPanel.ActualHeight > 0 && room - DetailsPanel.ActualHeight - _bottomGap >= 24;
+        DetailsPanel.VerticalAlignment = fits ? VerticalAlignment.Bottom : VerticalAlignment.Top;
+        DetailsPanel.Margin = fits ? new Thickness(_left, 0, _left, _bottomGap) : new Thickness(_left, _topGap, _left, 0);
     }
 
     /// <summary>
