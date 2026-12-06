@@ -245,8 +245,9 @@ public sealed partial class LibraryView : UserControl, IInputView
     private static readonly Color PillInk = Color.FromArgb(255, 0x0B, 0x0E, 0x13);
 
     /// <summary>
-    /// One pill per filter (#35): 48 px, fully rounded, 12 px apart. Store pills lead with the store's mark in a
-    /// 26 px rounded square (the official file when packaged, else the same monogram as the tiles). The selected
+    /// One pill per filter (#35), as in the mockup: a 48 px rounded rectangle (16 px corners; never more than half the
+    /// height, which WinUI draws as an ellipse), 20 px in from each side, 12 px apart. Store pills lead with the
+    /// store's mark in a 24 px rounded square (the official file when packaged, else the same monogram as the tiles). The selected
     /// pill is white with dark text; teal stays for focus and the primary action. Counts are the label's colour at
     /// 75 %. X is in the hint bar, not the row.
     /// </summary>
@@ -258,20 +259,26 @@ public sealed partial class LibraryView : UserControl, IInputView
             var active = filter.Key == _filterKey;
             var ink = active ? PillInk : TypeScale.Primary;
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-            if (filter.Store is { } store) content.Children.Add(StoreSquare(store, active));
+            if (filter.Store is { } store)
+            {
+                var square = StoreSquare(store, active);
+                square.Margin = new Thickness(0, 0, 2, 0); // 12 px to the label, 10 between label and count
+                content.Children.Add(square);
+            }
             content.Children.Add(PillText(filter.Label, ink, FontWeights.SemiBold));
             var countText = PillText(count.ToString(), ink, FontWeights.Normal);
             countText.Opacity = 0.75;
             content.Children.Add(countText);
             var key = filter.Key;
+            var height = Math.Round(48 * Math.Max(1, TypeScale.Factor * 0.9));
             var pill = new Border
             {
-                Height = Math.Round(48 * Math.Max(1, TypeScale.Factor * 0.9)),
-                Padding = new Thickness(filter.Store is null ? 20 : 11, 0, 20, 0),
-                CornerRadius = new CornerRadius(999),
-                Background = new SolidColorBrush(active ? PillSelected : Color.FromArgb(0xCC, 0x16, 0x19, 0x21)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
-                BorderThickness = new Thickness(active ? 0 : 1),
+                Height = height,
+                Padding = new Thickness(20, 0, 20, 0),
+                CornerRadius = new CornerRadius(Math.Min(Math.Round(height / 3), height / 2)),
+                Background = new SolidColorBrush(active ? PillSelected : Color.FromArgb(255, 0x1A, 0x1E, 0x25)),
+                BorderBrush = new SolidColorBrush(active ? PillSelected : Color.FromArgb(255, 0x2C, 0x31, 0x39)),
+                BorderThickness = new Thickness(1),
                 Child = content,
             };
             AutomationProperties.SetName(pill, $"{filter.Label}, {Count(count)}{(active ? ", selected" : "")}");
@@ -280,10 +287,10 @@ public sealed partial class LibraryView : UserControl, IInputView
         }
     }
 
-    /// <summary>The store's mark in a 26 px rounded square: dark with a light mark on the selected (white) pill.</summary>
+    /// <summary>The store's mark in a 24 px rounded square: grey, or dark on the selected (white) pill.</summary>
     private static Border StoreSquare(StoreId store, bool onLight)
     {
-        var size = Math.Round(26 * Math.Max(1, TypeScale.Factor * 0.9));
+        var size = Math.Round(24 * Math.Max(1, TypeScale.Factor * 0.9));
         var markColor = TypeScale.Primary; // light on both: the square is dark on the white pill, translucent otherwise
         UIElement mark;
         if (StoreIcons.Mark(store) is { } image)
@@ -306,8 +313,8 @@ public sealed partial class LibraryView : UserControl, IInputView
         {
             Width = size,
             Height = size,
-            CornerRadius = new CornerRadius(7),
-            Background = new SolidColorBrush(onLight ? Color.FromArgb(255, 0x14, 0x17, 0x1E) : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+            CornerRadius = new CornerRadius(Math.Round(size / 4)),
+            Background = new SolidColorBrush(onLight ? Color.FromArgb(255, 0x14, 0x17, 0x1E) : Color.FromArgb(255, 0x3A, 0x3F, 0x48)),
             VerticalAlignment = VerticalAlignment.Center,
             Child = mark,
         };
