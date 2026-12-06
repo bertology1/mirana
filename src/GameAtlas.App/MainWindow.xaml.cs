@@ -49,6 +49,10 @@ public sealed partial class MainWindow : Window
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         AppWindow.Title = "Game Atlas";
         AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "GameAtlas.ico"));
+        // Touch and mouse count as input for the backdrop's idle stop too (#42); the timer starts now.
+        if (Content is UIElement root)
+            root.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => Backdrop.NoteInput()), true);
+        Backdrop.NoteInput();
 
         // Inter everywhere by inheritance, in the primary text colour (#17).
         Shell.FontFamily = TypeScale.UiFont;
@@ -289,6 +293,7 @@ public sealed partial class MainWindow : Window
     private void OnAction(GameAction action)
     {
         CrashReporter.Add("action", action.ToString());
+        Backdrop.NoteInput();
         if (_dialog is not null)
         {
             if (action == GameAction.B) _dialog.Hide();

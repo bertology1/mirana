@@ -14,8 +14,10 @@
             <!-- Two layers so a new image fades in over the old one (compositor transitions, no looping animation). -->
             <!-- Each image fades with an OpacityTransition; Ken Burns moves the grid around it, because Windows doesn't
                  allow composition translation on an element that has an OpacityTransition. -->
-            <Grid x:Name="MoverA"><Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" /></Grid>
-            <Grid x:Name="MoverB"><Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" /></Grid>
+            <!-- Canvases, not grids: the image is laid out at its full filled size (wider or taller than the screen) and a
+                 canvas doesn't clip it, so the pan can bring the hidden parts into view (#42). -->
+            <Canvas x:Name="MoverA"><Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" /></Canvas>
+            <Canvas x:Name="MoverB"><Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" /></Canvas>
         </Grid>
         <!-- Reading scrim, always on, as in the mockup: the left third is solid dark behind the logo, facts and
              buttons, the middle fades, and the art shows fully from about three quarters across. -->
