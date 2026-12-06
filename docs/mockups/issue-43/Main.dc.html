@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game Atlas home redesign</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Cinzel:wght@700&amp;family=Fredoka:wght@600&amp;family=Inter:wght@400;500;600;700&amp;family=Orbitron:wght@800&amp;family=Outfit:wght@500;600;700;800&amp;family=Pacifico&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+.row{transition:transform 200ms cubic-bezier(.2,.8,.2,1)}
+.poster{transition:transform 150ms cubic-bezier(.2,.8,.2,1),box-shadow 150ms ease-out,margin 150ms ease-out;transform-origin:50% 0;cursor:pointer}
+.poster.on{transform:scale(1.08);margin:0 12px}
+.hero{opacity:0;transform:scale(1.04);transition:opacity 320ms ease-in-out 120ms,transform 900ms cubic-bezier(.2,.8,.2,1) 120ms}
+.hero.on{opacity:1;transform:scale(1);animation:kb 40s cubic-bezier(.45,0,.55,1) 440ms infinite alternate}
+@keyframes kb{from{transform:translateX(0) scale(1.06)}to{transform:translateX(-4%) scale(1.12)}}
+.info{pointer-events:none}
+.info>*{opacity:0;transform:translateY(12px);transition:opacity 220ms ease-out,transform 220ms ease-out}
+.info.on{pointer-events:auto}
+.info.on>*{opacity:1;transform:none}
+.info.on>*:nth-child(2){transition-delay:40ms}
+.info.on>*:nth-child(3){transition-delay:80ms}
+.info.on>*:nth-child(4){transition-delay:120ms}
+.btn{transition:transform 120ms ease-out,box-shadow 120ms ease-out}
+.btn:focus-visible{outline:3px solid #F4F7FA;outline-offset:4px;transform:scale(1.04)}
+.btn:active{transform:scale(.97)}
+</style>
+</helmet>
+<div style="width:1920px;height:1080px;position:relative;overflow:hidden;background:#0B0F14;font-family:Inter,system-ui,sans-serif;color:#F4F7FA">
+
+<sc-for list="{{games}}" as="g" hint-placeholder-count="1">
+<div class="{{g.heroCls}}" aria-hidden="true" style="position:absolute;inset:0;background:{{g.hero}}"></div>
+</sc-for>
+<div aria-hidden="true" style="position:absolute;inset:0;background:radial-gradient(ellipse 62% 80% at 70% 46%,rgba(0,0,0,0) 40%,rgba(0,0,0,.6) 100%)"></div><div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,5,7,.98) 0%,rgba(4,5,7,.96) 33%,rgba(4,5,7,.7) 44%,rgba(4,5,7,.2) 58%,rgba(4,5,7,0) 70%)"></div>
+<div aria-hidden="true" style="position:absolute;left:0;right:0;top:0;height:480px;background:linear-gradient(180deg,rgba(8,11,16,.85) 0%,rgba(8,11,16,0) 100%)"></div>
+<div aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:260px;background:linear-gradient(0deg,rgba(8,11,16,.9) 0%,rgba(8,11,16,0) 100%)"></div>
+
+<header style="position:absolute;top:24px;left:0;right:0;height:72px;padding:0 64px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between">
+<nav style="display:flex;align-items:center;gap:28px;font-family:Outfit,sans-serif;font-size:22px;font-weight:600">
+<span style="font-family:Inter,sans-serif;font-size:13px;font-weight:700;color:#0B0F14;background:#C9D2DC;border-radius:6px;padding:3px 8px">LB</span>
+<span style="color:#F4F7FA;border-bottom:3px solid #3DDBC4;padding-bottom:4px">Home</span>
+<a href="Library.dc.html" style="color:#9AA6B5;padding-bottom:7px;text-decoration:none">Library</a>
+<span style="font-family:Inter,sans-serif;font-size:13px;font-weight:700;color:#0B0F14;background:#C9D2DC;border-radius:6px;padding:3px 8px">RB</span>
+</nav>
+<div style="display:flex;align-items:center;gap:24px;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums">
+<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#F4F7FA" stroke-width="2" stroke-linecap="round" role="img" aria-label="Wi-Fi connected"><path d="M2 8.5a15 15 0 0 1 20 0"></path><path d="M5 12a10 10 0 0 1 14 0"></path><path d="M8.5 15.5a5 5 0 0 1 7 0"></path><circle cx="12" cy="19" r="1"></circle></svg>
+<span style="display:flex;align-items:center;gap:8px"><svg width="30" height="18" viewBox="0 0 30 18" role="img" aria-label="Battery"><rect x="1" y="1" width="25" height="16" rx="3" fill="none" stroke="#F4F7FA" stroke-width="2"></rect><rect x="4" y="4" width="15" height="10" rx="1.5" fill="#F4F7FA"></rect><rect x="27" y="6" width="2.5" height="6" rx="1" fill="#F4F7FA"></rect></svg>78%</span>
+<span>11:52</span>
+<span style="width:40px;height:40px;border-radius:50%;background:#26313E;display:flex;align-items:center;justify-content:center;font-size:17px">R</span>
+</div>
+</header>
+
+<section aria-label="Recently played" style="position:absolute;top:116px;left:64px;right:0">
+<div class="row" style="display:flex;gap:24px;align-items:flex-start;transform:translateX(-{{shift}}px)">
+<sc-for list="{{games}}" as="g" hint-placeholder-count="8">
+<button class="{{g.posterCls}}" onClick="{{g.pick}}" aria-label="{{g.aria}}" style="position:relative;flex:none;width:300px;height:300px;padding:0;border:0;border-radius:14px;overflow:hidden;background:{{g.poster}};box-shadow:{{g.shadow}};color:#F4F7FA;text-align:left">
+<span aria-hidden="true" style="position:absolute;width:260px;height:260px;border-radius:50%;right:-70px;top:-20px;background:{{g.orb}};opacity:.55"></span>
+<span style="position:absolute;left:20px;right:20px;bottom:22px;font-family:Outfit,sans-serif;font-size:34px;font-weight:800;line-height:1.02;letter-spacing:-.01em;text-shadow:0 2px 12px rgba(0,0,0,.5)">{{g.title}}</span>
+<span aria-hidden="true" title="{{g.store}}" style="position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:10px;background:rgba(8,11,16,.82);display:flex;align-items:center;justify-content:center;color:#F4F7FA"><img src="{{g.logo}}" alt="" style="width:28px;height:28px;display:block"></span>
+<sc-if value="{{g.badge}}" hint-placeholder-val="{{false}}">
+<span style="position:absolute;top:12px;left:12px;height:40px;box-sizing:border-box;font-size:15px;font-weight:600;background:rgba(8,11,16,.82);border-radius:10px;padding:0 12px;display:flex;align-items:center">{{g.badge}}</span>
+</sc-if>
+<sc-if value="{{g.progress}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:6px;background:rgba(255,255,255,.18)"><span style="display:block;height:6px;width:{{g.progress}};background:#3DDBC4"></span></span>
+</sc-if>
+</button>
+</sc-for>
+</div>
+</section>
+
+<div style="position:absolute;left:64px;top:478px;width:860px;height:500px">
+<sc-for list="{{games}}" as="g" hint-placeholder-count="1">
+<div class="{{g.infoCls}}" style="position:absolute;inset:0;display:flex;flex-direction:column;gap:18px">
+<h1 aria-label="{{g.title}}" style="margin:0;width:640px;height:170px;display:flex;align-items:flex-end">
+<sc-if value="{{g.hasLogo}}" hint-placeholder-val="{{true}}">
+<span aria-hidden="true" style="display:block;max-width:640px;white-space:nowrap;font-family:{{g.lf}};font-size:{{g.ls}};font-weight:{{g.lw}};letter-spacing:{{g.lt}};text-transform:{{g.tt}};line-height:1.15;background:{{g.lg}};-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 16px rgba(0,0,0,.65))">{{g.title}}</span>
+</sc-if>
+<sc-if value="{{g.noLogo}}" hint-placeholder-val="{{false}}">
+<span aria-hidden="true" style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-family:Outfit,sans-serif;font-size:80px;font-weight:800;line-height:1;letter-spacing:-.025em;text-shadow:0 4px 24px rgba(0,0,0,.5)">{{g.title}}</span>
+</sc-if>
+</h1>
+<div style="display:flex;flex-direction:column;gap:12px">
+<div style="display:flex;align-items:center;gap:22px;font-size:20px;font-weight:500;color:#E3E8EE;font-variant-numeric:tabular-nums">
+<span style="display:flex;align-items:center;gap:8px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#E3E8EE" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>{{g.hours}}</span>
+<span>{{g.last}}</span>
+<img src="{{g.logo}}" alt="{{g.store}}" title="{{g.store}}" style="width:26px;height:26px;display:block">
+<span style="display:flex;align-items:center;gap:8px;background:#E8F7EE;color:#0B3B1F;border-radius:8px;padding:4px 10px;font-weight:700">{{g.score}}<span style="font-weight:500;font-size:16px">Critic score</span></span>
+</div>
+<div style="font-size:18px;font-weight:500;color:#AEB8C4">{{g.tags}}</div>
+</div>
+<p style="margin:0;max-width:760px;font-size:20px;line-height:1.55;color:#E3E8EE;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">{{g.desc}}</p>
+<div style="display:flex;gap:16px;margin-top:12px">
+<button class="btn" style="height:64px;padding:0 36px 0 20px;border:0;border-radius:14px;background:#3DDBC4;color:#04211D;font-family:Inter,sans-serif;font-size:22px;font-weight:700;display:flex;align-items:center;gap:14px"><span style="width:30px;height:30px;border-radius:50%;background:#04211D;color:#3DDBC4;font-size:15px;display:flex;align-items:center;justify-content:center">A</span>{{g.cta}}</button>
+<button class="btn" style="height:64px;padding:0 28px 0 18px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(22,29,38,.88);color:#F4F7FA;font-family:Inter,sans-serif;font-size:20px;font-weight:600;display:flex;align-items:center;gap:12px"><span style="width:28px;height:28px;border-radius:50%;background:#3A8DDE;color:#0B0F14;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center">X</span>Game options</button>
+<button class="btn" style="height:64px;padding:0 28px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(22,29,38,.88);color:#F4F7FA;font-family:Inter,sans-serif;font-size:20px;font-weight:600">Change artwork</button>
+</div>
+</div>
+</sc-for>
+</div>
+
+<div style="position:absolute;right:64px;bottom:88px;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;color:#C9D2DC;background:rgba(8,11,16,.78);border-radius:10px;padding:6px 6px 6px 14px">
+Prototype: move focus like the D-pad
+<button onClick="{{prev}}" aria-label="Previous game" style="width:40px;height:36px;border:0;border-radius:8px;background:#26313E;color:#F4F7FA;font-size:16px;cursor:pointer">◀</button>
+<button onClick="{{next}}" aria-label="Next game" style="width:40px;height:36px;border:0;border-radius:8px;background:#26313E;color:#F4F7FA;font-size:16px;cursor:pointer">▶</button>
+</div>
+
+<footer style="position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 64px;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:36px;background:rgba(8,11,16,.88);border-top:1px solid rgba(255,255,255,.08);font-size:19px;font-weight:500;color:#E3E8EE">
+<span style="margin-right:auto;font-size:16px;color:#AEB8C4">Placeholder game art</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#C9D2DC;color:#0B0F14;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center">⧉</span>Device</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#C9D2DC;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">≡</span>Menu</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#E8B931;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">Y</span>Search</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3A8DDE;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">X</span>Game options</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3FBF5A;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">A</span>Play</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { focus: 0 }; }
+  renderVals() {
+    const L = {
+      bebas: ["'Bebas Neue',sans-serif", 400, '.03em', 'uppercase'],
+      cinzel: ['Cinzel,serif', 700, '.05em', 'uppercase'],
+      fredoka: ['Fredoka,sans-serif', 600, '0', 'none'],
+      pacifico: ['Pacifico,cursive', 400, '0', 'none'],
+      orbitron: ['Orbitron,sans-serif', 800, '.06em', 'uppercase']
+    };
+    const LOGO = { Steam: '/_blob/f8958ba143c461793e12047daab2c376', Xbox: '/_blob/cd117ab3efe2904b1f51e1fe1f959c50', 'Game Pass': '/_blob/cd117ab3efe2904b1f51e1fe1f959c50', Epic: '/_blob/1a9baadd9c2cf97b90612bbaa6ee8b8b', GOG: '/_blob/2f7d834058d38a23b381ae54062839b0' };
+    const data = [
+      { title: 'Ember Vault', hours: '64 h played', last: 'Played today', store: 'Steam', score: '93', tags: 'Action · Roguelike · 2021', desc: 'Fight your way out of a vault that rebuilds itself every run. Each escape attempt unlocks new weapons, allies and shortcuts, so no two runs play the same way.', c: ['#ff8a4c', '#c23a22', '#3d1013', '#ffd08a'], logo: ['bebas', '132px', 'linear-gradient(180deg,#ffe6b8 0%,#ff8a4c 55%,#c2321c 100%)'] },
+      { title: 'Ashen Crown', hours: '112 h played', last: 'Played yesterday', store: 'Steam', score: '95', tags: 'Action RPG · Open world · 2023', desc: 'A fallen kingdom, a broken crown and a wide world that rewards curiosity. Explore at your own pace, then face the lords who split it apart.', c: ['#dcb56c', '#5f5a3a', '#1b2420', '#f2dca4'], logo: ['cinzel', '70px', 'linear-gradient(180deg,#fff4d2 0%,#dcb56c 60%,#8a6a2c 100%)'] },
+      { title: 'Hollow Tide', hours: '38 h played', last: '3 days ago', store: 'GOG', score: '88', tags: 'Metroidvania · 2019 · No logo art found', desc: 'Dive through a drowned city one flooded district at a time. New abilities open old paths, and the tide keeps rising.', c: ['#74abff', '#2a4f9c', '#0e1a3a', '#c4dcff'] },
+      { title: 'Summit Bloom', hours: '22 h played', last: 'Last week', store: 'Xbox', score: '92', tags: 'Platformer · 2020', desc: 'Climb a mountain that grows flowers where you land. Tight controls, short levels and an assist mode you can tune at any time.', c: ['#ff96d4', '#8a4fd6', '#2a1650', '#ffd6ee'], logo: ['fredoka', '92px', 'linear-gradient(180deg,#ffffff 0%,#ffc2e6 45%,#ff6fc0 100%)'] },
+      { title: 'Meadowfield', hours: '140 h played', last: 'Last month', store: 'Steam', score: '89', tags: 'Farming sim · Co-op · 2018', desc: 'Inherit an overgrown farm, fix it up season by season and get to know the town. Play solo or with up to three friends.', c: ['#cdf27e', '#3f9a4e', '#14361f', '#effbc8'], logo: ['pacifico', '84px', 'linear-gradient(180deg,#f8ffe0 0%,#b8ee78 60%,#5fae45 100%)'] },
+      { title: 'Relay Core', hours: '15 h played', last: '2 months ago', store: 'Steam', score: '95', tags: 'Puzzle · Co-op · 2017', desc: 'Route power through a dormant research station with portals, lasers and a robot partner who has opinions.', c: ['#a4f4ff', '#2f8fa8', '#0f2d38', '#e0fbff'], logo: ['orbitron', '66px', 'linear-gradient(180deg,#ffffff 0%,#a4f4ff 60%,#3aaecb 100%)'], badge: 'Updating 62%', progress: '62%' },
+      { title: 'Iron Orchard', hours: '9 h played', last: '2 months ago', store: 'Game Pass', score: '84', tags: 'Survival · Crafting · 2024', desc: 'Grow a forest of machines on a scrapyard planet. Plant, harvest and defend your orchard through long, hostile nights.', c: ['#ffb36b', '#7a4a2a', '#26180f', '#ffe0c0'], logo: ['bebas', '120px', 'linear-gradient(180deg,#fff0de 0%,#ffb36b 60%,#a8552a 100%)'] },
+      { title: 'Lantern Keep', hours: '31 h played', last: '3 months ago', store: 'GOG', score: '90', tags: 'Strategy · 2022', desc: 'Hold a lighthouse fortress against the dark sea. Build walls by day, keep the lamps burning by night.', c: ['#ffe27a', '#8a6a1c', '#1f1a0a', '#fff4c4'], logo: ['cinzel', '68px', 'linear-gradient(180deg,#fffbe6 0%,#ffe27a 60%,#a8841c 100%)'] },
+      { title: 'Crater Club', hours: '6 h played', last: '4 months ago', store: 'Epic', score: '80', tags: 'Party · Online · 2023', desc: 'Eight players, one shrinking moon base and a lot of very silly physics. Quick rounds, easy to pick up.', c: ['#b9a4ff', '#4f3ca8', '#161035', '#e4dcff'], logo: ['fredoka', '96px', 'linear-gradient(180deg,#ffffff 0%,#d4c8ff 50%,#8a70ff 100%)'] },
+      { title: 'Static Bloom', hours: '12 h played', last: '5 months ago', store: 'Steam', score: '87', tags: 'Rhythm · 2021 · No logo art found', desc: 'Tap, hold and swipe through songs that rewire the city around you. Every track changes the skyline.', c: ['#ff6b8a', '#8a1f45', '#2a0814', '#ffc4d2'] },
+      { title: 'Northwind Drift', hours: 'Not played', last: 'Game Pass', store: 'Game Pass', score: '85', tags: 'Racing · 2024', desc: 'Rally across frozen coastlines with dynamic ice and weather. Included with Game Pass; install to play.', c: ['#9fe1ff', '#2c6f9c', '#0b2236', '#e2f6ff'], logo: ['orbitron', '58px', 'linear-gradient(180deg,#ffffff 0%,#9fe1ff 60%,#3a8dc8 100%)'], badge: 'Not installed', cta: 'Install' },
+      { title: 'Pocket Rally', hours: 'Not played', last: 'Added this week', store: 'Epic', score: '81', tags: 'Racing · 2022 · No artwork found', desc: 'Generated fallback: no store or community art was found, so the launcher sets the title in the display font on a colour sampled from the icon.', c: ['#e9b552', '#7a5520', '#241808', '#e9b552'], flat: true, badge: 'Not installed', cta: 'Install' }
+    ];
+    const n = data.length, f = this.state.focus;
+    const STEP = 324, VIEW = 1792;
+    const maxShift = Math.max(0, n * STEP - VIEW);
+    const shift = Math.min(f * STEP, maxShift);
+    const games = data.map((g, i) => {
+      const on = i === f, c = g.c;
+      const lg = g.logo ? L[g.logo[0]] : null;
+      return { ...g,
+        hero: `radial-gradient(circle at 74% 40%,${c[0]} 0%,${c[1]} 27%,${c[2]} 60%,#08090c 100%)`,
+        poster: g.flat ? 'linear-gradient(165deg,#3a2a12 0%,#2a1e0d 100%)' : `linear-gradient(165deg,${c[0]} 0%,${c[1]} 55%,${c[2]} 100%)`,
+        orb: c[3], logo: LOGO[g.store], aria: `${g.title}, ${g.store}`,
+        heroCls: on ? 'hero on' : 'hero', infoCls: on ? 'info on' : 'info', posterCls: on ? 'poster on' : 'poster',
+        shadow: on ? `0 0 0 3px #F4F7FA, 0 0 0 9px ${c[0]}99, 0 24px 48px rgba(0,0,0,.6)` : '0 10px 24px rgba(0,0,0,.45)',
+        badge: g.badge || false, progress: g.progress || false, cta: g.cta || 'Play',
+        hasLogo: !!lg, noLogo: !lg,
+        lf: lg ? lg[0] : '', lw: lg ? lg[1] : 400, lt: lg ? lg[2] : '0', tt: lg ? lg[3] : 'none',
+        ls: g.logo ? g.logo[1] : '80px', lg: g.logo ? g.logo[2] : 'none',
+        pick: () => this.setState({ focus: i }) };
+    });
+    return { games, shift,
+      prev: () => this.setState({ focus: Math.max(0, f - 1) }),
+      next: () => this.setState({ focus: Math.min(n - 1, f + 1) }) };
+  }
+}
+</script>
+</body>
+</html>
