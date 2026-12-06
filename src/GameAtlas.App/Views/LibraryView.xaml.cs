@@ -12,13 +12,14 @@ using Windows.UI;
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// The Library section, "All games" (#26): a six-column grid of square tiles, 24 px apart. X changes the filter
+/// The Library section, "All games" (#26): a seven-column grid on the shared 224 / 32 tile grid (#61). X changes the filter
 /// (All, Installed, each store, with counts), Y the sort (recently played, A–Z, play time), LT/RT page through the
 /// grid, B goes Home; the filter and the focused game are kept for next time.
 /// </summary>
 public sealed partial class LibraryView : UserControl, IInputView
 {
-    private const int Columns = 6;
+    /// <summary>Seven 224 px columns with 32 px gaps fill the 1760 px inside the 80 px margins at 1080p (#61).</summary>
+    private const int Columns = 7;
     private static readonly LibrarySort[] Sorts = [LibrarySort.RecentlyPlayed, LibrarySort.Title, LibrarySort.PlayTime];
 
     private IReadOnlyList<Game> _games = [];
@@ -222,26 +223,21 @@ public sealed partial class LibraryView : UserControl, IInputView
 
     private double _tileSize;
 
-    /// <summary>
-    /// Exactly six square columns at any window size and display scale (about 279 px at 1080p). The size is rounded to
-    /// whole device pixels, only applied when it changes, and set on the tiles themselves, so the grid never measures
-    /// them bigger than this (#34).
-    /// </summary>
-    /// <summary>Focused tiles in the grid grow a little less than on Home, so the ring never reaches a neighbour (#41).</summary>
-    private const float GridFocusScale = 1.05f;
+    /// <summary>Focused tiles grow by the grid rule's 1.04 (#61).</summary>
+    private const float GridFocusScale = TileGrid.FocusScale;
 
     /// <summary>
-    /// Six columns that fill the width exactly. The gap scales with the grid: 1.8 % of its width, 24-44 px (about 32 px
-    /// at 1080p), the same between rows and columns (#41).
+    /// Seven columns that fill the width exactly, at the shared grid's 224 : 32 ratio (#61): 224 px tiles 32 px apart at
+    /// 1080p, both scaling with the window. The size is rounded to whole device pixels, only applied when it changes,
+    /// and set on the tiles themselves, so the grid never measures them bigger than this (#34).
     /// </summary>
     private void SizeTiles(double width)
     {
         if (width <= 0) return;
         var scale = XamlRoot?.RasterizationScale ?? 1;
-        // 2 px of slack, so rounding can't drop the grid to five columns.
+        // 2 px of slack, so rounding can't drop the grid to six columns.
         var inner = width - Repeater.Margin.Left - Repeater.Margin.Right - 2;
-        var gap = Math.Round(Math.Clamp(inner * 0.018, 24, 44));
-        var size = Math.Floor((inner - (Columns - 1) * gap) / Columns * scale) / scale;
+        var (size, gap) = TileGrid.Fit(inner, Columns, scale);
         if (size <= 0 || (Math.Abs(size - _tileSize) < 0.5 && GridLayout.MinColumnSpacing == gap)) return;
         _tileSize = size;
         GridLayout.MinColumnSpacing = gap;
