@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Store sign-in window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+</style>
+</helmet>
+<div style="width:1920px;height:1080px;position:relative;overflow:hidden;background:#070A0E;font-family:Inter,system-ui,sans-serif;color:#F4F7FA">
+
+<div role="dialog" aria-label="Sign in to Xbox (logo shown)" style="position:absolute;left:160px;top:96px;width:1600px;height:820px;box-sizing:border-box;border-radius:22px;background:#10161E;border:1px solid rgba(255,255,255,.08);box-shadow:0 40px 100px rgba(0,0,0,.6);padding:40px 48px;display:flex;flex-direction:column;gap:28px">
+<div style="display:flex;align-items:center;gap:20px">
+<img src="/_blob/cd117ab3efe2904b1f51e1fe1f959c50" alt="Xbox" style="width:64px;height:64px;display:block">
+<div>
+<h1 style="margin:0;font-family:Outfit,sans-serif;font-size:38px;font-weight:700">Sign in</h1>
+<div style="margin-top:4px;font-size:17px;color:#C9D2DC">Your password goes straight to Microsoft. Game Atlas never sees it.</div>
+</div>
+</div>
+
+<div style="flex:1;display:flex;gap:40px;min-height:0">
+<section style="flex:1;display:flex;flex-direction:column;gap:14px">
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5">On this device</div>
+<div style="flex:1;border-radius:16px;border:2px dashed rgba(255,255,255,.22);background:rgba(255,255,255,.03);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;padding:24px;box-shadow:0 0 0 3px #F4F7FA">
+<svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#9AA6B5" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18"></path></svg>
+<div style="font-family:Outfit,sans-serif;font-size:26px;font-weight:600">The store's own sign-in page loads here</div>
+<div style="font-size:17px;line-height:1.5;color:#C9D2DC;max-width:620px">Embedded web view, full width, page zoomed to 125 % for the small screen. The controller keyboard opens when a text field is selected; the stick moves between fields.</div>
+</div>
+<div style="display:flex;align-items:center;gap:12px;font-size:16px;color:#AEB8C4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#AEB8C4" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Secure connection to the store · two-step codes work here too</div>
+</section>
+
+<section style="width:440px;flex:none;display:flex;flex-direction:column;gap:14px">
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5">Or use your phone</div>
+<div style="flex:1;border-radius:16px;background:#161F29;padding:28px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:18px;text-align:center">
+<div style="width:220px;height:220px;border-radius:14px;background:#F4F7FA;display:flex;align-items:center;justify-content:center;color:#0B0F14;font-size:16px;font-weight:600;padding:20px;box-sizing:border-box">QR code from the store's sign-in service</div>
+<div style="font-size:18px;line-height:1.5;color:#E3E8EE">Scan it, or open the link the store shows and enter this code:</div>
+<div style="font-family:Outfit,sans-serif;font-size:44px;font-weight:700;letter-spacing:.12em;font-variant-numeric:tabular-nums">K7Q-2MX</div>
+<div style="display:flex;align-items:center;gap:10px;font-size:16px;color:#AEB8C4"><span style="width:10px;height:10px;border-radius:50%;background:#3DDBC4"></span>Waiting for you to finish on your phone…</div>
+</div>
+</section>
+</div>
+</div>
+
+<footer style="position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 64px;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:36px;background:rgba(8,11,16,.94);border-top:1px solid rgba(255,255,255,.08);font-size:19px;font-weight:500;color:#E3E8EE">
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#C9D2DC;color:#0B0F14;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center">≡</span>Keyboard</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3A8DDE;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">X</span>Use phone instead</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#E5533D;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">B</span>Cancel</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3FBF5A;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">A</span>Select</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

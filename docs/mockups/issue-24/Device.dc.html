@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Device panel redesign</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+</style>
+</helmet>
+<div style="width:1920px;height:1080px;position:relative;overflow:hidden;background:radial-gradient(circle at 76% 42%,#ff8a4c 0%,#c23a22 26%,#3d1013 58%,#120708 100%);font-family:Inter,system-ui,sans-serif;color:#F4F7FA">
+<div aria-hidden="true" style="position:absolute;inset:0;padding:92px 0 0 560px;box-sizing:border-box;display:flex;gap:24px;align-items:flex-start">
+<div style="flex:none;width:300px;height:300px;border-radius:12px;background:linear-gradient(165deg,#d6b06a 0%,#4b4a30 55%,#111613 100%)"></div>
+<div style="flex:none;width:300px;height:300px;border-radius:12px;background:linear-gradient(165deg,#74abff 0%,#24468c 55%,#070d1f 100%)"></div>
+<div style="flex:none;width:300px;height:300px;border-radius:12px;background:linear-gradient(165deg,#ff96d4 0%,#6c3cb8 55%,#160b2c 100%)"></div>
+<div style="flex:none;width:300px;height:300px;border-radius:12px;background:linear-gradient(165deg,#cdf27e 0%,#2f7a3c 55%,#0a1f10 100%)"></div>
+<div style="flex:none;width:300px;height:300px;border-radius:12px;background:linear-gradient(165deg,#a4f4ff 0%,#26768c 55%,#061419 100%)"></div>
+</div>
+<div aria-hidden="true" style="position:absolute;inset:0;background:rgba(6,9,13,.72)"></div>
+
+<aside aria-label="Device" style="position:absolute;top:0;left:0;bottom:64px;width:480px;background:#10161E;border-right:1px solid rgba(255,255,255,.08);box-shadow:24px 0 64px rgba(0,0,0,.5);padding:36px 28px 24px;box-sizing:border-box;display:flex;flex-direction:column;gap:22px">
+<div style="display:flex;align-items:flex-end;justify-content:space-between">
+<div style="font-family:Outfit,sans-serif;font-size:36px;font-weight:700;line-height:1">Device</div>
+<div style="text-align:right;font-variant-numeric:tabular-nums">
+<div style="display:flex;align-items:center;gap:8px;justify-content:flex-end;font-size:20px;font-weight:600"><svg width="30" height="18" viewBox="0 0 30 18" aria-hidden="true"><rect x="1" y="1" width="25" height="16" rx="3" fill="none" stroke="#F4F7FA" stroke-width="2"></rect><rect x="4" y="4" width="15" height="10" rx="1.5" fill="#F4F7FA"></rect><rect x="27" y="6" width="2.5" height="6" rx="1" fill="#F4F7FA"></rect></svg>78%</div>
+<div style="font-size:16px;color:#AEB8C4;margin-top:4px">About 2 h 10 min left</div>
+</div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px;background:#1B2633;box-shadow:0 0 0 3px #F4F7FA">
+<div style="display:flex;align-items:center;justify-content:space-between;font-size:20px;font-weight:600"><span style="display:flex;align-items:center;gap:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F4F7FA" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"></path></svg>Brightness</span><span style="font-variant-numeric:tabular-nums">70%</span></div>
+<div style="height:10px;border-radius:5px;background:rgba(255,255,255,.14)"><div style="width:70%;height:10px;border-radius:5px;background:#3DDBC4;position:relative"><span style="position:absolute;right:-11px;top:-6px;width:22px;height:22px;border-radius:50%;background:#F4F7FA;box-shadow:0 2px 6px rgba(0,0,0,.5)"></span></div></div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:14px">
+<div style="display:flex;align-items:center;justify-content:space-between;font-size:20px;font-weight:500"><span style="display:flex;align-items:center;gap:12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z"></path><path d="M16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"></path></svg>Volume</span><span style="font-variant-numeric:tabular-nums">45%</span></div>
+<div style="height:10px;border-radius:5px;background:rgba(255,255,255,.14)"><div style="width:45%;height:10px;border-radius:5px;background:#C9D2DC"></div></div>
+</div>
+
+<div style="display:flex;flex-direction:column;gap:12px;padding:0 16px">
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5">Power mode</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+<div style="height:64px;border-radius:12px;background:rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;font-weight:600">Quiet<span style="font-size:14px;font-weight:500;color:#AEB8C4">10 W</span></div>
+<div style="height:64px;border-radius:12px;background:#E9FBF8;color:#04211D;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;font-weight:700">✓ Balanced<span style="font-size:14px;font-weight:600;color:#1C5A50">15 W</span></div>
+<div style="height:64px;border-radius:12px;background:rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:18px;font-weight:600">Performance<span style="font-size:14px;font-weight:500;color:#AEB8C4">25 W</span></div>
+</div>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0 16px">
+<div style="height:72px;border-radius:12px;background:rgba(255,255,255,.06);padding:0 14px;display:flex;flex-direction:column;justify-content:center"><span style="font-size:18px;font-weight:600">Wi-Fi · On</span><span style="font-size:15px;color:#AEB8C4">HomeNet-5G</span></div>
+<div style="height:72px;border-radius:12px;background:rgba(255,255,255,.06);padding:0 14px;display:flex;flex-direction:column;justify-content:center"><span style="font-size:18px;font-weight:600">Bluetooth · On</span><span style="font-size:15px;color:#AEB8C4">1 device connected</span></div>
+</div>
+
+<div style="height:1px;background:rgba(255,255,255,.08);margin:0 16px"></div>
+<div style="display:flex;flex-direction:column">
+<div style="min-height:60px;display:flex;align-items:center;gap:14px;padding:0 16px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.9-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.9H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.9-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.9 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.9H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"></path></svg><span style="flex:1;font-size:20px;font-weight:500">All device settings</span><span style="font-size:22px;color:#9AA6B5">›</span></div>
+<div style="min-height:60px;display:flex;align-items:center;gap:14px;padding:0 16px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9"></path><path d="M6.3 6.3a8 8 0 1 0 11.4 0"></path></svg><span style="flex:1"><span style="display:block;font-size:20px;font-weight:500">Power</span><span style="display:block;font-size:15px;color:#AEB8C4">Sleep, restart, switch to desktop</span></span><span style="font-size:22px;color:#9AA6B5">›</span></div>
+</div>
+<div style="margin-top:auto;padding:0 16px;font-size:14px;color:#8592A1">Game Atlas v0.4.0 · test build</div>
+</aside>
+
+<footer style="position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 32px;box-sizing:border-box;display:flex;align-items:center;gap:32px;background:#0B1016;border-top:1px solid rgba(255,255,255,.1);font-size:19px;font-weight:500;color:#E3E8EE">
+<span style="display:flex;align-items:center;gap:10px"><span style="height:30px;padding:0 8px;border-radius:8px;background:#C9D2DC;color:#0B0F14;font-size:14px;font-weight:700;display:flex;align-items:center">◀ ▶</span>Adjust</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#E5533D;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">B</span>Close</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3FBF5A;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">A</span>Select</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

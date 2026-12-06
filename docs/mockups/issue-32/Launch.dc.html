@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Launch transition prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&amp;family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#000}
+.chrome{transition:opacity 160ms ease-out,transform 160ms ease-out}
+.fly{transform-origin:0 0;transition:transform 440ms cubic-bezier(.2,.8,.2,1),border-radius 440ms,box-shadow 440ms}
+.fade{transition:opacity 260ms ease-out,transform 260ms cubic-bezier(.2,.8,.2,1)}
+.blackout{transition:opacity 280ms ease-in}
+@keyframes spin{to{transform:rotate(360deg)}}
+.ring{animation:spin 900ms linear infinite}
+</style>
+</helmet>
+<div style="width:1920px;height:1080px;position:relative;overflow:hidden;background:#08090c;font-family:Inter,system-ui,sans-serif;color:#F4F7FA">
+
+<div aria-hidden="true" style="position:absolute;inset:0;background:radial-gradient(circle at 74% 40%,#ff8a4c 0%,#c23a22 27%,#3d1013 60%,#08090c 100%)"></div>
+<div aria-hidden="true" class="fade" style="position:absolute;inset:0;background:rgba(8,11,16,.55);opacity:{{blurOp}}"></div>
+<div aria-hidden="true" style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,11,16,.94) 0%,rgba(8,11,16,.8) 34%,rgba(8,11,16,.2) 62%,rgba(8,11,16,0) 78%)"></div>
+
+<div class="chrome" style="opacity:{{chromeOp}};transform:translateY({{chromeY}}px)">
+<header style="position:absolute;top:0;left:64px;right:64px;height:72px;display:flex;align-items:center;justify-content:space-between;font-family:Outfit,sans-serif;font-size:22px;font-weight:600">
+<span><span style="border-bottom:3px solid #3DDBC4;padding-bottom:4px">Home</span><span style="color:#9AA6B5;margin-left:28px">Library</span></span>
+<span style="font-family:Inter,sans-serif;font-size:20px">78% · 11:52</span>
+</header>
+<div style="position:absolute;top:92px;left:400px;display:flex;gap:24px">
+<div style="width:300px;height:300px;border-radius:14px;background:linear-gradient(165deg,#d6b06a 0%,#4b4a30 55%,#111613 100%)"></div>
+<div style="width:300px;height:300px;border-radius:14px;background:linear-gradient(165deg,#74abff 0%,#24468c 55%,#070d1f 100%)"></div>
+<div style="width:300px;height:300px;border-radius:14px;background:linear-gradient(165deg,#ff96d4 0%,#6c3cb8 55%,#160b2c 100%)"></div>
+<div style="width:300px;height:300px;border-radius:14px;background:linear-gradient(165deg,#cdf27e 0%,#2f7a3c 55%,#0a1f10 100%)"></div>
+<div style="width:300px;height:300px;border-radius:14px;background:linear-gradient(165deg,#a4f4ff 0%,#26768c 55%,#061419 100%)"></div>
+</div>
+<div style="position:absolute;left:64px;top:462px;width:820px;display:flex;flex-direction:column;gap:18px">
+<div style="height:170px;display:flex;align-items:flex-end;font-family:'Bebas Neue',sans-serif;font-size:132px;letter-spacing:.03em;line-height:1.15;background:linear-gradient(180deg,#ffe6b8 0%,#ff8a4c 55%,#c2321c 100%);-webkit-background-clip:text;background-clip:text;color:transparent">EMBER VAULT</div>
+<div style="font-size:20px;color:#E3E8EE">64 h played · Played today · Steam</div>
+<p style="margin:0;font-size:20px;line-height:1.55;color:#E3E8EE;max-width:760px">Fight your way out of a vault that rebuilds itself every run. Each escape attempt unlocks new weapons, allies and shortcuts.</p>
+<div style="display:flex;gap:16px;margin-top:12px"><div style="height:64px;padding:0 36px;border-radius:14px;background:#3DDBC4;color:#04211D;display:flex;align-items:center;font-size:22px;font-weight:700">A  Play</div><div style="height:64px;padding:0 28px;border-radius:14px;background:rgba(22,29,38,.88);border:1px solid rgba(255,255,255,.16);display:flex;align-items:center;font-size:20px;font-weight:600">Game options</div></div>
+</div>
+<footer style="position:absolute;left:0;right:0;bottom:0;height:64px;background:rgba(8,11,16,.88);border-top:1px solid rgba(255,255,255,.08)"></footer>
+</div>
+
+<div class="fly" aria-label="Ember Vault cover" style="position:absolute;left:64px;top:92px;width:300px;height:300px;overflow:hidden;background:linear-gradient(165deg,#ff8a4c 0%,#9e2a1c 55%,#2a0b0c 100%);transform:{{tileTf}};border-radius:{{tileRadius}};box-shadow:{{tileShadow}}">
+<span aria-hidden="true" style="position:absolute;width:260px;height:260px;border-radius:50%;right:-70px;top:-20px;background:#ffd08a;opacity:.55"></span>
+<span style="position:absolute;left:20px;bottom:22px;font-family:Outfit,sans-serif;font-size:34px;font-weight:800;text-shadow:0 2px 12px rgba(0,0,0,.5)">Ember Vault</span>
+<span aria-hidden="true" style="position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:10px;background:rgba(8,11,16,.82);display:flex;align-items:center;justify-content:center;opacity:{{badgeOp}};transition:opacity 120ms"><img src="/_blob/f8958ba143c461793e12047daab2c376" alt="" style="width:28px;height:28px;display:block"></span>
+</div>
+
+<div class="fade" style="position:absolute;left:160px;top:0;bottom:0;width:760px;display:flex;flex-direction:column;justify-content:center;gap:28px;opacity:{{splashOp}};transform:translateX({{splashX}}px)">
+<div style="font-family:'Bebas Neue',sans-serif;font-size:150px;letter-spacing:.03em;line-height:1;background:linear-gradient(180deg,#ffe6b8 0%,#ff8a4c 55%,#c2321c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 16px rgba(0,0,0,.65))">EMBER VAULT</div>
+<div style="display:flex;align-items:center;gap:16px;font-size:22px;font-weight:600"><span class="ring" aria-hidden="true" style="width:26px;height:26px;border-radius:50%;border:3px solid rgba(255,255,255,.25);border-top-color:#F4F7FA;box-sizing:border-box"></span>{{status}}<img src="/_blob/f8958ba143c461793e12047daab2c376" alt="Steam" style="width:32px;height:32px;display:block"></div>
+</div>
+<div class="fade" style="position:absolute;left:160px;bottom:56px;display:flex;align-items:center;gap:10px;font-size:18px;color:#E3E8EE;opacity:{{splashOp}}"><span style="width:30px;height:30px;border-radius:50%;background:#E5533D;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">B</span>Back to Game Atlas</div>
+
+<div class="blackout" aria-hidden="true" style="position:absolute;inset:0;background:#000;opacity:{{blackOp}};pointer-events:none"></div>
+
+<div style="position:absolute;right:24px;bottom:24px;display:flex;align-items:center;gap:8px;padding:8px;border-radius:12px;background:rgba(16,22,30,.94);border:1px solid rgba(255,255,255,.12);font-size:15px;font-weight:600">
+<span style="padding:0 8px;color:#C9D2DC">Prototype · {{stageLabel}}</span>
+<button onClick="{{launch}}" style="height:40px;padding:0 14px;border:0;border-radius:8px;background:#3DDBC4;color:#04211D;font-weight:700;font-size:15px;cursor:pointer">A  Launch</button>
+<button onClick="{{cancel}}" style="height:40px;padding:0 14px;border:0;border-radius:8px;background:#26313E;color:#F4F7FA;font-weight:600;font-size:15px;cursor:pointer">B  Cancel</button>
+<button onClick="{{focus}}" style="height:40px;padding:0 14px;border:0;border-radius:8px;background:#26313E;color:#F4F7FA;font-weight:600;font-size:15px;cursor:pointer">Game takes focus</button>
+<button onClick="{{reset}}" style="height:40px;padding:0 14px;border:0;border-radius:8px;background:#26313E;color:#F4F7FA;font-weight:600;font-size:15px;cursor:pointer">Reset</button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { stage: 0 }; this.timers = []; }
+  componentWillUnmount() { this.clear(); }
+  clear() { this.timers.forEach(clearTimeout); this.timers = []; }
+  go(seq) { this.clear(); seq.forEach(([ms, stage]) => this.timers.push(setTimeout(() => this.setState({ stage }), ms))); }
+  renderVals() {
+    const s = this.state.stage;
+    // 0 home · 1 pressed · 2 flying · 3 splash · 4 game focus (black)
+    const COVER = 'translate(1076px,138px) scale(2.0667)';
+    const tileTf = s === 0 ? 'none' : s === 1 ? 'scale(.97)' : COVER;
+    const labels = ['Home', 'A pressed (80 ms)', 'Cover flies to splash (440 ms)', 'Splash: Starting via Steam…', 'Game has focus: fade to black'];
+    return {
+      tileTf,
+      tileRadius: s >= 2 ? '8px' : '14px',
+      tileShadow: s >= 2 ? '0 40px 90px rgba(0,0,0,.65)' : '0 0 0 3px #F4F7FA, 0 0 0 9px rgba(255,138,76,.6), 0 24px 48px rgba(0,0,0,.6)',
+      badgeOp: s >= 2 ? 0 : 1,
+      chromeOp: s >= 2 ? 0 : 1, chromeY: s >= 2 ? 16 : 0,
+      blurOp: s >= 2 ? 1 : 0,
+      splashOp: s >= 3 ? 1 : 0, splashX: s >= 3 ? 0 : -24,
+      blackOp: s === 4 ? 1 : 0,
+      status: 'Starting via',
+      stageLabel: labels[s],
+      launch: () => { this.setState({ stage: 1 }); this.go([[80, 2], [380, 3]]); },
+      cancel: () => { this.clear(); this.setState({ stage: 0 }); },
+      focus: () => { this.clear(); this.setState({ stage: 4 }); },
+      reset: () => { this.clear(); this.setState({ stage: 0 }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

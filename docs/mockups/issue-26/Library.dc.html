@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game Atlas library (all games)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+.tile{transition:transform 150ms cubic-bezier(.2,.8,.2,1),box-shadow 150ms ease-out;cursor:pointer}
+.chip{transition:background 120ms ease-out,color 120ms ease-out;cursor:pointer}
+</style>
+</helmet>
+<div style="width:1920px;height:1080px;position:relative;overflow:hidden;background:radial-gradient(circle at 80% 0%,#1a2a33 0%,#0B0F14 55%);font-family:Inter,system-ui,sans-serif;color:#F4F7FA">
+
+<header style="position:absolute;top:0;left:0;right:0;height:72px;padding:0 64px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between">
+<nav style="display:flex;align-items:center;gap:28px;font-family:Outfit,sans-serif;font-size:22px;font-weight:600">
+<span style="font-family:Inter,sans-serif;font-size:13px;font-weight:700;color:#0B0F14;background:#C9D2DC;border-radius:6px;padding:3px 8px">LB</span>
+<a href="Main.dc.html" style="color:#9AA6B5;padding-bottom:7px;text-decoration:none">Home</a>
+<span style="color:#F4F7FA;border-bottom:3px solid #3DDBC4;padding-bottom:4px">Library</span>
+<span style="font-family:Inter,sans-serif;font-size:13px;font-weight:700;color:#0B0F14;background:#C9D2DC;border-radius:6px;padding:3px 8px">RB</span>
+</nav>
+<div style="display:flex;align-items:center;gap:24px;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums">
+<span>78%</span><span>11:52</span>
+<span style="width:40px;height:40px;border-radius:50%;background:#26313E;display:flex;align-items:center;justify-content:center;font-size:17px">R</span>
+</div>
+</header>
+
+<div style="position:absolute;top:92px;left:64px;right:64px;display:flex;align-items:center;justify-content:space-between">
+<div style="display:flex;align-items:baseline;gap:16px">
+<h1 style="margin:0;font-family:Outfit,sans-serif;font-size:36px;font-weight:700">All games</h1>
+<span style="font-size:18px;color:#AEB8C4;font-variant-numeric:tabular-nums">{{countLabel}}</span>
+</div>
+<div style="display:flex;align-items:center;gap:20px;font-size:18px;font-weight:500;color:#C9D2DC">
+<span style="display:flex;align-items:center;gap:10px"><span style="width:28px;height:28px;border-radius:50%;background:#E8B931;color:#0B0F14;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center">Y</span>Sort: Recently played</span>
+<span style="display:flex;align-items:center;gap:8px"><span style="height:28px;padding:0 7px;border-radius:6px;background:#C9D2DC;color:#0B0F14;font-size:13px;font-weight:700;display:flex;align-items:center">LT</span><span style="height:28px;padding:0 7px;border-radius:6px;background:#C9D2DC;color:#0B0F14;font-size:13px;font-weight:700;display:flex;align-items:center">RT</span>Page</span>
+</div>
+</div>
+
+<div role="toolbar" aria-label="Filter by source" style="position:absolute;top:152px;left:64px;right:64px;display:flex;flex-wrap:wrap;gap:12px">
+<sc-for list="{{chips}}" as="c" hint-placeholder-count="7">
+<button class="chip" onClick="{{c.pick}}" aria-pressed="{{c.on}}" style="height:48px;padding:0 20px;border-radius:24px;border:1px solid {{c.border}};background:{{c.bg}};color:{{c.fg}};font-family:Inter,sans-serif;font-size:18px;font-weight:600;display:flex;align-items:center;gap:10px">
+<sc-if value="{{c.mark}}" hint-placeholder-val="{{false}}"><img src="{{c.mark}}" alt="{{c.label}}" style="width:28px;height:28px;display:block"></sc-if>
+<sc-if value="{{c.text}}" hint-placeholder-val="{{true}}">{{c.label}}</sc-if><span style="font-weight:500;opacity:.75;font-variant-numeric:tabular-nums">{{c.count}}</span>
+</button>
+</sc-for>
+</div>
+
+<div style="position:absolute;top:228px;left:64px;right:64px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:24px">
+<sc-for list="{{tiles}}" as="t" hint-placeholder-count="12">
+<button class="tile" aria-label="{{t.aria}}" style="position:relative;aspect-ratio:1/1;padding:0;border:0;border-radius:14px;overflow:hidden;background:{{t.bg}};box-shadow:{{t.shadow}};transform:{{t.tf}};color:#F4F7FA;text-align:left;opacity:{{t.op}}">
+<span aria-hidden="true" style="position:absolute;width:75%;height:75%;border-radius:50%;right:-22%;top:-8%;background:{{t.orb}};opacity:.5"></span>
+<span style="position:absolute;left:18px;right:18px;bottom:18px;font-family:Outfit,sans-serif;font-size:30px;font-weight:800;line-height:1.02;text-shadow:0 2px 12px rgba(0,0,0,.5)">{{t.title}}</span>
+<span aria-hidden="true" style="position:absolute;top:12px;right:12px;width:40px;height:40px;border-radius:10px;background:rgba(8,11,16,.82);display:flex;align-items:center;justify-content:center;"><img src="{{t.logo}}" alt="" style="width:28px;height:28px;display:block"></span>
+<sc-if value="{{t.badge}}" hint-placeholder-val="{{false}}">
+<span style="position:absolute;top:12px;left:12px;height:40px;box-sizing:border-box;padding:0 12px;border-radius:10px;background:rgba(8,11,16,.82);font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#F4F7FA" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>{{t.badge}}</span>
+</sc-if>
+</button>
+</sc-for>
+</div>
+
+<div aria-hidden="true" style="position:absolute;right:24px;top:228px;width:5px;height:720px;border-radius:3px;background:rgba(255,255,255,.08)"><div style="width:5px;height:90px;border-radius:3px;background:rgba(255,255,255,.45)"></div></div>
+
+<footer style="position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 64px;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:36px;background:rgba(8,11,16,.94);border-top:1px solid rgba(255,255,255,.08);font-size:19px;font-weight:500;color:#E3E8EE">
+<span style="margin-right:auto;font-size:16px;color:#AEB8C4">Click a filter to try it · placeholder game art</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3A8DDE;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">X</span>Filter</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#E5533D;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">B</span>Home</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3FBF5A;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">A</span>{{cta}}</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { filter: 'All' }; }
+  renderVals() {
+    const LOGO = { Steam: '/_blob/f8958ba143c461793e12047daab2c376', Xbox: '/_blob/cd117ab3efe2904b1f51e1fe1f959c50', 'Game Pass': '/_blob/cd117ab3efe2904b1f51e1fe1f959c50', Epic: '/_blob/1a9baadd9c2cf97b90612bbaa6ee8b8b', GOG: '/_blob/2f7d834058d38a23b381ae54062839b0' };
+    const G = [
+      ['Ember Vault', 'Steam', 1, '#ff8a4c', '#9e2a1c', '#ffd08a'],
+      ['Ashen Crown', 'Steam', 1, '#d6b06a', '#4b4a30', '#f2dca4'],
+      ['Hollow Tide', 'GOG', 1, '#74abff', '#24468c', '#c4dcff'],
+      ['Summit Bloom', 'Xbox', 1, '#ff96d4', '#6c3cb8', '#ffd6ee'],
+      ['Meadowfield', 'Steam', 1, '#cdf27e', '#2f7a3c', '#effbc8'],
+      ['Relay Core', 'Steam', 1, '#a4f4ff', '#26768c', '#e0fbff'],
+      ['Iron Orchard', 'Game Pass', 1, '#ffb36b', '#7a4a2a', '#ffe0c0'],
+      ['Lantern Keep', 'GOG', 0, '#ffe27a', '#8a6a1c', '#fff4c4'],
+      ['Crater Club', 'Epic', 1, '#b9a4ff', '#4f3ca8', '#e4dcff'],
+      ['Static Bloom', 'Steam', 0, '#ff6b8a', '#8a1f45', '#ffc4d2'],
+      ['Northwind Drift', 'Game Pass', 0, '#9fe1ff', '#2c6f9c', '#e2f6ff'],
+      ['Pocket Rally', 'Epic', 0, '#e9b552', '#3a2a12', '#e9b552'],
+      ['Tin Comet', 'Xbox', 0, '#7ef0c8', '#1f7a62', '#c8fbe8'],
+      ['Glass Harbor', 'Epic', 1, '#8fd3ff', '#3b5c8c', '#d8efff'],
+      ['Duskrunner', 'Game Pass', 0, '#ff9e7a', '#7a2f4a', '#ffd6c4'],
+      ['Paper Kingdoms', 'GOG', 0, '#f4e2b8', '#8a7044', '#fff6de'],
+      ['Wavelength', 'Steam', 1, '#c18bff', '#4a2a8c', '#ead8ff'],
+      ['Mossback', 'Xbox', 1, '#a8e07a', '#3c6a2a', '#e0f6c8']
+    ];
+    const f = this.state.filter;
+    const match = (g) => f === 'All' || (f === 'Installed' ? g[2] === 1 : g[1] === f);
+    const list = G.filter(match);
+    const tiles = list.slice(0, 18).map((g, i) => {
+      const on = i === 0;
+      return { title: g[0], logo: LOGO[g[1]], orb: g[5],
+        aria: `${g[0]}, ${g[1]}${g[2] ? '' : ', not installed'}`,
+        bg: `linear-gradient(165deg,${g[3]} 0%,${g[4]} 58%,#0b0d12 100%)`,
+        badge: g[2] ? false : 'Not installed',
+        op: 1,
+        tf: on ? 'scale(1.06)' : 'none',
+        shadow: on ? `0 0 0 3px #F4F7FA, 0 0 0 9px ${g[3]}99, 0 24px 48px rgba(0,0,0,.6)` : '0 10px 24px rgba(0,0,0,.45)' };
+    });
+    const count = (k) => G.filter((g) => k === 'All' || (k === 'Installed' ? g[2] === 1 : g[1] === k)).length;
+    const chips = ['All', 'Installed', 'Steam', 'Xbox', 'Game Pass', 'Epic', 'GOG'].map((k) => {
+      const on = k === f;
+      return { label: k, on: on ? 'true' : 'false', count: count(k),
+        mark: LOGO[k] || false, text: !LOGO[k], markBg: on ? '#0B0F14' : 'rgba(255,255,255,.14)', markFg: on ? '#F4F7FA' : '#F4F7FA',
+        bg: on ? '#F4F7FA' : 'rgba(255,255,255,.06)', fg: on ? '#0B0F14' : '#E3E8EE',
+        border: on ? '#F4F7FA' : 'rgba(255,255,255,.14)',
+        pick: () => this.setState({ filter: k }) };
+    });
+    const first = list[0];
+    return { tiles, chips,
+      countLabel: `${list.length} games · ${list.filter((g) => g[2]).length} installed`,
+      cta: first && !first[2] ? 'Install' : 'Play' };
+  }
+}
+</script>
+</body>
+</html>
