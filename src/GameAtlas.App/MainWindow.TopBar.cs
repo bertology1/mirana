@@ -28,6 +28,7 @@ public sealed partial class MainWindow
         StyleTopBar();
         TypeScale.Changed += () => { StyleTopBar(); UpdateTabs(); };
         Shell.SizeChanged += (_, _) => PlaceTopBar();
+        TopBar.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Height - e.PreviousSize.Height) > 0.5) PlaceTopBar(); };
     }
 
     /// <summary>
@@ -45,9 +46,14 @@ public sealed partial class MainWindow
         {
             HomeView => HomeView.Inset(size.Width),
             LibraryView => 80,
+            SettingsView => size.Width < 1500 ? 40 : 64,
             _ => 40,
         };
         TopBar.Padding = new Thickness(side, top, side, 6);
+        // Settings (#57) reaches up into the bar's row: its title sits where Home and Library sit.
+        var band = Math.Max(TopBar.ActualHeight, 76);
+        Settings.Margin = new Thickness(0, -band, 0, 0);
+        Settings.SetTitleBand(band, top, 6);
     }
 
     private void StyleTopBar()
