@@ -23,9 +23,12 @@ public sealed class AppServices
         var sgdb = new SteamGridDbClient(http, ApiKeyVault.SteamGridDb.EffectiveKey, ApiKeyVault.SteamGridDb.ProxyUri());
         Artwork = new ArtworkService(
             sgdb,
-            new ArtCache(http, Path.Combine(DataDir, "art")),
+            ArtFiles.Cache = new ArtCache(http, Path.Combine(DataDir, "art")),
             new ArtStore(Path.Combine(DataDir, "art-overrides.json"), Path.Combine(DataDir, "art-auto.json")),
-            () => _settings.Artwork);
+            () => _settings.Artwork,
+            // #64: installed games only, one at a time, about one request a second, saved game by game. (Whole
+            // libraries looked up at full speed used up the shared key, so lookups were paused until this.)
+            autoLookups: true);
         Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork,
             LibraryService.DefaultOwnedSources(Registries.Default));
         Settings = new SettingsStore(Path.Combine(DataDir, "settings.json"));
