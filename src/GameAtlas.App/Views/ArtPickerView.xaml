@@ -100,16 +100,18 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
-                <Grid Margin="12,0,12,18">
+                <Grid Margin="16,0,16,18">
                     <StackPanel x:Name="Chips" Orientation="Horizontal" Spacing="8" />
                     <TextBlock x:Name="MetaText" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="16"
                                Foreground="#FFAEB8C4" />
                 </Grid>
-                <ScrollViewer x:Name="Scroller" Grid.Row="1" Padding="12,12,12,32" Margin="0,-12,0,0"
+                <!-- The grid keeps 16 px inside the scroller on every side (#61, #65): a margin on the repeater, not the
+                     scroller's padding, which clips. So the focused tile's 1.04x ring and glow are never cut off. -->
+                <ScrollViewer x:Name="Scroller" Grid.Row="1" Margin="0,-16,0,0"
                               VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-                    <ItemsRepeater x:Name="Repeater" ElementPrepared="Repeater_ElementPrepared">
+                    <ItemsRepeater x:Name="Repeater" Margin="16,16,16,32" ElementPrepared="Repeater_ElementPrepared">
                         <ItemsRepeater.Layout>
-                            <UniformGridLayout x:Name="GridLayout" MinRowSpacing="24" MinColumnSpacing="24" ItemsStretch="None" />
+                            <UniformGridLayout x:Name="GridLayout" MinRowSpacing="32" MinColumnSpacing="32" ItemsStretch="None" />
                         </ItemsRepeater.Layout>
                         <ItemsRepeater.ItemTemplate>
                             <DataTemplate>
