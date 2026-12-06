@@ -62,7 +62,31 @@ try {
 
   Write-Host "Installing $($msix.Name)..."
   try {
-    Add-AppxPackage -Path $msix.FullName -ForceApplicationShutdown -ForceUpdateFromAnyVersion
+    try {
+      Add-AppxPackage -Path $msix.FullName -ForceApplicationShutdown -ForceUpdateFromAnyVersion
+    } catch {
+      # An earlier test build with the same version number can't be updated in place (0x80073CFB). Keep its data
+      # (settings, chosen artwork, saved library), remove it, install this build and put the data back.
+      $installed = Get-AppxPackage -Name 'mshroom.GameAtlas' -ErrorAction SilentlyContinue
+      if (-not ($_.Exception.Message -match '0x80073CFB' -and $installed -and $installed.SignatureKind -eq 'Developer')) { throw }
+      Write-Host "GameAtlas $($installed.Version) is installed with the same version number. Replacing it and keeping your data..." -ForegroundColor Yellow
+      Get-Process -Name GameAtlas -ErrorAction SilentlyContinue | Stop-Process -Force
+      $data = Join-Path $env:LOCALAPPDATA "Packages\$($installed.PackageFamilyName)\LocalState"
+      $backup = Join-Path $env:TEMP "GameAtlas-LocalState-$(Get-Date -Format yyyyMMddHHmmss)"
+      if (Test-Path $data) {
+        Copy-Item -Path $data -Destination $backup -Recurse -Force
+        Write-Host "Your data is backed up in $backup"
+      }
+      Remove-AppxPackage -Package $installed.PackageFullName
+      Add-AppxPackage -Path $msix.FullName -ForceApplicationShutdown
+      if (Test-Path $backup) {
+        $new = Get-AppxPackage -Name 'mshroom.GameAtlas'
+        $target = Join-Path $env:LOCALAPPDATA "Packages\$($new.PackageFamilyName)\LocalState"
+        New-Item -ItemType Directory -Force -Path $target | Out-Null
+        Copy-Item -Path (Join-Path $backup '*') -Destination $target -Recurse -Force
+        Write-Host 'Your settings, artwork and library were restored.'
+      }
+    }
   } catch {
     $hr = '0x{0:X8}' -f $_.Exception.HResult
     $hint = switch ($hr) {
