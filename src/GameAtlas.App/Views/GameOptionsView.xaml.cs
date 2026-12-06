@@ -131,8 +131,8 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     }
 
     /// <summary>
-    /// The store's wide header art (Steam's header capsule), else the background already saved for the game, else a
-    /// blurred cover. The logo sits over it, or the title in the display face when there's no logo.
+    /// The store's wide header art (Steam's header capsule, which has the logo in it), else the background already saved
+    /// for the game with its logo over it, else a blurred cover with the title in the display face.
     /// </summary>
     private async void ShowHeader(Game game)
     {
@@ -155,9 +155,18 @@ public sealed partial class GameOptionsView : UserControl, IInputView
 
         string? header = game.Store == StoreId.Steam
             ? $"https://shared.steamstatic.com/store_item_assets/steam/apps/{game.StoreGameId}/header.jpg" : null;
-        var art = await ImageLoader.LoadAsync(header, width) ?? await ImageLoader.LoadAsync(game.Art.Hero, width);
+        var storeHeader = await ImageLoader.LoadAsync(header, width);
         if (!ReferenceEquals(game, _game)) return;
-        if (art is not null) HeaderImage.Source = art;
+        if (storeHeader is not null)
+        {
+            // The store's header capsule already carries the game's logo: show it as it is, nothing over it.
+            HeaderImage.Source = storeHeader;
+            TitleText.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var hero = await ImageLoader.LoadAsync(game.Art.Hero, width);
+        if (!ReferenceEquals(game, _game)) return;
+        if (hero is not null) HeaderImage.Source = hero;
         else HeaderBlur.Source = await ImageLoader.LoadAsync(game.Art.Cover, 32); // a tiny decode stretched: blurred
 
         var logo = await ImageLoader.LoadAsync(game.Art.Logo, 720);
