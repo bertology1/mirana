@@ -100,6 +100,11 @@ public sealed partial class MainWindow : Window
         Library.BackRequested += GoBack;
         Settings.BackRequested += GoBack;
         Settings.SyncRequested += () => _ = SyncAsync(announce: true);
+        Settings.ClearArtworkRequested += () => _ = ClearArtworkAsync();
+        // Library sync (#64): the artwork pass waits while a game has the screen, and shows its progress in the hint bar.
+        _services.Artwork.Paused = () => !_windowActive;
+        _services.Artwork.Progress += p => DispatcherQueue.TryEnqueue(() =>
+            HintsBar.SetSync(p.Finished ? (_syncing ? new HintsBar.SyncState(null, 0, 0) : null) : new HintsBar.SyncState(p.Game, p.Done, p.Total)));
         Settings.ExitRequested += Close;
         Settings.SettingsChanged += s => _ = ChangeSettingsAsync(s);
         Settings.Toast += ShowToast;
@@ -599,20 +604,23 @@ public sealed partial class MainWindow : Window
         if (_syncing) return;
         _syncing = true;
         Home.SetSyncing(true);
+        HintsBar.SetSync(new HintsBar.SyncState(null, 0, 0));
         RefreshSettings();
         try
         {
+            // Pass 1 saves the details and the stores' own art on this PC; pass 2 gets SteamGridDB art for installed
+            // games one at a time (#64). Home and the Library only ever read what's saved.
             var library = await _services.Library.SyncAsync(_settings);
             _ = RefreshProfileAsync();
             // Game details from RAWG, in the background; the home screen picks them up as they arrive.
             var games = library.Games;
             _ = Task.Run(async () => { try { await _services.Details.RefreshAsync(games); } catch (Exception) { } });
-            if (announce)
+            var failed = library.Results.Count(r => !r.Ok && !r.Error!.Contains("not installed", StringComparison.OrdinalIgnoreCase));
+            var art = _services.Artwork.LastNewArtworks;
+            if (announce || art > 0)
             {
-                var failed = library.Results.Count(r => !r.Ok && !r.Error!.Contains("not installed", StringComparison.OrdinalIgnoreCase));
-                ShowToast(failed > 0
-                    ? $"Synced {library.Games.Count} games · {failed} store(s) had errors"
-                    : $"Synced {library.Games.Count} games");
+                var summary = $"Library synced · {Count(library.Games.Count, "game")}, {Count(art, "new artwork")}";
+                ShowToast(failed > 0 ? $"{summary} · {failed} store(s) had errors" : summary);
             }
         }
         catch (Exception ex)
@@ -622,9 +630,26 @@ public sealed partial class MainWindow : Window
         finally
         {
             _syncing = false;
+            HintsBar.SetSync(null);
             Home.SetSyncing(false);
             RefreshSettings();
         }
+    }
+
+    private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";
+
+    /// <summary>Settings › Library › Clear saved artwork (#64): the user's own picks stay; the next sync saves the rest again.</summary>
+    private async Task ClearArtworkAsync()
+    {
+        if (_syncing) { ShowToast("Wait for the sync to finish, then clear the artwork."); return; }
+        try
+        {
+            var deleted = await Task.Run(_services.Artwork.ClearSavedAsync);
+            ImageLoader.ForgetAll();
+            ShowToast(deleted == 1 ? "Cleared 1 saved image" : $"Cleared {deleted} saved images");
+        }
+        catch (Exception ex) { CrashLog.Write("Clear artwork", ex); ShowToast("Couldn't clear the saved artwork."); return; }
+        _ = SyncAsync(announce: true);
     }
 
     private bool _installHandedOff;

@@ -12,11 +12,14 @@ namespace GameAtlas.Core.Tests;
 internal sealed class FakeHttp : HttpMessageHandler
 {
     public List<HttpRequestMessage> Requests { get; } = [];
+    /// <summary>When each request arrived, to check pacing.</summary>
+    public List<DateTimeOffset> Times { get; } = [];
     public Func<HttpRequestMessage, HttpResponseMessage> Respond { get; set; } = _ => new HttpResponseMessage(HttpStatusCode.NotFound);
 
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         Requests.Add(request);
+        Times.Add(DateTimeOffset.UtcNow);
         return Task.FromResult(Respond(request));
     }
 
@@ -134,7 +137,7 @@ public class ArtworkServiceTests
         var http = new HttpClient(fake.Http);
         var store = new ArtStore(Path.Combine(t.Path, "art-overrides.json"), Path.Combine(t.Path, "art-auto.json"));
         var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")), store,
-            () => settings ?? new ArtworkSettings());
+            () => settings ?? new ArtworkSettings(), pace: TimeSpan.Zero);
         return (service, fake, store);
     }
 
@@ -171,7 +174,7 @@ public class ArtworkServiceTests
         var fake = new FakeSgdb();
         var http = new HttpClient(fake.Http);
         var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")),
-            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings(), autoLookups: false);
+            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings(), autoLookups: false, pace: TimeSpan.Zero);
 
         Assert.Null(await service.FetchMissingAsync([G("epic:hk", "Hollow Knight", StoreId.Epic)], default));
         Assert.Empty(fake.Http.Requests);

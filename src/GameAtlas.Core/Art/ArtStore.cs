@@ -63,6 +63,14 @@ public sealed class ArtStore(string overridesFile, string autoFile)
         await Json.WriteAsync(autoFile, _auto!, GameAtlasJson.Default.DictionaryStringAutoArt);
     }
 
+    /// <summary>Forgets everything the automatic artwork pass found (Clear saved artwork, #64). The user's picks stay.</summary>
+    public async Task ClearAutoAsync()
+    {
+        await LoadAsync();
+        _auto!.Clear();
+        await Json.WriteAsync(autoFile, _auto!, GameAtlasJson.Default.DictionaryStringAutoArt);
+    }
+
     /// <summary>
     /// One-time repair (#46): older versions saved games as "checked, no art" when a lookup failed, which kept them
     /// from being looked up for 14 days. Entries with no art and no SteamGridDB game are dropped once, so they're
