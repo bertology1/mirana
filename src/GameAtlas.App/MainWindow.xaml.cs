@@ -48,6 +48,7 @@ public sealed partial class MainWindow : Window
 
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         AppWindow.Title = "Game Atlas";
+        AppWindow.SetIcon(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "GameAtlas.ico"));
 
         // Inter everywhere by inheritance, in the primary text colour (#17).
         Shell.FontFamily = TypeScale.UiFont;
