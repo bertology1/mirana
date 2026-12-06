@@ -609,7 +609,7 @@ public sealed partial class MainWindow : Window
     private async void Install(Game game)
     {
         _services.Sounds.Play(UiSound.Open);
-        ShowToast($"Opening {game.Store.Display()} to install {game.Title}…");
+        ShowToast($"Opening the store to install {game.Title}…", game.Store);
         try
         {
             await Task.Run(() => GameLauncher.Launch(game.Launch));
@@ -671,9 +671,14 @@ public sealed partial class MainWindow : Window
         else EndLaunch();
     }
 
-    private void ShowToast(string message)
+    private void ShowToast(string message) => ShowToast(message, null);
+
+    /// <summary>A toast with the store's logo before the message (stores are shown by logo, never by name).</summary>
+    private void ShowToast(string message, StoreId? store)
     {
         ToastText.Text = message;
+        ToastLogo.Content = store is { } s ? StoreIcons.Logo(s, 26) : null;
+        ToastLogo.Visibility = store is null ? Visibility.Collapsed : Visibility.Visible;
         ToastBorder.Visibility = Visibility.Visible;
         _toastTimer.Stop();
         _toastTimer.Start();

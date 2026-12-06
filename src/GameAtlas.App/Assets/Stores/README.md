@@ -1,18 +1,24 @@
-# Store marks for game tiles
+# Store logos
 
-Game tiles show the store a game comes from (#15). When a file below is present, the tile shows that
-store's **official** mark. Otherwise it shows a neutral glyph and the store's name. The name is always the
-accessible name, so screen readers announce the store either way.
+Wherever Game Atlas refers to a store (game tiles, the details line, Library filters, Settings, drawers, search,
+toasts), it shows the store's logo and **no text**. The store's name stays the accessible name, so screen readers
+announce it. Code: `StoreIcons.Mark()` / `StoreIcons.Logo()`. An `.svg` wins over a `.png` of the same name; with
+neither, a monogram stands in.
 
-Add only marks downloaded from the store's own brand resources and used under its guidelines. Don't redraw them
-and don't take them from third-party logo sites. Use monochrome white SVGs with a square-ish viewBox and no
-built-in padding. Record the source URL, download date and guideline in the table, then rebuild.
+| File | Store | Supplied | Notes |
+|---|---|---|---|
+| `steam.png` | Steam | Project owner, 2026-12-06 | Full-colour mark, trimmed to a square with transparent corners. |
+| `epic.png` | Epic Games | Project owner, 2026-12-06 | Recoloured to **white** (supplied in black) so it shows on the dark UI. |
+| `gog.png` | GOG | Project owner, 2026-12-06 | Full-colour mark; the white surround was made transparent. |
+| `xbox.png` | Xbox | Project owner, 2026-12-06 | Full-colour mark, as supplied. |
 
-| File | Store | Official source | Guideline / notes | Downloaded |
-|---|---|---|---|---|
-| `steam.svg` | Steam | [Steamworks › Marketing › Branding](https://partner.steamgames.com/doc/marketing/branding) (logo downloads) | Steam brand guidelines (colour, clear space). Valve may ask for non-compliant use to be changed. | not yet |
-| `xbox.svg` | Xbox | [Microsoft Trademark & Brand Guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks) | Third-party use of the Xbox sphere generally needs permission from Microsoft. Ask before adding. | not yet |
-| `epic.svg` | Epic Games | Epic Games brand / press pages (Epic Games Store media guide) | Use the mark as published by Epic. | not yet |
-| `gog.svg` | GOG | GOG.com press kit / brand contact | No public guideline was found. Ask GOG before adding. | not yet |
+All four are 256 × 256 PNGs, decoded at the size they're shown.
 
-The trademark notices are in *Settings › About › Trademarks*.
+## Before a public release
+- Confirm each file matches the store's **official** brand download and follow its guidelines:
+  [Steamworks branding](https://partner.steamgames.com/doc/marketing/branding),
+  [Microsoft trademark & brand guidelines](https://www.microsoft.com/en-us/legal/intellectualproperty/trademarks),
+  Epic Games' and GOG's press/brand pages.
+- **Xbox:** Microsoft's guidelines generally require permission for third-party use of the Xbox sphere. Ask first.
+- **GOG:** no public guideline was found. Ask GOG.
+- Keep the trademark notices in *Settings › About › Trademarks*.

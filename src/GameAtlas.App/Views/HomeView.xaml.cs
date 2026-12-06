@@ -464,7 +464,7 @@ public sealed partial class HomeView : UserControl, IInputView
         if (game.PlaytimeMinutes is int minutes and > 0)
             parts.Add(Fact(minutes >= 60 ? $"{minutes / 60} h played" : $"{minutes} min played", ""));
         if (game.LastPlayed is { } last) parts.Add(Fact(LastPlayedText(last)));
-        parts.Add(Fact(game.Store.Display()));
+        parts.Add(StoreIcons.Logo(game.Store, TypeScale.Scaled(26)));
         if (details?.Metacritic is { } score) parts.Add(CriticScore(score));
         for (var i = 0; i < parts.Count; i++)
         {
