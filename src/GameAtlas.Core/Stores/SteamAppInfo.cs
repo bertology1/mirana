@@ -1,0 +1,99 @@
+using System.Text;
+
+namespace GameAtlas.Core.Stores;
+
+/// <summary>An app in Steam's appinfo cache: its name and type ("game", "tool", "dlc", ...).</summary>
+public sealed record SteamAppInfoEntry(uint AppId, string Name, string Type);
+
+/// <summary>
+/// Reads names and types from Steam's binary app cache (appcache\appinfo.vdf, formats 27 to 29), only for the apps
+/// asked for; every other entry is skipped by its size.
+/// </summary>
+public static class SteamAppInfo
+{
+    private const uint V27 = 0x07564427, V28 = 0x07564428, V29 = 0x07564429;
+
+    public static IReadOnlyDictionary<uint, SteamAppInfoEntry> Read(Stream stream, IReadOnlySet<uint> wanted)
+    {
+        var result = new Dictionary<uint, SteamAppInfoEntry>();
+        using var r = new BinaryReader(stream, Encoding.UTF8, leaveOpen: true);
+        var magic = r.ReadUInt32();
+        if (magic is not (V27 or V28 or V29)) throw new InvalidDataException("Unknown appinfo.vdf format");
+        r.ReadUInt32(); // universe
+        string[]? strings = null;
+        if (magic == V29)
+        {
+            var tableAt = r.ReadInt64();
+            var back = stream.Position;
+            stream.Position = tableAt;
+            var count = r.ReadUInt32();
+            strings = new string[count];
+            for (var i = 0; i < count; i++) strings[i] = ReadCString(r);
+            stream.Position = back;
+        }
+
+        while (stream.Position + 4 <= stream.Length)
+        {
+            var appId = r.ReadUInt32();
+            if (appId == 0) break;
+            var size = r.ReadUInt32();
+            var end = stream.Position + size;
+            if (!wanted.Contains(appId))
+            {
+                stream.Position = end;
+                continue;
+            }
+            // infoState, lastUpdated, picsToken, sha1 (text), changeNumber, then sha1 (binary) from format 28.
+            stream.Position += 4 + 4 + 8 + 20 + 4 + (magic == V27 ? 0 : 20);
+            var root = ReadMap(r, strings);
+            var common = (root.GetValueOrDefault("appinfo") as Dictionary<string, object>)?.GetValueOrDefault("common") as Dictionary<string, object>
+                ?? root.GetValueOrDefault("common") as Dictionary<string, object>;
+            if (common?.GetValueOrDefault("name") is string name)
+                result[appId] = new SteamAppInfoEntry(appId, name, common.GetValueOrDefault("type") as string ?? "");
+            stream.Position = end;
+        }
+        return result;
+    }
+
+    private static Dictionary<string, object> ReadMap(BinaryReader r, string[]? strings)
+    {
+        var map = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
+        while (true)
+        {
+            var type = r.ReadByte();
+            if (type is 0x08 or 0x0B) return map;
+            var key = strings is null ? ReadCString(r) : Lookup(strings, r.ReadInt32());
+            object value = type switch
+            {
+                0x00 => ReadMap(r, strings),
+                0x01 => ReadCString(r),
+                0x02 or 0x04 or 0x06 => r.ReadInt32(),
+                0x03 => r.ReadSingle(),
+                0x05 => ReadWString(r),
+                0x07 => r.ReadUInt64(),
+                0x0A => r.ReadInt64(),
+                _ => throw new InvalidDataException($"Unknown value type {type}"),
+            };
+            map[key] = value;
+        }
+    }
+
+    private static string Lookup(string[] strings, int index) =>
+        index >= 0 && index < strings.Length ? strings[index] : throw new InvalidDataException("Bad string index");
+
+    private static string ReadCString(BinaryReader r)
+    {
+        var bytes = new List<byte>(32);
+        byte b;
+        while ((b = r.ReadByte()) != 0) bytes.Add(b);
+        return Encoding.UTF8.GetString(bytes.ToArray());
+    }
+
+    private static string ReadWString(BinaryReader r)
+    {
+        var sb = new StringBuilder();
+        char c;
+        while ((c = (char)r.ReadUInt16()) != 0) sb.Append(c);
+        return sb.ToString();
+    }
+}

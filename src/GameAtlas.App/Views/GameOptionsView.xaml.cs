@@ -28,14 +28,35 @@ public sealed partial class GameOptionsView : UserControl, IInputView
 
     internal Game? Game => _game;
 
+    private GameAtlas.Core.Details.GameDetails? _details;
+
+    /// <summary>The full description and credits (moved here from Home's Y "More" when Y became Search).</summary>
+    private OptionRow? AboutRow()
+    {
+        if (_details is not { } d || string.IsNullOrWhiteSpace(d.Description)) return null;
+        var facts = new List<string>();
+        if (d.Genres.Count > 0) facts.Add(string.Join(", ", d.Genres));
+        if (d.Released is { } r) facts.Add($"Released {r}");
+        if (d.Developers.Count > 0) facts.Add($"Developer: {string.Join(", ", d.Developers)}");
+        if (d.Publishers.Count > 0) facts.Add($"Publisher: {string.Join(", ", d.Publishers)}");
+        if (d.Metacritic is { } m) facts.Add($"Metacritic {m}");
+        if (d.AveragePlaytimeHours is int h and > 0) facts.Add($"Average play time {h} h");
+        return new OptionRow("about", "About this game")
+        {
+            Section = "About",
+            Detail = string.Join("  ·  ", facts) + "\n\n" + d.Description.Trim() + "\n\nData from RAWG.io",
+        };
+    }
+
     public async void SetGame(Game game)
     {
         _game = game;
         TitleText.Text = game.Title;
-        SubtitleText.Text = game.Store.Display();
+        SubtitleLogo.Content = StoreIcons.Logo(game.Store, 28);
         Rebuild(resetFocus: true);
         _hasOverride = await App.Services.Artwork.HasOverrideAsync(game.Id);
-        _detailsName = (await App.Services.Details.GetCachedAsync(game.Id)) is { Found: true } d ? d.Name : null;
+        _details = (await App.Services.Details.GetCachedAsync(game.Id)) is { Found: true } d ? d : null;
+        _detailsName = _details?.Name;
         if (ReferenceEquals(game, _game)) Rebuild();
     }
 
@@ -50,7 +71,8 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     {
         if (_game is null) return;
         _hasOverride = await App.Services.Artwork.HasOverrideAsync(_game.Id);
-        _detailsName = (await App.Services.Details.GetCachedAsync(_game.Id)) is { Found: true } d ? d.Name : null;
+        _details = (await App.Services.Details.GetCachedAsync(_game.Id)) is { Found: true } d ? d : null;
+        _detailsName = _details?.Name;
         Rebuild();
     }
 
@@ -72,7 +94,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         var services = App.Services;
         var rows = new List<OptionRow>
         {
-            new("start", "Start") { Activate = () => LaunchRequested?.Invoke(game) },
+            new("start", "Play") { Activate = () => LaunchRequested?.Invoke(game) },
             new("art", "Change artwork")
             {
                 Section = "Artwork",
@@ -93,6 +115,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             Detail = _detailsName is { } n ? $"Showing details for {n}. Wrong game? Choose the right one." : "Description, genres and scores from RAWG.io.",
             Activate = () => DetailsRequested?.Invoke(game),
         });
+        if (AboutRow() is { } about) rows.Add(about);
         if (services.LosslessExe is not null)
         {
             var on = services.IsLosslessEnabled(game.Id);

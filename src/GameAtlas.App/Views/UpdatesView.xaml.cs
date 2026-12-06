@@ -18,7 +18,7 @@ public sealed partial class UpdatesView : UserControl, IInputView
 {
     public const string ReleaseNotes =
         "Home shows your games along the top with details below — genres, release year, Metacritic, your play time and a short description (More with Y), from RAWG.io. " +
-        "Your profile picture from Windows or Steam in the top bar. This Updates page. The artwork picker explains SteamGridDB problems and has a darker, clearer layout. " +
+        "Your profile picture from Windows or your store profile in the top bar. This Updates page. The artwork picker explains SteamGridDB problems and has a darker, clearer layout. " +
         "Backgrounds drift slowly (Ken Burns), and the launch screen shows the game's art full screen.";
 
     private SystemIntegration.UpdateCheck? _store;

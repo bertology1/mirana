@@ -12,41 +12,38 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="16" Margin="0,16,0,0">
-            <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
-                <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
-            </Border>
-            <Border Background="{StaticResource SurfaceBrush}" CornerRadius="999" Padding="6">
-                <StackPanel x:Name="Tabs" Orientation="Horizontal" Spacing="6" />
-            </Border>
-            <Border CornerRadius="6" Background="#FFE9EDF3" Padding="6,2" VerticalAlignment="Center">
-                <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF111111" />
-            </Border>
-        </StackPanel>
-
-        <Grid Grid.Row="1" Margin="64,18,64,6">
-            <TextBlock x:Name="MetaText" Foreground="{StaticResource MutedBrush}" FontSize="15" />
-            <TextBlock x:Name="CurrentText" HorizontalAlignment="Right" Foreground="{StaticResource AccentBrush}"
-                       FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="600" />
+        <!-- #26: "All games" with counts; the sort on the right (Y). -->
+        <Grid x:Name="Header" Margin="80,6,80,0">
+            <!-- #35: the count sits beside the title, on its baseline (the bottom margin is set from the type sizes). -->
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBlock x:Name="TitleText" Text="All games" VerticalAlignment="Bottom" />
+                <TextBlock x:Name="MetaText" VerticalAlignment="Bottom" />
+            </StackPanel>
+            <StackPanel x:Name="SortPanel" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
         </Grid>
 
+        <!-- Filters with counts (X, shown in the hint bar). -->
+        <StackPanel x:Name="FilterRow" Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="80,18,80,4" />
+
         <!-- ItemsRepeater virtualizes: only visible tiles exist and decode artwork. -->
-        <ScrollViewer x:Name="Scroller" Grid.Row="2" Padding="64,12,64,32"
+        <!-- The space around the grid is the repeater's margin, not the scroller's padding: the scroller clips at its
+             padding, which cut off the focused tile's ring and glow at the edges. -->
+        <ScrollViewer x:Name="Scroller" Grid.Row="2"
                       VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-            <ItemsRepeater x:Name="Repeater" ElementPrepared="Repeater_ElementPrepared">
+            <ItemsRepeater x:Name="Repeater" Margin="80,22,80,32" ElementPrepared="Repeater_ElementPrepared">
                 <ItemsRepeater.Layout>
-                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="20" MinColumnSpacing="20"
-                                       ItemsStretch="Fill" MaximumRowsOrColumns="6" />
+                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="24" MinColumnSpacing="24"
+                                       ItemsStretch="None" MaximumRowsOrColumns="6" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate>
-                        <controls:GameTile DecodeWidth="240" />
+                        <controls:GameTile DecodeWidth="300" />
                     </DataTemplate>
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
         </ScrollViewer>
-        <TextBlock x:Name="EmptyText" Grid.Row="2" Text="No games here yet." HorizontalAlignment="Center"
-                   VerticalAlignment="Center" FontSize="20" Foreground="{StaticResource MutedBrush}" Visibility="Collapsed" />
+        <TextBlock x:Name="EmptyText" Grid.Row="2" Text="No games here." HorizontalAlignment="Center"
+                   VerticalAlignment="Center" Visibility="Collapsed" />
 
         <controls:HintsBar x:Name="Hints" Grid.Row="3" />
     </Grid>

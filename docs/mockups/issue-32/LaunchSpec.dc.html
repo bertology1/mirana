@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Launch transition timing spec</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+</style>
+</helmet>
+<div style="width:1920px;height:1080px;box-sizing:border-box;padding:40px 64px;background:#0B0F14;font-family:Inter,system-ui,sans-serif;color:#F4F7FA;display:flex;flex-direction:column;gap:20px">
+<div>
+<h1 style="margin:0;font-family:Outfit,sans-serif;font-size:44px;font-weight:700">Launch transition: timing</h1>
+<p style="margin:10px 0 0;font-size:19px;color:#C9D2DC;max-width:1400px;line-height:1.5">The selected tile becomes the splash's cover card. The game starts launching on the A press; the animation runs alongside and never delays it. Total time to the full splash: about 640 ms.</p>
+</div>
+
+<div style="border-radius:16px;background:#10161E;padding:20px 28px;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;font-size:14px;font-weight:600;color:#9AA6B5;font-variant-numeric:tabular-nums"><span style="width:380px;flex:none"></span><span style="position:relative;flex:1;height:18px"><span style="position:absolute;left:0">0 ms</span><span style="position:absolute;left:25%">200</span><span style="position:absolute;left:50%">400</span><span style="position:absolute;left:75%">600</span><span style="position:absolute;right:0">800</span></span></div>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+<div style="display:flex;align-items:center">
+<span style="width:380px;flex:none;font-size:17px;font-weight:500"><span style="display:block">{{r.name}}</span><span style="display:block;font-size:14px;color:#AEB8C4">{{r.note}}</span></span>
+<span style="position:relative;flex:1;height:34px;border-radius:6px;background:rgba(255,255,255,.04)"><span style="position:absolute;top:5px;height:24px;border-radius:5px;left:{{r.left}};width:{{r.width}};background:{{r.color}}"></span></span>
+</div>
+</sc-for>
+</div>
+
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px">
+<div style="border-radius:16px;background:#10161E;padding:22px 24px;font-size:16px;line-height:1.55;color:#C9D2DC">
+<div style="font-family:Outfit,sans-serif;font-size:22px;font-weight:600;color:#F4F7FA;margin-bottom:8px">After the splash</div>
+Game window takes focus: splash fades to black (280 ms), then is removed and all rendering stops. B during the splash: the cover flies back into its tile (300 ms) and focus returns to it. The game keeps starting. 60 s with no window: "Still starting… Press B to return" (as today).
+</div>
+<div style="border-radius:16px;background:#10161E;padding:22px 24px;font-size:16px;line-height:1.55;color:#C9D2DC">
+<div style="font-family:Outfit,sans-serif;font-size:22px;font-weight:600;color:#F4F7FA;margin-bottom:8px">Build notes (WinUI 3)</div>
+ConnectedAnimationService: PrepareToAnimate("cover", tile image) on A, TryStart on SplashCover. The hero backdrop is already the same game, so it stays in place: no swap. Decode the 620 px cover while the tile is focused, so it's ready on A. Animate only offset, scale and opacity.
+</div>
+<div style="border-radius:16px;background:#10161E;padding:22px 24px;font-size:16px;line-height:1.55;color:#C9D2DC">
+<div style="font-family:Outfit,sans-serif;font-size:22px;font-weight:600;color:#F4F7FA;margin-bottom:8px">Edge cases</div>
+Reduce motion: 200 ms crossfade, no flight. No cover art: the generated fallback tile flies the same way. Launched from the Library: the grid tile flies. Store launcher opens first (EA, Ubisoft): status reads "Starting via EA app…". Launch error: cover stays, status turns into the error and A = Back.
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = 800;
+    const R = [
+      ['A pressed', 'Tile scales to 0.97', 0, 80, '#C9D2DC'],
+      ['Launch command sent', 'Store URI or exe starts at 0 ms', 0, 12, '#3DDBC4'],
+      ['Focus ring + store badge fade', 'Opacity to 0', 80, 120, '#9AA6B5'],
+      ['Home UI fades out', 'Top bar, row, details, hint bar: fade + drop 16 px', 80, 160, '#3A8DDE'],
+      ['Cover flies to splash card', 'Tile → 620 px card, right side, ease (.2,.8,.2,1)', 80, 440, '#E8B931'],
+      ['Backdrop dims', 'Dark layer 0 → 55 %; hero art stays put', 80, 260, '#8592A1'],
+      ['Logo + status slide in', 'Fade + 24 px slide from the left', 380, 260, '#3FBF5A'],
+      ['Spinner starts', 'Only once the splash is fully in', 640, 160, '#F4F7FA']
+    ];
+    const rows = R.map(([name, note, start, dur, color]) => ({ name, note, color,
+      left: `${(start / T) * 100}%`, width: `${Math.max(1.2, (dur / T) * 100)}%` }));
+    return { rows };
+  }
+}
+</script>
+</body>
+</html>

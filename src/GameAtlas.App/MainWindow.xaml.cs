@@ -6,6 +6,7 @@ using Microsoft.UI.Xaml.Input;
 using GameAtlas.App.Services;
 using GameAtlas.App.Views;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Navigation;
 using GameAtlas.Core.Profile;
 using GameAtlas.Core.Services;
 using GameAtlas.Core.Updates;
@@ -27,6 +28,7 @@ public sealed partial class MainWindow : Window
     private readonly DispatcherQueueTimer _splashTimer;
     private readonly Stack<IInputView> _history = new();
     private readonly nint _hwnd;
+    private readonly ForegroundWatcher _foreground;
     private GameAtlasSettings _settings = new();
     private bool _syncing;
     private bool _launching;
@@ -47,7 +49,11 @@ public sealed partial class MainWindow : Window
         AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen);
         AppWindow.Title = "Game Atlas";
 
+        // Inter everywhere by inheritance, in the primary text colour (#17).
+        Shell.FontFamily = TypeScale.UiFont;
+        Shell.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(TypeScale.Primary);
         _input = new InputRouter(_dispatcher);
+        ControllerGlyphs.Start(_dispatcher);
         _input.ActionRaised += OnAction;
 
         _clock = _dispatcher.CreateTimer();
@@ -61,12 +67,13 @@ public sealed partial class MainWindow : Window
         _splashTimer.IsRepeating = false;
         _splashTimer.Tick += (_, _) =>
         {
-            SplashStatus.Text = "Still starting…";
+            SetSplashStatus("Still starting…");
             SplashHint.Text = "Press B to return";
             SplashRing.IsActive = false; // stop animating; the game may be waiting on its launcher
             SplashRing.Visibility = Visibility.Collapsed;
         };
 
+        Backdrop.BrightnessChanged += Home.SetBackdropBrightness;
         Home.LaunchRequested += Launch;
         Home.DockRequested += OnDock;
         Home.OptionsRequested += OpenGameOptions;
@@ -79,6 +86,10 @@ public sealed partial class MainWindow : Window
         Home.ArtworkRequested += game => { ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
         Home.ProfileRequested += OpenProfileSettings;
         Home.ProfileFocusChanged += focused => ProfileButton.BorderThickness = new Thickness(focused ? 3 : 0);
+        Home.SearchRequested += OpenSearch;
+        Search.LaunchRequested += Launch;
+        Search.OptionsRequested += OpenGameOptions;
+        Search.BackRequested += GoBack;
         Library.LaunchRequested += Launch;
         Library.OptionsRequested += OpenGameOptions;
         Library.BackRequested += GoBack;
@@ -111,7 +122,8 @@ public sealed partial class MainWindow : Window
         Updates.BackRequested += GoBack;
         Updates.Toast += ShowToast;
         Updates.RestartRequested += () => _ = ConfirmRestartAsync();
-        Updates.AttentionChanged += Home.SetUpdatesBadge;
+        Updates.AttentionChanged += attention =>
+            UpdateDot.Visibility = attention ? Visibility.Visible : Visibility.Collapsed;
         Updates.WindowHandle = _hwnd;
         ArtPicker.BackRequested += GoBack;
         ArtPicker.Toast += ShowToast;
@@ -128,6 +140,17 @@ public sealed partial class MainWindow : Window
 
         _services.Library.Changed += (_, lib) => _dispatcher.TryEnqueue(() => ApplyLibrary(lib));
         Activated += OnActivated;
+        // #33: follow the real foreground window too, and take the foreground at startup with retries, so the
+        // controller works after a restart without tapping the screen or using the Task Switcher.
+        _foreground = new ForegroundWatcher(_hwnd, _dispatcher);
+        _foreground.Changed += SetActive;
+        _foreground.NeedsTap += () => ShowToast("Tap the screen to start using your controller.");
+        Closed += (_, _) =>
+        {
+            _foreground.Dispose();
+            CrashReporter.EndSession();
+        };
+        CrashReport.Decided += choice => _ = FinishCrashReportAsync(choice);
         Shell.Loaded += async (_, _) =>
         {
             try { await StartAsync(); }
@@ -138,6 +161,9 @@ public sealed partial class MainWindow : Window
             }
         };
 
+        VersionText.Text = VersionLabel.Format(SystemIntegration.FullVersion, SystemIntegration.BuildKind);
+        SetupDrawers();
+        SetupTopBar();
         UpdateClock();
         SetupBattery();
         SetupNetwork();
@@ -147,20 +173,51 @@ public sealed partial class MainWindow : Window
     {
         AppWindow.Show();
         Activate();
+        _foreground.TakeForeground();
     }
 
     private async Task StartAsync()
     {
         Shell.Focus(FocusState.Programmatic);
+        _foreground.TakeForeground(); // #33: at sign-in Windows may not hand over the foreground on the first try
         _settings = await _services.Settings.LoadAsync();
         _services.CurrentSettings = _settings;
-        Backdrop.Mode = _settings.Backdrop;
-        Backdrop.MotionEnabled = _settings.BackdropMotion;
+        ApplyLook(_settings);
         ShowProfile(_services.Profile.Cached()); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
+        if (IsDemo)
+        {
+            await StartDemoAsync();
+            return;
+        }
         ApplyLibrary(await _services.Library.LoadAsync());
+        MaybeOfferCrashReport();
         _ = SyncAsync(announce: false); // refresh in the background on every start
         MaybeCheckForUpdates();
+    }
+
+    /// <summary>Started with --demo (CI screenshots): a fixed library, no store scan, no update check.</summary>
+    private static bool IsDemo =>
+        Environment.GetCommandLineArgs().Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase));
+
+    private async Task StartDemoAsync()
+    {
+        _demoLibrary = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now);
+        var games = _demoLibrary.Games;
+        Home.SetGames(games);
+        Library.SetGames(games);
+        Search.SetGames(games);
+        if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-crash-report", StringComparison.OrdinalIgnoreCase)))
+            ShowDemoCrashReport(); // CI screenshots of the prompt (#36); nothing is sent
+        try
+        {
+            // Square tiles and descriptions, the same way a real sync fills them in.
+            var withArt = await Task.Run(() => _services.Artwork.FetchMissingAsync(games, CancellationToken.None));
+            if (withArt is not null) { games = withArt; Home.SetGames(games); Library.SetGames(games); Search.SetGames(games); }
+            await Task.Run(() => _services.Details.RefreshAsync(games));
+            Home.SetGames(games);
+        }
+        catch (Exception ex) { CrashLog.Write("Demo", ex); }
     }
 
     /// <summary>
@@ -168,15 +225,28 @@ public sealed partial class MainWindow : Window
     /// stop the clock and release the audio device. Nothing in GameAtlas wakes the CPU until it is
     /// focused again. Losing focus during a launch means the game has taken over, so the splash goes.
     /// </summary>
-    private void OnActivated(object sender, WindowActivatedEventArgs e)
+    private void OnActivated(object sender, WindowActivatedEventArgs e) =>
+        SetActive(e.WindowActivationState != WindowActivationState.Deactivated);
+
+    private bool? _activeState;
+
+    /// <summary>From Activated, or from Windows' own foreground changes (#33). Repeats of the same state are ignored.</summary>
+    private void SetActive(bool active)
     {
-        var active = e.WindowActivationState != WindowActivationState.Deactivated;
+        if (_activeState == active) return;
+        _activeState = active;
         _windowActive = active;
         _input.SetWindowActive(active);
         _services.Sounds.SetActive(active);
         Backdrop.SetActive(active && !_launching);
         if (active)
         {
+            if (_restoreFullScreen)
+            {
+                // Back from Desktop Mode: full screen again.
+                _restoreFullScreen = false;
+                try { AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen); } catch (Exception) { }
+            }
             UpdateClock();
             Shell.Focus(FocusState.Programmatic);
             if (_launchedSinceActive && !_launching)
@@ -185,25 +255,39 @@ public sealed partial class MainWindow : Window
                 var ls = _settings.Lossless;
                 _ = Task.Run(() => _services.Lossless.OnReturnedToGameAtlas(ls));
             }
-            if (_services.Library.Current.SyncedAt is { } at && DateTimeOffset.UtcNow - at > ResyncAfter)
+            if (_installHandedOff || _services.Library.Current.SyncedAt is { } at && DateTimeOffset.UtcNow - at > ResyncAfter)
+            {
+                _installHandedOff = false; // back from the store's installer: pick up the new game (#27)
                 _ = SyncAsync(announce: false);
+            }
             MaybeCheckForUpdates();
         }
         else
         {
             _clock.Stop();
-            if (_launching && !_preparingLaunch) EndLaunch();
+            if (_launching && !_preparingLaunch) FadeOutSplash(); // the game has focus: fade to black, then stop
+
         }
     }
 
     private void Shell_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (_dialog is not null) return; // let the dialog's text box have the keys
+        if (e.Key == Windows.System.VirtualKey.Escape && _drawers.IsOpen)
+        {
+            // Esc closes the drawer outright; B (and Backspace) go back a level first.
+            _services.Sounds.Play(UiSound.Back);
+            CloseDrawers();
+            e.Handled = true;
+            return;
+        }
+        if (!_drawers.IsOpen && _current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
         if (_input.HandleKey(e.Key)) e.Handled = true;
     }
 
     private void OnAction(GameAction action)
     {
+        CrashReporter.Add("action", action.ToString());
         if (_dialog is not null)
         {
             if (action == GameAction.B) _dialog.Hide();
@@ -211,24 +295,30 @@ public sealed partial class MainWindow : Window
         }
         if (_launching)
         {
-            // B leaves the splash; it doesn't stop the game.
-            if (action == GameAction.B && Splash.Visibility == Visibility.Visible)
+            // B leaves the splash (the cover flies back to its tile); it doesn't stop the game. After an error, A too.
+            if (Splash.Visibility == Visibility.Visible && (action == GameAction.B || (action == GameAction.A && _launchFailed)))
             {
                 _services.Sounds.Play(UiSound.Back);
-                EndLaunch();
+                LeaveSplash();
             }
             return;
         }
+        if (HandleDrawerAction(action)) return;
+        if (HandleSectionAction(action)) return;
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, GameOptions, ArtPicker, Lossless, Updates, DetailsMatch];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, GameOptions, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport];
 
     private void Show(IInputView view)
     {
         foreach (var v in AllViews) v.Visibility = ReferenceEquals(v, view) ? Visibility.Visible : Visibility.Collapsed;
         _current = view;
+        CrashReporter.Add("view", view.GetType().Name.Replace("View", ""));
+        CloseDrawers();
+        LeftEdge.Visibility = RightEdge.Visibility = DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
+        UpdateTabs();
         // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
         // plain background elsewhere.
         Backdrop.Dimmed = view is not HomeView;
@@ -276,14 +366,7 @@ public sealed partial class MainWindow : Window
 
     private void OnDock(DockAction action)
     {
-        switch (action)
-        {
-            case DockAction.Library: Open(Library); break;
-            case DockAction.Settings: Open(Settings); break;
-            case DockAction.Updates: Open(Updates); break;
-            case DockAction.Sync: _ = SyncAsync(announce: true); break;
-            case DockAction.Exit: Close(); break;
-        }
+        if (action == DockAction.Library) SwitchSection(Library);
     }
 
     private void OpenGameOptions(Game game)
@@ -294,13 +377,27 @@ public sealed partial class MainWindow : Window
 
     private void ApplyLibrary(GameLibrary library)
     {
+        if (_demoLibrary is not null) return; // --demo: the fixed library stays, whatever a launch writes
         Home.SetGames(library.Games);
         Library.SetGames(library.Games);
+        Search.SetGames(library.Games);
         if (GameOptions.Game is { } g) GameOptions.Refresh(_services.Library.Find(g.Id));
         RefreshSettings();
     }
 
-    private void RefreshSettings() => Settings.Update(_settings, _services.Library.Current, _syncing, _profile);
+    /// <summary>Backdrop, motion (#25) and text size (#17) settings.</summary>
+    private void ApplyLook(GameAtlasSettings s)
+    {
+        Motion.Reduced = s.ReduceMotion;
+        Backdrop.Mode = s.Backdrop;
+        Backdrop.MotionEnabled = s.BackdropMotion && !s.ReduceMotion;
+        Backdrop.SetVignette(s.Vignette);
+        TypeScale.SetFactor(s.TextScale);
+    }
+
+    private GameLibrary? _demoLibrary;
+
+    private void RefreshSettings() => Settings.Update(_settings, _demoLibrary ?? _services.Library.Current, _syncing, _profile);
 
     private async Task ChangeSettingsAsync(GameAtlasSettings next)
     {
@@ -309,8 +406,7 @@ public sealed partial class MainWindow : Window
         _settings = next;
         _services.CurrentSettings = next;
         if (lsPathChanged) _services.RefreshLossless();
-        Backdrop.Mode = next.Backdrop;
-        Backdrop.MotionEnabled = next.BackdropMotion;
+        ApplyLook(next);
         if (profileChanged) _ = RefreshProfileAsync();
         Home.RefreshTiles();
         Library.RefreshTiles();
@@ -449,7 +545,7 @@ public sealed partial class MainWindow : Window
         }
         ProfileName.Text = info.DisplayName;
         ProfileName.Visibility = _settings.Profile.ShowName ? Visibility.Visible : Visibility.Collapsed;
-        ProfileButton.Padding = _settings.Profile.ShowName ? new Thickness(4, 4, 16, 4) : new Thickness(4);
+        ProfileButton.Padding = new Thickness(3);
         RefreshSettings();
     }
 
@@ -504,21 +600,51 @@ public sealed partial class MainWindow : Window
         }
     }
 
+    private bool _installHandedOff;
+
+    /// <summary>
+    /// A game you own but haven't installed (#27): hand off to the store's own installer (steam://install, GOG Galaxy's
+    /// game page). The library re-syncs when Game Atlas is back in front, so the tile updates without a restart.
+    /// </summary>
+    private async void Install(Game game)
+    {
+        _services.Sounds.Play(UiSound.Open);
+        ShowToast($"Opening the store to install {game.Title}…", game.Store);
+        try
+        {
+            await Task.Run(() => GameLauncher.Launch(game.Launch));
+            _installHandedOff = true;
+        }
+        catch (Exception ex)
+        {
+            ShowToast(LaunchErrors.Describe(game, ex));
+        }
+    }
+
     private async void Launch(Game game)
     {
         if (_launching) return;
+        CloseDrawers();
+        if (!game.IsInstalled)
+        {
+            Install(game);
+            return;
+        }
         _launching = true;
+        CrashReporter.Add("launch", "via " + game.Store.Display());
         _launchedSinceActive = true;
+        _lastLaunched = game;
         Backdrop.SetActive(false);
         _services.Sounds.Play(UiSound.Launch);
-        if (_settings.LaunchSplash) await ShowSplashAsync(game);
+        // #32: the splash animates alongside the launch, never before it.
+        if (_settings.LaunchSplash) StartSplash(game, LaunchSource(game));
         else ShowToast($"Starting {game.Title}…");
 
         try
         {
             if (_settings.Lossless.Games.ContainsKey(game.Id) && _services.LosslessExe is not null)
             {
-                SplashStatus.Text = "Setting up Lossless Scaling…";
+                SetSplashStatus("Setting up Lossless Scaling…");
                 var env = DisplayInfo.Environment(_hwnd);
                 var settings = _settings.Lossless;
                 _preparingLaunch = true; // LS starting may take focus for a moment
@@ -527,15 +653,16 @@ public sealed partial class MainWindow : Window
                 catch (Exception ex) { problem = $"Lossless Scaling couldn't be set up: {ex.Message}"; }
                 finally { _preparingLaunch = false; }
                 if (problem is not null) ShowToast(problem);
-                SplashStatus.Text = LaunchErrors.Status(game);
+                SetSplashStatus(game);
             }
             await Task.Run(() => GameLauncher.Launch(game.Launch));
             await _services.Library.MarkPlayedAsync(game.Id);
         }
         catch (Exception ex)
         {
-            EndLaunch();
-            ShowToast(LaunchErrors.Describe(game, ex));
+            // #32: the cover stays; the status line becomes the error, and A or B goes back.
+            if (Splash.Visibility == Visibility.Visible) ShowLaunchError(LaunchErrors.Describe(game, ex));
+            else { EndLaunch(); ShowToast(LaunchErrors.Describe(game, ex)); }
             return;
         }
 
@@ -544,68 +671,14 @@ public sealed partial class MainWindow : Window
         else EndLaunch();
     }
 
-    private async Task ShowSplashAsync(Game game)
-    {
-        SplashTitle.Text = game.Title;
-        SplashTitle.Visibility = Visibility.Visible;
-        SplashLogo.Source = null;
-        SplashHero.Source = null;
-        SplashBlur.Source = null;
-        SplashCover.Source = null;
-        SplashCoverCard.Visibility = Visibility.Collapsed;
-        SplashStatus.Text = LaunchErrors.Status(game);
-        SplashHint.Text = "B  Back to Game Atlas";
-        SplashRing.Visibility = Visibility.Visible;
-        SplashRing.IsActive = true;
-        Splash.Visibility = Visibility.Visible;
-        Backdrop.SetActive(false);
+    private void ShowToast(string message) => ShowToast(message, null);
 
-        // Full resolution, clear, no dimming: the art is the point of this screen.
-        var width = (int)Math.Clamp(Splash.ActualWidth > 0 ? Splash.ActualWidth : 1920, 1280, 3840);
-        var hero = await ImageLoader.LoadAsync(game.Art.Hero, width);
-        if (!_launching) return;
-        if (hero is not null)
-        {
-            SplashHero.Source = hero;
-            hero.ImageFailed += (_, _) => _ = ShowSplashCoverAsync(game);
-        }
-        else await ShowSplashCoverAsync(game);
-
-        var logo = await ImageLoader.LoadAsync(game.Art.Logo, 520);
-        if (!_launching || logo is null) return;
-        SplashLogo.Source = logo;
-        SplashTitle.Visibility = Visibility.Collapsed;
-        logo.ImageFailed += (_, _) => { SplashLogo.Source = null; SplashTitle.Visibility = Visibility.Visible; };
-    }
-
-    /// <summary>No wide art: the cover stays sharp at its own size over a blurred copy that fills the screen.</summary>
-    private async Task ShowSplashCoverAsync(Game game)
-    {
-        SplashHero.Source = null;
-        var cover = await ImageLoader.LoadAsync(game.Art.Cover, 620);
-        var blur = await ImageLoader.LoadAsync(game.Art.Cover, 40); // tiny decode, stretched: looks blurred
-        if (!_launching) return;
-        SplashBlur.Source = blur;
-        SplashCover.Source = cover;
-        SplashCoverCard.Visibility = cover is null ? Visibility.Collapsed : Visibility.Visible;
-    }
-
-    private void EndLaunch()
-    {
-        _launching = false;
-        _splashTimer.Stop();
-        SplashRing.IsActive = false; // a hidden but active ProgressRing still animates
-        Splash.Visibility = Visibility.Collapsed;
-        SplashHero.Source = null; // let the decoded images go
-        SplashLogo.Source = null;
-        SplashBlur.Source = null;
-        SplashCover.Source = null;
-        Backdrop.SetActive(_windowActive);
-    }
-
-    private void ShowToast(string message)
+    /// <summary>A toast with the store's logo before the message (stores are shown by logo, never by name).</summary>
+    private void ShowToast(string message, StoreId? store)
     {
         ToastText.Text = message;
+        ToastLogo.Content = store is { } s ? StoreIcons.Logo(s, 26) : null;
+        ToastLogo.Visibility = store is null ? Visibility.Collapsed : Visibility.Visible;
         ToastBorder.Visibility = Visibility.Visible;
         _toastTimer.Stop();
         _toastTimer.Start();
@@ -665,6 +738,14 @@ public sealed partial class MainWindow : Window
         var battery = Battery.AggregateBattery;
         void Refresh()
         {
+            if (IsDemo)
+            {
+                // The demo (screenshots on CI runners, which have no battery) shows a typical handheld reading.
+                BatteryText.Text = "78%";
+                BatteryIcon.Glyph = "\uE857";
+                BatteryPanel.Visibility = Visibility.Visible;
+                return;
+            }
             var report = battery.GetReport();
             if (report.FullChargeCapacityInMilliwattHours is not > 0 || report.RemainingCapacityInMilliwattHours is null)
             {
@@ -675,6 +756,8 @@ public sealed partial class MainWindow : Window
             pct = Math.Clamp(pct, 0, 100);
             var charging = report.Status == Windows.System.Power.BatteryStatus.Charging;
             BatteryText.Text = $"{pct}%";
+            BatteryText.Foreground = BatteryIcon.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(BatteryColor(pct, charging));
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(BatteryPanel, charging ? $"Battery {pct}%, charging" : $"Battery {pct}%");
             // Segoe Fluent Icons: Battery0..10 = E850..E85A, BatteryCharging0..10 = EBAB..EBB5.
             BatteryIcon.Glyph = ((char)((charging ? 0xEBAB : 0xE850) + pct / 10)).ToString();
             BatteryPanel.Visibility = Visibility.Visible;

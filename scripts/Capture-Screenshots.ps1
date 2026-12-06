@@ -1,0 +1,290 @@
+<#
+.SYNOPSIS
+  CI only: installs the test package, starts Game Atlas with its demo library and saves screenshots of the
+  main screens (home, the Device and Game drawers) to the given folder.
+.DESCRIPTION
+  Runs on a GitHub-hosted Windows runner. Input is sent as key presses, the same ones a keyboard user would press.
+  Never fails the build: problems are reported as warnings.
+#>
+param(
+    [Parameter(Mandatory)] [string] $Package,
+    [Parameter(Mandatory)] [string] $Certificate,
+    [string] $Out = 'screenshots'
+)
+
+$ErrorActionPreference = 'Stop'
+New-Item -ItemType Directory -Force $Out | Out-Null
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class GaActivator
+{
+    [ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    interface IApplicationActivationManager
+    {
+        int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string appUserModelId,
+            [MarshalAs(UnmanagedType.LPWStr)] string arguments, int options, out uint processId);
+    }
+
+    [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")]
+    class ApplicationActivationManager { }
+
+    public static uint Start(string aumid, string args)
+    {
+        var manager = (IApplicationActivationManager)new ApplicationActivationManager();
+        uint pid;
+        Marshal.ThrowExceptionForHR(manager.ActivateApplication(aumid, args, 0, out pid));
+        return pid;
+    }
+}
+
+public static class Display
+{
+    [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr hwnd);
+}
+
+// Display scaling without signing out (#34): the same display-config call Settings uses. Undocumented, so any
+// failure is reported, never thrown.
+public static class Dpi
+{
+    [StructLayout(LayoutKind.Sequential)] struct Luid { public uint Low; public int High; }
+    [StructLayout(LayoutKind.Sequential)] struct Header { public int Type; public int Size; public Luid Adapter; public uint Id; }
+    [StructLayout(LayoutKind.Sequential)] struct GetScale { public Header H; public int Min; public int Cur; public int Max; }
+    [StructLayout(LayoutKind.Sequential)] struct SetScale { public Header H; public int Scale; }
+    [DllImport("user32.dll")] static extern int GetDisplayConfigBufferSizes(uint flags, out uint paths, out uint modes);
+    [DllImport("user32.dll")] static extern int QueryDisplayConfig(uint flags, ref uint paths, IntPtr pathArray, ref uint modes, IntPtr modeArray, IntPtr topology);
+    [DllImport("user32.dll")] static extern int DisplayConfigGetDeviceInfo(ref GetScale info);
+    [DllImport("user32.dll")] static extern int DisplayConfigSetDeviceInfo(ref SetScale info);
+    static readonly int[] Steps = { 100, 125, 150, 175, 200, 225, 250, 300, 350, 400, 450, 500 };
+
+    public static string Set(int percent)
+    {
+        uint paths, modes;
+        int r = GetDisplayConfigBufferSizes(2, out paths, out modes);
+        if (r != 0) return "buffer sizes failed: " + r;
+        IntPtr pathArray = Marshal.AllocHGlobal((int)paths * 72), modeArray = Marshal.AllocHGlobal((int)modes * 64);
+        try
+        {
+            r = QueryDisplayConfig(2, ref paths, pathArray, ref modes, modeArray, IntPtr.Zero);
+            if (r != 0 || paths == 0) return "query failed: " + r;
+            var adapter = new Luid { Low = (uint)Marshal.ReadInt32(pathArray, 0), High = Marshal.ReadInt32(pathArray, 4) };
+            var id = (uint)Marshal.ReadInt32(pathArray, 8);
+            var get = new GetScale();
+            get.H = new Header { Type = -3, Size = Marshal.SizeOf(typeof(GetScale)), Adapter = adapter, Id = id };
+            r = DisplayConfigGetDeviceInfo(ref get);
+            if (r != 0) return "get failed: " + r;
+            int relative = Array.IndexOf(Steps, percent) - Math.Abs(get.Min);
+            if (relative < get.Min || relative > get.Max) return "not offered (range " + get.Min + ".." + get.Max + ")";
+            var set = new SetScale { Scale = relative };
+            set.H = new Header { Type = -4, Size = Marshal.SizeOf(typeof(SetScale)), Adapter = adapter, Id = id };
+            r = DisplayConfigSetDeviceInfo(ref set);
+            return r == 0 ? "ok" : "set failed: " + r;
+        }
+        finally { Marshal.FreeHGlobal(pathArray); Marshal.FreeHGlobal(modeArray); }
+    }
+}
+'@
+
+function Save-Screen([string] $name) {
+    $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bitmap = New-Object System.Drawing.Bitmap $bounds.Width, $bounds.Height
+    $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+    $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
+    $path = Join-Path $Out "$name.png"
+    $bitmap.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
+    $graphics.Dispose(); $bitmap.Dispose()
+    Write-Host "Saved $path ($($bounds.Width)x$($bounds.Height))"
+}
+
+function Send([string] $keys, [int] $waitMs = 900) {
+    [System.Windows.Forms.SendKeys]::SendWait($keys)
+    Start-Sleep -Milliseconds $waitMs
+}
+
+# A bigger desktop than the runner's default 1024x768, where the server SKU allows it.
+try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; Start-Sleep 3 }
+catch { Write-Host "Display resolution unchanged: $($_.Exception.Message)" }
+
+Import-Certificate -FilePath $Certificate -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
+Add-AppxPackage -Path $Package
+$pkg = Get-AppxPackage -Name 'mshroom.GameAtlas'
+$aumid = "$($pkg.PackageFamilyName)!App"
+Write-Host "Installed $($pkg.PackageFullName)"
+
+$appPid = [GaActivator]::Start($aumid, '--demo')
+Write-Host "Started Game Atlas (pid $appPid) with the demo library"
+Start-Sleep 30   # artwork and descriptions download; the backdrop settles
+
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if (-not $process) {
+    $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
+    if (Test-Path $crash) { Get-Content $crash | Write-Host }
+    throw 'Game Atlas exited before the screenshots'
+}
+[Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+Start-Sleep 1
+
+Save-Screen '01-home'
+Send '{RIGHT}' 4000
+Save-Screen '02-home-next-game'
+
+Send '`' 3000                    # View: Device drawer (quick settings are read when it opens)
+Save-Screen '03-device-drawer'
+1..10 | ForEach-Object { Send '{DOWN}' 150 }   # to the last row, Power
+Send '{UP}' 400                  # All device settings
+Send '~' 2000
+Save-Screen '04-device-settings'
+Send '{ESC}' 800                 # B from a page closes the drawer
+Send '`' 2500                    # open it again, on the quick settings
+1..10 | ForEach-Object { Send '{DOWN}' 150 }
+Send '~' 2000                    # Power
+Save-Screen '05-power'
+Send '{ESC}' 600
+Send '{ESC}' 800
+
+Send '{TAB}' 2500                # Menu: Game drawer
+Save-Screen '06-game-drawer'
+Send '{ESC}' 800
+
+# Bright art, for readability checks (#16)
+Send '{RIGHT}' 400
+Send '{RIGHT}' 5000              # Celeste
+Save-Screen '08-home-celeste'
+Send '{RIGHT}' 5000              # Stardew Valley
+Save-Screen '09-home-stardew'
+
+# The row stops when the last tile reaches the right edge (#30); status badges on Portal 2 and Cyberpunk (#21).
+1..10 | ForEach-Object { Send '{RIGHT}' 150 }
+Start-Sleep 3
+Save-Screen '07-home-row-end'
+Send '{DOWN}' 1200               # focus moves to Play (#18)
+Save-Screen '10-home-play-focused'
+Send '{ESC}' 600
+
+Send 'e' 3000                    # RB: the Library section (#20)
+Save-Screen '11-library'
+Send 'q' 1500                    # LB: back to Home
+
+Send 'y' 1500                    # Y: Search
+Send 'ha' 2500                   # typed on a keyboard; a controller uses the on-screen keys
+Save-Screen '12-search'
+Send '{ESC}' 1000
+Send '{ESC}' 1000
+
+Send '`' 2500                    # Device drawer › All device settings › Game Atlas Settings: Accounts (#31)
+1..10 | ForEach-Object { Send '{DOWN}' 150 }
+Send '{UP}' 400
+Send '~' 1500
+Send '~' 2500
+1..9 | ForEach-Object { Send '{DOWN}' 200 }    # past Profile to Accounts
+Start-Sleep 1
+Save-Screen '13-settings-accounts'
+Send '{ESC}' 1000
+
+Send 'e' 2500                    # Library, scrolled to the owned games that aren't installed (#27)
+1..12 | ForEach-Object { Send '{DOWN}' 200 }
+Start-Sleep 2
+Save-Screen '14-library-not-installed'
+
+Send 'q' 2500                    # back to Home
+Send '~' 1600                    # A: the tile flies into the splash cover (#32)
+Save-Screen '18-launch-splash'
+Send '{ESC}' 1500                # B: the cover flies back and Home returns
+Save-Screen '19-launch-back'
+$log = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\log.txt"
+if (Test-Path $log) { Write-Host '--- log.txt ---'; Get-Content $log -Tail 30 | Write-Host }
+$crashFile = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
+if (Test-Path $crashFile) { Write-Host '--- crash.txt ---'; Get-Content $crashFile -Tail 40 | Write-Host }
+
+Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+
+# The crash report prompt (#36), with a made-up crash; nothing is sent.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-crash-report')
+Start-Sleep 12
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    Save-Screen '20-crash-report'
+    Send 'y' 1500                # Y: exactly what would be sent
+    Save-Screen '21-crash-report-view'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the crash report screenshots' }
+
+# The same screens at 150 % display scaling, as on most handhelds (#34): smaller tiles, owned games in the Library.
+$scale = [Dpi]::Set(150)
+Write-Host "Display scale 150 %: $scale"
+if ($scale -eq 'ok') {
+    Start-Sleep 3
+    $appPid = [GaActivator]::Start($aumid, '--demo')
+    Start-Sleep 30
+    $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+    if ($process) {
+        [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+        Start-Sleep 1
+        Save-Screen '15-home-150'
+        Send 'e' 3000
+        Save-Screen '16-library-150'
+        1..12 | ForEach-Object { Send '{DOWN}' 200 }
+        Start-Sleep 2
+        Save-Screen '17-library-150-not-installed'
+        if (-not (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) {
+            Write-Warning 'Game Atlas closed while the Library was open at 150 %'
+            $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
+            if (Test-Path $crash) { Get-Content $crash -Tail 40 | Write-Host }
+        }
+        Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+    }
+    else { Write-Warning 'Game Atlas exited at 150 % before the screenshots' }
+    Write-Host "Display scale back to 100 %: $([Dpi]::Set(100))"
+}
+
+# The mockup screens again at 1280x800, the other handheld size the issues are checked at.
+try {
+    Set-DisplayResolution -Width 1280 -Height 800 -Force -ErrorAction Stop; Start-Sleep 3
+    $appPid = [GaActivator]::Start($aumid, '--demo')
+    Start-Sleep 30
+    $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+    if ($process) {
+        [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+        Start-Sleep 1
+        Save-Screen '30-home-1280'
+        Send '{TAB}' 2500                # Menu: Game drawer
+        Save-Screen '31-game-drawer-1280'
+        Send '{ESC}' 800
+        Send '`' 3000                    # View: Device drawer
+        Save-Screen '32-device-drawer-1280'
+        1..10 | ForEach-Object { Send '{DOWN}' 150 }
+        Send '{UP}' 400
+        Send '~' 1500
+        Send '~' 2500                    # Game Atlas Settings
+        1..9 | ForEach-Object { Send '{DOWN}' 200 }
+        Start-Sleep 1
+        Save-Screen '33-settings-accounts-1280'
+        Send '{ESC}' 1000
+        Send 'e' 3000
+        Save-Screen '34-library-1280'
+        Send 'q' 2500
+        Send '~' 1600
+        Save-Screen '35-launch-splash-1280'
+        Send '{ESC}' 1500
+        Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+        Start-Sleep 2
+        $appPid = [GaActivator]::Start($aumid, '--demo --demo-crash-report')
+        Start-Sleep 12
+        $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+        if ($process) {
+            [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+            Start-Sleep 1
+            Save-Screen '36-crash-report-1280'
+            Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+        }
+    }
+    else { Write-Warning 'Game Atlas exited at 1280x800 before the screenshots' }
+}
+catch { Write-Host "1280x800 not available here: $($_.Exception.Message)" }

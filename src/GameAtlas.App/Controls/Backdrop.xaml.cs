@@ -8,6 +8,9 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Art;
+using Windows.Graphics.Imaging;
+using Windows.Storage.Streams;
 using Windows.System.Power;
 using Windows.UI;
 using Windows.UI.ViewManagement;
@@ -27,7 +30,8 @@ public sealed partial class Backdrop : UserControl
 {
     private const int FallbackDecodeWidth = 40;
     private const float MaxScale = 1.08f;
-    private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(250);
+    /// <summary>#25: the hero crossfades over 320 ms once the selection has rested for 120 ms.</summary>
+    private static readonly TimeSpan Fade = Motion.HeroFade;
 
     private readonly DispatcherQueueTimer _debounce;
     private UISettings? _ui;
@@ -43,15 +47,30 @@ public sealed partial class Backdrop : UserControl
     private Image? _moving;
     private bool _motionPending; // shown while motion wasn't allowed; starts when it is
 
+    /// <summary>
+    /// Relative luminance (0–1) of the art behind the home screen's details, once per image (null: unknown).
+    /// The home screen sets its details scrim from it (#16).
+    /// </summary>
+    public event Action<double?>? BrightnessChanged;
+
     public Backdrop()
     {
         InitializeComponent();
+        EdgeVignette.SetGradient(new Vector2(0.66f, 0.42f), new Vector2(0.85f, 0.95f),
+            (0.35f, Color.FromArgb(0x00, 0x10, 0x12, 0x18)),
+            (0.7f, Color.FromArgb(0x40, 0x10, 0x12, 0x18)),
+            (1f, Color.FromArgb(0xA6, 0x10, 0x12, 0x18)));
+        SizeChanged += (_, e) =>
+        {
+            TopFade.Height = Math.Round(e.NewSize.Height * 0.3);
+            BottomFade.Height = Math.Round(e.NewSize.Height * 0.25);
+        };
         LayerA.OpacityTransition = new ScalarTransition { Duration = Fade };
         LayerB.OpacityTransition = new ScalarTransition { Duration = Fade };
         Tint.OpacityTransition = new ScalarTransition { Duration = Fade };
         PageDim.OpacityTransition = new ScalarTransition { Duration = Fade };
         _debounce = DispatcherQueue.GetForCurrentThread().CreateTimer();
-        _debounce.Interval = TimeSpan.FromMilliseconds(150);
+        _debounce.Interval = Motion.HeroDwell;
         _debounce.IsRepeating = false;
         _debounce.Tick += async (_, _) => await LoadAsync(_pending);
 
@@ -68,8 +87,8 @@ public sealed partial class Backdrop : UserControl
         var dispatcher = DispatcherQueue.GetForCurrentThread();
         try
         {
-            ElementCompositionPreview.SetIsTranslationEnabled(LayerA, true);
-            ElementCompositionPreview.SetIsTranslationEnabled(LayerB, true);
+            ElementCompositionPreview.SetIsTranslationEnabled(MoverA, true);
+            ElementCompositionPreview.SetIsTranslationEnabled(MoverB, true);
         }
         catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion (translation)", ex); }
         try
@@ -126,6 +145,9 @@ public sealed partial class Backdrop : UserControl
     {
         _pending = game;
         _debounce.Stop();
+        var fade = Motion.Allowed ? Fade : TimeSpan.FromMilliseconds(1);
+        foreach (var layer in new UIElement[] { LayerA, LayerB, Tint, PageDim })
+            if (layer.OpacityTransition is { } t) t.Duration = fade;
         if (_mode == BackdropMode.Off) return;
         if (immediately) _ = LoadAsync(game);
         else _debounce.Start();
@@ -142,7 +164,11 @@ public sealed partial class Backdrop : UserControl
         LayerA.Opacity = LayerB.Opacity = Tint.Opacity = 0;
     }
 
-    private double Strength => _mode == BackdropMode.Dimmed ? 0.4 : 0.85;
+    private double Strength => _mode == BackdropMode.Dimmed ? 0.4 : 1.0; // the vignette does the darkening now
+
+    /// <summary>Off / Subtle / Strong edge fade. Static brushes: no cost per frame.</summary>
+    public void SetVignette(VignetteStrength strength) =>
+        Vignette.Opacity = strength switch { VignetteStrength.Off => 0, VignetteStrength.Strong => 1, _ => 0.7 };
 
     private static bool SystemAllowsMotion(UISettings? ui)
     {
@@ -151,6 +177,23 @@ public sealed partial class Backdrop : UserControl
         try { if (PowerManager.EnergySaverStatus == EnergySaverStatus.On) return false; }
         catch (Exception) { }
         return true;
+    }
+
+    /// <summary>
+    /// Average brightness of the area behind the details (left half, lower part of the screen), from a 48 px wide
+    /// decode of the same image. One small decode per backdrop change; nothing runs per frame.
+    /// </summary>
+    private async Task MeasureAsync(string? source, string key)
+    {
+        double? luminance = null;
+        if (source is null) luminance = 0.03; // the dark store tint
+        else
+        {
+            // Unknown (unreadable art): the scrim stays at full strength.
+            if (await ArtSampler.SampleAsync(source) is { } px)
+                luminance = Readability.MeanLuminance(px.Pixels, px.Width, px.Height, 0, 0.4, 0.55, 0.92);
+        }
+        if (key == _shownKey) BrightnessChanged?.Invoke(luminance);
     }
 
     private bool MotionAllowed => _motionSetUp && !_motionBroken && _motionSetting && _active && !_dimmed && _mode != BackdropMode.Off && SystemAllowsMotion(_ui);
@@ -176,6 +219,7 @@ public sealed partial class Backdrop : UserControl
 
         Tint.Fill = StoreGradient(game.Store);
         var (show, hide) = _useA ? (LayerA, LayerB) : (LayerB, LayerA);
+        _ = MeasureAsync(image is null ? null : blurred ? game.Art.Cover : game.Art.Hero, key);
         if (image is null)
         {
             show.Opacity = hide.Opacity = 0;
@@ -188,8 +232,8 @@ public sealed partial class Backdrop : UserControl
         _useA = !_useA;
         show.Source = image;
         show.Tag = blurred;
-        Canvas.SetZIndex(show, 2);
-        Canvas.SetZIndex(hide, 1);
+        Canvas.SetZIndex(Mover(show), 2);
+        Canvas.SetZIndex(Mover(hide), 1);
         show.Opacity = blurred ? Strength * 0.7 : Strength;
         hide.Opacity = 0;
         Tint.Opacity = 0;
@@ -220,7 +264,7 @@ public sealed partial class Backdrop : UserControl
     private void RunMotion(Image layer, string seed)
     {
 
-        var visual = ElementCompositionPreview.GetElementVisual(layer);
+        var visual = ElementCompositionPreview.GetElementVisual(Mover(layer));
         var size = new Vector2((float)Math.Max(ActualWidth, 1), (float)Math.Max(ActualHeight, 1));
         visual.CenterPoint = new Vector3(size / 2, 0);
 
@@ -246,6 +290,9 @@ public sealed partial class Backdrop : UserControl
         visual.StartAnimation("Translation", drift);
     }
 
+    /// <summary>The grid that carries a layer's Ken Burns motion.</summary>
+    private Grid Mover(Image layer) => ReferenceEquals(layer, LayerA) ? MoverA : MoverB;
+
     private void StopMotion(Image layer)
     {
         if (!_motionSetUp || _motionBroken) return;
@@ -253,9 +300,9 @@ public sealed partial class Backdrop : UserControl
         catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion (stop)", ex); }
     }
 
-    private static void ResetVisual(Image layer)
+    private void ResetVisual(Image layer)
     {
-        var visual = ElementCompositionPreview.GetElementVisual(layer);
+        var visual = ElementCompositionPreview.GetElementVisual(Mover(layer));
         visual.StopAnimation("Scale");
         visual.StopAnimation("Translation");
         visual.Scale = Vector3.One;
@@ -272,7 +319,7 @@ public sealed partial class Backdrop : UserControl
 
     private void UpdateMotion(Image layer)
     {
-        var visual = ElementCompositionPreview.GetElementVisual(layer);
+        var visual = ElementCompositionPreview.GetElementVisual(Mover(layer));
         var scale = visual.TryGetAnimationController("Scale");
         var drift = visual.TryGetAnimationController("Translation");
         if (scale is null && drift is null)

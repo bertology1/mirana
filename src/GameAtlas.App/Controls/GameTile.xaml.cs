@@ -1,6 +1,7 @@
 using System.Numerics;
 using Microsoft.UI;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Services;
@@ -9,26 +10,59 @@ using Windows.UI;
 
 namespace GameAtlas.App.Controls;
 
+/// <summary>How a tile shows focus (#18): exactly one element on screen is Focused.</summary>
+public enum TileFocus
+{
+    None,
+    /// <summary>The row's remembered tile while focus is elsewhere (a drawer, the buttons): a faint 1 px outline.</summary>
+    Current,
+    /// <summary>White ring, dark halo, art-coloured glow, scaled up.</summary>
+    Focused,
+}
+
 public sealed partial class GameTile : UserControl
 {
+    /// <summary>Glow when the art has no clear colour: the app accent.</summary>
+    private static readonly Color DefaultGlow = Color.FromArgb(255, 0x5E, 0xE6, 0xD0);
+
     private Game? _game;
-    private bool _selected;
+    private TileFocus _focus;
+    private Color? _accent;
 
     public GameTile()
     {
         InitializeComponent();
-        // Scale/opacity changes are animated by the compositor, off the UI thread.
-        Root.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(180) };
-        Root.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(180) };
-        SizeChanged += (_, e) => Root.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+        // Scale changes are animated by the compositor, off the UI thread (#25: focus 150 ms).
+        Root.ScaleTransition = new Vector3Transition { Duration = Motion.Focus };
+        SizeChanged += (_, e) =>
+        {
+            Root.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+            BottomShade.Height = Math.Round(e.NewSize.Height * 0.3);
+            SizeBadges(e.NewSize.Width);
+            SizeShadow(e.NewSize);
+            UpdateProgress();
+        };
+        Loaded += (_, _) => SetupShadow();
         DataContextChanged += (_, e) => { if (e.NewValue is Game g) SetGame(g); };
     }
 
-    /// <summary>Carousel mode: unselected tiles shrink and fade slightly.</summary>
-    public bool DimWhenUnselected { get; set; }
+    /// <summary>Scale of the focused tile (#29: 1.08).</summary>
+    public float FocusScale { get; set; } = 1.08f;
 
     /// <summary>Width the artwork is decoded at (logical pixels).</summary>
     public int DecodeWidth { get; set; } = 360;
+
+    /// <summary>Re-decodes the art when the tile size changes (window resize), so it is never decoded bigger than shown.</summary>
+    public void SetDecodeWidth(int width)
+    {
+        if (width <= 0 || Math.Abs(width - DecodeWidth) < 8) return;
+        DecodeWidth = width;
+        if (_game is not null) Render();
+    }
+
+    /// <summary>The decoded cover shown now, so the launch splash can carry the same image (#32), and the fallback fill.</summary>
+    internal ImageSource? CoverSource => CoverImage.Source;
+    internal Brush? CardFill => Card.Background;
 
     /// <summary>Internal (set via <see cref="SetGame"/>) so the XAML compiler's generated type info never tries to construct a Game.</summary>
     internal Game? Game => _game;
@@ -40,74 +74,263 @@ public sealed partial class GameTile : UserControl
         Render();
     }
 
+    /// <summary>Shorthand for <see cref="FocusLevel"/> Focused / None.</summary>
     public bool IsSelected
     {
-        get => _selected;
+        get => _focus == TileFocus.Focused;
+        set => FocusLevel = value ? TileFocus.Focused : TileFocus.None;
+    }
+
+    public TileFocus FocusLevel
+    {
+        get => _focus;
         set
         {
-            _selected = value;
-            SelectionRing.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
-            var dim = DimWhenUnselected && !value;
-            Root.Scale = dim ? new Vector3(0.9f, 0.9f, 1) : Vector3.One;
-            Root.Opacity = dim ? 0.72 : 1;
+            var changed = _focus != value;
+            _focus = value;
+            var focused = value == TileFocus.Focused;
+            FocusRing.Visibility = RingHalo.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
+            FaintRing.Visibility = value == TileFocus.Current ? Visibility.Visible : Visibility.Collapsed;
+            if (Root.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
+            Root.Scale = focused ? new Vector3(FocusScale, FocusScale, 1) : Vector3.One;
+            if (changed) LiftShadow(focused);
         }
+    }
+
+    private Microsoft.UI.Composition.DropShadow? _shadow;
+    private Microsoft.UI.Composition.CompositionRoundedRectangleGeometry? _shadowShape;
+    private Microsoft.UI.Composition.ShapeVisual? _shadowVisual;
+    private Microsoft.UI.Composition.LayerVisual? _shadowLayer;
+
+    /// <summary>A soft shadow under the card that follows its rounded corners. Built once per tile.</summary>
+    private void SetupShadow()
+    {
+        if (_shadow is not null) return;
+        try
+        {
+            var c = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(ShadowHost).Compositor;
+            _shadowShape = c.CreateRoundedRectangleGeometry();
+            _shadowShape.CornerRadius = new Vector2(14, 14);
+            var fill = c.CreateSpriteShape(_shadowShape);
+            fill.FillBrush = c.CreateColorBrush(Colors.Black);
+            _shadowVisual = c.CreateShapeVisual();
+            _shadowVisual.Shapes.Add(fill);
+            _shadowLayer = c.CreateLayerVisual();
+            _shadowLayer.Children.InsertAtTop(_shadowVisual);
+            _shadow = c.CreateDropShadow();
+            _shadow.Color = Colors.Black;
+            _shadowLayer.Shadow = _shadow;
+            Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetElementChildVisual(ShadowHost, _shadowLayer);
+            SizeShadow(new Windows.Foundation.Size(ActualWidth, ActualHeight));
+            LiftShadow(_focus == TileFocus.Focused, animate: false);
+        }
+        catch (Exception ex) { _shadow = null; CrashLog.Write("Tile shadow", ex); } // cosmetic only
+    }
+
+    private void SizeShadow(Windows.Foundation.Size size)
+    {
+        if (_shadowShape is null || _shadowVisual is null || _shadowLayer is null) return;
+        var v = new Vector2((float)size.Width, (float)size.Height);
+        _shadowShape.Size = v;
+        _shadowVisual.Size = v;
+        _shadowLayer.Size = v;
+    }
+
+    /// <summary>
+    /// Resting: a black shadow, offset 8, blur 24, 50 %. Focused (#18): a glow in the art's colour, offset 10, blur 44,
+    /// 70 %, over the same 150 ms as the scale. The dark halo round the ring keeps the edge visible on any art.
+    /// </summary>
+    private void LiftShadow(bool lifted, bool animate = true)
+    {
+        if (_shadow is null) return;
+        var offset = new Vector3(0, lifted ? 10 : 8, 0);
+        var blur = lifted ? 44f : 24f;
+        var opacity = lifted ? 0.7f : 0.5f;
+        var color = lifted ? _accent ?? DefaultGlow : Colors.Black;
+        if (!animate || !Motion.Allowed)
+        {
+            _shadow.Offset = offset;
+            _shadow.BlurRadius = blur;
+            _shadow.Opacity = opacity;
+            _shadow.Color = color;
+            return;
+        }
+        var c = _shadow.Compositor;
+        var ease = Motion.Ease(c);
+        var o = c.CreateVector3KeyFrameAnimation(); o.InsertKeyFrame(1, offset, ease); o.Duration = Motion.Focus;
+        var b = c.CreateScalarKeyFrameAnimation(); b.InsertKeyFrame(1, blur, ease); b.Duration = Motion.Focus;
+        var a = c.CreateScalarKeyFrameAnimation(); a.InsertKeyFrame(1, opacity, ease); a.Duration = Motion.Focus;
+        var k = c.CreateColorKeyFrameAnimation(); k.InsertKeyFrame(1, color, ease); k.Duration = Motion.Focus;
+        _shadow.StartAnimation(nameof(_shadow.Offset), o);
+        _shadow.StartAnimation(nameof(_shadow.BlurRadius), b);
+        _shadow.StartAnimation(nameof(_shadow.Opacity), a);
+        _shadow.StartAnimation(nameof(_shadow.Color), k);
     }
 
     /// <summary>Shows or hides the "LS" badge (Lossless Scaling on for this game).</summary>
     public void RefreshBadges() =>
         LsBadge.Visibility = _game is not null && App.Services.IsLosslessEnabled(_game.Id) ? Visibility.Visible : Visibility.Collapsed;
 
-    public void ShowAllGames(int count)
+    /// <summary>Badges are designed for a ~300 px tile; they shrink a little on small tiles and grow on big ones.</summary>
+    private void SizeBadges(double width)
     {
-        _game = null;
-        LsBadge.Visibility = Visibility.Collapsed;
-        FallbackTitle.Visibility = Visibility.Collapsed;
-        Chip.Visibility = Visibility.Collapsed;
-        AllGamesPanel.Visibility = Visibility.Visible;
-        AllGamesCount.Text = count == 1 ? "1 game" : $"{count} games";
-        Card.Background = new LinearGradientBrush
+        var k = Math.Clamp(width / 300, 0.8, 1.2);
+        StoreBadge.Width = StoreBadge.Height = Math.Round(40 * k);
+        StoreMark.Width = StoreMark.Height = Math.Round(24 * k);
+        StoreLetter.FontSize = Math.Round(22 * k);
+        StoreGlyph.FontSize = Math.Round(20 * k);
+        StatusText.FontSize = Math.Max(15, Math.Round(15 * k));
+        StatusGlyph.FontSize = Math.Round(16 * k);
+        FallbackTitle.FontSize = Math.Clamp(width * 0.1, 18, 40);
+        // The status badge never pushes past the tile or under the store badge (#34): a right margin, not a width
+        // worked out from one size, so the layout gives it whatever room the tile has now.
+        StatusBadge.Margin = new Thickness(10, 10, StoreBadge.Width + 20, 10);
+        // Small tiles (handhelds at 150 %, about 165 px): short labels, so nothing is cut off mid-word.
+        var compact = width < 220;
+        if (compact != _compactStatus)
         {
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(1, 1),
-            GradientStops = { new GradientStop { Color = Color.FromArgb(255, 38, 43, 55), Offset = 0 }, new GradientStop { Color = Color.FromArgb(255, 26, 29, 37), Offset = 1 } },
-        };
+            _compactStatus = compact;
+            if (_game is not null) ShowStatus(_game);
+        }
+    }
+
+    /// <summary>
+    /// A tile is exactly the size it's given (#34). Its content (badges, fallback title) never asks for more, so a
+    /// grid that sizes items from their desired size can't grow a column, re-size the badges and loop.
+    /// </summary>
+    protected override Windows.Foundation.Size MeasureOverride(Windows.Foundation.Size availableSize)
+    {
+        var desired = base.MeasureOverride(availableSize);
+        var w = double.IsFinite(Width) ? Width : double.IsFinite(availableSize.Width) ? availableSize.Width : desired.Width;
+        var h = double.IsFinite(Height) ? Height : double.IsFinite(availableSize.Height) ? availableSize.Height : desired.Height;
+        return new Windows.Foundation.Size(w, h);
     }
 
     private async void Render()
     {
+        try { await RenderAsync(); }
+        catch (Exception ex) { CrashLog.Write("Tile render", ex); } // a bad image never takes the app down (#34)
+    }
+
+    private async Task RenderAsync()
+    {
         var game = _game;
-        AllGamesPanel.Visibility = Visibility.Collapsed;
         if (game is null) return;
 
         FallbackTitle.Text = game.Title;
+        FallbackTitle.FontFamily = TypeScale.DisplayFont;
         FallbackTitle.Visibility = Visibility.Visible;
-        FallbackTitle.FontSize = Math.Clamp(Width is > 0 and var w ? w * 0.09 : 20, 13, 28);
-        ChipText.Text = game.Store.Display();
-        ChipText.Foreground = new SolidColorBrush(StoreColor(game.Store));
-        Chip.Visibility = Visibility.Visible;
+        AutomationProperties.SetName(this, game.Title);
+        ShowStore(game.Store);
+        ShowStatus(game);
         RefreshBadges();
         Card.Background = FallbackBrush(game.Title);
+        _accent = null;
 
-        var art = await ImageLoader.LoadAsync(game.Art.Cover, DecodeWidth);
+        CoverImage.Source = null;
+        BlurImage.Source = null;
+        var source = game.Art.Tile;
+        var art = await ImageLoader.LoadAsync(source, DecodeWidth);
         if (art is null || !ReferenceEquals(game, _game)) return; // tile was recycled meanwhile
-        Card.Background = new ImageBrush { ImageSource = art, Stretch = Stretch.UniformToFill };
+        CoverImage.Source = art;
         FallbackTitle.Visibility = Visibility.Collapsed;
+        if (art.PixelWidth > 0) _ = FitAsync(art, source, game);
+        else art.ImageOpened += (_, _) => _ = FitAsync(art, source, game);
         art.ImageFailed += (_, _) =>
         {
-            ImageLoader.Forget(game.Art.Cover, DecodeWidth);
+            ImageLoader.Forget(source, DecodeWidth);
             if (!ReferenceEquals(game, _game)) return;
+            CoverImage.Source = null;
+            BlurImage.Source = null;
             Card.Background = FallbackBrush(game.Title);
             FallbackTitle.Visibility = Visibility.Visible;
         };
+
+        // The focus glow takes the art's colour (#18), read from a tiny decode once per image.
+        var accent = await ArtSampler.AccentAsync(source);
+        if (!ReferenceEquals(game, _game)) return;
+        _accent = accent;
+        if (_focus == TileFocus.Focused && _shadow is not null) _shadow.Color = _accent ?? DefaultGlow;
     }
 
-    private static Color StoreColor(StoreId store) => store switch
+    /// <summary>Fills the tile with square art; shows portrait or landscape art whole, over a blurred copy of itself.</summary>
+    private async Task FitAsync(Microsoft.UI.Xaml.Media.Imaging.BitmapImage art, string? source, Game game)
     {
-        StoreId.Steam => Color.FromArgb(255, 0x66, 0xC0, 0xF4),
-        StoreId.Xbox => Color.FromArgb(255, 0x6F, 0xD2, 0x6F),
-        StoreId.Gog => Color.FromArgb(255, 0xC6, 0x9C, 0xFF),
-        _ => Colors.WhiteSmoke,
-    };
+        if (!ReferenceEquals(game, _game) || art.PixelHeight == 0) return;
+        var aspect = (double)art.PixelWidth / art.PixelHeight;
+        if (GameAtlas.Core.Art.ImageSize.IsSquare(aspect))
+        {
+            CoverImage.Stretch = Stretch.UniformToFill;
+            BlurImage.Source = null;
+            return;
+        }
+        CoverImage.Stretch = Stretch.Uniform;
+        // A tiny decode stretched to fill looks blurred, without any live blur effect.
+        var blur = await ImageLoader.LoadAsync(source, 24);
+        if (ReferenceEquals(game, _game)) BlurImage.Source = blur;
+    }
+
+    /// <summary>The store's logo in a dark pill (#21); a monogram until the official file is packaged. No visible text.</summary>
+    private void ShowStore(StoreId store)
+    {
+        AutomationProperties.SetName(StoreBadge, store.Display());
+        ToolTipService.SetToolTip(StoreBadge, store.Display());
+        var mark = StoreIcons.Mark(store);
+        StoreMark.Source = mark;
+        StoreMark.Visibility = mark is null ? Visibility.Collapsed : Visibility.Visible;
+        var letter = mark is null ? StoreIcons.Monogram(store) : null;
+        StoreLetter.Text = letter ?? "";
+        StoreLetter.FontFamily = TypeScale.DisplayFont;
+        StoreLetter.Visibility = letter is null ? Visibility.Collapsed : Visibility.Visible;
+        StoreGlyph.Glyph = StoreIcons.FallbackGlyph(store);
+        StoreGlyph.Visibility = mark is null && letter is null ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Status badge and progress bar (#21): Updating 62 %, Installing 40 %, Update available, Not installed.</summary>
+    private bool _compactStatus;
+
+    private void ShowStatus(Game game)
+    {
+        var (glyph, text, color) = game.Install switch
+        {
+            InstallState.Updating => ("", Percent("Updating", game.InstallProgress), TypeScale.Primary),
+            InstallState.Installing => ("", Percent("Installing", game.InstallProgress), TypeScale.Primary),
+            InstallState.UpdateAvailable => ("", "Update available", Color.FromArgb(255, 0xE8, 0xB9, 0x31)),
+            InstallState.NotInstalled => ("", "Not installed", TypeScale.SecondaryColor),
+            _ => ((string?)null, (string?)null, TypeScale.Primary),
+        };
+        StatusBadge.Visibility = text is null ? Visibility.Collapsed : Visibility.Visible;
+        if (text is not null)
+        {
+            Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(StatusBadge, text);
+            if (_compactStatus)
+                text = game.Install switch
+                {
+                    InstallState.Updating or InstallState.Installing when game.InstallProgress is { } p => $"{Math.Round(p * 100)}%",
+                    InstallState.UpdateAvailable => "Update",
+                    InstallState.NotInstalled => "", // the download icon alone; the full words are its accessible name
+                    _ => text,
+                };
+            StatusText.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+            StatusGlyph.Glyph = glyph!;
+            StatusGlyph.Foreground = new SolidColorBrush(color);
+            StatusText.Text = text;
+            StatusText.FontFamily = TypeScale.UiFont;
+            StatusText.Foreground = new SolidColorBrush(TypeScale.Primary);
+            TypeScale.Tabular(StatusText);
+        }
+        UpdateProgress();
+    }
+
+    private static string Percent(string verb, double? progress) =>
+        progress is { } p ? $"{verb} {Math.Round(p * 100)}%" : verb;
+
+    private void UpdateProgress()
+    {
+        var progress = _game is { Install: InstallState.Updating or InstallState.Installing, InstallProgress: { } p } ? p : (double?)null;
+        ProgressBar.Visibility = progress is null ? Visibility.Collapsed : Visibility.Visible;
+        if (progress is { } value) ProgressFill.Width = Math.Max(0, ActualWidth * value);
+    }
 
     /// <summary>A deterministic gradient per title, so games without art still look intentional.</summary>
     private static Brush FallbackBrush(string title)

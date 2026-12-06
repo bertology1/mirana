@@ -18,6 +18,8 @@ jobs:
   app:
     name: Build and package (Windows)
     runs-on: windows-latest
+    permissions:
+      contents: write # publishes UI screenshots to a screenshots/<branch> branch
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-dotnet@v5
@@ -63,6 +65,7 @@ jobs:
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
           RAWGIO_API_KEY: ${{ secrets.RAWGIO_API_KEY }}
           RAWG_PROXY_URL: ${{ vars.RAWG_PROXY_URL }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal
           /p:Configuration=Release /p:Platform=x64
@@ -81,6 +84,8 @@ jobs:
           else { Write-Host '::warning::No STEAMGRIDDB_API_KEY secret: artwork features need a user key in this build' }
           if ($text -match 'RawgApiKey = "[A-Za-z0-9_-]+"') { Write-Host 'RAWG key: built in' }
           else { Write-Host '::warning::No RAWGIO_API_KEY secret: game details need a user key in this build' }
+          if ($text -match 'SentryDsn = "https://[^"]+@[^"]+/\d+"') { Write-Host 'Crash reports: built in' }
+          else { Write-Host '::warning::No SENTRY_DSN secret: crash reports are off in this build' }
 
       - name: Check the package is signed
         shell: pwsh
@@ -93,6 +98,40 @@ jobs:
       - name: Add install script
         shell: pwsh
         run: Copy-Item scripts\Install-GameAtlas.ps1 artifacts\
+
+      # Screenshots of the main screens with a demo library, so UI changes can be reviewed without a Windows PC.
+      - name: Capture screenshots
+        id: shots
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem artifacts -Recurse -Filter *.msix | Select-Object -First 1
+          ./scripts/Capture-Screenshots.ps1 -Package $msix.FullName -Certificate artifacts\GameAtlas-Test.cer -Out screenshots
+
+      - uses: actions/upload-artifact@v5
+        if: always() && steps.shots.outcome != 'skipped'
+        with:
+          name: GameAtlas-screenshots
+          path: screenshots/*.png
+          if-no-files-found: ignore
+
+      # One commit per branch, replaced on every push: the latest screenshots live at screenshots/<branch>.
+      - name: Publish screenshots
+        if: github.event_name == 'push' && steps.shots.outcome == 'success'
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          $branch = "screenshots/${{ github.ref_name }}"
+          git worktree add --orphan -b "shots-tmp" ..\shots
+          Copy-Item screenshots\*.png ..\shots\
+          Set-Content ..\shots\README.md "Screenshots of ${{ github.sha }} (${{ github.ref_name }}), run ${{ github.run_id }}."
+          Push-Location ..\shots
+          git add -A
+          git commit -q -m "Screenshots of ${{ github.sha }}"
+          git push -f origin "HEAD:refs/heads/$branch"
+          Pop-Location
 
       - uses: actions/upload-artifact@v5
         with:
@@ -136,6 +175,7 @@ jobs:
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
           RAWGIO_API_KEY: ${{ secrets.RAWGIO_API_KEY }}
           RAWG_PROXY_URL: ${{ vars.RAWG_PROXY_URL }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal
           /p:Configuration=Release /p:Platform=x64

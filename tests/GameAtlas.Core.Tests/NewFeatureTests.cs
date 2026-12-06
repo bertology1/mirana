@@ -5,6 +5,7 @@ using GameAtlas.Core.Models;
 using GameAtlas.Core.Profile;
 using GameAtlas.Core.Stores;
 using GameAtlas.Core.Updates;
+using GameAtlas.Core.Navigation;
 
 namespace GameAtlas.Core.Tests;
 
@@ -330,5 +331,396 @@ public class UpdatesTests
                     new RawUpdate { Title = "Feature update to Windows 11, version 25H2", Categories = ["Upgrades"], BrowseOnly = true },
                   ]
                 : [new RawUpdate { Title = "Advanced Micro Devices, Inc. - Display - 32.0.12011.1036", Type = 2, DriverClass = "Display" }]);
+    }
+}
+
+public class ShellTests
+{
+    [Fact]
+    public void DrawersOpenOneAtATimeAndBGoesBackThenCloses()
+    {
+        var d = new GameAtlas.Core.Navigation.DrawerState();
+        var changes = 0;
+        d.Changed += () => changes++;
+        Assert.False(d.Back());
+
+        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Left);
+        d.Push("power");
+        Assert.Equal("power", d.Page);
+        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Right); // opening the other closes this one
+        Assert.Equal(GameAtlas.Core.Navigation.DrawerSide.Right, d.Open);
+        Assert.Equal("root", d.Page);
+
+        d.Push("lossless");
+        Assert.True(d.Back());
+        Assert.Equal("root", d.Page);
+        Assert.True(d.IsOpen);
+        Assert.True(d.Back());
+        Assert.False(d.IsOpen);
+
+        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Left);
+        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Left); // same button closes
+        Assert.False(d.IsOpen);
+        Assert.Equal(8, changes);
+    }
+
+    [Fact]
+    public void PowerMenuHidesHibernateWhenUnavailableAndWarnsDuringAGame()
+    {
+        var raw = new byte[80];
+        raw[5] = 1; // S3
+        var caps = PowerCapabilities.FromRaw(raw);
+        Assert.True(caps.CanSleep);
+        Assert.False(caps.CanHibernate);
+        Assert.Equal([PowerAction.Restart, PowerAction.Sleep, PowerAction.DesktopMode], PowerMenu.Entries(caps, null).Select(e => e.Action));
+
+        raw[5] = 0; raw[20] = 1; raw[6] = 1; raw[8] = 1; // modern standby + hibernate
+        caps = PowerCapabilities.FromRaw(raw);
+        var entries = PowerMenu.Entries(caps, "Hades");
+        Assert.Equal([PowerAction.Restart, PowerAction.Sleep, PowerAction.Hibernate, PowerAction.DesktopMode], entries.Select(e => e.Action));
+        Assert.True(entries[0].Confirm);
+        Assert.Equal("Hades is running. Unsaved progress may be lost.", entries[0].Warning);
+        Assert.NotNull(entries[2].Warning);
+        Assert.Null(entries[1].Warning);
+    }
+
+    [Fact]
+    public void FormatsTheVersion()
+    {
+        Assert.Equal("v0.4.0", GameAtlas.Core.Navigation.VersionLabel.Format(new Version(0, 4, 0, 0), GameAtlas.Core.Navigation.BuildKind.Store));
+        Assert.Equal("v0.4.1 · test", GameAtlas.Core.Navigation.VersionLabel.Format(new Version(0, 4, 1, 0), GameAtlas.Core.Navigation.BuildKind.Test));
+        Assert.Equal("v1.2.3.4 · dev", GameAtlas.Core.Navigation.VersionLabel.Format(new Version(1, 2, 3, 4), GameAtlas.Core.Navigation.BuildKind.Dev));
+    }
+}
+
+public class SquareArtTests
+{
+    private static byte[] Png(int w, int h)
+    {
+        var b = new byte[33];
+        new byte[] { 0x89, (byte)'P', (byte)'N', (byte)'G', 13, 10, 26, 10, 0, 0, 0, 13, (byte)'I', (byte)'H', (byte)'D', (byte)'R' }.CopyTo(b, 0);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(b.AsSpan(16), w);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(b.AsSpan(20), h);
+        return b;
+    }
+
+    private static byte[] Jpeg(int w, int h) =>
+    [
+        0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x04, 0x00, 0x00, // APP0 with a 2-byte body
+        0xFF, 0xC0, 0x00, 0x11, 0x08, (byte)(h >> 8), (byte)h, (byte)(w >> 8), (byte)w, 0x03,
+    ];
+
+    [Fact]
+    public void ReadsSizesFromHeaders()
+    {
+        Assert.Equal((600, 900), ImageSize.Read(new MemoryStream(Png(600, 900))));
+        Assert.Equal((920, 430), ImageSize.Read(new MemoryStream(Jpeg(920, 430))));
+        var gif = "GIF89a"u8.ToArray().Concat(new byte[] { 0x20, 0x00, 0x10, 0x00, 0, 0, 0, 0 }).ToArray();
+        Assert.Equal((32, 16), ImageSize.Read(new MemoryStream(gif)));
+        Assert.Null(ImageSize.Read(new MemoryStream("not an image at all"u8.ToArray())));
+        Assert.True(ImageSize.IsSquare(1.05));
+        Assert.False(ImageSize.IsSquare(600.0 / 900));
+    }
+
+    [Fact]
+    public void TilesPreferTheSquareVersion()
+    {
+        var art = new GameArt(Cover: "portrait.jpg");
+        Assert.Equal("portrait.jpg", art.Tile);
+        Assert.Equal("square.png", art.With(ArtKind.Square, "square.png").Tile);
+        Assert.Equal("mine.png", art.With(ArtKind.Square, "square.png").Overlay(new GameArt(Cover: "mine.png", Square: "mine.png")).Tile);
+    }
+
+    [Fact]
+    public async Task FetchesASquareGridWhenTheCoverIsntSquare()
+    {
+        using var t = new TempDir();
+        var fake = new FakeSgdb();
+        var inner = fake.Http.Respond;
+        fake.Http.Respond = r => r.RequestUri!.AbsolutePath == "/api/v2/grids/game/11"
+            ? FakeHttp.Json("""{"success":true,"data":[{"id":7,"style":"white_logo","url":"https://cdn2.steamgriddb.com/grid/w.png","thumb":"t","width":512,"height":512},{"id":8,"style":"official","url":"https://cdn2.steamgriddb.com/grid/o.png","thumb":"t","width":512,"height":512}]}""")
+            : inner(r);
+        var http = new HttpClient(fake.Http);
+        var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")),
+            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings());
+        var squareCover = t.Write("square.png", "");
+        File.WriteAllBytes(squareCover, Png(512, 512));
+        Game Steam(string id, string cover) => new()
+        {
+            Id = $"steam:{id}", Store = StoreId.Steam, StoreGameId = id, Title = "Portal 2", Launch = new UriLaunch("x:"),
+            Art = new GameArt(cover, "h", "l"),
+        };
+        IReadOnlyList<Game> games = [Steam("620", @"C:\Steam\appcache\librarycache\620\library_600x900.jpg"), Steam("400", squareCover)];
+
+        var result = await service.FetchMissingAsync(await service.ApplyKnownAsync(games, default), default);
+
+        var portal = result!.Single(g => g.Id == "steam:620");
+        Assert.Equal("png:https://cdn2.steamgriddb.com/grid/o.png", File.ReadAllText(portal.Art.Tile!)); // official style preferred
+        Assert.EndsWith("library_600x900.jpg", portal.Art.Cover); // the portrait cover is kept
+        Assert.Null(result!.Single(g => g.Id == "steam:400").Art.Square); // already square: nothing fetched
+        Assert.DoesNotContain(fake.Http.Requests, r => r.RequestUri!.AbsolutePath.Contains("/400"));
+
+        // Checked once: a later sync doesn't ask again.
+        Assert.Null(await service.FetchMissingAsync(result, default));
+    }
+
+    [Fact]
+    public async Task PickingACoverAlsoSetsTheTileAndResetClearsBoth()
+    {
+        using var t = new TempDir();
+        var fake = new FakeSgdb();
+        var http = new HttpClient(fake.Http);
+        var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")),
+            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings());
+        var game = new Game
+        {
+            Id = "epic:hk", Store = StoreId.Epic, StoreGameId = "hk", Title = "Hollow Knight", Launch = new UriLaunch("x:"),
+            Art = new GameArt("cover", Square: "auto-square"),
+        };
+        var choices = await service.ChoicesAsync(game, SgdbCategory.PortraitGrid, null);
+        var picked = await service.ApplyAsync(game, SgdbCategory.PortraitGrid, choices[0]);
+        Assert.Equal(picked!.Art.Cover, picked.Art.Tile);
+        var reset = await service.ResetAsync(picked, ArtKind.Cover);
+        Assert.Equal("auto-square", reset.Art.Tile);
+    }
+}
+
+public class DemoLibraryTests
+{
+    [Fact]
+    public void Demo_library_has_ordered_steam_games_with_art()
+    {
+        var now = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
+        var lib = GameAtlas.Core.Demo.DemoLibrary.Create(now);
+        Assert.True(lib.Games.Count >= 6);
+        // One owned GOG game deliberately has no art (#34); every other demo game is a Steam game with art.
+        Assert.All(lib.Games.Where(g => g.Id != "gog:demo-no-art"), g =>
+        {
+            Assert.Equal(StoreId.Steam, g.Store);
+            Assert.StartsWith("https://", g.Art.Cover);
+            Assert.NotNull(g.Art.Hero);
+        });
+        Assert.Equal(lib.Games.OrderByDescending(g => g.LastPlayed).Select(g => g.Id), lib.Games.Select(g => g.Id));
+        Assert.Equal(lib.Games.Count, lib.Games.Select(g => g.Id).Distinct().Count());
+    }
+}
+
+public class ReadabilityTests
+{
+    private static byte[] Solid(int w, int h, byte r, byte g, byte b)
+    {
+        var px = new byte[w * h * 4];
+        for (var i = 0; i < px.Length; i += 4) { px[i] = b; px[i + 1] = g; px[i + 2] = r; px[i + 3] = 255; }
+        return px;
+    }
+
+    [Theory]
+    [InlineData(4, 100, 0, 0, InstallState.Installed)]
+    [InlineData(6, 100, 0, 0, InstallState.UpdateAvailable)]
+    [InlineData(1026, 100, 62, 100, InstallState.Updating)]
+    [InlineData(1026, 0, 40, 100, InstallState.Installing)]
+    [InlineData(1542, 0, 1, 2, InstallState.Updating)] // paused, with the installed bit: an update
+    [InlineData(2, 0, 0, 0, InstallState.NotInstalled)]
+    public void Steam_state_flags_map_to_install_states(int flags, long lastUpdated, long done, long total, InstallState expected)
+    {
+        var (state, progress) = GameAtlas.Core.Stores.SteamScanner.ReadState(flags, lastUpdated, done, total);
+        Assert.Equal(expected, state);
+        if (total > 0) Assert.Equal(done / (double)total, progress);
+    }
+
+    [Fact]
+    public void A_game_mid_update_is_still_listed_with_its_progress()
+    {
+        var m = GameAtlas.Core.Stores.SteamScanner.ParseAppManifest("""
+            "AppState" { "appid" "620" "name" "Portal 2" "installdir" "Portal 2" "StateFlags" "1026"
+              "LastUpdated" "1700000000" "BytesDownloaded" "310" "BytesToDownload" "500" }
+            """)!;
+        Assert.Equal(InstallState.Updating, m.State);
+        Assert.Equal(0.62, m.Progress);
+    }
+
+    [Fact]
+    public void Alpha_bounds_find_the_visible_part_of_a_logo()
+    {
+        const int w = 10, h = 10;
+        var px = new byte[w * h * 4];
+        for (var y = 2; y < 5; y++) for (var x = 1; x < 9; x++) px[(y * w + x) * 4 + 3] = 255;
+        Assert.Equal((0.1, 0.2, 0.9, 0.5), Readability.AlphaBounds(px, w, h));
+        Assert.Null(Readability.AlphaBounds(new byte[w * h * 4], w, h)); // empty
+        var full = Enumerable.Repeat((byte)255, w * h * 4).ToArray();
+        Assert.Null(Readability.AlphaBounds(full, w, h)); // nothing to trim
+    }
+
+    [Fact]
+    public void Accent_colour_comes_from_the_saturated_pixels()
+    {
+        // Mostly grey with an orange quarter: the accent is orange, brightened.
+        const int w = 8, h = 8;
+        var px = Solid(w, h, 90, 90, 90);
+        for (var i = 0; i < w * h * 4 / 4; i += 4) { px[i] = 30; px[i + 1] = 90; px[i + 2] = 200; }
+        var c = Readability.AccentColor(px, w, h)!.Value;
+        Assert.Equal(230, c.R);
+        Assert.True(c.R > c.G && c.G > c.B);
+        Assert.Null(Readability.AccentColor(Solid(4, 4, 120, 120, 120), 4, 4)); // grey: no accent
+        Assert.Null(Readability.AccentColor(Solid(4, 4, 5, 5, 5), 4, 4)); // black: no accent
+    }
+
+    [Fact]
+    public void Luminance_and_contrast_match_wcag()
+    {
+        Assert.Equal(1.0, Readability.Luminance(255, 255, 255), 3);
+        Assert.Equal(0.0, Readability.Luminance(0, 0, 0), 3);
+        Assert.Equal(21.0, Readability.Contrast(1, 0), 1);
+    }
+
+    [Fact]
+    public void Mean_luminance_reads_only_the_region()
+    {
+        // Left half black, right half white.
+        const int w = 40, h = 20;
+        var px = Solid(w, h, 0, 0, 0);
+        for (var y = 0; y < h; y++)
+        for (var x = w / 2; x < w; x++)
+        {
+            var i = (y * w + x) * 4;
+            px[i] = px[i + 1] = px[i + 2] = 255;
+        }
+        Assert.Equal(0.0, Readability.MeanLuminance(px, w, h, 0, 0, 0.5, 1), 3);
+        Assert.Equal(1.0, Readability.MeanLuminance(px, w, h, 0.5, 0, 1, 1), 3);
+        Assert.Equal(0.5, Readability.MeanLuminance(px, w, h), 2);
+        Assert.Equal(0.0, Readability.MeanLuminance(px, 0, 0));
+    }
+
+    [Fact]
+    public void Scrim_is_stronger_on_bright_art()
+    {
+        var dark = Readability.ScrimOpacity(Readability.MeanLuminance(Solid(8, 8, 20, 20, 30), 8, 8));
+        var bright = Readability.ScrimOpacity(Readability.MeanLuminance(Solid(8, 8, 240, 140, 60), 8, 8)); // Hades orange
+        Assert.Equal(Readability.MinScrim, dark, 2);
+        Assert.Equal(Readability.MaxScrim, bright, 2);
+        Assert.Equal(Readability.MaxScrim, Readability.ScrimOpacity(null));
+    }
+
+    [Fact]
+    public void Strong_scrim_gives_aa_contrast_for_white_text_on_bright_art()
+    {
+        // White text over bright orange art darkened by the scrim's black at full strength.
+        var art = Readability.Luminance(240, 140, 60);
+        var scrim = Readability.ScrimOpacity(art);
+        byte Dim(byte c) => (byte)Math.Round(c * (1 - scrim));
+        var behind = Readability.Luminance(Dim(240), Dim(140), Dim(60));
+        Assert.True(Readability.Contrast(1.0, behind) >= 4.5);
+    }
+}
+
+public class LibrarySearchTests
+{
+    private static Game G(string title, int daysAgo = 10) => new()
+    {
+        Id = "steam:" + title, Store = StoreId.Steam, StoreGameId = title, Title = title,
+        Launch = new UriLaunch("steam://x"), LastPlayed = DateTimeOffset.UnixEpoch.AddDays(1000 - daysAgo),
+    };
+
+    private static readonly Game[] Games =
+    [
+        G("Hollow Knight"), G("Hades", 1), G("Resident Evil 4"), G("Pokémon Legends"), G("Half-Life 2", 3),
+        G("Hades II", 5), G("Celeste"),
+    ];
+
+    private static string[] Titles(string q) => LibrarySearch.Find(Games, q).Select(g => g.Title).ToArray();
+
+    [Fact]
+    public void Empty_query_finds_nothing() => Assert.Empty(Titles("  "));
+
+    [Fact]
+    public void Title_start_beats_word_start_beats_anywhere()
+    {
+        // "ha": Hades and Hades II start with it (Hades played more recently), Half-Life 2 too; none merely contain it.
+        Assert.Equal(["Hades", "Half-Life 2", "Hades II"], Titles("ha"));
+        Assert.Equal("Hollow Knight", Titles("knight").Single());
+        Assert.Equal("Celeste", Titles("lest").Single());
+    }
+
+    [Fact]
+    public void Exact_title_comes_first() => Assert.Equal("Hades II", Titles("hades ii")[0]);
+
+    [Fact]
+    public void Ignores_case_accents_and_punctuation()
+    {
+        Assert.Equal("Pokémon Legends", Titles("POKEMON").Single());
+        Assert.Equal("Hollow Knight", Titles("hollowknight").Single());
+        Assert.Equal("Half-Life 2", Titles("half life").Single());
+    }
+
+    [Fact]
+    public void Matches_initials() => Assert.Equal("Resident Evil 4", Titles("re4").Single());
+}
+
+public class LibraryGridTests
+{
+    private static Game G(string title, StoreId store, int? days = null, int? minutes = null, InstallState install = InstallState.Installed) => new()
+    {
+        Id = $"{store}:{title}", Store = store, StoreGameId = title, Title = title, Launch = new UriLaunch("x://"),
+        LastPlayed = days is { } d ? DateTimeOffset.UnixEpoch.AddDays(1000 - d) : null, PlaytimeMinutes = minutes, Install = install,
+    };
+
+    private static readonly Game[] Games =
+    [
+        G("Zeta", StoreId.Steam, 1, 60), G("Alpha", StoreId.Gog, null, 600), G("Mid", StoreId.Steam, 5, null, InstallState.NotInstalled),
+        G("Beta", StoreId.Xbox, 3, 30),
+    ];
+
+    [Fact]
+    public void Filters_list_all_installed_and_each_store_with_counts()
+    {
+        var f = LibraryGrid.Filters(Games).Select(x => $"{x.Filter.Label} {x.Count}");
+        Assert.Equal(["All 4", "Installed 3", "Steam 2", "Xbox 1", "GOG 1"], f);
+    }
+
+    [Fact]
+    public void Sorts_by_recent_title_and_play_time()
+    {
+        string[] Titles(LibrarySort s) => LibraryGrid.Apply(Games, LibraryFilter.All, s).Select(g => g.Title).ToArray();
+        Assert.Equal(["Zeta", "Beta", "Mid", "Alpha"], Titles(LibrarySort.RecentlyPlayed));
+        Assert.Equal(["Alpha", "Beta", "Mid", "Zeta"], Titles(LibrarySort.Title));
+        Assert.Equal(["Alpha", "Zeta", "Beta", "Mid"], Titles(LibrarySort.PlayTime));
+    }
+
+    [Fact]
+    public void Installed_filter_hides_games_not_on_this_pc() =>
+        Assert.DoesNotContain(LibraryGrid.Apply(Games, LibraryFilter.Installed, LibrarySort.Title), g => g.Title == "Mid");
+}
+
+public class LsResetTests
+{
+    private static readonly GameAtlas.Core.LosslessScaling.LsEnvironment Env = new(26100, false, 120, 1080);
+
+    /// <summary>Every field reachable in the form, with all its dependent fields shown.</summary>
+    private static readonly GameAtlas.Core.LosslessScaling.LsOptions Busy = new()
+    {
+        ScalingType = GameAtlas.Core.LosslessScaling.LsScalingType.LS1,
+        ScalingMode = GameAtlas.Core.LosslessScaling.LsScalingMode.Custom,
+        FrameGeneration = GameAtlas.Core.LosslessScaling.LsFrameGeneration.LSFG3,
+    };
+
+    [Fact]
+    public void Every_field_can_be_reset_to_the_default()
+    {
+        var defaults = new GameAtlas.Core.LosslessScaling.LsOptions();
+        foreach (var field in GameAtlas.Core.LosslessScaling.LsForm.Fields(Busy, Env).Where(f => !f.IsHeader && f.Adjust is not null))
+        {
+            var changed = field.Adjust!(Busy, 1);
+            var back = GameAtlas.Core.LosslessScaling.LsForm.ResetField(field.Key, changed, Busy);
+            Assert.True(back == Busy, $"{field.Key} did not reset");
+        }
+    }
+
+    [Fact]
+    public void Modified_lists_the_fields_that_differ()
+    {
+        var defaults = new GameAtlas.Core.LosslessScaling.LsOptions();
+        var mine = defaults with { SyncMode = GameAtlas.Core.LosslessScaling.LsSyncMode.Off, DrawFps = false };
+        var modified = GameAtlas.Core.LosslessScaling.LsForm.Modified(mine, defaults, Env);
+        Assert.Equal(["drawFps", "syncMode"], modified.Order());
     }
 }

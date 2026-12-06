@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Game options panel redesign</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&amp;family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+</style>
+</helmet>
+<div style="width:1920px;height:1080px;position:relative;overflow:hidden;background:radial-gradient(circle at 60% 36%,#dcb56c 0%,#5f5a3a 22%,#1b2420 55%,#0a0d0c 100%);font-family:Inter,system-ui,sans-serif;color:#F4F7FA">
+
+<div aria-hidden="true" style="position:absolute;inset:0;padding:92px 0 0 64px;box-sizing:border-box;display:flex;gap:24px;align-items:flex-start">
+<div style="flex:none;width:300px;height:300px;border-radius:12px;background:linear-gradient(165deg,#d6b06a 0%,#4b4a30 55%,#111613 100%);box-shadow:0 0 0 2px rgba(244,247,250,.35)"></div>
+<div style="flex:none;width:300px;height:300px;border-radius:12px;background:linear-gradient(165deg,#74abff 0%,#24468c 55%,#070d1f 100%)"></div>
+<div style="flex:none;width:300px;height:300px;border-radius:12px;background:linear-gradient(165deg,#ff96d4 0%,#6c3cb8 55%,#160b2c 100%)"></div>
+<div style="flex:none;width:300px;height:300px;border-radius:12px;background:linear-gradient(165deg,#cdf27e 0%,#2f7a3c 55%,#0a1f10 100%)"></div>
+<div style="flex:none;width:300px;height:300px;border-radius:12px;background:linear-gradient(165deg,#a4f4ff 0%,#26768c 55%,#061419 100%)"></div>
+</div>
+<div aria-hidden="true" style="position:absolute;left:64px;top:560px;font-family:Cinzel,serif;font-size:70px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;background:linear-gradient(180deg,#fff4d2 0%,#dcb56c 60%,#8a6a2c 100%);-webkit-background-clip:text;background-clip:text;color:transparent">Ashen Crown</div>
+<div aria-hidden="true" style="position:absolute;inset:0;background:rgba(6,9,13,.72)"></div>
+
+<aside aria-label="Game options" style="position:absolute;top:0;right:0;bottom:64px;width:480px;background:#10161E;border-left:1px solid rgba(255,255,255,.08);box-shadow:-24px 0 64px rgba(0,0,0,.5);display:flex;flex-direction:column">
+<div style="padding:36px 32px 20px;border-bottom:1px solid rgba(255,255,255,.08)">
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5">Game options</div>
+<div style="margin-top:6px;font-family:Outfit,sans-serif;font-size:36px;font-weight:700;line-height:1.1">Ashen Crown</div>
+<div style="margin-top:8px;font-size:17px;color:#AEB8C4">Steam · 112 h played</div>
+</div>
+
+<div style="position:relative;flex:1;overflow:hidden;padding:8px 20px 0">
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5;padding:18px 12px 8px">Game</div>
+<div style="min-height:64px;display:flex;align-items:center;gap:14px;padding:0 16px;border-radius:12px;background:#1B2633;box-shadow:0 0 0 3px #F4F7FA;transform:scale(1.02)">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F4F7FA" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h10M4 17h6M18 7h2M14 17h6"></path><circle cx="16" cy="7" r="2"></circle><circle cx="12" cy="17" r="2"></circle></svg>
+<span style="flex:1;font-size:20px;font-weight:600">Launch options</span>
+<span style="font-size:22px;color:#C9D2DC">›</span>
+</div>
+<div style="min-height:64px;display:flex;align-items:center;gap:14px;padding:0 16px;border-radius:12px">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-9 9"></path></svg>
+<span style="flex:1;font-size:20px;font-weight:500">Change artwork</span>
+<span style="font-size:22px;color:#9AA6B5">›</span>
+</div>
+<div style="min-height:64px;display:flex;align-items:center;gap:14px;padding:6px 16px;border-radius:12px">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17.5v.01"></path></svg>
+<span style="flex:1"><span style="display:block;font-size:20px;font-weight:500">Fix game details</span><span style="display:block;font-size:16px;color:#AEB8C4;margin-top:2px">Wrong title, description or art</span></span>
+<span style="font-size:22px;color:#9AA6B5">›</span>
+</div>
+
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5;padding:22px 12px 8px">Lossless Scaling</div>
+<div style="display:flex;flex-direction:column;gap:10px;padding:14px 16px;border-radius:12px;background:rgba(232,185,49,.08);border:1px solid rgba(232,185,49,.35)">
+<div style="display:flex;align-items:center;gap:14px">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#F2C94C" stroke-width="2" stroke-linecap="round" role="img" aria-label="Warning"><path d="M12 3l10 18H2z"></path><path d="M12 10v5M12 18v.01"></path></svg>
+<span style="flex:1;font-size:20px;font-weight:500;color:#AEB8C4">Use Lossless Scaling</span>
+<span style="font-size:17px;font-weight:600;color:#8592A1">Unavailable</span>
+</div>
+<div style="font-size:16px;line-height:1.45;color:#D6DCE3;padding-left:38px">Couldn't find this game's program file.</div>
+<div style="margin-left:38px;align-self:flex-start;font-size:17px;font-weight:600;color:#F2C94C">Choose program file ›</div>
+</div>
+
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5;padding:22px 12px 8px">Display &amp; rendering</div>
+<div style="min-height:60px;display:flex;align-items:center;gap:14px;padding:0 16px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg><span style="flex:1;font-size:20px;font-weight:500">Scaling type</span>
+<span style="display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600"><span style="color:#8592A1">‹</span>Off<span style="color:#8592A1">›</span></span>
+</div>
+<div style="min-height:60px;display:flex;align-items:center;gap:14px;padding:0 16px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5"></path></svg><span style="flex:1;font-size:20px;font-weight:500">Frame generation</span>
+<span style="display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600"><span style="color:#8592A1">‹</span>Off<span style="color:#8592A1">›</span></span>
+</div>
+<div style="min-height:60px;display:flex;align-items:center;gap:14px;padding:0 16px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v12H3zM8 21h8M12 17v4"></path></svg><span style="flex:1"><span style="display:block;font-size:20px;font-weight:500">Capture API</span><span style="display:flex;align-items:center;gap:6px;font-size:15px;font-weight:600;color:#3DDBC4;margin-top:2px"><span style="width:8px;height:8px;border-radius:50%;background:#3DDBC4"></span>Modified</span></span>
+<span style="display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600"><span style="color:#8592A1">‹</span>DXGI<span style="color:#8592A1">›</span></span>
+</div>
+<div style="min-height:60px;display:flex;align-items:center;gap:14px;padding:0 16px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-15-3M4 4v4h4M4 13a8 8 0 0 0 15 3M20 20v-4h-4"></path></svg><span style="flex:1;font-size:20px;font-weight:500">Sync mode</span>
+<span style="display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600"><span style="color:#8592A1">‹</span>Default<span style="color:#8592A1">›</span></span>
+</div>
+<div style="min-height:60px;display:flex;align-items:center;gap:14px;padding:0 16px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6E7B8A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"></path></svg><span style="flex:1"><span style="display:block;font-size:20px;font-weight:500;color:#8592A1">HDR</span><span style="display:block;font-size:15px;color:#8592A1;margin-top:2px">This display doesn't support HDR</span></span>
+<span style="font-size:18px;font-weight:600;color:#8592A1">Off</span>
+</div>
+<div style="min-height:60px;display:flex;align-items:center;gap:14px;padding:0 16px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18a8 8 0 1 1 16 0M12 18l4-6"></path></svg><span style="flex:1;font-size:20px;font-weight:500">Show FPS overlay</span>
+<span style="display:flex;align-items:center;gap:12px;font-size:18px;font-weight:600"><span style="color:#8592A1">‹</span>On<span style="color:#8592A1">›</span></span>
+</div>
+<div aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(0deg,#10161E 10%,rgba(16,22,30,0) 100%)"></div>
+<div aria-hidden="true" style="position:absolute;right:6px;top:12px;width:4px;height:300px;border-radius:2px;background:rgba(255,255,255,.08)"><div style="width:4px;height:170px;border-radius:2px;background:rgba(255,255,255,.4)"></div></div>
+</div>
+</aside>
+
+<footer style="position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 32px;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:32px;background:#0B1016;border-top:1px solid rgba(255,255,255,.1);font-size:19px;font-weight:500;color:#E3E8EE">
+<span style="display:flex;align-items:center;gap:10px"><span style="height:30px;padding:0 8px;border-radius:8px;background:#C9D2DC;color:#0B0F14;font-size:14px;font-weight:700;display:flex;align-items:center">◀ ▶</span>Change</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#E8B931;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">Y</span>Reset to default</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#E5533D;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">B</span>Back</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3FBF5A;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">A</span>Open</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

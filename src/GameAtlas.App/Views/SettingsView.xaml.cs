@@ -71,6 +71,7 @@ public sealed partial class SettingsView : UserControl, IInputView
     {
         var s = _settings;
         foreach (var row in ProfileRows(s)) yield return row;
+        foreach (var row in AccountRows(s)) yield return row;
         var synced = _library.SyncedAt is { } t ? $"Last synced {t.ToLocalTime():g}" : "Never synced";
         yield return new OptionRow("sync", _syncing ? "Syncing…" : "Sync library now")
         {
@@ -81,10 +82,10 @@ public sealed partial class SettingsView : UserControl, IInputView
             var on = s.IsEnabled(store);
             var r = _library.Results.FirstOrDefault(x => x.Store == store);
             void Flip() => Change(s with { EnabledStores = new(s.EnabledStores) { [store] = !on } });
-            yield return new OptionRow($"store-{store}", store.Display())
+            yield return new OptionRow($"store-{store}", "")
             {
-                Section = "Library",
-                Detail = !on ? "Not synced" : r is null ? "Not synced yet" : r.Ok ? $"{r.Count} installed games" : r.Error,
+                Section = "Library", Store = store,
+                Detail = !on ? "Not synced" : r is null ? "Not synced yet" : r.Ok ? $"{r.Count} installed {(r.Count == 1 ? "game" : "games")}" : r.Error,
                 Value = OnOff(on), Activate = Flip, Adjust = _ => Flip(),
             };
         }
@@ -107,6 +108,16 @@ public sealed partial class SettingsView : UserControl, IInputView
             Activate = () => Change(s with { BackdropMotion = !s.BackdropMotion }),
             Adjust = _ => Change(s with { BackdropMotion = !s.BackdropMotion }),
         };
+        VignetteStrength[] vignettes = [VignetteStrength.Off, VignetteStrength.Subtle, VignetteStrength.Strong];
+        yield return new OptionRow("vignette", "Vignette")
+        {
+            Section = "Home screen",
+            Detail = "Darkens the artwork's edges so the text and tiles stand out.",
+            Value = s.Vignette.ToString(),
+            Enabled = s.Backdrop != BackdropMode.Off,
+            Adjust = d => Change(s with { Vignette = vignettes[Math.Clamp(Array.IndexOf(vignettes, s.Vignette) + Math.Sign(d), 0, 2)] }),
+            Activate = () => Change(s with { Vignette = vignettes[(Array.IndexOf(vignettes, s.Vignette) + 1) % 3] }),
+        };
         yield return new OptionRow("splash", "Launch splash screen")
         {
             Section = "Home screen",
@@ -114,6 +125,26 @@ public sealed partial class SettingsView : UserControl, IInputView
             Value = OnOff(s.LaunchSplash),
             Activate = () => Change(s with { LaunchSplash = !s.LaunchSplash }),
             Adjust = _ => Change(s with { LaunchSplash = !s.LaunchSplash }),
+        };
+
+        // Accessibility (#17, #25)
+        double[] sizes = [1.0, 1.25, 1.5];
+        var sizeIndex = Math.Max(0, Array.FindIndex(sizes, x => Math.Abs(x - s.TextScale) < 0.01));
+        yield return new OptionRow("textSize", "Text size")
+        {
+            Section = "Accessibility",
+            Detail = "Makes all text bigger. Screens rearrange to fit.",
+            Value = $"{Math.Round(sizes[sizeIndex] * 100)}%",
+            Adjust = d => Change(s with { TextScale = sizes[Math.Clamp(sizeIndex + Math.Sign(d), 0, 2)] }),
+            Activate = () => Change(s with { TextScale = sizes[(sizeIndex + 1) % 3] }),
+        };
+        yield return new OptionRow("reduceMotion", "Reduce motion")
+        {
+            Section = "Accessibility",
+            Detail = "Turns off fades, slides, zooms and the backdrop's drift. Windows' Animation effects setting also turns them off.",
+            Value = OnOff(s.ReduceMotion),
+            Activate = () => Change(s with { ReduceMotion = !s.ReduceMotion }),
+            Adjust = _ => Change(s with { ReduceMotion = !s.ReduceMotion }),
         };
 
         // Sounds
@@ -165,7 +196,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             yield return new OptionRow("lsMissing", "Lossless Scaling isn't installed")
             {
                 Section = "Lossless Scaling",
-                Detail = "Install it from Steam to set it up for each game from Game Atlas, or choose where it is.",
+                Detail = "Install Lossless Scaling to set it up for each game from Game Atlas, or choose where it is.",
                 Activate = PickLosslessExe,
             };
         }
@@ -216,6 +247,29 @@ public sealed partial class SettingsView : UserControl, IInputView
                 : "Needs Windows 11 version 24H2 or later.",
             Value = SystemIntegration.SupportsFullScreenExperience ? "Available" : null,
         };
+        GameAtlas.Core.Diagnostics.CrashReportMode[] crashModes =
+            [GameAtlas.Core.Diagnostics.CrashReportMode.Ask, GameAtlas.Core.Diagnostics.CrashReportMode.Always, GameAtlas.Core.Diagnostics.CrashReportMode.Never];
+        var canReport = CrashReporter.CanSend;
+        yield return new OptionRow("crashReports", "Crash reports")
+        {
+            Section = "System",
+            Detail = !canReport ? "Not available in this build."
+                : s.CrashReports switch
+                {
+                    GameAtlas.Core.Diagnostics.CrashReportMode.Always => "Sent automatically after a crash. No names, accounts, game titles, folders or keys.",
+                    GameAtlas.Core.Diagnostics.CrashReportMode.Never => "Never sent. Details stay in crash.txt on this PC.",
+                    _ => "After a crash, Game Atlas asks before sending a report. You can see exactly what's in it first.",
+                },
+            Value = !canReport ? null : s.CrashReports switch
+            {
+                GameAtlas.Core.Diagnostics.CrashReportMode.Always => "Always send",
+                GameAtlas.Core.Diagnostics.CrashReportMode.Never => "Never",
+                _ => "Ask",
+            },
+            Enabled = canReport,
+            Adjust = d => Change(s with { CrashReports = crashModes[Math.Clamp(Array.IndexOf(crashModes, s.CrashReports) + Math.Sign(d), 0, 2)] }),
+            Activate = () => Change(s with { CrashReports = crashModes[(Array.IndexOf(crashModes, s.CrashReports) + 1) % 3] }),
+        };
         yield return new OptionRow("exit", "Exit Game Atlas") { Section = "System", Activate = () => ExitRequested?.Invoke() };
 
         yield return new OptionRow("updates", "Updates")
@@ -234,6 +288,14 @@ public sealed partial class SettingsView : UserControl, IInputView
             Section = "About",
             Detail = "Covers, backgrounds, logos and icons for games without their own come from SteamGridDB.",
         };
+        yield return new OptionRow("trademarks", "Trademarks")
+        {
+            Section = "About",
+            Detail = "Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation. "
+                + "Xbox is a trademark of the Microsoft group of companies. Epic Games is a trademark of Epic Games, Inc. "
+                + "GOG and GOG.com are trademarks of CD PROJEKT S.A. Game Atlas is not affiliated with or endorsed by these companies; "
+                + "game names and artwork belong to their owners.",
+        };
     }
 
     private IEnumerable<OptionRow> ProfileRows(GameAtlasSettings s)
@@ -246,7 +308,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         {
             var chosen = c.Available && current == c.Source && (c.Source != ProfileSource.Custom || c.Image is not null);
             var source = c.Source;
-            yield return new OptionRow($"profile-{c.Source}", c.Label)
+            yield return new OptionRow($"profile-{c.Source}", c.Source == ProfileSource.Steam ? "" : c.Label)
             {
                 Section = "Profile",
                 Detail = c.Available ? (c.Reason ?? c.DisplayName) : c.Reason,
@@ -257,13 +319,14 @@ public sealed partial class SettingsView : UserControl, IInputView
                 Activate = !c.Available ? null
                     : source == ProfileSource.Custom ? PickProfilePicture
                     : () => Change(s with { Profile = p with { Source = source } }),
-                Help = source == ProfileSource.Steam ? "Uses the avatar Steam saved on this PC, or your public Steam profile picture." : null,
+                Store = source == ProfileSource.Steam ? StoreId.Steam : null,
+                Help = source == ProfileSource.Steam ? "Uses the avatar the store app saved on this PC, or your public profile picture there." : null,
             };
         }
         yield return new OptionRow("profile-auto", "Choose automatically")
         {
             Section = "Profile",
-            Detail = "Windows account picture, then Steam, then your initials.",
+            Detail = "Windows account picture, then your store profile picture, then your initials.",
             Value = p.Source is null ? "In use" : null,
             Activate = () => Change(s with { Profile = p with { Source = null } }),
         };
@@ -275,6 +338,68 @@ public sealed partial class SettingsView : UserControl, IInputView
             Activate = () => Change(s with { Profile = p with { ShowName = !p.ShowName } }),
             Adjust = _ => Change(s with { Profile = p with { ShowName = !p.ShowName } }),
         };
+    }
+
+    /// <summary>
+    /// Settings › Accounts (#31): Steam follows the Steam app's sign-in, GOG reads GOG Galaxy's library; nothing is
+    /// signed in to here. Epic and Xbox show their installed games now; owned games come later.
+    /// </summary>
+    private IEnumerable<OptionRow> AccountRows(GameAtlasSettings s)
+    {
+        foreach (var store in Enum.GetValues<StoreId>())
+        {
+            var account = _library.Accounts.FirstOrDefault(a => a.Store == store)
+                ?? new StoreAccount(store, store is StoreId.Steam or StoreId.Gog ? AccountState.Off : AccountState.ComingLater,
+                    Detail: store is StoreId.Steam or StoreId.Gog ? "Sync to check" : "Owned games coming later. Installed games show now.");
+            if (account.State == AccountState.ComingLater)
+            {
+                yield return new OptionRow($"account-{store}", "")
+                {
+                    Section = "Accounts", Store = store, Value = "Coming later", Enabled = false,
+                    Reason = "Owned games come in a later update. Installed games already show.",
+                };
+                continue;
+            }
+
+            var showing = s.ShowsOwned(store);
+            var (value, detail, action, help) = account.State switch
+            {
+                AccountState.Connected => ("Connected",
+                    $"{account.Name} · {account.Owned} {(account.Owned == 1 ? "game" : "games")} owned",
+                    (Action?)(() => SyncRequested?.Invoke()),
+                    "A refreshes the list. Game Atlas reads it from the store's app on this PC and never sees your password."),
+                AccountState.NotSignedIn => ("Not signed in", account.Detail,
+                    () => Open(store == StoreId.Steam ? "steam://open/main" : "goggalaxy://openGalaxy"),
+                    "A opens the store's app so you can sign in. Game Atlas picks it up on the next sync."),
+                AccountState.AppNotInstalled => ("Not installed", account.Detail,
+                    () => Open(store == StoreId.Steam ? "https://store.steampowered.com/about/" : "https://www.gog.com/galaxy"),
+                    "A opens the download page."),
+                AccountState.Error => ("Problem", account.Detail, () => SyncRequested?.Invoke(), "A tries again."),
+                _ => (showing ? "Not synced yet" : "Hidden", showing ? "Sync to check" : "Games you own but haven't installed are hidden.",
+                    (Action?)(() => SyncRequested?.Invoke()), null),
+            };
+            yield return new OptionRow($"account-{store}", "")
+            {
+                Section = "Accounts", Store = store, Value = value, Detail = detail, Help = help,
+                Activate = _syncing ? null : action,
+                Reason = _syncing ? "Syncing…" : null,
+                Enabled = s.IsEnabled(store) && !_syncing,
+            };
+            if (!s.IsEnabled(store)) continue;
+            void Flip() => Change(s with { OwnedGames = new(s.OwnedGames) { [store] = !showing } });
+            yield return new OptionRow($"owned-{store}", "Show games you haven't installed")
+            {
+                Section = "Accounts", Store = store,
+                Value = OnOff(showing), Activate = Flip, Adjust = _ => Flip(),
+                Modified = !showing, Reset = showing ? null : Flip,
+            };
+        }
+    }
+
+    private void Open(string uri)
+    {
+        try { _ = Windows.System.Launcher.LaunchUriAsync(new Uri(uri)); }
+        catch (Exception) { Toast?.Invoke("Couldn't open it."); }
     }
 
     private IEnumerable<OptionRow> ServiceRows()

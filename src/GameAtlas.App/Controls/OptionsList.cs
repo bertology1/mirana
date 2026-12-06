@@ -1,8 +1,13 @@
+using System.Numerics;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Shapes;
 using GameAtlas.App.Services;
+using GameAtlas.Core.Models;
+using Windows.UI;
 
 namespace GameAtlas.App.Controls;
 
@@ -15,28 +20,55 @@ public sealed record OptionRow(string Key, string Label)
     public string? Help { get; init; }
     public string? Value { get; init; }
     public bool Enabled { get; init; } = true;
+    /// <summary>Why the row is disabled, shown with a warning icon (#23). Disabled rows should always say why.</summary>
+    public string? Reason { get; init; }
     /// <summary>A button.</summary>
     public Action? Activate { get; init; }
     /// <summary>Left/right (±1) and LB/RB (±10) for choices and sliders.</summary>
     public Action<int>? Adjust { get; init; }
+    /// <summary>X: a second action, e.g. Wi-Fi's details (#24).</summary>
+    public Action? Secondary { get; init; }
     /// <summary>A round picture before the label (e.g. a profile picture preview).</summary>
     public string? Image { get; init; }
     /// <summary>Shown in the round picture's place when there's no image.</summary>
     public string? Initials { get; init; }
+    /// <summary>A store's logo before the label. With an empty label, the logo stands for the store on its own (no text).</summary>
+    public StoreId? Store { get; init; }
+    /// <summary>A Segoe Fluent Icons glyph before the label (the drawers give every entry one).</summary>
+    public string? Glyph { get; init; }
+    /// <summary>Shows a chevron: activating opens a submenu.</summary>
+    public bool Opens { get; init; }
+    /// <summary>0–1: an inline slider under the label (brightness, volume, #24).</summary>
+    public double? Fraction { get; init; }
+    /// <summary>A segmented choice (power mode, #24): the options, and which is chosen (with a check mark and fill).</summary>
+    public IReadOnlyList<string>? Choices { get; init; }
+    public int ChoiceIndex { get; init; }
+    /// <summary>Differs from the default: a teal dot and "Modified"; Y puts it back (#23).</summary>
+    public bool Modified { get; init; }
+    public Action? Reset { get; init; }
 }
 
 /// <summary>
-/// A controller-navigable settings list: Up/Down move, Left/Right and LB/RB change the focused value,
-/// A activates. Rows are rebuilt from scratch on every change, so dependent rows show and hide at once.
+/// A controller-navigable settings list: Up/Down move, Left/Right and LB/RB change the focused value, A activates,
+/// X runs the row's second action and Y resets a modified row. Rows are rebuilt from scratch on every change, so
+/// dependent rows show and hide at once. The focused row gets a white ring and grows to 1.04 (#18); a fade and a
+/// thin thumb show when there is more to scroll (#23).
 /// </summary>
 public sealed partial class OptionsList : UserControl
 {
+    private static readonly Color Teal = Color.FromArgb(255, 0x5E, 0xE6, 0xD0);
+    private static readonly Color Amber = Color.FromArgb(255, 0xE8, 0xB9, 0x31);
+
     private readonly ScrollViewer _scroller;
     private readonly StackPanel _rows;
     private readonly TextBlock _help;
+    private readonly Rectangle _fade;
+    private readonly Rectangle _thumb;
+    private readonly Canvas _track;
     private readonly List<(OptionRow Row, Border Element)> _items = [];
     private string? _focusedKey;
     private int _index;
+    private bool _compact;
 
     public OptionsList()
     {
@@ -44,19 +76,47 @@ public sealed partial class OptionsList : UserControl
         _scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _rows };
         _help = new TextBlock
         {
-            FontSize = 15,
+            FontFamily = TypeScale.UiFont,
+            FontSize = TypeScale.Scaled(16),
             TextWrapping = TextWrapping.Wrap,
-            Foreground = Brush("MutedBrush"),
+            Foreground = new SolidColorBrush(TypeScale.SecondaryColor),
             MaxWidth = 900,
             Margin = new Thickness(48, 4, 48, 12),
             MinHeight = 40,
             HorizontalAlignment = HorizontalAlignment.Center,
             TextAlignment = TextAlignment.Center,
         };
+        // Scroll cue: the last rows fade out and a thin thumb shows where you are, only when there is more.
+        _fade = new Rectangle
+        {
+            Height = 56,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            IsHitTestVisible = false,
+            Fill = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0.5, 0),
+                EndPoint = new Windows.Foundation.Point(0.5, 1),
+                GradientStops =
+                {
+                    new GradientStop { Color = Color.FromArgb(0, 0x16, 0x19, 0x21), Offset = 0 },
+                    new GradientStop { Color = Color.FromArgb(0xF0, 0x16, 0x19, 0x21), Offset = 1 },
+                },
+            },
+            Visibility = Visibility.Collapsed,
+        };
+        _thumb = new Rectangle { Width = 4, RadiusX = 2, RadiusY = 2, Fill = new SolidColorBrush(Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF)) };
+        _track = new Canvas { Width = 4, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 4, 8), IsHitTestVisible = false, Visibility = Visibility.Collapsed };
+        _track.Children.Add(_thumb);
+        _scroller.ViewChanged += (_, _) => UpdateScrollCue();
+        _scroller.SizeChanged += (_, _) => UpdateScrollCue();
+        _rows.SizeChanged += (_, _) => UpdateScrollCue();
+
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.Children.Add(_scroller);
+        grid.Children.Add(_fade);
+        grid.Children.Add(_track);
         Grid.SetRow(_help, 1);
         grid.Children.Add(_help);
         Content = grid;
@@ -64,28 +124,36 @@ public sealed partial class OptionsList : UserControl
 
     internal OptionRow? Focused => _items.ElementAtOrDefault(_index).Row;
 
+    /// <summary>Narrow layout for the drawers: full width, smaller margins, left-aligned help.</summary>
+    public void UseCompactLayout()
+    {
+        _compact = true;
+        _rows.MaxWidth = double.PositiveInfinity;
+        _rows.Margin = new Thickness(20, 0, 20, 12);
+        _help.MaxWidth = double.PositiveInfinity;
+        _help.Margin = new Thickness(24, 4, 24, 12);
+        _help.HorizontalAlignment = HorizontalAlignment.Stretch;
+        _help.TextAlignment = TextAlignment.Left;
+        _help.MinHeight = 0;
+    }
+
     /// <summary>Replaces the rows, keeping focus on the same key when it is still there.</summary>
     public void SetRows(IEnumerable<OptionRow> rows, bool resetFocus = false)
     {
         _rows.Children.Clear();
         _items.Clear();
+        _help.FontSize = TypeScale.Scaled(16);
         string? section = null;
         foreach (var row in rows)
         {
             if (row.Section is not null && row.Section != section)
             {
                 section = row.Section;
-                _rows.Children.Add(new TextBlock
-                {
-                    Text = section.ToUpperInvariant(),
-                    FontSize = 13,
-                    CharacterSpacing = 100,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = Brush("MutedBrush"),
-                    Margin = new Thickness(4, 24, 0, 8),
-                });
+                var header = TypeScale.Text(section, TypeScale.OverlineToken);
+                header.Margin = new Thickness(6, _compact ? 18 : 26, 0, 10);
+                _rows.Children.Add(header);
             }
-            var element = CreateRow(row);
+            var element = CreateRow(row, _compact);
             var index = _items.Count;
             element.Tapped += (_, _) => { Select(index); if (row.Enabled) row.Activate?.Invoke(); };
             _items.Add((row, element));
@@ -93,6 +161,7 @@ public sealed partial class OptionsList : UserControl
         }
         var keep = resetFocus || _focusedKey is null ? -1 : _items.FindIndex(i => i.Row.Key == _focusedKey);
         Select(keep >= 0 ? keep : resetFocus ? 0 : Math.Clamp(_index, 0, Math.Max(0, _items.Count - 1)), scroll: resetFocus);
+        if (resetFocus) _scroller.ChangeView(null, 0, null, disableAnimation: true);
     }
 
     /// <summary>Moves focus to the row with this key (or the first whose key starts with it).</summary>
@@ -126,6 +195,14 @@ public sealed partial class OptionsList : UserControl
                 else if (row is { Enabled: true, Adjust: { } step }) { sounds.Play(UiSound.Move); step(1); }
                 else sounds.Play(UiSound.Bump);
                 return true;
+            case GameAction.X when row is { Enabled: true, Secondary: { } secondary }:
+                sounds.Play(UiSound.Open);
+                secondary();
+                return true;
+            case GameAction.Y when row is { Modified: true, Reset: { } reset }:
+                sounds.Play(UiSound.Back);
+                reset();
+                return true;
         }
         return false;
     }
@@ -137,57 +214,199 @@ public sealed partial class OptionsList : UserControl
         for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, i == index);
         _index = index;
         _focusedKey = _items[index].Row.Key;
-        _help.Text = _items[index].Row.Help ?? "";
+        var row = _items[index].Row;
+        _help.Text = row.Help ?? "";
         if (scroll)
-            _items[index].Element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true });
+            _items[index].Element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = Motion.Allowed });
     }
 
-    private static Border CreateRow(OptionRow row)
+    private void UpdateScrollCue()
     {
-        var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
-        var label = new TextBlock { Text = row.Label, FontSize = 19 };
-        if (!row.Enabled || (row.Activate is null && row.Adjust is null && row.Value is null)) label.Foreground = Brush("MutedBrush");
-        text.Children.Add(label);
-        if (row.Detail is not null)
-            text.Children.Add(new TextBlock { Text = row.Detail, FontSize = 14, Foreground = Brush("MutedBrush"), TextWrapping = TextWrapping.Wrap });
+        var extent = _scroller.ExtentHeight;
+        var viewport = _scroller.ViewportHeight;
+        var more = extent > viewport + 4;
+        _track.Visibility = more ? Visibility.Visible : Visibility.Collapsed;
+        _fade.Visibility = more && _scroller.VerticalOffset < extent - viewport - 4 ? Visibility.Visible : Visibility.Collapsed;
+        if (!more) return;
+        var trackHeight = Math.Max(0, _scroller.ActualHeight - 16);
+        _track.Height = trackHeight;
+        _thumb.Height = Math.Max(24, trackHeight * viewport / extent);
+        Canvas.SetTop(_thumb, (trackHeight - _thumb.Height) * (_scroller.VerticalOffset / Math.Max(1, extent - viewport)));
+    }
 
-        var grid = new Grid { ColumnSpacing = 24 };
+    private static TextBlock Ui(string text, double size, ushort weight, Color color) => new()
+    {
+        Text = text,
+        FontFamily = TypeScale.UiFont,
+        FontSize = TypeScale.Scaled(size),
+        FontWeight = new Windows.UI.Text.FontWeight { Weight = weight },
+        Foreground = new SolidColorBrush(color),
+        TextWrapping = TextWrapping.Wrap,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private static Border CreateRow(OptionRow row, bool compact)
+    {
+        var dim = !row.Enabled || (row.Activate is null && row.Adjust is null && row.Value is null && row.Fraction is null);
+        var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+        if (!string.IsNullOrEmpty(row.Label))
+            text.Children.Add(Ui(row.Label, 20, 500, dim ? TypeScale.Disabled : TypeScale.Primary));
+        if (row.Modified)
+        {
+            var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
+            mark.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Center });
+            mark.Children.Add(Ui("Modified", 15, 600, Teal));
+            text.Children.Add(mark);
+        }
+        if (row.Detail is not null) text.Children.Add(Ui(row.Detail, 16, 400, TypeScale.SecondaryColor));
+        if (!row.Enabled && row.Reason is not null)
+        {
+            var why = new Grid { ColumnSpacing = 8 };
+            why.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            why.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            why.Children.Add(new FontIcon { Glyph = "", FontSize = TypeScale.Scaled(16), Foreground = new SolidColorBrush(Amber), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 2, 0, 0) });
+            var reason = Ui(row.Reason, 16, 500, TypeScale.SecondaryColor);
+            Grid.SetColumn(reason, 1);
+            why.Children.Add(reason);
+            text.Children.Add(why);
+        }
+        if (row.Fraction is { } fraction) text.Children.Add(Slider(fraction, row.Enabled));
+        if (row.Choices is { Count: > 0 } choices) text.Children.Add(Segments(choices, row.ChoiceIndex));
+
+        var grid = new Grid { ColumnSpacing = 20 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        if (row.Image is not null || row.Initials is not null)
+        if (row.Store is { } store)
+        {
+            var logo = StoreIcons.Logo(store, TypeScale.Scaled(44));
+            logo.Margin = new Thickness(0, 0, 16, 0);
+            if (dim) logo.Opacity = 0.5;
+            if (row.Image is not null || row.Initials is not null)
+            {
+                // A picture from a store (the profile picture, #38): the picture, then the store's logo for its name.
+                var picture = Avatar(row.Image, row.Initials, 44);
+                picture.Margin = new Thickness(0, 0, 16, 0);
+                var both = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                both.Children.Add(picture);
+                both.Children.Add(logo);
+                grid.Children.Add(Leading(both, text));
+            }
+            else grid.Children.Add(Leading(logo, text));
+        }
+        else if (row.Image is not null || row.Initials is not null)
         {
             var picture = Avatar(row.Image, row.Initials, 44);
             picture.Margin = new Thickness(0, 0, 16, 0);
-            var withPicture = new StackPanel { Orientation = Orientation.Horizontal };
-            withPicture.Children.Add(picture);
-            withPicture.Children.Add(text);
-            grid.Children.Add(withPicture);
+            grid.Children.Add(Leading(picture, text));
+        }
+        else if (row.Glyph is not null)
+        {
+            var icon = new FontIcon
+            {
+                Glyph = row.Glyph,
+                FontSize = TypeScale.Scaled(22),
+                Foreground = new SolidColorBrush(dim ? TypeScale.Disabled : TypeScale.Primary),
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 16, 0),
+            };
+            grid.Children.Add(Leading(icon, text));
         }
         else grid.Children.Add(text);
+        if (row.Opens && row.Value is null)
+        {
+            var chevron = new FontIcon { Glyph = "", FontSize = TypeScale.Scaled(16), Foreground = new SolidColorBrush(TypeScale.OverlineColor), VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(chevron, 1);
+            grid.Children.Add(chevron);
+        }
         if (row.Value is not null)
         {
-            var adjustable = row.Enabled && row.Adjust is not null;
-            var value = new TextBlock
-            {
-                Text = adjustable ? $"‹  {row.Value}  ›" : row.Value,
-                FontSize = 16,
-                FontWeight = FontWeights.SemiBold,
-                VerticalAlignment = VerticalAlignment.Center,
-                Foreground = Brush(!row.Enabled || row.Value == "Off" ? "MutedBrush" : "AccentBrush"),
-            };
+            var adjustable = row.Enabled && row.Adjust is not null && row.Choices is null;
+            var value = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
+            var off = row.Value == "Off";
+            if (adjustable) value.Children.Add(Ui("‹", 26, 500, TypeScale.OverlineColor));
+            var v = Ui(row.Value, 18, 600, !row.Enabled || off ? TypeScale.SecondaryColor : TypeScale.Primary);
+            v.TextWrapping = TextWrapping.NoWrap;
+            TypeScale.Tabular(v);
+            value.Children.Add(v);
+            if (adjustable) value.Children.Add(Ui("›", 26, 500, TypeScale.OverlineColor));
             Grid.SetColumn(value, 1);
             grid.Children.Add(value);
         }
-        return new Border
+        var border = new Border
         {
-            Padding = new Thickness(20, 14, 20, 14),
-            Margin = new Thickness(0, 0, 0, 6),
-            CornerRadius = new CornerRadius(10),
-            Background = Brush("SurfaceBrush"),
-            BorderBrush = Brush("AccentBrush"),
-            Opacity = row.Enabled ? 1 : 0.7,
+            MinHeight = compact ? 60 : 64,
+            Padding = compact ? new Thickness(18, 12, 18, 12) : new Thickness(22, 14, 22, 14),
+            Margin = new Thickness(0, 0, 0, 8),
+            CornerRadius = new CornerRadius(12),
+            Background = new SolidColorBrush(Color.FromArgb(255, 0x1C, 0x20, 0x29)),
+            BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
             Child = grid,
+            ScaleTransition = new Vector3Transition { Duration = Motion.Focus },
         };
+        border.SizeChanged += (_, e) => border.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+        var label = string.IsNullOrEmpty(row.Label) ? row.Store?.Display() ?? "" : row.Store is { } s ? $"{s.Display()}, {row.Label}" : row.Label;
+        var name = row.Value is null ? label : $"{label}, {row.Value}";
+        if (!row.Enabled) name += row.Reason is null ? ", unavailable" : $", unavailable: {row.Reason}";
+        if (row.Modified) name += ", modified";
+        AutomationProperties.SetName(border, name);
+        return border;
+    }
+
+    /// <summary>A 6 px bar under the label, filled to the value (◀▶ change it, #24).</summary>
+    private static Grid Slider(double fraction, bool enabled)
+    {
+        var bar = new Grid { Height = 6, Margin = new Thickness(0, 8, 0, 2), CornerRadius = new CornerRadius(3), Background = new SolidColorBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF)) };
+        var fill = new Border
+        {
+            HorizontalAlignment = HorizontalAlignment.Left,
+            CornerRadius = new CornerRadius(3),
+            Background = new SolidColorBrush(enabled ? Teal : TypeScale.Disabled),
+        };
+        bar.SizeChanged += (_, e) => fill.Width = Math.Clamp(fraction, 0, 1) * e.NewSize.Width;
+        bar.Children.Add(fill);
+        return bar;
+    }
+
+    /// <summary>A three-way (or more) choice; the chosen one is filled and checked, so it never relies on colour alone.</summary>
+    private static Grid Segments(IReadOnlyList<string> choices, int chosen)
+    {
+        var g = new Grid { ColumnSpacing = 4, Margin = new Thickness(0, 8, 0, 0) };
+        for (var i = 0; i < choices.Count; i++)
+        {
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var on = i == chosen;
+            // The fill and dark text mark the chosen one; no check mark, so "Performance" fits in a narrow drawer.
+            var t = Ui(choices[i], 14, 600, on ? Color.FromArgb(255, 0x0B, 0x0E, 0x13) : TypeScale.SecondaryColor);
+            t.TextWrapping = TextWrapping.NoWrap;
+            t.TextTrimming = TextTrimming.CharacterEllipsis;
+            t.HorizontalAlignment = HorizontalAlignment.Center;
+            var content = t;
+            var cell = new Border
+            {
+                Padding = new Thickness(2, 8, 2, 9),
+                CornerRadius = new CornerRadius(8),
+                Background = new SolidColorBrush(on ? Teal : Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
+                Child = content,
+            };
+            Grid.SetColumn(cell, i);
+            g.Children.Add(cell);
+        }
+        return g;
+    }
+
+    /// <summary>
+    /// An icon or picture before the text. A grid, not a horizontal StackPanel: the text column gets the remaining
+    /// width, so long labels and details wrap instead of being cut off (narrow drawers).
+    /// </summary>
+    private static Grid Leading(FrameworkElement lead, FrameworkElement text)
+    {
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.Children.Add(lead);
+        Grid.SetColumn(text, 1);
+        g.Children.Add(text);
+        return g;
     }
 
     /// <summary>A round picture, or initials on a plain circle while it loads or when there's none.</summary>
@@ -218,10 +437,13 @@ public sealed partial class OptionsList : UserControl
         if (bitmap is not null) circle.Child = new Image { Source = bitmap, Stretch = Stretch.UniformToFill };
     }
 
+    /// <summary>Focus (#18): a white 3 px ring, a lighter surface and 1.04 scale.</summary>
     private static void Highlight(Border b, bool selected)
     {
         b.BorderThickness = new Thickness(selected ? 3 : 0);
-        b.Background = Brush(selected ? "PanelBrush" : "SurfaceBrush");
+        b.Background = new SolidColorBrush(selected ? Color.FromArgb(255, 0x2A, 0x30, 0x3C) : Color.FromArgb(255, 0x1C, 0x20, 0x29));
+        if (b.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
+        b.Scale = selected ? new Vector3(1.04f, 1.04f, 1) : Vector3.One;
     }
 
     private static Brush Brush(string key) => (Brush)Application.Current.Resources[key];

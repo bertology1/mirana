@@ -30,4 +30,17 @@ public static class PowerInfo
             return (false, null);
         }
     }
+
+    /// <summary>"about 3 h 20 min left" while on battery, when Windows estimates it.</summary>
+    public static string? TimeLeft()
+    {
+        try
+        {
+            if (PowerManager.PowerSupplyStatus != PowerSupplyStatus.NotPresent) return null;
+            var t = PowerManager.RemainingDischargeTime;
+            if (t <= TimeSpan.Zero || t > TimeSpan.FromDays(2)) return null;
+            return t.TotalHours >= 1 ? $"about {(int)t.TotalHours} h {t.Minutes} min left" : $"about {Math.Max(1, t.Minutes)} min left";
+        }
+        catch (Exception) { return null; }
+    }
 }

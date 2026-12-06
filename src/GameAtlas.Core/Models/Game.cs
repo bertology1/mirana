@@ -40,14 +40,20 @@ public sealed record ExeLaunch(string Path, IReadOnlyList<string> Arguments, str
 public sealed record AppxLaunch(string Aumid) : LaunchTarget;
 
 /// <summary>Artwork as absolute local paths or https URLs.</summary>
-public sealed record GameArt(string? Cover = null, string? Hero = null, string? Logo = null, string? Icon = null)
+/// <remarks><see cref="Square"/> is a square version of the cover for home tiles; <see cref="Cover"/> keeps the
+/// store's own (often portrait) cover for places where that fits.</remarks>
+public sealed record GameArt(string? Cover = null, string? Hero = null, string? Logo = null, string? Icon = null, string? Square = null)
 {
+    /// <summary>What a square tile shows: the square version when there is one, otherwise the cover.</summary>
+    public string? Tile => Square ?? Cover;
+
     public string? Get(ArtKind kind) => kind switch
     {
         ArtKind.Cover => Cover,
         ArtKind.Hero => Hero,
         ArtKind.Logo => Logo,
         ArtKind.Icon => Icon,
+        ArtKind.Square => Square,
         _ => null,
     };
 
@@ -57,18 +63,23 @@ public sealed record GameArt(string? Cover = null, string? Hero = null, string? 
         ArtKind.Hero => this with { Hero = value },
         ArtKind.Logo => this with { Logo = value },
         ArtKind.Icon => this with { Icon = value },
+        ArtKind.Square => this with { Square = value },
         _ => this,
     };
 
     /// <summary>Slots set in <paramref name="top"/> win; the rest come from this.</summary>
     public GameArt Overlay(GameArt? top) => top is null ? this : new(
-        top.Cover ?? Cover, top.Hero ?? Hero, top.Logo ?? Logo, top.Icon ?? Icon);
+        top.Cover ?? Cover, top.Hero ?? Hero, top.Logo ?? Logo, top.Icon ?? Icon, top.Square ?? Square);
 
-    public bool IsEmpty => Cover is null && Hero is null && Logo is null && Icon is null;
+    public bool IsEmpty => Cover is null && Hero is null && Logo is null && Icon is null && Square is null;
 }
 
 [JsonConverter(typeof(JsonStringEnumConverter<ArtKind>))]
-public enum ArtKind { Cover, Hero, Logo, Icon }
+public enum ArtKind { Cover, Hero, Logo, Icon, Square }
+
+/// <summary>Where a game stands on this PC (tile status badge, #21).</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<InstallState>))]
+public enum InstallState { Installed, UpdateAvailable, Updating, Installing, NotInstalled }
 
 public sealed record Game
 {
@@ -86,14 +97,27 @@ public sealed record Game
     public DateTimeOffset? LastPlayed { get; init; }
     /// <summary>Total play time from the store, where the store records it locally (Steam).</summary>
     public int? PlaytimeMinutes { get; init; }
+    public InstallState Install { get; init; } = InstallState.Installed;
+    /// <summary>0–1 while <see cref="Install"/> is Updating or Installing, when the store reports it.</summary>
+    public double? InstallProgress { get; init; }
+    /// <summary>The game's files are on this PC and it can be started (the store finishes a pending update itself).</summary>
+    public bool IsInstalled => Install is InstallState.Installed or InstallState.UpdateAvailable or InstallState.Updating;
 }
 
 public sealed record StoreSyncResult(StoreId Store, bool Ok, int Count, string? Error = null);
+
+/// <summary>How a store's account is linked (#31). Steam and GOG are read from their own apps on this PC.</summary>
+public enum AccountState { Connected, NotSignedIn, AppNotInstalled, Error, Off, ComingLater }
+
+/// <summary>A store account as Settings › Accounts shows it: state, account name and how many games it owns.</summary>
+public sealed record StoreAccount(StoreId Store, AccountState State, string? Name = null, int Owned = 0, string? Detail = null);
 
 public sealed record GameLibrary
 {
     public IReadOnlyList<Game> Games { get; init; } = [];
     public IReadOnlyList<StoreSyncResult> Results { get; init; } = [];
+    /// <summary>Account status per store, from the last sync (#31).</summary>
+    public IReadOnlyList<StoreAccount> Accounts { get; init; } = [];
     public DateTimeOffset? SyncedAt { get; init; }
 
     public static GameLibrary Empty { get; } = new();
@@ -101,6 +125,9 @@ public sealed record GameLibrary
 
 [JsonConverter(typeof(JsonStringEnumConverter<BackdropMode>))]
 public enum BackdropMode { On, Dimmed, Off }
+
+[JsonConverter(typeof(JsonStringEnumConverter<VignetteStrength>))]
+public enum VignetteStrength { Off, Subtle, Strong }
 
 public sealed record SoundSettings
 {
@@ -132,6 +159,12 @@ public sealed record GameAtlasSettings
     public BackdropMode Backdrop { get; set; } = BackdropMode.On;
     /// <summary>Slow pan and zoom (Ken Burns) on the backdrop.</summary>
     public bool BackdropMotion { get; set; } = true;
+    /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
+    public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
+    /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>
+    public double TextScale { get; set; } = 1.0;
+    /// <summary>Turns off fades, slides, scaling and the backdrop's Ken Burns (#25). Windows' own setting also applies.</summary>
+    public bool ReduceMotion { get; set; }
     public Profile.ProfileSettings Profile { get; set; } = new();
     public DateTimeOffset? LastUpdateCheck { get; set; }
     public bool LaunchSplash { get; set; } = true;
@@ -139,5 +172,19 @@ public sealed record GameAtlasSettings
     public ArtworkSettings Artwork { get; set; } = new();
     public LosslessScaling.LosslessSettings Lossless { get; set; } = new();
 
+    /// <summary>Show games the user owns but hasn't installed (#27). Steam and GOG only for now.</summary>
+    public Dictionary<StoreId, bool> OwnedGames { get; set; } = new()
+    {
+        [StoreId.Steam] = true,
+        [StoreId.Gog] = true,
+    };
+
+    /// <summary>Crash reports (#36): Ask (default), Always send or Never.</summary>
+    public Diagnostics.CrashReportMode CrashReports { get; set; } = Diagnostics.CrashReportMode.Ask;
+    /// <summary>How far into crash.txt has already been reported or declined, so each entry is offered once.</summary>
+    public long CrashLogReportedUpTo { get; set; }
+
     public bool IsEnabled(StoreId store) => !EnabledStores.TryGetValue(store, out var on) || on;
+
+    public bool ShowsOwned(StoreId store) => IsEnabled(store) && OwnedGames.TryGetValue(store, out var on) && on;
 }

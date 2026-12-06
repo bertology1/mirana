@@ -10,7 +10,7 @@ public interface IStoreScanner
 
 /// <summary>Thrown when a store's launcher isn't installed. Shown as "not installed", not as an error.</summary>
 public sealed class StoreNotInstalledException(StoreId store)
-    : Exception($"{store.Display()} is not installed")
+    : Exception("The store app is not installed")
 {
     public StoreId Store { get; } = store;
 }

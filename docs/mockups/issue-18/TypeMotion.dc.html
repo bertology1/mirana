@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Type, readability and motion spec</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+</style>
+</helmet>
+<div style="width:1920px;height:1080px;box-sizing:border-box;padding:56px 64px;background:#0B0F14;font-family:Inter,system-ui,sans-serif;color:#F4F7FA;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px">
+
+<section style="display:flex;flex-direction:column;gap:20px">
+<h1 style="margin:0;font-family:Outfit,sans-serif;font-size:40px;font-weight:700">Fonts</h1>
+<div style="padding:24px;border-radius:16px;background:#10161E;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5">Display · Outfit 600–800</div>
+<div style="font-family:Outfit,sans-serif;font-size:64px;font-weight:800;line-height:1;letter-spacing:-.025em">Ashen Crown</div>
+<div style="font-size:16px;line-height:1.5;color:#C9D2DC">Game titles, logo fallbacks, section tabs, panel titles. Geometric and wide, so it reads as "game" without a novelty face.</div>
+</div>
+<div style="padding:24px;border-radius:16px;background:#10161E;display:flex;flex-direction:column;gap:8px">
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5">UI · Inter 400–700</div>
+<div style="font-size:24px;font-weight:500;line-height:1.45">112 h played · Played yesterday · 15 W</div>
+<div style="font-size:16px;line-height:1.5;color:#C9D2DC">Body, settings, hints and numbers. Tall x-height, open shapes (Il1 0O differ) and tabular figures for clocks, battery and hours.</div>
+</div>
+<div style="font-size:16px;line-height:1.55;color:#C9D2DC">Both are free (SIL Open Font License). Bundle the variable .ttf files with the app instead of loading them from the web, so it works offline. Fallback: Segoe UI Variable.<br><br>Alternatives if you want a different feel: <strong style="color:#F4F7FA">Barlow Semi Condensed + Barlow</strong> (sportier, fits more in panels) or <strong style="color:#F4F7FA">Sora + Manrope</strong> (softer, rounder).</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:20px">
+<h1 style="margin:0;font-family:Outfit,sans-serif;font-size:40px;font-weight:700">Type scale (1080p)</h1>
+<div style="display:flex;flex-direction:column;border-radius:16px;background:#10161E;padding:8px 24px">
+<div style="display:flex;align-items:baseline;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07)"><span style="font-family:Outfit,sans-serif;font-size:40px;font-weight:800">Display</span><span style="font-size:15px;color:#AEB8C4">Outfit 80 / 800 / −2.5%</span></div>
+<div style="display:flex;align-items:baseline;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07)"><span style="font-family:Outfit,sans-serif;font-size:36px;font-weight:700">Title</span><span style="font-size:15px;color:#AEB8C4">Outfit 36 / 700</span></div>
+<div style="display:flex;align-items:baseline;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07)"><span style="font-family:Outfit,sans-serif;font-size:22px;font-weight:600">Section / tab</span><span style="font-size:15px;color:#AEB8C4">Outfit 22 / 600</span></div>
+<div style="display:flex;align-items:baseline;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07)"><span style="font-size:20px;font-weight:500">Body / row label</span><span style="font-size:15px;color:#AEB8C4">Inter 20 / 400–600 / 1.55</span></div>
+<div style="display:flex;align-items:baseline;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07)"><span style="font-size:19px;font-weight:500">Button hint</span><span style="font-size:15px;color:#AEB8C4">Inter 19 / 500 · glyph 30px</span></div>
+<div style="display:flex;align-items:baseline;justify-content:space-between;padding:14px 0;border-bottom:1px solid rgba(255,255,255,.07)"><span style="font-size:16px;font-weight:500">Secondary text</span><span style="font-size:15px;color:#AEB8C4">Inter 16 / 500</span></div>
+<div style="display:flex;align-items:baseline;justify-content:space-between;padding:14px 0"><span style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase">Overline</span><span style="font-size:15px;color:#AEB8C4">Inter 14 / 600 / +8% caps</span></div>
+</div>
+<div style="font-size:16px;line-height:1.55;color:#C9D2DC">Floor: 15px, and only for secondary text. Nothing at 11–13px (today's "Steam" labels). Text size setting 100 / 125 / 150% scales this whole table.</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:15px;font-variant-numeric:tabular-nums">
+<div style="display:flex;align-items:center;gap:10px"><span style="width:22px;height:22px;border-radius:6px;background:#F4F7FA"></span>#F4F7FA primary 16.9:1</div>
+<div style="display:flex;align-items:center;gap:10px"><span style="width:22px;height:22px;border-radius:6px;background:#C9D2DC"></span>#C9D2DC secondary 11.9:1</div>
+<div style="display:flex;align-items:center;gap:10px"><span style="width:22px;height:22px;border-radius:6px;background:#9AA6B5"></span>#9AA6B5 overline 7.4:1</div>
+<div style="display:flex;align-items:center;gap:10px"><span style="width:22px;height:22px;border-radius:6px;background:#8592A1"></span>#8592A1 disabled 5.7:1</div>
+</div>
+<div style="font-size:14px;color:#8592A1">Ratios measured on panel surface #10161E.</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:20px">
+<h1 style="margin:0;font-family:Outfit,sans-serif;font-size:40px;font-weight:700">Motion</h1>
+<div style="display:flex;flex-direction:column;border-radius:16px;background:#10161E;padding:8px 24px;font-size:16px;line-height:1.4">
+<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)"><div style="display:flex;justify-content:space-between;font-weight:600;font-size:18px"><span>Focus move</span><span style="color:#3DDBC4">150ms</span></div><div style="color:#C9D2DC">Scale 1.1 + white ring + art-colour glow, ease-out</div></div>
+<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)"><div style="display:flex;justify-content:space-between;font-weight:600;font-size:18px"><span>Press</span><span style="color:#3DDBC4">80ms</span></div><div style="color:#C9D2DC">Scale to 0.97 on A down, back on release</div></div>
+<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)"><div style="display:flex;justify-content:space-between;font-weight:600;font-size:18px"><span>Hero cross-fade</span><span style="color:#3DDBC4">320ms</span></div><div style="color:#C9D2DC">After 120ms dwell; one-shot settle 1.04 → 1.0</div></div>
+<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)"><div style="display:flex;justify-content:space-between;font-weight:600;font-size:18px"><span>Title + info stagger</span><span style="color:#3DDBC4">220ms</span></div><div style="color:#C9D2DC">Fade + rise 12px, staggered 40ms per line</div></div>
+<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)"><div style="display:flex;justify-content:space-between;font-weight:600;font-size:18px"><span>Panel open / close</span><span style="color:#3DDBC4">200ms</span></div><div style="color:#C9D2DC">Slide 32px + fade from its edge; dim background 72%</div></div>
+<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)"><div style="display:flex;justify-content:space-between;font-weight:600;font-size:18px"><span>Section switch (LB/RB)</span><span style="color:#3DDBC4">220ms</span></div><div style="color:#C9D2DC">Slides 40px toward the bumper; tab underline glides</div></div>
+<div style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)"><div style="display:flex;justify-content:space-between;font-weight:600;font-size:18px"><span>Shelf scroll</span><span style="color:#3DDBC4">200ms</span></div><div style="color:#C9D2DC">Focus stays in slot 1; the row slides under it</div></div>
+<div style="padding:12px 0"><div style="display:flex;justify-content:space-between;font-weight:600;font-size:18px"><span>Launch</span><span style="color:#3DDBC4">500ms</span></div><div style="color:#C9D2DC">Poster grows into hero, fade to black, game starts</div></div>
+</div>
+<div style="font-size:16px;line-height:1.55;color:#C9D2DC">Animate transform and opacity only. Nothing loops at idle. Reduce motion: no scale or slide, ring + instant swaps. Time-based easing, not frame counts (60–144 Hz panels).</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

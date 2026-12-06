@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings redesign: accounts and profile</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Outfit:wght@500;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0B0F14}
+</style>
+</helmet>
+<div style="width:1920px;height:1080px;position:relative;overflow:hidden;background:#0B0F14;font-family:Inter,system-ui,sans-serif;color:#F4F7FA">
+
+<header style="position:absolute;top:0;left:0;right:0;height:84px;padding:0 64px;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between">
+<h1 style="margin:0;font-family:Outfit,sans-serif;font-size:34px;font-weight:700">Settings</h1>
+<div style="display:flex;align-items:center;gap:24px;font-size:20px;font-weight:600;font-variant-numeric:tabular-nums">
+<span style="display:flex;align-items:center;gap:10px;height:44px;padding:0 16px;border-radius:22px;background:rgba(255,255,255,.06);font-size:17px;font-weight:500;color:#C9D2DC"><span style="width:26px;height:26px;border-radius:50%;background:#E8B931;color:#0B0F14;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center">Y</span>Search settings</span>
+<span>78%</span><span>6:17 PM</span>
+<span style="width:40px;height:40px;border-radius:50%;background:#26313E;display:flex;align-items:center;justify-content:center;font-size:17px">R</span>
+</div>
+</header>
+
+<nav aria-label="Settings categories" style="position:absolute;top:104px;left:64px;width:380px;display:flex;flex-direction:column;gap:4px">
+<sc-for list="{{cats}}" as="c" hint-placeholder-count="9">
+<div style="height:62px;padding:0 12px;border-radius:12px;display:flex;align-items:center;gap:16px;font-size:19px;font-weight:{{c.weight}};background:{{c.bg}};color:{{c.fg}}">
+<span aria-hidden="true" style="width:40px;height:40px;flex:none;border-radius:10px;background:{{c.tileBg}};display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{c.ic}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="{{c.d}}"></path></svg></span>{{c.label}}
+</div>
+</sc-for>
+<div style="margin-top:14px;padding:0 18px;display:flex;align-items:center;gap:10px;font-size:15px;color:#9AA6B5"><span style="height:24px;padding:0 6px;border-radius:5px;background:#C9D2DC;color:#0B0F14;font-size:12px;font-weight:700;display:flex;align-items:center">LB</span><span style="height:24px;padding:0 6px;border-radius:5px;background:#C9D2DC;color:#0B0F14;font-size:12px;font-weight:700;display:flex;align-items:center">RB</span>Switch category</div>
+</nav>
+
+<main style="position:absolute;top:104px;left:492px;right:64px;bottom:64px;overflow:hidden">
+<div style="display:flex;flex-direction:column;gap:26px;padding-bottom:40px">
+
+<div style="display:flex;align-items:center;gap:18px"><span style="width:60px;height:60px;flex:none;border-radius:14px;background:rgba(61,219,196,.18);display:flex;align-items:center;justify-content:center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#3DDBC4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"></path></svg></span><div>
+<h2 style="margin:0;font-family:Outfit,sans-serif;font-size:32px;font-weight:700">Accounts &amp; profile</h2>
+<div style="margin-top:6px;font-size:18px;color:#C9D2DC">Who you are on the Home screen, and which stores Game Atlas reads your games from.</div>
+</div>
+</div>
+
+<section style="display:flex;flex-direction:column;gap:10px">
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5;display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA6B5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0"></path></svg>Profile</div>
+<div style="border-radius:16px;background:#121A23;overflow:hidden">
+<div style="min-height:84px;padding:0 24px;display:flex;align-items:center;gap:18px;border-bottom:1px solid rgba(255,255,255,.06)">
+<span style="width:56px;height:56px;border-radius:50%;background:#26313E;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:700">R</span>
+<span style="flex:1"><span style="display:block;font-size:20px;font-weight:600">runneradmin</span><span style="display:block;font-size:16px;color:#AEB8C4;margin-top:2px">Picture from: your initials (no Windows or Steam picture found)</span></span>
+</div>
+<div style="min-height:72px;padding:0 24px;display:flex;align-items:center;gap:16px;border-bottom:1px solid rgba(255,255,255,.06)">
+<span style="width:40px;height:40px;flex:none;border-radius:10px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M16 8.5a1.5 1.5 0 1 0 .01 0"></path></svg></span><span style="flex:1"><span style="display:block;font-size:20px;font-weight:500">Profile picture</span><span style="display:block;font-size:16px;color:#AEB8C4;margin-top:2px">Automatic tries Windows, then Steam, then your initials</span></span>
+<span style="display:flex;align-items:center;gap:14px;font-size:19px;font-weight:600"><span style="color:#8592A1">‹</span>Automatic<span style="color:#8592A1">›</span></span>
+</div>
+<div style="min-height:72px;padding:0 24px;display:flex;align-items:center;gap:16px">
+<span style="width:40px;height:40px;flex:none;border-radius:10px;background:rgba(255,255,255,.06);display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM7 10h6M7 14h10"></path></svg></span><span style="flex:1;font-size:20px;font-weight:500">Show my name on the Home screen</span>
+<span style="display:flex;align-items:center;gap:14px;font-size:19px;font-weight:600"><span style="color:#8592A1">‹</span>On<span style="color:#8592A1">›</span></span>
+</div>
+</div>
+</section>
+
+<section style="display:flex;flex-direction:column;gap:10px">
+<div style="font-size:14px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:#9AA6B5;display:flex;align-items:center;gap:8px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9AA6B5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9l1.5-5h13L20 9M4 9v11h16V9M4 9h16M9 13h6"></path></svg>Store accounts</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px">
+
+<div style="border-radius:16px;background:#121A23;overflow:hidden">
+<div style="padding:20px 24px 16px;display:flex;align-items:center;gap:16px">
+<img src="/_blob/f8958ba143c461793e12047daab2c376" alt="Steam" style="width:52px;height:52px;display:block">
+<span style="flex:1"><span style="display:block;font-size:18px;font-weight:600;color:#F4F7FA">Player One · 10 games owned</span></span>
+<span style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:600;color:#3DDBC4"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3DDBC4" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg>Connected</span>
+</div>
+<div style="margin:0 12px 12px;min-height:64px;padding:0 16px;border-radius:12px;background:#1B2633;box-shadow:0 0 0 3px #F4F7FA;display:flex;align-items:center;gap:14px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F4F7FA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg><span style="flex:1;font-size:19px;font-weight:600">Show games you haven't installed</span>
+<span style="display:flex;align-items:center;gap:14px;font-size:19px;font-weight:600"><span style="color:#C9D2DC">‹</span>On<span style="color:#C9D2DC">›</span></span>
+</div>
+</div>
+
+<div style="border-radius:16px;background:#121A23;overflow:hidden">
+<div style="padding:20px 24px 16px;display:flex;align-items:center;gap:16px">
+<img src="/_blob/2f7d834058d38a23b381ae54062839b0" alt="GOG" style="width:52px;height:52px;display:block">
+<span style="flex:1"><span style="display:block;font-size:18px;font-weight:600;color:#F4F7FA">Sign in to see games you own</span></span>
+<span style="font-size:16px;font-weight:600;color:#AEB8C4">Not connected</span>
+</div>
+<div style="margin:0 12px 12px;min-height:64px;padding:0 16px;border-radius:12px;background:rgba(255,255,255,.05);display:flex;align-items:center;gap:14px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#C9D2DC" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5M15 12H3M14 4h6v16h-6"></path></svg><span style="flex:1;font-size:19px;font-weight:600">Sign in</span>
+<span style="font-size:22px;color:#C9D2DC">›</span>
+</div>
+</div>
+
+<div style="border-radius:16px;background:#0F151C;border:1px dashed rgba(255,255,255,.12);overflow:hidden">
+<div style="padding:20px 24px 16px;display:flex;align-items:center;gap:16px">
+<img src="/_blob/1a9baadd9c2cf97b90612bbaa6ee8b8b" alt="Epic Games" style="width:52px;height:52px;display:block">
+<span style="flex:1"><span style="display:block;font-size:18px;font-weight:600;color:#C9D2DC">Installed games already show</span></span>
+<span style="font-size:15px;font-weight:600;color:#C9D2DC;background:rgba(255,255,255,.07);border-radius:8px;padding:5px 10px">Coming in an update</span>
+</div>
+<div style="margin:0 24px 20px;display:flex;align-items:center;gap:10px;font-size:16px;color:#AEB8C4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FB8FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8v.01"></path></svg>Games you own but haven't installed will appear here later.</div>
+</div>
+
+<div style="border-radius:16px;background:#0F151C;border:1px dashed rgba(255,255,255,.12);overflow:hidden">
+<div style="padding:20px 24px 16px;display:flex;align-items:center;gap:16px">
+<img src="/_blob/cd117ab3efe2904b1f51e1fe1f959c50" alt="Xbox" style="width:52px;height:52px;display:block">
+<span style="flex:1"><span style="display:block;font-size:18px;font-weight:600;color:#C9D2DC">Installed games already show</span></span>
+<span style="font-size:15px;font-weight:600;color:#C9D2DC;background:rgba(255,255,255,.07);border-radius:8px;padding:5px 10px">Coming in an update</span>
+</div>
+<div style="margin:0 24px 20px;display:flex;align-items:center;gap:10px;font-size:16px;color:#AEB8C4"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8FB8FF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8v.01"></path></svg>Owned games and Game Pass will appear here later.</div>
+</div>
+</div>
+</section>
+</div>
+<div aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(0deg,#0B0F14 10%,rgba(11,15,20,0) 100%)"></div>
+</main>
+
+<footer style="position:absolute;left:0;right:0;bottom:0;height:64px;padding:0 64px;box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:32px;background:#0B1016;border-top:1px solid rgba(255,255,255,.1);font-size:19px;font-weight:500;color:#E3E8EE">
+
+<span style="display:flex;align-items:center;gap:10px"><span style="height:30px;padding:0 8px;border-radius:8px;background:#C9D2DC;color:#0B0F14;font-size:14px;font-weight:700;display:flex;align-items:center">◀ ▶</span>Change</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#E5533D;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">B</span>Categories</span>
+<span style="display:flex;align-items:center;gap:10px"><span style="width:30px;height:30px;border-radius:50%;background:#3FBF5A;color:#0B0F14;font-size:15px;font-weight:700;display:flex;align-items:center;justify-content:center">A</span>Select</span>
+</footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1920,"height":1080}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = ['Accounts & profile', 'Library', 'Home screen', 'Artwork', 'Sounds', 'Lossless Scaling', 'Online services', 'System', 'About'];
+    const D = ['M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0','M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z','M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10','M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 6M16 8.5a1.5 1.5 0 1 0 .01 0','M4 9v6h4l5 4V5L8 9zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12','M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5','M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18','M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4','M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7.5v.01'];
+    const cats = L.map((label, i) => ({ label, d: D[i], tileBg: i === 0 ? 'rgba(61,219,196,.18)' : 'rgba(255,255,255,.06)', ic: i === 0 ? '#3DDBC4' : '#C9D2DC',
+      bg: i === 0 ? 'rgba(255,255,255,.09)' : 'transparent',
+      fg: i === 0 ? '#F4F7FA' : '#C9D2DC',
+      weight: i === 0 ? 600 : 500,
+      dot: i === 0 ? '#3DDBC4' : 'rgba(255,255,255,.18)' }));
+    return { cats };
+  }
+}
+</script>
+</body>
+</html>

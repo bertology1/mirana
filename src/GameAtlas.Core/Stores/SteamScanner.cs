@@ -7,7 +7,7 @@ namespace GameAtlas.Core.Stores;
 public sealed class SteamScanner(IRegistry registry, string? steamRootOverride = null) : IStoreScanner
 {
     /// <summary>App ids that are tools or runtimes, not games.</summary>
-    private static readonly HashSet<string> NonGameAppIds =
+    internal static readonly HashSet<string> NonGameAppIds =
     [
         "228980", // Steamworks Common Redistributables
         "1070560", "1391110", "1628350", // Steam Linux Runtimes
@@ -58,7 +58,7 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
                 AppManifest? m;
                 try { m = ParseAppManifest(File.ReadAllText(file)); }
                 catch (IOException) { continue; }
-                if (m is null || !m.FullyInstalled || IsTool(m)) continue;
+                if (m is null || m.State is InstallState.NotInstalled or InstallState.Installing || IsTool(m)) continue;
                 games.Add(new Game
                 {
                     Id = $"steam:{m.AppId}",
@@ -70,6 +70,8 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
                     Art = FindArt(root, m.AppId),
                     LastPlayed = m.LastPlayed,
                     PlaytimeMinutes = playtimes.TryGetValue(m.AppId, out var minutes) ? minutes : null,
+                    Install = m.State,
+                    InstallProgress = m.Progress,
                 });
             }
         }
@@ -96,7 +98,27 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
         return result;
     }
 
-    public sealed record AppManifest(string AppId, string Name, string InstallDir, bool FullyInstalled, DateTimeOffset? LastPlayed);
+    public sealed record AppManifest(string AppId, string Name, string InstallDir, InstallState State, DateTimeOffset? LastPlayed, double? Progress = null)
+    {
+        public bool FullyInstalled => State == InstallState.Installed;
+    }
+
+    // Steam's AppState StateFlags.
+    private const int UpdateRequired = 2, FullyInstalled = 4, UpdateRunning = 256, UpdatePaused = 512, UpdateStarted = 1024, Downloading = 1048576;
+
+    /// <summary>
+    /// Install state from StateFlags: 4 installed; 6 installed with an update waiting; 1026 and friends downloading.
+    /// A download for a game that was never fully installed (LastUpdated 0) is a first install.
+    /// </summary>
+    public static (InstallState State, double? Progress) ReadState(int flags, long lastUpdated, long downloaded, long toDownload)
+    {
+        double? progress = toDownload > 0 ? Math.Clamp(downloaded / (double)toDownload, 0, 1) : null;
+        var active = (flags & (UpdateRunning | UpdateStarted | Downloading)) != 0;
+        if (active || (flags & UpdatePaused) != 0)
+            return (lastUpdated > 0 || (flags & FullyInstalled) != 0 ? InstallState.Updating : InstallState.Installing, progress);
+        if ((flags & FullyInstalled) == 0) return (InstallState.NotInstalled, null);
+        return ((flags & UpdateRequired) != 0 ? InstallState.UpdateAvailable : InstallState.Installed, null);
+    }
 
     public static AppManifest? ParseAppManifest(string acf)
     {
@@ -106,16 +128,21 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
         if (state is null || appId is null || name is null) return null;
         _ = int.TryParse(state.GetString("StateFlags"), out var flags);
         _ = long.TryParse(state.GetString("LastPlayed"), out var lastPlayed);
+        _ = long.TryParse(state.GetString("LastUpdated"), out var lastUpdated);
+        _ = long.TryParse(state.GetString("BytesDownloaded"), out var downloaded);
+        _ = long.TryParse(state.GetString("BytesToDownload"), out var toDownload);
+        var (install, progress) = ReadState(flags, lastUpdated, downloaded, toDownload);
         return new AppManifest(
             appId,
             name,
             state.GetString("installdir") ?? "",
-            (flags & 4) == 4, // StateFullyInstalled
-            lastPlayed > 0 ? DateTimeOffset.FromUnixTimeSeconds(lastPlayed) : null);
+            install,
+            lastPlayed > 0 ? DateTimeOffset.FromUnixTimeSeconds(lastPlayed) : null,
+            progress);
     }
 
     /// <summary>Prefer Steam's local library cache; fall back to the public CDN.</summary>
-    private static GameArt FindArt(string root, string appId)
+    internal static GameArt FindArt(string root, string appId)
     {
         var cache = Path.Combine(root, "appcache", "librarycache");
         var cdn = $"https://shared.steamstatic.com/store_item_assets/steam/apps/{appId}";

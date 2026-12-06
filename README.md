@@ -9,18 +9,53 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 
 - **One library from every store.** GameAtlas finds installed games from Steam, Xbox / PC Game Pass, Epic Games
   and GOG, and launches each one through its own launcher.
-- **Console-style home screen.** Your 16 most recent games run along the top, followed by an *All Games* tile.
-  Below the row, the highlighted game's logo, chips (your play time, last played, genres, release year, Metacritic),
-  a 3–4 line description (Y for *More*) and actions: Play, Game options, Lossless Scaling, Change artwork. The top
-  bar shows your profile picture, the clock, Wi-Fi/Ethernet and battery; the dock has All Games, Sync, Updates,
-  Settings and Exit.
+- **Console-style home screen.** Your 16 most recent games run along the top as square tiles (about 300 px at
+  1080p); the row stops when the last tile reaches the right edge. Below it: the game's logo (or its title), a line
+  of play facts (play time, last played, store, critic score), genre and year, a three-line description, and **Play**
+  and **Game options**. Everything is sized from the window, so it reads the same on a 7" handheld and a TV.
+- **Sections in the top bar.** LB / RB switch between **Home** and **Library**, with a teal underline that glides to
+  the active one. On the right: Wi-Fi, battery (amber at 20 % or less), the clock and your profile picture. The
+  version is in the Device drawer.
+- **One focus at a time.** The focused tile grows slightly and gets a white ring, a dark halo and a glow in the
+  art's own colour, so it shows on any artwork; buttons and rows get the same ring. While a drawer is open, only the
+  drawer shows focus and the remembered tile keeps a faint outline.
+- **Button hints that match your controller.** A solid bar at the bottom shows what each button does, with Xbox
+  letters in their colours, or PlayStation shapes when a DualShock / DualSense is connected. An open drawer replaces
+  the whole bar with its own hints.
+- **Type.** Outfit for titles and Inter for everything else, both bundled (SIL Open Font License, see
+  `Assets/Fonts`), with tabular figures for the clock, battery and play time. *Settings › Accessibility*: Text size
+  100 / 125 / 150 %, and Reduce motion (Windows' Animation effects setting also applies).
+- **Drawers, SteamOS-style.** **View** (⧉) opens the *Device* drawer on the left: battery and time left, then
+  brightness and volume sliders, power mode (Quiet / Balanced / Performance), Wi-Fi and Bluetooth (X opens their
+  Windows page), and *All device settings* and *Power* (Restart, Sleep, Hibernate when available, Desktop Mode).
+  **Menu** (☰) opens the *Game options* drawer on the right: Launch options, Change artwork, Wrong game? and the
+  game's Lossless Scaling settings (the defaults when no game is selected). Options that can't be used say why;
+  changed ones show a dot and Y resets them. B goes back a level and then closes; on touch, swipe in from an edge.
+- **Games you own, not just installed ones.** The Library also lists Steam and GOG games you own but haven't
+  installed, with a *Not installed* badge; A hands off to Steam or GOG Galaxy to install, and the tile updates when you
+  come back. *Settings › Accounts* shows each store's account and game count: Steam follows the Steam app's
+  sign-in and GOG reads GOG Galaxy's library, so there's nothing to sign in to in Game Atlas. Epic and Xbox owned
+  games come later; their installed games already show. Home only shows installed games.
+- **Search (Y on Home).** An on-screen keyboard and instant results that match titles, words and initials
+  ("rdr" finds Red Dead Redemption). A plays the result; X opens its Game options. A keyboard works too.
+- **Tiles with depth.** Every tile has a soft drop shadow, a faint top-lit edge, the store's logo in a dark badge
+  top-right (the official mark once it's added to `Assets/Stores`, see the README there; a monogram until then) and,
+  top-left, its status when it isn't simply ready: *Updating 62 %* with a progress bar along the bottom, *Update
+  available* or *Not installed*. Steam games mid-update now stay in the library.
+- **Readable on any art.** A soft dark area sits behind the game's details. Its strength follows how bright the art is
+  behind them, measured once per image, and it stays on even with the vignette off.
+- **Square covers.** Tiles prefer square art: when a game's cover isn't square, Game Atlas fetches a square grid
+  from SteamGridDB (official styles first). Without one, the cover is shown whole over a blurred copy of itself.
 - **Game details from [RAWG.io](https://rawg.io/).** Fetched in the background after a sync, cached per game for
   30 days, and shown offline from the cache. If a game is matched wrongly, *Game options › Game details* lets you
   pick the right one; the choice is kept.
-- **All Games grid.** Use LB/RB to filter by store and X to sort by last played or by title.
+- **Library.** Every game in a grid, with the count and how many are installed. X cycles the filter (All,
+  Installed, each store, with counts); Y sorts by last played, title or play time; LT / RT jump a page.
 - **Full-screen backdrop with Ken Burns motion.** The highlighted game's artwork fills the screen and drifts
-  slowly. *Settings › Home screen*: Backdrop On, Dimmed or Off, and Backdrop motion on/off. Pages full of text
-  (game options, the artwork picker) darken it for readability.
+  slowly. A static vignette darkens the edges and the reading side so text stays legible. *Settings › Home screen*:
+  Backdrop On, Dimmed or Off, Backdrop motion on/off, and Vignette Off, Subtle or Strong. Pages full of text
+  (game options, the artwork picker) darken it for readability. The backdrop crossfades over 320 ms once the
+  selection rests for 120 ms; buttons and tiles dip slightly when pressed.
 - **Launch splash, like the Xbox app's.** The game's art fills the screen, clear and undimmed, with its logo and
   status at the bottom until the game takes focus. B returns to Game Atlas without stopping the game.
 - **Profile picture.** From your Windows account, Steam (the avatar Steam saved on this PC), or a picture of your
@@ -30,7 +65,7 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   MSI Center M). See *Updates* below.
 - **Navigation sounds.** Short, original UI sounds (CC0, see `src/GameAtlas.App/Assets/Sounds/LICENSE.md`), with
   an on/off switch and volume in *Settings › Sounds*.
-- **Game options (Y).** Change a game's cover, background, logo or icon from [SteamGridDB](https://www.steamgriddb.com/),
+- **Game options** (Menu, or the button on Home). Change a game's cover, background, logo or icon from [SteamGridDB](https://www.steamgriddb.com/),
   reset it to the store's artwork, or set up Lossless Scaling for it.
 - **SteamGridDB artwork.** Epic and GOG games (and anything else without art) get covers, backgrounds and logos
   filled in automatically during sync. Your own choices survive re-syncs.
@@ -75,6 +110,8 @@ GameAtlas is built to cost nothing while you're playing:
 | Steam | `HKCU\Software\Valve\Steam` → `steamapps\libraryfolders.vdf` → `appmanifest_*.acf` in every library | `steam://rungameid/<appid>` |
 | Epic | `%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests\*.item` (skips DLC and non-games) | `com.epicgames.launcher://apps/<ns>:<item>:<app>?action=launch&silent=true` |
 | GOG | `HKLM\SOFTWARE\WOW6432Node\GOG.com\Games\*` | GOG Galaxy `/command=runGame` if Galaxy is installed, otherwise the game's exe |
+| Steam (owned, not installed) | The signed-in account (`config\loginusers.vdf`); app IDs from `appcache\librarycache` and `userdata\<id>\config\localconfig.vdf`; names and types from the binary `appcache\appinfo.vdf` (formats 27–29), games only | `steam://install/<appid>` |
+| GOG (owned, not installed) | GOG Galaxy 2.0's `galaxy-2.0.db` (read-only): `LibraryReleases` `gog_*`, titles from `GamePieces`, without DLC or hidden releases | `goggalaxy://openGameView/<id>` |
 | Xbox | The Xbox app's gaming folders (from each drive's `.GamingRoot`, default `XboxGames`): `Content\appxmanifest.xml` + `MicrosoftGame.config` | `shell:AppsFolder\<PackageFamilyName>!<AppId>` |
 
 Artwork comes from Steam's local `librarycache`, with the Steam CDN as a fallback, and from the Xbox games' own
@@ -85,7 +122,10 @@ per game. Downloaded artwork is cached in GameAtlas's data folder and decoded at
 
 Both keys are injected at build time and never committed. RAWG works the same way as SteamGridDB below, with the
 `RAWGIO_API_KEY` secret (and an optional `RAWG_PROXY_URL` variable); users can add their own key in
-*Settings › Online services*. RAWG data is attributed in the *More* view and in *Settings › About*.
+*Settings › Online services*. RAWG data is attributed in *Game options* and in *Settings › About*.
+
+Crash reports (#36) go to Sentry, only with the user's consent: CI builds the DSN in from the `SENTRY_DSN`
+repository secret, the same way. Without it, no crash report is ever offered (and the setting shows "Not available").
 
 The SteamGridDB key is never committed. CI builds it in from the `STEAMGRIDDB_API_KEY` repository secret
 (*Settings › Secrets and variables › Actions*); the build writes it to a generated `BuildSecrets.g.cs` under `obj/`.
@@ -100,7 +140,7 @@ adds the key and forwards `/api/v2/...` requests (for example a Cloudflare Worke
 
 ## Updates
 
-*Dock › Updates* (or *Settings › About › Updates*) checks three things:
+*View › Device Settings › Updates* (or *Settings › About › Updates*) checks three things:
 
 - **Game Atlas** through the Microsoft Store (`StoreContext`), with download progress. Sideloaded CI builds say
   "Test build: updates via CI artifact".
@@ -180,15 +220,16 @@ src/GameAtlas.Core/        .NET 10 library: models, store scanners, library sync
 src/GameAtlas.App/         WinUI 3 app (MSIX)
   Views/                HomeView (carousel), LibraryView (grid), SettingsView, GameOptionsView,
                         ArtPickerView (SteamGridDB), LosslessView
-  Controls/             GameTile, HintsBar, Backdrop, OptionsList
+  Controls/             GameTile, HintsBar, Backdrop, OptionsList, Drawer
   Services/             InputRouter (gamepad + keyboard), ImageLoader, SoundService, ApiKeyVault,
-                        DisplayInfo, SystemIntegration
+                        DisplayInfo, SystemIntegration, DeviceControls (volume, brightness, radios, power)
   Package.appxmanifest  identity, gamingApp extension, startup task, capabilities
 tests/GameAtlas.Core.Tests xUnit tests (temp folders shaped like real store installs)
 scripts/                Install-GameAtlas.ps1 for CI test builds, generate-sounds.py
 ```
 
-Keyboard: arrows/WASD to move, Enter = A, Esc = B, X/Y, Q/E = LB/RB, Tab = Menu.
+Keyboard: arrows/WASD to move, Enter = A, Esc = B, X/Y, Q/E = LB/RB, Tab = Menu (Game drawer),
+`` ` `` or Backspace = View (Device drawer). Esc closes an open drawer.
 
 UI sounds are generated by `scripts/generate-sounds.py` (standard library only); run it again after changing them.
 

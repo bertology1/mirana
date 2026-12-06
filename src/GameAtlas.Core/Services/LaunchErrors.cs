@@ -19,7 +19,7 @@ public static class LaunchErrors
             (ExeLaunch e, FileNotFound or PathNotFound) =>
                 $"Couldn't find {game.Title}'s program ({e.Path[(e.Path.LastIndexOfAny(['\\', '/']) + 1)..]}). It may have been moved or uninstalled. Try syncing your library.",
             (UriLaunch, FileNotFound or NoAssociation) =>
-                $"Couldn't start {game.Title}: {game.Store.Display()} doesn't seem to be installed, so Windows can't open its game links.",
+                $"Couldn't start {game.Title}: its store app doesn't seem to be installed, so Windows can't open its game links.",
             (AppxLaunch, FileNotFound or NoAssociation) =>
                 $"Couldn't start {game.Title}: Windows couldn't find the installed app. Try syncing your library.",
             (_, Cancelled) => $"{game.Title} didn't start: the request was cancelled.",
@@ -27,11 +27,14 @@ public static class LaunchErrors
         };
     }
 
-    /// <summary>"Launching via Steam…"</summary>
-    public static string Status(Game game) => game.Launch switch
+    /// <summary>The store a game starts through, shown on the splash by its logo (#32, #38); null for a plain program.</summary>
+    public static StoreId? Via(Game game) => game.Launch switch
     {
-        ExeLaunch e when e.Path.EndsWith("GalaxyClient.exe", StringComparison.OrdinalIgnoreCase) => "Launching via GOG Galaxy…",
-        ExeLaunch => "Launching…",
-        _ => $"Launching via {game.Store.Display()}…",
+        ExeLaunch e when e.Path.EndsWith("GalaxyClient.exe", StringComparison.OrdinalIgnoreCase) => StoreId.Gog,
+        ExeLaunch => null,
+        _ => game.Store,
     };
+
+    /// <summary>"Starting via", followed on screen by the store's logo; "Starting…" for a plain program.</summary>
+    public static string Status(Game game) => Via(game) is null ? "Starting…" : "Starting via";
 }

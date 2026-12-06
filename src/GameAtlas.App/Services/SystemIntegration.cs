@@ -24,6 +24,34 @@ public static class SystemIntegration
         }
     }
 
+    /// <summary>The package version, e.g. 0.4.0.0 (the assembly version when not packaged).</summary>
+    public static System.Version FullVersion
+    {
+        get
+        {
+            try
+            {
+                var v = Package.Current.Id.Version;
+                return new System.Version(v.Major, v.Minor, v.Build, v.Revision);
+            }
+            catch (InvalidOperationException)
+            {
+                return typeof(SystemIntegration).Assembly.GetName().Version ?? new System.Version(0, 0);
+            }
+        }
+    }
+
+    /// <summary>Store install, a sideloaded test package (CI), or a development run without a package.</summary>
+    public static GameAtlas.Core.Navigation.BuildKind BuildKind
+    {
+        get
+        {
+            if (IsStoreInstall) return GameAtlas.Core.Navigation.BuildKind.Store;
+            try { _ = Package.Current.Id; return GameAtlas.Core.Navigation.BuildKind.Test; }
+            catch (InvalidOperationException) { return GameAtlas.Core.Navigation.BuildKind.Dev; }
+        }
+    }
+
     /// <summary>The Windows full screen experience (and its Home app setting) needs Windows 11 24H2.</summary>
     public static bool SupportsFullScreenExperience => Environment.OSVersion.Version.Build >= 26100;
 
