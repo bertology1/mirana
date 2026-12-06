@@ -132,6 +132,7 @@
                             <ProgressRing x:Name="SplashRing" Width="24" Height="24" IsActive="False" Foreground="White" />
                             <TextBlock x:Name="SplashStatus" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center"
                                        TextWrapping="Wrap" MaxWidth="900" />
+                            <ContentControl x:Name="SplashVia" IsTabStop="False" VerticalAlignment="Center" Visibility="Collapsed" />
                         </StackPanel>
                     </StackPanel>
                     <TextBlock x:Name="SplashHint" Grid.Column="1" FontSize="16" VerticalAlignment="Bottom" />

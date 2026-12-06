@@ -196,7 +196,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             yield return new OptionRow("lsMissing", "Lossless Scaling isn't installed")
             {
                 Section = "Lossless Scaling",
-                Detail = "Install it from Steam to set it up for each game from Game Atlas, or choose where it is.",
+                Detail = "Install Lossless Scaling to set it up for each game from Game Atlas, or choose where it is.",
                 Activate = PickLosslessExe,
             };
         }
@@ -308,7 +308,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         {
             var chosen = c.Available && current == c.Source && (c.Source != ProfileSource.Custom || c.Image is not null);
             var source = c.Source;
-            yield return new OptionRow($"profile-{c.Source}", c.Label)
+            yield return new OptionRow($"profile-{c.Source}", c.Source == ProfileSource.Steam ? "" : c.Label)
             {
                 Section = "Profile",
                 Detail = c.Available ? (c.Reason ?? c.DisplayName) : c.Reason,
@@ -319,13 +319,14 @@ public sealed partial class SettingsView : UserControl, IInputView
                 Activate = !c.Available ? null
                     : source == ProfileSource.Custom ? PickProfilePicture
                     : () => Change(s with { Profile = p with { Source = source } }),
-                Help = source == ProfileSource.Steam ? "Uses the avatar Steam saved on this PC, or your public Steam profile picture." : null,
+                Store = source == ProfileSource.Steam ? StoreId.Steam : null,
+                Help = source == ProfileSource.Steam ? "Uses the avatar the store app saved on this PC, or your public profile picture there." : null,
             };
         }
         yield return new OptionRow("profile-auto", "Choose automatically")
         {
             Section = "Profile",
-            Detail = "Windows account picture, then Steam, then your initials.",
+            Detail = "Windows account picture, then your store profile picture, then your initials.",
             Value = p.Source is null ? "In use" : null,
             Activate = () => Change(s with { Profile = p with { Source = null } }),
         };

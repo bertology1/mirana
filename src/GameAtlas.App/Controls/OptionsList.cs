@@ -281,7 +281,17 @@ public sealed partial class OptionsList : UserControl
             var logo = StoreIcons.Logo(store, TypeScale.Scaled(44));
             logo.Margin = new Thickness(0, 0, 16, 0);
             if (dim) logo.Opacity = 0.5;
-            grid.Children.Add(Leading(logo, text));
+            if (row.Image is not null || row.Initials is not null)
+            {
+                // A picture from a store (the profile picture, #38): the picture, then the store's logo for its name.
+                var picture = Avatar(row.Image, row.Initials, 44);
+                picture.Margin = new Thickness(0, 0, 16, 0);
+                var both = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+                both.Children.Add(picture);
+                both.Children.Add(logo);
+                grid.Children.Add(Leading(both, text));
+            }
+            else grid.Children.Add(Leading(logo, text));
         }
         else if (row.Image is not null || row.Initials is not null)
         {

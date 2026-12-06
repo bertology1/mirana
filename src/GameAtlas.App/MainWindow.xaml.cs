@@ -67,7 +67,7 @@ public sealed partial class MainWindow : Window
         _splashTimer.IsRepeating = false;
         _splashTimer.Tick += (_, _) =>
         {
-            SplashStatus.Text = "Still starting…";
+            SetSplashStatus("Still starting…");
             SplashHint.Text = "Press B to return";
             SplashRing.IsActive = false; // stop animating; the game may be waiting on its launcher
             SplashRing.Visibility = Visibility.Collapsed;
@@ -644,7 +644,7 @@ public sealed partial class MainWindow : Window
         {
             if (_settings.Lossless.Games.ContainsKey(game.Id) && _services.LosslessExe is not null)
             {
-                SplashStatus.Text = "Setting up Lossless Scaling…";
+                SetSplashStatus("Setting up Lossless Scaling…");
                 var env = DisplayInfo.Environment(_hwnd);
                 var settings = _settings.Lossless;
                 _preparingLaunch = true; // LS starting may take focus for a moment
@@ -653,7 +653,7 @@ public sealed partial class MainWindow : Window
                 catch (Exception ex) { problem = $"Lossless Scaling couldn't be set up: {ex.Message}"; }
                 finally { _preparingLaunch = false; }
                 if (problem is not null) ShowToast(problem);
-                SplashStatus.Text = LaunchErrors.Status(game);
+                SetSplashStatus(game);
             }
             await Task.Run(() => GameLauncher.Launch(game.Launch));
             await _services.Library.MarkPlayedAsync(game.Id);

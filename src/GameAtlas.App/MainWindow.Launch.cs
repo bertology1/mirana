@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         SplashTitle.Text = game.Title;
         SplashTitle.Visibility = Visibility.Visible;
         SplashLogo.Source = null;
-        SplashStatus.Text = LaunchErrors.Status(game);
+        SetSplashStatus(game);
         SplashHint.Text = "B  Back to Game Atlas";
         SplashRing.Visibility = Visibility.Visible;
         SplashRing.IsActive = false; // starts at 640 ms
@@ -189,6 +189,22 @@ public sealed partial class MainWindow
         catch (Exception ex) { CrashLog.Write("Splash art", ex); }
     }
 
+    /// <summary>"Starting via" and the store's logo, never its name (#38).</summary>
+    private void SetSplashStatus(Game game)
+    {
+        SplashStatus.Text = LaunchErrors.Status(game);
+        var via = LaunchErrors.Via(game);
+        SplashVia.Content = via is { } store ? StoreIcons.Logo(store, 28) : null;
+        SplashVia.Visibility = via is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void SetSplashStatus(string text)
+    {
+        SplashStatus.Text = text;
+        SplashVia.Content = null;
+        SplashVia.Visibility = Visibility.Collapsed;
+    }
+
     /// <summary>The launch failed: the cover stays and the status line says why; A or B goes back.</summary>
     private void ShowLaunchError(string message)
     {
@@ -196,7 +212,7 @@ public sealed partial class MainWindow
         _splashTimer.Stop();
         SplashRing.IsActive = false;
         SplashRing.Visibility = Visibility.Collapsed;
-        SplashStatus.Text = message;
+        SetSplashStatus(message);
         SplashHint.Text = "A  Back";
     }
 

@@ -236,7 +236,7 @@ public class LaunchErrorsTests
     {
         Assert.Contains("Couldn't find Hades's program (Hades.exe)",
             LaunchErrors.Describe(G(new ExeLaunch(@"C:\Games\Hades\Hades.exe", [], null)), new Win32Exception(2)));
-        Assert.Contains("Epic Games doesn't seem to be installed",
+        Assert.Contains("its store app doesn't seem to be installed",
             LaunchErrors.Describe(G(new UriLaunch("com.epicgames.launcher://x"), StoreId.Epic), new Win32Exception(1155)));
         Assert.Equal("Couldn't start Hades: boom", LaunchErrors.Describe(G(new UriLaunch("x:")), new InvalidOperationException("boom")));
     }
@@ -244,8 +244,10 @@ public class LaunchErrorsTests
     [Fact]
     public void StatusNamesTheLauncher()
     {
-        Assert.Equal("Starting via Steam…", LaunchErrors.Status(G(new UriLaunch("steam://"), StoreId.Steam)));
-        Assert.Equal("Starting via GOG Galaxy…", LaunchErrors.Status(G(new ExeLaunch(@"C:\GOG Galaxy\GalaxyClient.exe", [], null))));
+        Assert.Equal("Starting via", LaunchErrors.Status(G(new UriLaunch("steam://"), StoreId.Steam)));
+        Assert.Equal(StoreId.Steam, LaunchErrors.Via(G(new UriLaunch("steam://"), StoreId.Steam)));
+        Assert.Equal("Starting via", LaunchErrors.Status(G(new ExeLaunch(@"C:\GOG Galaxy\GalaxyClient.exe", [], null))));
+        Assert.Equal(StoreId.Gog, LaunchErrors.Via(G(new ExeLaunch(@"C:\GOG Galaxy\GalaxyClient.exe", [], null))));
     }
 }
 
