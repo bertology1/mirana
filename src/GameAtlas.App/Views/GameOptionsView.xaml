@@ -43,7 +43,7 @@
                     </StackPanel>
                 </StackPanel>
             </Grid>
-            <controls:OptionsList x:Name="List" Grid.Row="1" Margin="12,10,12,0" />
+            <controls:OptionsList x:Name="List" Grid.Row="1" Margin="0,10,0,0" />
         </Grid>
 
         <controls:HintsBar x:Name="Hints" Grid.Row="1" />

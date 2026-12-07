@@ -131,8 +131,9 @@ public sealed partial class OptionsList : UserControl
     public void UseCompactLayout()
     {
         _compact = true;
+        _noGrow = true; // full-width rows (#75): growing would push the focused row past the drawer's edge
         _rows.MaxWidth = double.PositiveInfinity;
-        _rows.Margin = new Thickness(20, 0, 20, 12);
+        _rows.Margin = new Thickness(12, 0, 12, 12);
         _help.MaxWidth = double.PositiveInfinity;
         _help.Margin = new Thickness(24, 4, 24, 12);
         _help.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -167,7 +168,7 @@ public sealed partial class OptionsList : UserControl
         set
         {
             _focusVisible = value;
-            for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, value && i == _index, _noGrow);
+            for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, value && i == _index, _noGrow, _compact);
             _help.Opacity = value ? 1 : 0;
         }
     }
@@ -185,7 +186,7 @@ public sealed partial class OptionsList : UserControl
             {
                 section = row.Section;
                 var header = TypeScale.Text(section, TypeScale.OverlineToken);
-                header.Margin = new Thickness(6, _compact ? 18 : 26, 0, 10);
+                header.Margin = new Thickness(_compact ? 16 : 6, _compact ? 20 : 26, 0, _compact ? 8 : 10);
                 _rows.Children.Add(header);
             }
             var element = CreateRow(row, _compact);
@@ -246,7 +247,7 @@ public sealed partial class OptionsList : UserControl
     {
         if (_items.Count == 0) { _help.Text = ""; return; }
         index = Math.Clamp(index, 0, _items.Count - 1);
-        for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, _focusVisible && i == index, _noGrow);
+        for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, _focusVisible && i == index, _noGrow, _compact);
         _index = index;
         _focusedKey = _items[index].Row.Key;
         var row = _items[index].Row;
@@ -285,7 +286,7 @@ public sealed partial class OptionsList : UserControl
         var dim = !row.Enabled || (row.Activate is null && row.Adjust is null && row.Value is null && row.Fraction is null);
         var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         if (!string.IsNullOrEmpty(row.Label))
-            text.Children.Add(Ui(row.Label, 20, 500, dim ? TypeScale.Disabled : TypeScale.Primary));
+            text.Children.Add(Ui(row.Label, compact ? 19 : 20, 500, dim ? TypeScale.Disabled : TypeScale.Primary));
         if (row.Modified)
         {
             var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
@@ -369,11 +370,12 @@ public sealed partial class OptionsList : UserControl
         }
         var border = new Border
         {
-            MinHeight = compact ? 60 : 64,
-            Padding = compact ? new Thickness(18, 12, 18, 12) : new Thickness(22, 14, 22, 14),
-            Margin = new Thickness(0, 0, 0, 8),
-            CornerRadius = new CornerRadius(12),
-            Background = new SolidColorBrush(Color.FromArgb(255, 0x1C, 0x20, 0x29)),
+            // Drawers (#75): one continuous list. Rows have no fill at rest and sit 2 px apart; only focus fills one.
+            MinHeight = compact ? 62 : 64,
+            Padding = compact ? new Thickness(16, 10, 16, 10) : new Thickness(22, 14, 22, 14),
+            Margin = new Thickness(0, 0, 0, compact ? 2 : 8),
+            CornerRadius = new CornerRadius(compact ? 10 : 12),
+            Background = new SolidColorBrush(compact ? Microsoft.UI.Colors.Transparent : Color.FromArgb(255, 0x1C, 0x20, 0x29)),
             BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
             Child = grid,
             ScaleTransition = new Vector3Transition { Duration = Motion.Focus },
@@ -473,10 +475,12 @@ public sealed partial class OptionsList : UserControl
     }
 
     /// <summary>Focus (#18): a white 3 px ring, a lighter surface and 1.04 scale.</summary>
-    private static void Highlight(Border b, bool selected, bool noGrow = false)
+    private static void Highlight(Border b, bool selected, bool noGrow = false, bool compact = false)
     {
         b.BorderThickness = new Thickness(selected ? 3 : 0);
-        b.Background = new SolidColorBrush(selected ? Color.FromArgb(255, 0x2A, 0x30, 0x3C) : Color.FromArgb(255, 0x1C, 0x20, 0x29));
+        b.Background = new SolidColorBrush(compact
+            ? selected ? Color.FromArgb(255, 0x1B, 0x26, 0x33) : Microsoft.UI.Colors.Transparent
+            : selected ? Color.FromArgb(255, 0x2A, 0x30, 0x3C) : Color.FromArgb(255, 0x1C, 0x20, 0x29));
         if (b.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
         b.Scale = selected && !noGrow ? new Vector3(1.04f, 1.04f, 1) : Vector3.One;
     }
