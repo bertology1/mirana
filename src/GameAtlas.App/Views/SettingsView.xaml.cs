@@ -65,6 +65,7 @@ public sealed partial class SettingsView : UserControl, IInputView
     public SettingsView()
     {
         InitializeComponent();
+        EdgeFade.Attach(AccountsScroller); // soft edges instead of hard cuts (#108)
         List.UsePaneLayout();
         BuildRail();
         StyleText();

@@ -76,6 +76,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
     public ArtPickerView()
     {
         InitializeComponent();
+        EdgeFade.Attach(Scroller); // soft edges instead of hard cuts (#108)
         Overline.FontFamily = TypeScale.UiFont;
         GameText.FontFamily = TypeScale.DisplayFont;
         MatchTitle.FontFamily = TypeScale.DisplayFont;

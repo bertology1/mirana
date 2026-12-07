@@ -86,6 +86,7 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
             VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
             HorizontalScrollMode = ScrollMode.Disabled,
         };
+        EdgeFade.Attach(_scroller); // soft edges instead of hard cuts (#108)
         // Room inside the scroller for the focus ring, scale and shadow (#61, #72).
         _grid.Margin = new Thickness(Margin56, 24, Margin56, 40);
         _grid.HorizontalAlignment = HorizontalAlignment.Left;
@@ -502,6 +503,7 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         };
 
         var scroller = new ScrollViewer { Content = _addRows, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, HorizontalScrollMode = ScrollMode.Disabled, Padding = new Thickness(0, 4, 0, 4) };
+        EdgeFade.Attach(scroller); // soft edges instead of hard cuts (#108)
         _addStatus.Foreground = new SolidColorBrush(TypeScale.OverlineColor);
         _addStatus.TextWrapping = TextWrapping.WrapWholeWords;
         _addStatus.Text = "Lists Start menu apps (desktop and Store apps) with their own icons. Browse is for anything not in the Start menu.";

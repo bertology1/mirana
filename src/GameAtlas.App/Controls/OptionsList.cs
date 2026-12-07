@@ -77,6 +77,7 @@ public sealed partial class OptionsList : UserControl
     {
         _rows = new StackPanel { MaxWidth = 900, Margin = new Thickness(48, 0, 48, 24) };
         _scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _rows };
+        EdgeFade.Attach(_scroller); // soft edges instead of hard cuts (#108)
         _help = new TextBlock
         {
             FontFamily = TypeScale.UiFont,

@@ -42,6 +42,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     public LibraryView()
     {
         InitializeComponent();
+        EdgeFade.Attach(Scroller); // soft edges instead of hard cuts (#108)
         // Sized after the layout pass, never inside it (#34): changing the grid's item size from SizeChanged can
         // start a layout cycle, which WinUI ends with a fail-fast.
         Scroller.SizeChanged += (_, e) => { var w = e.NewSize.Width; DispatcherQueue.TryEnqueue(() => SizeTiles(w)); };
