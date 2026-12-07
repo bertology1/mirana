@@ -1,0 +1,7 @@
+// Curated per-game facts for Analytics (#78). Format: docs/curated-games.md.
+// Entries are added only from sources Game Atlas may use; play-time estimates need a licence (HowLongToBeat via
+// TollBit) or the publisher's own numbers. A file of the same shape in the app's data folder adds to and overrides this.
+{
+  "version": 1,
+  "games": []
+}

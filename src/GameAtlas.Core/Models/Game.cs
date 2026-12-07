@@ -212,6 +212,10 @@ public sealed record GameAtlasSettings
     public List<UserApp> UserApps { get; set; } = [];
     /// <summary>Microsoft Store has been added to Apps once (first run, #74); removing it afterwards sticks.</summary>
     public bool AppsSeeded { get; set; }
+    /// <summary>Statuses you set yourself in Analytics › Games (#77): Abandoned, or Playing again.</summary>
+    public Dictionary<string, Analytics.PlayStatus> StatusOverrides { get; set; } = [];
+    /// <summary>Multiplayer-only games you chose to track anyway (#77).</summary>
+    public List<string> TrackAnyway { get; set; } = [];
 
     /// <summary>Crash reports (#36): Ask (default), Always send or Never.</summary>
     public Diagnostics.CrashReportMode CrashReports { get; set; } = Diagnostics.CrashReportMode.Ask;
