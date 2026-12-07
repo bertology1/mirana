@@ -230,7 +230,6 @@ public sealed partial class GameOptionsView
         {
             Choices = ["Fixed", "Adaptive"],
             ChoiceIndex = shown.Mode == FrameGenMode.Adaptive ? 1 : 0,
-            Value = shown.Mode == FrameGenMode.Adaptive ? "Adaptive" : "Fixed",
             Detail = shown.Mode == FrameGenMode.Adaptive ? "Generates frames to reach a target frame rate" : "Multiplies every frame by the same amount",
             Enabled = tune, Reason = tuneReason,
             Adjust = _ => Change(game, fg with { Mode = fg.Mode == FrameGenMode.Fixed ? FrameGenMode.Adaptive : FrameGenMode.Fixed }),
@@ -244,7 +243,6 @@ public sealed partial class GameOptionsView
             {
                 Choices = FrameGenSettings.Multipliers.Select(m => $"{m}x").ToList(),
                 ChoiceIndex = i,
-                Value = $"{shown.Multiplier}x",
                 Enabled = tune, Reason = tuneReason,
                 Adjust = d => Change(game, fg with { Multiplier = Step(FrameGenSettings.Multipliers, fg.Multiplier, d) }),
                 Modified = tune && fg.Multiplier != FrameGenSettings.Defaults.Multiplier,
@@ -315,7 +313,6 @@ public sealed partial class GameOptionsView
             Section = "This game",
             Choices = ["Auto", "Yes", "No"],
             ChoiceIndex = acChoice,
-            Value = fg.AntiCheat.ToString(),
             Detail = info.AntiCheatFound is { } found ? $"Auto: found {found}" : "Auto: none found in the game's folder",
             Enabled = !unsupported,
             Reason = unsupported ? reason : null,

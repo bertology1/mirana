@@ -84,7 +84,7 @@ public sealed partial class SettingsView
                 var on = s.FrameGenByGame.Count(kv => kv.Value.IsOn);
                 yield return new OptionRow("ls-card", $"Lossless Scaling {ls.Version} is ready")
                 {
-                    Section = section, Glyph = "",
+                    Section = section, Glyph = "", Value = "Ready",
                     Detail = on == 0
                         ? "Runs hidden in the background. Turn on frame generation for a game in its Game options (X on its tile)."
                         : $"Runs hidden in the background · frame generation is on for {on} {(on == 1 ? "game" : "games")}",
@@ -118,7 +118,13 @@ public sealed partial class SettingsView
         if (App.Services.Analytics.Demo is not null)
             yield return new OptionRow("ls-preview", "Preview: Lossless Scaling state")
             {
-                Section = section, Value = ls.Corrupt ? "Damaged" : ls.Availability.ToString(),
+                Section = section, Value = ls.Corrupt ? "Damaged" : ls.Availability switch
+                {
+                    LsAvailability.NotInstalled => "Not installed",
+                    LsAvailability.SetupNeeded => "Setup needed",
+                    LsAvailability.UnsupportedVersion => "Untested version",
+                    _ => "Ready",
+                },
                 Detail = "Demo only. Shows each card.",
                 Adjust = d => LsPreviewRequested?.Invoke(d),
                 Activate = () => LsPreviewRequested?.Invoke(1),
