@@ -330,7 +330,7 @@ public sealed partial class AnalyticsView
         {
             PlayStatus.Abandoned => PlayStatus.Playing,
             PlayStatus.Playing => PlayStatus.NotStarted,
-            _ => null,
+            _ => (PlayStatus?)null,
         };
         SettingsChange?.Invoke(s =>
         {

@@ -257,7 +257,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
             Width = width, Height = height, CornerRadius = new CornerRadius(radius),
             Background = new SolidColorBrush(Color.FromArgb(255, 0x3A, 0x2E, 0x48)),
         };
-        if (game?.Art.Cover ?? game?.Art.Tile ?? game?.Art.Square is { } src)
+        if ((game?.Art.Cover ?? game?.Art.Tile ?? game?.Art.Square) is { } src)
             _ = LoadCoverAsync(box, src, (int)Math.Round(width * 2));
         return box;
     }
@@ -510,10 +510,10 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         // Cards: 0 1 2 / 3 (wide) 4.
         int? next = action switch
         {
-            GameAction.Left => _overviewFocus switch { 1 => 0, 2 => 1, 4 => 3, _ => null },
-            GameAction.Right => _overviewFocus switch { 0 => 1, 1 => 2, 3 => 4, _ => null },
-            GameAction.Down => _overviewFocus switch { 0 or 1 => 3, 2 => 4, _ => null },
-            GameAction.Up => _overviewFocus switch { 3 => 0, 4 => 2, _ => null },
+            GameAction.Left => _overviewFocus switch { 1 => 0, 2 => 1, 4 => 3, _ => (int?)null },
+            GameAction.Right => _overviewFocus switch { 0 => 1, 1 => 2, 3 => 4, _ => (int?)null },
+            GameAction.Down => _overviewFocus switch { 0 or 1 => 3, 2 => 4, _ => (int?)null },
+            GameAction.Up => _overviewFocus switch { 3 => 0, 4 => 2, _ => (int?)null },
             _ => -1,
         };
         if (next is null) { App.Services.Sounds.Play(UiSound.Bump); return; }

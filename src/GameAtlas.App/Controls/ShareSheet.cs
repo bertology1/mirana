@@ -261,6 +261,8 @@ public sealed partial class ShareSheet : UserControl
         }
         sounds.Play(UiSound.Confirm);
         if (_showingQr) { _showingQr = false; Render(); }
+        _card?.UpdateLayout();
+        await Task.Delay(150); // let the card's cover finish drawing before it's captured
         var png = await SaveLocalAsync();
         if (png is null) { Toast?.Invoke("Couldn't make the image."); return; }
         try
