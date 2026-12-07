@@ -38,7 +38,7 @@ public sealed class AppServices
             Path.Combine(DataDir, "details"));
         Profile = new ProfileService(Registries.Default, http, DataDir, WindowsSid(), Environment.UserName);
         Device = new Lazy<DeviceInfo>(() => DeviceDetector.Detect(Registries.Default));
-        Analytics = new AnalyticsService(http, DataDir);
+        Analytics = new AnalyticsService(http, DataDir, Details);
     }
 
     public string DataDir { get; }

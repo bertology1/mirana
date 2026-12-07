@@ -199,7 +199,7 @@ public sealed partial class AnalyticsView
         return sp;
     }
 
-    private Border GameDetail(GameProgress p)
+    private FrameworkElement GameDetail(GameProgress p)
     {
         var game = GameFor(p.GameId);
         var sp = new StackPanel { Spacing = 10 };

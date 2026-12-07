@@ -30,7 +30,7 @@
                         <TextBlock x:Name="HomeTab" Text="Home" Tapped="HomeTab_Tapped" VerticalAlignment="Center" />
                         <TextBlock x:Name="LibraryTab" Text="Library" Tapped="LibraryTab_Tapped" VerticalAlignment="Center" />
                         <TextBlock x:Name="AppsTab" Text="Apps" Tapped="AppsTab_Tapped" VerticalAlignment="Center" />
-                        <TextBlock x:Name="AnalyticsTab" Text="Analytics" Tapped="AnalyticsTab_Tapped" VerticalAlignment="Center" />
+                        <TextBlock x:Name="AnalyticsTab" Text="For You" Tapped="AnalyticsTab_Tapped" VerticalAlignment="Center" />
                         <Border x:Name="RbGlyph" Height="30" Padding="9,0" CornerRadius="8" Background="#FFE3E8EE"
                                 VerticalAlignment="Center" Tapped="SectionGlyph_Tapped" Tag="1">
                             <TextBlock Text="RB" FontSize="14" FontWeight="Bold" Foreground="#FF0B0E13" VerticalAlignment="Center" />

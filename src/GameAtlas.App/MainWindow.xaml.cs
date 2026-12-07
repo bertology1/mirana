@@ -245,6 +245,19 @@ public sealed partial class MainWindow : Window
         MaybeOfferCrashReport();
         _ = SyncAsync(announce: false); // refresh in the background on every start
         MaybeCheckForUpdates();
+        _ = DueRemindersAsync();
+    }
+
+    /// <summary>Release-day reminders (For You, #76): a toast on the day, then the reminder is done.</summary>
+    private async Task DueRemindersAsync()
+    {
+        var today = DateOnly.FromDateTime(DateTime.Today);
+        var due = _settings.ForYou.Reminders.Where(r => !r.Tba && DateOnly.TryParse(r.Released, System.Globalization.CultureInfo.InvariantCulture, out var d) && d <= today).ToList();
+        if (due.Count == 0) return;
+        foreach (var r in due) ShowToast($"{r.Title} is out now");
+        var forYou = _settings.ForYou.Copy();
+        forYou.Reminders = [.. forYou.Reminders.Except(due)];
+        await ChangeSettingsAsync(_settings with { ForYou = forYou });
     }
 
     /// <summary>Started with --demo (CI screenshots): a fixed library, no store scan, no update check.</summary>
@@ -387,7 +400,7 @@ public sealed partial class MainWindow : Window
         if (ReferenceEquals(view, Analytics))
         {
             RefreshAnalytics();
-            _ = _services.Analytics.RefreshAsync(AppsCatalog.Games(AllGames, _settings.KindOverrides));
+            _ = _services.Analytics.RefreshAsync(AppsCatalog.Games(AllGames, _settings.KindOverrides), _settings);
         }
         CloseDrawers();
         LeftEdge.Visibility = RightEdge.Visibility = DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;

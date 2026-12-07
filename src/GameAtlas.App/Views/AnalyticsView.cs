@@ -15,14 +15,14 @@ using Colors = Microsoft.UI.Colors;
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// Analytics (#76–#81): the fourth section, LB Home · Library · Apps · Analytics RB. LT/RT switch between Overview,
-/// Games, Device health and Expedition. Built in code from <see cref="AnalyticsInput"/>; the numbers come from
+/// For You (#76–#81, was Analytics): the fourth section, LB Home · Library · Apps · For You RB. LT/RT switch between
+/// Highlights, Your games, Your handheld and Expedition. Built in code from <see cref="AnalyticsInput"/>; the numbers come from
 /// <see cref="AnalyticsCalculator"/> so they're unit-tested.
 /// </summary>
 public sealed partial class AnalyticsView : UserControl, IInputView
 {
-    internal static readonly Color CardFill = Color.FromArgb(255, 0x16, 0x1B, 0x24);
-    internal static readonly Color CardLine = Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF);
+    internal static readonly Color CardFill = Color.FromArgb(255, 0x16, 0x1A, 0x25);
+    internal static readonly Color CardLine = Color.FromArgb(255, 0x2A, 0x31, 0x42);
     internal static readonly Color Green = Color.FromArgb(255, 0x9B, 0xE0, 0x4A);
     internal static readonly Color Amber = Color.FromArgb(255, 0xF5, 0xB0, 0x41);
     internal static readonly Color Blue = Color.FromArgb(255, 0x5A, 0xC8, 0xFA);
@@ -30,7 +30,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     internal static readonly Color Track = Color.FromArgb(255, 0x2A, 0x33, 0x40);
     internal static readonly Color GreenFill = Color.FromArgb(255, 0x1A, 0x22, 0x14);
 
-    private enum Sub { Overview, Games, Health, Expedition }
+    private enum Sub { Highlights, Games, Health, Expedition }
 
     private readonly StackPanel _pills = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
     private readonly TextBlock _switchHint = TypeScale.Text("LT / RT switch view", TypeScale.SecondaryToken);
@@ -73,6 +73,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
 
         var root = new Grid();
         root.Children.Add(page);
+        root.Children.Add(_why);
         root.Children.Add(_recap);
         root.Children.Add(_share);
         Content = root;
@@ -106,7 +107,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         if (_input is null) return;
         _content.Children.Add(_sub switch
         {
-            Sub.Overview => BuildOverview(),
+            Sub.Highlights => BuildHighlights(),
             Sub.Games => BuildGames(),
             Sub.Health => BuildHealth(),
             _ => BuildExpeditionEntry(),
@@ -119,17 +120,17 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     private void RenderPills()
     {
         _pills.Children.Clear();
-        string[] names = ["Overview", "Games", "Device health", ExpeditionName];
+        string[] names = ["Highlights", "Your games", "Your handheld", ExpeditionName];
         for (var i = 0; i < names.Length; i++)
         {
             var on = i == (int)_sub;
             var t = TypeScale.Text(names[i], TypeScale.HintToken);
-            t.FontWeight = on ? FontWeights.SemiBold : FontWeights.Medium;
-            t.Foreground = new SolidColorBrush(on ? Color.FromArgb(255, 0x0B, 0x0E, 0x13) : TypeScale.Primary);
+            t.FontWeight = on ? FontWeights.Bold : FontWeights.Normal;
+            t.Foreground = new SolidColorBrush(on ? Color.FromArgb(255, 0x10, 0x13, 0x1C) : Soft);
             var pill = new Border
             {
-                Child = t, Padding = new Thickness(20, 9, 20, 10), CornerRadius = new CornerRadius(8),
-                Background = new SolidColorBrush(on ? Green : Color.FromArgb(255, 0x1C, 0x22, 0x2C)),
+                Child = t, Padding = new Thickness(20, 9, 20, 10), CornerRadius = new CornerRadius(6),
+                Background = new SolidColorBrush(on ? Lime : Color.FromArgb(255, 0x1A, 0x1F, 0x2B)),
             };
             var index = i;
             pill.Tapped += (_, _) => SwitchTo((Sub)index);
@@ -143,7 +144,8 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         if (sub == _sub) return;
         App.Services.Sounds.Play(UiSound.Page);
         _sub = sub;
-        _overviewFocus = 0;
+        _zone = Zone.Shelf;
+        _shelfIndex = _soonIndex = _cardIndex = 0;
         _gameIndex = 0;
         _inChips = false;
         Render();
@@ -155,7 +157,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         if (_recap.Visibility == Visibility.Visible) { _hints.SetHints(("B", "Exit"), ("Y", "Share this card"), ("A", "Next")); return; }
         switch (_sub)
         {
-            case Sub.Overview: _hints.SetHints(("B", "Back"), ("Y", "Share"), ("A", "Open")); break;
+            case Sub.Highlights: HighlightsHints(); break;
             case Sub.Games: _hints.SetHints(("X", FocusedProgress()?.Status == PlayStatus.NotTracked ? "Track anyway" : "Set status"), ("Y", "Share"), ("B", "Back"), ("A", "Play")); break;
             case Sub.Health: _hints.SetHints(_chargeTip ? [("X", "Sort"), ("B", "Back"), ("A", "Open device settings")] : [("X", "Sort"), ("B", "Back")]); break;
             default: _hints.SetHints(("B", "Back"), ("A", "Open recap")); break;
@@ -166,6 +168,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     {
         if (_share.Visibility == Visibility.Visible) { _share.OnAction(action); return; }
         if (_recap.Visibility == Visibility.Visible) { RecapAction(action); return; }
+        if (WhyAction(action)) return;
         if (action is GameAction.LT or GameAction.RT)
         {
             var next = (int)_sub + (action == GameAction.RT ? 1 : -1);
@@ -177,13 +180,13 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         {
             App.Services.Sounds.Play(UiSound.Back);
             if (_sub == Sub.Games && _inChips) { _inChips = false; Render(); return; }
-            if (_sub != Sub.Overview) { _sub = Sub.Overview; Render(); return; }
+            if (_sub != Sub.Highlights) { _sub = Sub.Highlights; Render(); return; }
             BackRequested?.Invoke();
             return;
         }
         switch (_sub)
         {
-            case Sub.Overview: OverviewAction(action); break;
+            case Sub.Highlights: HighlightsAction(action); break;
             case Sub.Games: GamesAction(action); break;
             case Sub.Health: HealthAction(action); break;
             default:
@@ -194,13 +197,33 @@ public sealed partial class AnalyticsView : UserControl, IInputView
 
     // ------------------------------------------------------------------ Building blocks
 
-    internal static Border Card(UIElement child, bool focused = false, Color? fill = null, Color? line = null) => new()
+    /// <summary>
+    /// A card as the For You mockups draw them (#76): #161A25, a 2 px #2A3142 edge, 6 px corners and a hard shadow
+    /// 6 px down and right. Focused: a 3 px white edge.
+    /// </summary>
+    internal static CardBox Card(UIElement child, bool focused = false, Color? fill = null, Color? line = null, Thickness? padding = null) =>
+        new(child, focused, fill ?? CardFill, line ?? CardLine, padding ?? new Thickness(30, 26, 30, 26));
+
+    internal sealed class CardBox : Grid
     {
-        Child = child, Padding = new Thickness(30, 26, 30, 26), CornerRadius = new CornerRadius(10),
-        Background = new SolidColorBrush(fill ?? CardFill),
-        BorderBrush = new SolidColorBrush(focused ? Colors.White : line ?? CardLine),
-        BorderThickness = new Thickness(focused ? 3 : 1),
-    };
+        public Border Inner { get; }
+
+        public CardBox(UIElement child, bool focused, Color fill, Color line, Thickness padding)
+        {
+            Margin = new Thickness(0, 0, 6, 6);
+            Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.FromArgb(255, 0x05, 0x07, 0x0B)),
+                Translation = new System.Numerics.Vector3(6, 6, 0),
+            });
+            Inner = new Border
+            {
+                Child = child, Padding = padding, CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(fill),
+                BorderBrush = new SolidColorBrush(focused ? Colors.White : line), BorderThickness = new Thickness(focused ? 3 : 2),
+            };
+            Children.Add(Inner);
+        }
+    }
 
     internal static TextBlock Heading(string text)
     {
@@ -236,16 +259,17 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         return t;
     }
 
-    internal static Grid Bar(double fraction, Color color, double height = 6)
+    internal static Grid Bar(double fraction, Color color, double height = 6, bool square = false)
     {
+        var r = square ? 0 : height / 2;
         fraction = Math.Clamp(fraction, 0, 1); // never above 100 % (#77)
         var g = new Grid { Height = height };
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(fraction, 0.0001), GridUnitType.Star) });
         g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(Math.Max(1 - fraction, 0.0001), GridUnitType.Star) });
-        var track = new Rectangle { Fill = new SolidColorBrush(Track), RadiusX = height / 2, RadiusY = height / 2 };
+        var track = new Rectangle { Fill = new SolidColorBrush(square ? Color.FromArgb(255, 0x26, 0x2C, 0x3A) : Track), RadiusX = r, RadiusY = r };
         Grid.SetColumnSpan(track, 2);
         g.Children.Add(track);
-        if (fraction > 0) g.Children.Add(new Rectangle { Fill = new SolidColorBrush(color), RadiusX = height / 2, RadiusY = height / 2 });
+        if (fraction > 0) g.Children.Add(new Rectangle { Fill = new SolidColorBrush(color), RadiusX = r, RadiusY = r });
         return g;
     }
 
@@ -269,189 +293,6 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     }
 
     internal static string Hours(double h) => h >= 10 ? $"{Math.Round(h):0}h" : $"{h:0.#}h";
-
-    // ------------------------------------------------------------------ Overview (#76)
-
-    private int _overviewFocus;
-
-    private UIElement BuildOverview()
-    {
-        var input = _input!;
-        var grid = new Grid { ColumnSpacing = 28, RowSpacing = 28 };
-        for (var i = 0; i < 3; i++) grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1.25, GridUnitType.Star) });
-        grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-
-        // Most played
-        var most = AnalyticsCalculator.MostPlayed(input);
-        var mp = new StackPanel { Spacing = 8 };
-        mp.Children.Add(Heading("Most played"));
-        mp.Children.Add(Muted(most.FromSessions ? "Last 30 days" : "Played in the last 30 days · total hours"));
-        if (most.Top.Count == 0) mp.Children.Add(Muted("Play something from Home and it shows up here."));
-        var max = most.Top.Count > 0 ? most.Top.Max(t => t.Hours) : 1;
-        foreach (var (game, hours) in most.Top)
-        {
-            var row = new Grid { ColumnSpacing = 14, Margin = new Thickness(0, 6, 0, 0) };
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            row.Children.Add(Cover(game, 28, 40));
-            var right = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
-            var line = new Grid();
-            var name = Plain(game.Title, 19);
-            name.TextTrimming = TextTrimming.CharacterEllipsis;
-            name.TextWrapping = TextWrapping.NoWrap;
-            name.Margin = new Thickness(0, 0, 60, 0);
-            line.Children.Add(name);
-            var h = Plain(Hours(hours), 19);
-            h.HorizontalAlignment = HorizontalAlignment.Right;
-            line.Children.Add(h);
-            right.Children.Add(line);
-            right.Children.Add(Bar(hours / max, Green));
-            Grid.SetColumn(right, 1);
-            row.Children.Add(right);
-            mp.Children.Add(row);
-        }
-        Place(grid, Card(mp, _overviewFocus == 0), 0, 0);
-
-        // Beat rate
-        var rate = AnalyticsCalculator.BeatRate(_progress);
-        var br = new StackPanel { Spacing = 12 };
-        br.Children.Add(Heading("Beat rate"));
-        br.Children.Add(Big($"{Math.Round(rate.Rate * 100):0}%", 72, Amber));
-        br.Children.Add(Plain($"{rate.Beaten} beaten of {rate.Started} {(rate.Started == 1 ? "game" : "games")} started", 19));
-        (PlayStatus S, Color C)[] parts = [(PlayStatus.Completed, Green), (PlayStatus.Beaten, Amber), (PlayStatus.Playing, Blue), (PlayStatus.Abandoned, Purple), (PlayStatus.NotStarted, Track)];
-        var total = Math.Max(1, parts.Sum(p => rate.ByStatus[p.S]));
-        var stacked = new Grid { Height = 16, ColumnSpacing = 3 };
-        foreach (var (s, c) in parts)
-        {
-            if (rate.ByStatus[s] == 0) continue;
-            stacked.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(rate.ByStatus[s], GridUnitType.Star) });
-            var r = new Rectangle { Fill = new SolidColorBrush(c), RadiusX = 2, RadiusY = 2 };
-            Grid.SetColumn(r, stacked.ColumnDefinitions.Count - 1);
-            stacked.Children.Add(r);
-        }
-        br.Children.Add(stacked);
-        var legend = new Grid { RowSpacing = 6, ColumnSpacing = 20 };
-        legend.ColumnDefinitions.Add(new ColumnDefinition());
-        legend.ColumnDefinitions.Add(new ColumnDefinition());
-        for (var r = 0; r < 3; r++) legend.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        (string, Color?)[] keys =
-        [
-            ($"Completed {rate.ByStatus[PlayStatus.Completed]}", Green), ($"Beaten {rate.ByStatus[PlayStatus.Beaten]}", Amber),
-            ($"Playing {rate.ByStatus[PlayStatus.Playing]}", Blue), ($"Abandoned {rate.ByStatus[PlayStatus.Abandoned]}", Purple),
-            ($"Not started {rate.ByStatus[PlayStatus.NotStarted]}", Track), ($"{rate.EndingsFound} endings found", null),
-        ];
-        for (var i = 0; i < keys.Length; i++)
-        {
-            var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            if (keys[i].Item2 is { } kc) sp.Children.Add(new Rectangle { Width = 12, Height = 12, Fill = new SolidColorBrush(kc), VerticalAlignment = VerticalAlignment.Center });
-            sp.Children.Add(Plain(keys[i].Item1, 17));
-            Grid.SetRow(sp, i / 2);
-            Grid.SetColumn(sp, i % 2);
-            legend.Children.Add(sp);
-        }
-        br.Children.Add(legend);
-        Place(grid, Card(br, _overviewFocus == 1), 1, 0);
-
-        // Latest achievement
-        var latest = AnalyticsCalculator.Latest(input);
-        var la = new Grid { RowSpacing = 14 };
-        la.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        la.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        la.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        la.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        la.Children.Add(Heading("Latest achievement"));
-        if (latest is not null)
-        {
-            var body = new Grid { ColumnSpacing = 20 };
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var art = Cover(latest.Game, 100, 100, 8);
-            art.BorderBrush = new SolidColorBrush(Amber);
-            art.BorderThickness = new Thickness(3);
-            body.Children.Add(art);
-            var info = new StackPanel { Spacing = 4 };
-            info.Children.Add(Plain(latest.Achievement.Name, 22, semibold: true));
-            var p = latest.Progress;
-            info.Children.Add(Muted(p.EndingsTotal > 0 && p.EndingsFound > 0 ? $"{latest.Game.Title} · ending {p.EndingsFound} of {p.EndingsTotal}" : latest.Game.Title));
-            if (latest.Achievement.GlobalPercent is { } gp)
-            {
-                var rare = Muted(gp < 10 ? $"Rare · {gp:0.#}% of players" : $"{gp:0.#}% of players");
-                rare.Foreground = new SolidColorBrush(gp < 10 ? Amber : TypeScale.SecondaryColor);
-                info.Children.Add(rare);
-            }
-            Grid.SetColumn(info, 1);
-            body.Children.Add(info);
-            Grid.SetRow(body, 1);
-            la.Children.Add(body);
-            var when = Muted($"Unlocked {Ago(input.Now - latest.Achievement.UnlockedAt!.Value)}");
-            Grid.SetRow(when, 2);
-            la.Children.Add(when);
-            var week = new Grid { BorderBrush = new SolidColorBrush(CardLine), BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 16, 0, 0) };
-            week.Children.Add(Plain("This week", 19));
-            var n = Big($"{latest.ThisWeek}", 28, TypeScale.Primary);
-            n.HorizontalAlignment = HorizontalAlignment.Right;
-            week.Children.Add(n);
-            Grid.SetRow(week, 3);
-            la.Children.Add(week);
-        }
-        else
-        {
-            var none = Muted(_problem ?? "Steam achievements show here once you've played with Steam signed in.");
-            Grid.SetRow(none, 1);
-            la.Children.Add(none);
-        }
-        Place(grid, Card(la, _overviewFocus == 2), 2, 0);
-
-        // Device health summary
-        var dh = new Grid { ColumnSpacing = 40 };
-        dh.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.42, GridUnitType.Star) });
-        dh.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var left = new StackPanel { Spacing = 10 };
-        left.Children.Add(Heading("Device health"));
-        if (input.Battery is { } b)
-        {
-            left.Children.Add(Big($"{Math.Round(b.Health * 100):0}%", 72, Blue));
-            left.Children.Add(Plain(b.CycleCount is { } cc ? $"Battery health · {cc} charge cycles" : "Battery health", 18));
-        }
-        else left.Children.Add(Muted("No battery found. Device health is for handhelds and laptops."));
-        if (AnalyticsCalculator.AverageDrain(input) is { } avg) left.Children.Add(Plain($"Gaming drain avg {Math.Round(avg):0}% per hour", 18));
-        dh.Children.Add(left);
-        var chart = new StackPanel { Spacing = 10 };
-        chart.Children.Add(Muted("Hours on battery, last 7 days"));
-        chart.Children.Add(WeekChart(AnalyticsCalculator.BatteryWeek(input), 170));
-        if (AnalyticsCalculator.DrainByGame(input).FirstOrDefault() is { } worst)
-            chart.Children.Add(Plain($"Biggest drain: {worst.Game.Title}, {Math.Round(worst.PercentPerHour):0}% per hour", 18));
-        Grid.SetColumn(chart, 1);
-        dh.Children.Add(chart);
-        var dhCard = Card(dh, _overviewFocus == 3);
-        Place(grid, dhCard, 0, 1, span: 2);
-
-        // Expedition entry
-        var ex = AnalyticsCalculator.Expedition(input);
-        var ep = new Grid();
-        var top = new StackPanel { Spacing = 14 };
-        var title = Heading(ex.Title);
-        title.Foreground = new SolidColorBrush(Green);
-        top.Children.Add(title);
-        top.Children.Add(Plain(ex.Hours > 0
-            ? $"Your {(ex.SinceInstalled ? "time" : "year")} on the map is ready: {Math.Round(ex.Hours):0} hours, {ex.GamesBeaten} {(ex.GamesBeaten == 1 ? "game" : "games")} beaten."
-            : "Your recap fills in as you play from Game Atlas.", 20));
-        ep.Children.Add(top);
-        var open = HintChip("A", "Open recap");
-        open.VerticalAlignment = VerticalAlignment.Bottom;
-        ep.Children.Add(open);
-        Place(grid, Card(ep, _overviewFocus == 4, GreenFill, Green), 2, 1);
-        return grid;
-    }
-
-    private static void Place(Grid grid, FrameworkElement e, int col, int row, int span = 1)
-    {
-        Grid.SetColumn(e, col);
-        Grid.SetRow(e, row);
-        Grid.SetColumnSpan(e, span);
-        grid.Children.Add(e);
-    }
 
     /// <summary>A controller button glyph: A green, B red, X blue, Y yellow.</summary>
     internal static Border ButtonDot(string button)
@@ -504,47 +345,6 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     internal static string Ago(TimeSpan t) =>
         t.TotalMinutes < 2 ? "just now" : t.TotalHours < 1 ? $"{(int)t.TotalMinutes} minutes ago" : t.TotalHours < 2 ? "1 hour ago"
         : t.TotalDays < 1 ? $"{(int)t.TotalHours} hours ago" : t.TotalDays < 2 ? "yesterday" : $"{(int)t.TotalDays} days ago";
-
-    private void OverviewAction(GameAction action)
-    {
-        // Cards: 0 1 2 / 3 (wide) 4.
-        int? next = action switch
-        {
-            GameAction.Left => _overviewFocus switch { 1 => 0, 2 => 1, 4 => 3, _ => (int?)null },
-            GameAction.Right => _overviewFocus switch { 0 => 1, 1 => 2, 3 => 4, _ => (int?)null },
-            GameAction.Down => _overviewFocus switch { 0 or 1 => 3, 2 => 4, _ => (int?)null },
-            GameAction.Up => _overviewFocus switch { 3 => 0, 4 => 2, _ => (int?)null },
-            _ => -1,
-        };
-        if (next is null) { App.Services.Sounds.Play(UiSound.Bump); return; }
-        if (next >= 0)
-        {
-            App.Services.Sounds.Play(UiSound.Move);
-            _overviewFocus = next.Value;
-            Render();
-            return;
-        }
-        if (action == GameAction.A)
-        {
-            App.Services.Sounds.Play(UiSound.Confirm);
-            switch (_overviewFocus)
-            {
-                case 0 or 1: SwitchTo(Sub.Games); break;
-                case 2:
-                    if (AnalyticsCalculator.Latest(_input!) is { } l) { FocusGame(l.Game.Id); }
-                    SwitchToKeepFocus(Sub.Games);
-                    break;
-                case 3: SwitchTo(Sub.Health); break;
-                default: OpenRecap(); break;
-            }
-        }
-        else if (action == GameAction.Y)
-        {
-            var game = _overviewFocus == 2 ? AnalyticsCalculator.Latest(_input!)?.Game : AnalyticsCalculator.MostPlayed(_input!).Top.FirstOrDefault().Game;
-            if (game is not null) ShareGame(game);
-            else App.Services.Sounds.Play(UiSound.Bump);
-        }
-    }
 
     private void SwitchToKeepFocus(Sub sub)
     {

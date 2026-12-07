@@ -32,7 +32,7 @@ public sealed partial class AnalyticsView
         if (ex.SinceInstalled) sp.Children.Add(Muted("Less than a year of history so far, so it covers the time since you installed Game Atlas."));
         sp.Children.Add(HintChip("A", "Open recap"));
         var card = Card(sp, focused: true, GreenFill, Green);
-        card.Padding = new Thickness(48, 44, 48, 44);
+        card.Inner.Padding = new Thickness(48, 44, 48, 44);
         card.VerticalAlignment = VerticalAlignment.Top;
         return card;
     }

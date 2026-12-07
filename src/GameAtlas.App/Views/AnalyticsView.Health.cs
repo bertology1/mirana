@@ -73,7 +73,7 @@ public sealed partial class AnalyticsView
                 bh.Children.Add(axis);
             }
         }
-        else bh.Children.Add(Muted("No battery found. Device health is for handhelds and laptops."));
+        else bh.Children.Add(Muted("No battery here. Your handheld page is for handhelds and laptops."));
         top.Children.Add(Card(bh));
 
         // This week
