@@ -112,7 +112,9 @@ jobs:
 
       - name: Add install script
         shell: pwsh
-        run: Copy-Item scripts\Install-GameAtlas.ps1 artifacts\
+        run: |
+          Copy-Item scripts\Install-GameAtlas.ps1 artifacts\
+          Copy-Item docs\test-build-notes.md artifacts\WHATS-NEW.md
 
       # Screenshots of the main screens with a demo library, so UI changes can be reviewed without a Windows PC.
       - name: Capture screenshots
@@ -155,6 +157,7 @@ jobs:
             artifacts/**/*.msix
             artifacts/*.cer
             artifacts/Install-GameAtlas.ps1
+            artifacts/WHATS-NEW.md
 
   store:
     name: Store upload package (x64 + ARM64)
