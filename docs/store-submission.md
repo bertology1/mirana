@@ -52,17 +52,17 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.6.0)
+## What's new in this version (0.7.0)
 
 Paste into the submission's *What's new in this version* field:
 
-• For You: games you might like, each with a one-line reason, worked out on your handheld. Not for me and Why this? on every suggestion.
-• Coming soon for you: upcoming games from series and studios you play, with release-day reminders.
-• Game Tuning: frame rate by power limit for each game, the sweet spot for battery, balance or performance, and where to set it.
-• Installed games show their store poster in the Library; focused tiles have more room and a soft glow.
-• Apps show their own icons on larger tiles, with the name underneath.
-• Screens ease in once when you open them (turned off by Reduce motion and battery saver).
-• Font style moved to Settings › Appearance; Arcade and CRT titles are in capitals.
+• Lossless Scaling stays out of sight: it starts hidden in the tray and is no longer restarted when you press Play.
+• Turn Lossless Scaling on or off while you play: hold View and press RB (changeable in Settings).
+• Back in Game Atlas mid-game, Game options opens on Now playing: resume, Lossless Scaling, or close the game.
+• New notifications: they pop in and stretch to fit, one at a time, and never take focus. Hold View to open one.
+• Settings › Notifications: where notifications appear, and a chime for big moments.
+• Scrolling lists fade softly at their edges instead of being cut off.
+• Games whose art can't load show their title instead of a blank tile.
 
 ## Restricted capabilities: text for Submission options
 
