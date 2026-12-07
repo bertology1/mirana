@@ -21,7 +21,7 @@ namespace GameAtlas.App.Views;
 /// </summary>
 public sealed partial class LibraryView : UserControl, IInputView
 {
-    /// <summary>Seven 224 px columns with 32 px gaps fill the 1760 px inside the 80 px margins at 1080p (#61).</summary>
+    /// <summary>Seven 224 px columns with 40 px gaps fill the 1808 px inside the 56 px margins at 1080p (#93).</summary>
     private const int Columns = 7;
     private static readonly LibrarySort[] Sorts = [LibrarySort.RecentlyPlayed, LibrarySort.Title, LibrarySort.PlayTime];
 
@@ -290,7 +290,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         if (size <= 0 || (Math.Abs(size - _tileSize) < 0.5 && GridLayout.MinColumnSpacing == gap)) return;
         _tileSize = size;
         GridLayout.MinColumnSpacing = gap;
-        GridLayout.MinRowSpacing = gap;
+        GridLayout.MinRowSpacing = TileGrid.RowGapFor(gap);
         GridLayout.MinItemWidth = size;
         GridLayout.MinItemHeight = TileGrid.PosterHeight(size);
         for (var i = 0; i < _shown.Count; i++)
