@@ -65,4 +65,21 @@ public class TuningTests
         var r = TuningAdvisor.Recommend(TuningAdvisor.Points([Log(12, 44, 38, 20)], "g", true), TuningGoal.Balanced, 120, (5, 30));
         Assert.Equal(Confidence.Low, r.Confidence);
     }
+
+    [Fact]
+    public void DemoMatchesTheMockup()
+    {
+        var r = TuningAdvisor.Recommend(TuningAdvisor.Points(DemoTuning.Logs("g"), "g", true), TuningGoal.Balanced, 120, TuningDevice.Range("ROG Ally X"));
+        Assert.Equal(12, r.Recommended!.Watts);
+        Assert.Equal(45, r.FrameCap);
+        Assert.Equal(Confidence.High, r.Confidence);
+        Assert.Equal(6.2, r.Hours, 1);
+    }
+
+    [Fact]
+    public void RangeClampsTheRecommendation()
+    {
+        var r = TuningAdvisor.Recommend(TuningAdvisor.Points(DemoTuning.Logs("g"), "g", true), TuningGoal.LongestBattery, 120, TuningDevice.Range("MSI Claw"));
+        Assert.True(r.Recommended!.Watts >= 8);
+    }
 }

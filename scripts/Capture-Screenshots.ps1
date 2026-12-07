@@ -231,6 +231,17 @@ Save-Screen '36-game-options'
 Send '~' 2500                    # A: About this game, its own page
 Save-Screen '37-about-game'
 Send '{ESC}' 1200                # B: back to the Library, same tile
+Send 'x' 2500                    # Game options again
+1..6 | ForEach-Object { Send '{DOWN}' 250 }    # … About this game, Tuning (#97)
+Send '~' 3000                    # A: Tuning, "Find the sweet spot" with the demo frame logs
+Save-Screen '55-tuning'
+Assert-Chrome '55-tuning' @('Show guide', 'Back')
+Send 'e' 1500                    # RB: goal Best performance
+Save-Screen '56-tuning-best-performance'
+Send 'y' 1500                    # Y: the guide (where to set the power limit and frame cap)
+Save-Screen '57-tuning-guide'
+Send '{ESC}' 800                 # B: closes the guide
+Send '{ESC}' 1200                # B: back to the Library, same tile
 Send '{UP}' 1200                 # Up from the top row: the filter pills (#63)
 Save-Screen '38-library-filters'
 Send '{ESC}' 800

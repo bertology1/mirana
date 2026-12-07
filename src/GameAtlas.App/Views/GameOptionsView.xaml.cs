@@ -30,6 +30,8 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public event Action<Game>? DetailsRequested;
     /// <summary>About this game: its own page with the facts and the description.</summary>
     public event Action<Game>? AboutRequested;
+    /// <summary>Game Tuning (#97): frame rate by power limit and the profile to use.</summary>
+    public event Action<Game>? TuningRequested;
     public event Action<Game>? FavouriteToggled;
     public event Action<Game>? HideRequested;
     /// <summary>Move this to the Apps tab (#73): for a program a store lists as a game.</summary>
@@ -221,6 +223,10 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         rows.Add(new OptionRow("about", "About this game")
         {
             Glyph = "", Opens = true, Detail = "Genres, release, developer, description", Activate = () => AboutRequested?.Invoke(game),
+        });
+        rows.Add(new OptionRow("tuning", "Tuning")
+        {
+            Glyph = "\uEC4A", Opens = true, Detail = "Find the sweet spot: power limit and frame cap", Activate = () => TuningRequested?.Invoke(game),
         });
         rows.Add(new OptionRow("hide", hidden ? "Show on Home" : "Hide from Home")
         {

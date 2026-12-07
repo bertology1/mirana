@@ -175,3 +175,56 @@ public sealed class FrameLogStore(string file)
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web)]
 [JsonSerializable(typeof(List<FrameLog>))]
 internal sealed partial class TuningJson : JsonSerializerContext;
+
+/// <summary>
+/// What each handheld supports (#97): its power-limit range, and where its maker's app sets the limit. Windows has no
+/// standard way to set a TDP without a kernel driver, which Game Atlas doesn't install, so the limit is set there.
+/// </summary>
+public static class TuningDevice
+{
+    public static (int Min, int Max) Range(string? handheld) => handheld switch
+    {
+        "ROG Ally" => (7, 30),
+        "ROG Ally X" => (7, 30),
+        "Legion Go" => (5, 30),
+        "MSI Claw" => (8, 35),
+        _ => (5, 30),
+    };
+
+    /// <summary>Where to set the power limit and frame cap on this handheld.</summary>
+    public static IReadOnlyList<string> Steps(string? handheld, int watts, int cap) => handheld switch
+    {
+        "ROG Ally" or "ROG Ally X" =>
+        [
+            $"Press the Command Center button, then Operating mode › Manual, and set the power limit to {watts} W.",
+            $"Armoury Crate SE › Settings › Frame rate limiter: {cap} fps (VRR is on by default).",
+        ],
+        "Legion Go" =>
+        [
+            $"Open Legion Space (Legion R button) › Thermal mode › Custom, and set the power limit to {watts} W.",
+            $"Legion Space › Settings › Frame rate limit: {cap} fps.",
+        ],
+        "MSI Claw" =>
+        [
+            $"Open MSI Center M › User scenario › Manual, and set the power limit to {watts} W.",
+            $"Intel Graphics Software › Frame rate limiter: {cap} fps.",
+        ],
+        _ =>
+        [
+            $"Set the power limit (TDP) to {watts} W in your device maker's app.",
+            $"Cap the frame rate at {cap} fps in your graphics driver's settings.",
+        ],
+    };
+}
+
+/// <summary>Sample frame logs for --demo screenshots (#97): seven power limits, 6.2 h on battery.</summary>
+public static class DemoTuning
+{
+    public static IReadOnlyList<FrameLog> Logs(string gameId)
+    {
+        (int W, double Fps, double Low, double Hours)[] data =
+            [(8, 31, 25, 0.5), (10, 38, 32, 0.7), (12, 44, 38, 1.4), (15, 48, 41, 0.9), (18, 49, 42, 1.6), (22, 50, 42, 0.6), (25, 50, 43, 0.5)];
+        var start = new DateTimeOffset(2026, 11, 1, 20, 0, 0, TimeSpan.Zero);
+        return data.Select((d, i) => new FrameLog(gameId, start.AddDays(i), true, d.W, "Balanced", d.Fps, d.Low, d.Hours * 3600)).ToList();
+    }
+}

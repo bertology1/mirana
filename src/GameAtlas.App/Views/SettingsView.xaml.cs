@@ -443,6 +443,18 @@ public sealed partial class SettingsView : UserControl, IInputView
             Enabled = reminders > 0,
             Activate = () => { var f = s.ForYou.Copy(); f.Reminders = []; Change(s with { ForYou = f }); },
         };
+        // Frame-rate logging (#98): read-only check of whether Windows allows it; group membership is never changed here.
+        var canTrace = GameAtlas.App.Services.FrameRateMonitor.CanTrace();
+        yield return new OptionRow("frameLogging", "Frame-rate logging for Tuning")
+        {
+            Section = "For You",
+            Detail = !s.FrameLogging ? "Off: Tuning can't learn how your games run at each power limit."
+                : canTrace ? "Counts frames while a game you started from Game Atlas is in front, once a second, with Windows' event tracing (no overlay, nothing injected). One summary per session, saved on this handheld."
+                : "Needs your account in Windows' Performance Log Users group (Computer Management › Local Users and Groups), then sign out and in. Game Atlas doesn't change this for you.",
+            Value = OnOff(s.FrameLogging),
+            Activate = () => Change(s with { FrameLogging = !s.FrameLogging }),
+            Adjust = _ => Change(s with { FrameLogging = !s.FrameLogging }),
+        };
         yield return new OptionRow("sourcePlay", "Play time and sessions")
         {
             Section = "Data sources",
@@ -467,6 +479,11 @@ public sealed partial class SettingsView : UserControl, IInputView
         {
             Section = "Data sources",
             Detail = "Windows' own battery report (powercfg). No drivers or extra tools.",
+        };
+        yield return new OptionRow("sourceFrames", "Frame rate")
+        {
+            Section = "Data sources",
+            Detail = "Windows' event tracing of the game's frames (the PresentMon method), logged with the power limit your Tuning profile set. Never uploaded.",
         };
 
         // Sounds

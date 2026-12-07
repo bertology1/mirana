@@ -35,6 +35,24 @@ public sealed class AnalyticsService
 
     public SessionLog Sessions { get; }
 
+    /// <summary>Frame-rate summaries per session (#98).</summary>
+    public GameAtlas.Core.Tuning.FrameLogStore FrameLogs => _frameLogs ??= new(Path.Combine(_dataDir, "frame-log.json"));
+    private GameAtlas.Core.Tuning.FrameLogStore? _frameLogs;
+    public FrameRateMonitor FrameRate { get; } = new();
+
+    /// <summary>The settings now: whether frame logging is on, and the power limit the game's Tuning profile set.</summary>
+    public Func<GameAtlasSettings>? CurrentSettings { get; set; }
+
+    /// <summary>The graphics driver in use, saved with each frame log so results from an older driver are marked stale.</summary>
+    public Func<string?>? Platform { get; set; }
+
+    /// <summary>The game whose next session is a 10-minute auto-test (#97), set from Tuning's X.</summary>
+    public string? AutoTestGame { get; set; }
+    private Timer? _autoTestTimer;
+    private bool _frameLogged;
+
+    public static string ProfileKey(string gameId, bool onBattery) => $"{gameId}|{(onBattery ? "battery" : "plugged")}";
+
     /// <summary>Set by --demo: fixed sample data for screenshots.</summary>
     public Func<IReadOnlyList<Game>, AnalyticsInput>? Demo { get; set; }
 
@@ -139,6 +157,19 @@ public sealed class AnalyticsService
     {
         var (pct, onBattery) = BatteryPercent();
         _open = (game.Id, DateTimeOffset.Now, pct, onBattery, PowerMode());
+        _frameLogged = false;
+        _autoTestTimer?.Dispose();
+        _autoTestTimer = null;
+        if (CurrentSettings?.Invoke() is { FrameLogging: true } && FrameRate.Start()) // #98
+        {
+            if (AutoTestGame == game.Id)
+            {
+                // Auto-test: the first 10 minutes are logged on their own, marked as a test, then logging stops.
+                AutoTestGame = null;
+                var open = _open.Value;
+                _autoTestTimer = new Timer(_ => LogFrames(open.GameId, open.Start, open.OnBattery, open.Profile, autoTest: true), null, TimeSpan.FromMinutes(10), Timeout.InfiniteTimeSpan);
+            }
+        }
     }
 
     /// <summary>Game Atlas is in front again: the session ends and is saved.</summary>
@@ -147,7 +178,31 @@ public sealed class AnalyticsService
         if (_open is not { } o) return;
         _open = null;
         var (pct, onBattery) = BatteryPercent();
-        Sessions.Add(new PlaySession(o.GameId, o.Start, DateTimeOffset.Now, o.OnBattery && onBattery, o.Battery, pct, o.Profile));
+        var battery = o.OnBattery && onBattery;
+        var profile = CurrentSettings?.Invoke().Tuning.GetValueOrDefault(ProfileKey(o.GameId, battery));
+        // Your handheld's drain table shows the profile, e.g. "18 W · FSR on" (#79); Windows' power mode without one.
+        var label = profile is { } p ? $"{p.TdpWatts} W · {(p.Upscaling.StartsWith("Off", StringComparison.OrdinalIgnoreCase) ? "FSR off" : "FSR on")}" : o.Profile;
+        Sessions.Add(new PlaySession(o.GameId, o.Start, DateTimeOffset.Now, battery, o.Battery, pct, label));
+        // One frame-rate summary per session, tagged with the TDP the profile set (#98).
+        _autoTestTimer?.Dispose();
+        _autoTestTimer = null;
+        LogFrames(o.GameId, o.Start, battery, o.Profile, autoTest: false);
         Updated?.Invoke();
+    }
+
+    private readonly object _logLock = new();
+
+    private void LogFrames(string gameId, DateTimeOffset start, bool onBattery, string? powerMode, bool autoTest)
+    {
+        lock (_logLock)
+        {
+            if (_frameLogged) return;
+            _frameLogged = true;
+            if (FrameRate.Stop() is not { } fps) return;
+            var tdp = CurrentSettings?.Invoke().Tuning.GetValueOrDefault(ProfileKey(gameId, onBattery))?.TdpWatts;
+            string? platform = null;
+            try { platform = Platform?.Invoke(); } catch (Exception) { }
+            FrameLogs.Add(new GameAtlas.Core.Tuning.FrameLog(gameId, start, onBattery, tdp, powerMode, fps.AverageFps, fps.OnePercentLow, fps.Seconds, platform, autoTest));
+        }
     }
 }

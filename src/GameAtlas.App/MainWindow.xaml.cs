@@ -161,6 +161,28 @@ public sealed partial class MainWindow : Window
             _ = ChangeAppsAsync(s => AppsCatalog.Move(s, game.Id, GameKind.App), $"{game.Title} moved to Apps");
         };
         About.BackRequested += GoBack;
+        GameOptions.TuningRequested += game =>
+        {
+            CloseGameOptions();
+            var env = DisplayInfo.Environment(_hwnd);
+            TuningPage.SetGame(game, env.RefreshRate, env.ScreenHeight);
+            OpenForGame(game, TuningPage);
+        };
+        TuningPage.BackRequested += GoBack;
+        TuningPage.Toast += ShowToast;
+        TuningPage.CurrentProfile = (id, battery) => _settings.Tuning.GetValueOrDefault(AnalyticsService.ProfileKey(id, battery));
+        TuningPage.ProfileApplied += (game, battery, profile) =>
+        {
+            var tuning = new Dictionary<string, GameAtlas.Core.Tuning.TuningProfile>(_settings.Tuning) { [AnalyticsService.ProfileKey(game.Id, battery)] = profile };
+            _ = ChangeSettingsAsync(_settings with { Tuning = tuning });
+        };
+        TuningPage.AutoTestRequested += game =>
+        {
+            // X (#97): the next session is a 10-minute auto-test; the game starts now.
+            _services.Analytics.AutoTestGame = game.Id;
+            ShowToast("Auto-test: play normally for 10 minutes. Frame rate is logged while the game is in front.");
+            Launch(game);
+        };
         DetailsMatch.BackRequested += GoBack;
         DetailsMatch.Toast += ShowToast;
         Updates.BackRequested += GoBack;
@@ -390,7 +412,7 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage, TuningPage];
 
     private void Show(IInputView view)
     {

@@ -38,7 +38,8 @@ public sealed class AppServices
             Path.Combine(DataDir, "details"));
         Profile = new ProfileService(Registries.Default, http, DataDir, WindowsSid(), Environment.UserName);
         Device = new Lazy<DeviceInfo>(() => DeviceDetector.Detect(Registries.Default));
-        Analytics = new AnalyticsService(http, DataDir, Details);
+        Analytics = new AnalyticsService(http, DataDir, Details) { CurrentSettings = () => CurrentSettings };
+        Analytics.Platform = () => Device.Value.Gpus.FirstOrDefault()?.DriverVersion;
     }
 
     public string DataDir { get; }
