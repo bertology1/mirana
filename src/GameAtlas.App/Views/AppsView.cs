@@ -11,6 +11,7 @@ using GameAtlas.App.Services;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Navigation;
 using Windows.UI;
+using Colors = Microsoft.UI.Colors;
 using VirtualKey = Windows.System.VirtualKey;
 
 namespace GameAtlas.App.Views;
@@ -643,7 +644,7 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         {
             var path = BrowseForProgram is null ? null : await BrowseForProgram();
             if (path is null) return;
-            app = new StartApp(Path.GetFileNameWithoutExtension(path), new ExeLaunch(path, [], null), "Program", () => StartMenuApps.ThumbnailAsync(path));
+            app = new StartApp(System.IO.Path.GetFileNameWithoutExtension(path), new ExeLaunch(path, [], null), "Program", () => StartMenuApps.ThumbnailAsync(path));
         }
         var id = AppsCatalog.IdFor(app.Launch);
         if (_apps.Any(a => a.Id == id || a.Name.Equals(app.Name, StringComparison.OrdinalIgnoreCase))) { App.Services.Sounds.Play(UiSound.Bump); return; }
