@@ -116,6 +116,14 @@ public sealed partial class MainWindow : Window
         Settings.Toast += ShowToast;
         Settings.ApiKeyRequested += service => _ = AskForApiKeyAsync(service);
         Settings.UpdatesRequested += () => Open(Updates);
+        Settings.FontStyleRequested += () => { FontStylePage.SetApplied(_settings.FontStyle); Open(FontStylePage); };
+        FontStylePage.BackRequested += GoBack;
+        FontStylePage.StyleChosen += id =>
+        {
+            _ = ChangeSettingsAsync(_settings with { FontStyle = id });
+            FontStylePage.SetApplied(id);
+            ShowToast($"Font style: {FontStyles.Get(id).Name}");
+        };
         Settings.LosslessDefaultsRequested += () =>
         {
             Lossless.Edit(null, _settings.Lossless, DisplayInfo.Environment(_hwnd));
@@ -536,6 +544,7 @@ public sealed partial class MainWindow : Window
         Backdrop.MotionEnabled = s.BackdropMotion && !s.ReduceMotion;
         Backdrop.SetVignette(s.Vignette);
         TypeScale.SetFactor(s.TextScale);
+        TypeScale.SetStyle(s.FontStyle);
     }
 
     private GameLibrary? _demoLibrary;

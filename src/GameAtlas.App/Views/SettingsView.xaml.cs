@@ -51,6 +51,8 @@ public sealed partial class SettingsView : UserControl, IInputView
     /// <summary>Asks MainWindow to prompt for the user's own key for a service.</summary>
     public event Action<OnlineService>? ApiKeyRequested;
     public event Action? UpdatesRequested;
+    /// <summary>Opens the Font style page (#82).</summary>
+    public event Action? FontStyleRequested;
     /// <summary>Opens the Lossless Scaling page for the defaults new games start from.</summary>
     public event Action? LosslessDefaultsRequested;
 
@@ -372,6 +374,15 @@ public sealed partial class SettingsView : UserControl, IInputView
             Value = OnOff(s.LaunchSplash),
             Activate = () => Change(s with { LaunchSplash = !s.LaunchSplash }),
             Adjust = _ => Change(s with { LaunchSplash = !s.LaunchSplash }),
+        };
+
+        yield return new OptionRow("fontStyle", "Font style")
+        {
+            Section = "Accessibility",
+            Detail = "Atlas, or a pixel or retro font for titles and numbers.",
+            Value = FontStyles.Get(s.FontStyle).Name,
+            Opens = true,
+            Activate = () => FontStyleRequested?.Invoke(),
         };
 
         // Accessibility (#17, #25)

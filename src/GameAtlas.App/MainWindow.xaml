@@ -73,6 +73,7 @@
                 <views:ArtPickerView x:Name="ArtPicker" Visibility="Collapsed" />
                 <views:LosslessView x:Name="Lossless" Visibility="Collapsed" />
                 <views:UpdatesView x:Name="Updates" Visibility="Collapsed" />
+                <views:FontStyleView x:Name="FontStylePage" Visibility="Collapsed" />
                 <views:DetailsMatchView x:Name="DetailsMatch" Visibility="Collapsed" />
                 <views:SearchView x:Name="Search" Visibility="Collapsed" />
                 <views:CrashReportView x:Name="CrashReport" Visibility="Collapsed" />
