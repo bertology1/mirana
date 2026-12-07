@@ -1,66 +1,78 @@
 # What's in this build
 
-**First check:** press **View** to open the Device drawer. The version shown there must be **0.5.x.0**, the same as
-the installer's last lines ("Installed GameAtlas 0.5.x.0"). If it still says 0.4, the install didn't take: run
+**First check:** press **View** to open the Device drawer. The version shown there must be **0.6.x.0**, the same as
+the installer's last lines ("Installed GameAtlas 0.6.x.0"). If it still says 0.5, the install didn't take: run
 `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last one and
 keeps your settings.
 
-## Top bar (#84, #73, #76)
-- The top right shows your profile picture only, in a circle, with no name next to it. With no Windows or Steam
-  picture it shows a plain user silhouette.
-- The sections are now **LB Home · Library · Apps · Analytics RB**. LB/RB walk through all four, and bump at
-  either end.
+## Library posters (#92)
+- Press **RB** for the Library. Installed games show their store poster, not a tile with the title written on it.
+  Only games with no poster anywhere fall back to the title.
 
-## Tile shadows (#72)
-- On Home, move along the row. The focused tile's shadow is soft all round and is never cut off at the top or bottom.
+## Room around the focused tile (#93, #94)
+- **Library:** posters are 224 px wide with 40 px between columns and 48 px between rows. The focused poster grows a
+  little (1.04×), gets a 3 px white ring and a soft glow; nothing next to it is covered and the glow isn't cut off.
+- **Change artwork** (X › Change artwork) uses the same spacing and focus.
+- **Home:** the row has 32 px gaps. The focused tile grows a little and the tiles either side move 16 px out of the
+  way, smoothly. The glow is never cut off at the top or bottom.
 
-## Game options rows (#75)
-- Press **X** on a game. Rows are plain: no boxes, just a dark highlight behind the focused row.
+## Home details (#95)
+- Under the row: logo (or the title in large type), one line of facts, tags, and up to 4 lines of description.
+  There are **no** Play / Game options / Change artwork buttons any more: **A** plays, **X** opens Game options.
+- For a game that isn't installed, the hint bar says **A Install**.
 
-## Apps (#73, #74)
-- Press **RB** twice from Home. **Apps** shows programs that aren't games, on the same tiles as the Library.
-- Steam and Epic "application" entries (e.g. Wallpaper Engine) are here, not in the Library or on Home.
-- **Microsoft Store** is already there, marked "Added for you".
-- The last tile is **Add app**. Press **A**: a list of the apps in your Start menu, with their icons. **A** adds one.
-  **Y** opens search (type on a keyboard, or use the on-screen letters). The last row, **Browse for a program**,
-  picks any .exe. **B** closes the list.
-- **A** on an app opens it. **X** gives Open, and Remove from Apps (or Move to Games for a store's app).
-- In the Library, **X › Move to Apps** moves a program there.
+## Apps tiles (#96)
+- Press **RB** twice. Each app is a 224 px tile with the app's own icon on a round-cornered plate in the middle, and
+  its name underneath (bold and brighter when focused; long names end in "…").
+- Store apps show the store's logo before the name. There are no text tags.
+- The last tile is **Add app**, the same size, with "Add app" under it.
+
+## For You (#76–#82)
+Press **RB** three times. The tab is now called **For You**. **LT/RT** switch between **Highlights**, **Your games**,
+**Your handheld** and **Expedition**.
+- **Highlights › You might like:** posters with a one-line reason each ("Because you played …"). **X** = Not for
+  me (it disappears and similar games are less likely), **Y** = Why this? (what it was matched on), **A** opens the
+  game's store page in the browser. It needs at least 3 games with some play time; with fewer it asks you to play or
+  favourite a few first.
+- **Coming soon for you:** upcoming games from series and studios you play, with a date or a season. **X** sets or
+  clears a release-day reminder; on the day, Game Atlas tells you when you open it.
+- The cards below use "you" sentences (e.g. "Your go-to game").
+- **Your handheld:** the drain table shows the profile you played with (e.g. "18 W · FSR on") once you've saved a
+  Tuning profile; until then it shows Windows' power mode.
+- **Settings › For You:** content-rating limit for suggestions, forget Not for me, clear reminders, the frame-rate
+  logging switch, and where each number comes from (Data sources).
+- Suggestions need game details from RAWG.io; without a RAWG key in this build or in Settings it says so.
 
 ## Font style (#82)
-- **Settings › Home screen › Font style** opens a page with five cards: Atlas (default), Pixel Modern, Arcade,
-  CRT Terminal and Clear. Each card previews its own fonts.
-- Pick one with **Left/Right** and press **A**: the whole app restyles straight away. Pixel fonts are used for titles
-  and big numbers only; everything you read stays in a clear font.
-- Pixel fonts should look crisp (no blurry half-pixels) at 100 %, 125 % and 150 % Windows scaling.
-- Set it back to **Atlas** when you're done.
+- **Settings › Appearance › Font style** (it moved from Home screen). With **Arcade** or **CRT Terminal**, titles are
+  in capitals. Set it back to **Atlas** when you're done.
 
-## Analytics (#76, #77, #79, #80, #81)
-Press **RB** three times from Home. **LT/RT** switch between Overview, Games, Device health and Expedition.
+## Game Tuning (#97, #98)
+- In the Library, press **X** on a game, then **Tuning** (below About this game). The screen is "Find the sweet spot":
+  frame rate by power limit (bar = average fps, dark line = 1% low), the recommended limit, average · 1% low, the
+  battery estimate, and how it compares with the profile you use now.
+- **LB/RB** change the goal: Longest battery, Balanced, Best performance. The recommendation and the setup change.
+- **A** (Apply) saves the profile for this game (on battery and plugged in are kept apart), sets Windows' power mode
+  to match, and shows where to set the power limit and frame cap in your handheld's app (Armoury Crate SE, Legion
+  Space or MSI Center M). **A** there opens that app; **B** closes it.
+- **Y** shows the same guide at any time. **X** starts the game for a 10-minute auto-test.
+- **It starts empty.** Frame rates are logged while a game you started from Game Atlas is in front. Windows only
+  allows this for administrators and members of the **Performance Log Users** group; Settings › For You › Frame-rate
+  logging says whether you can. Game Atlas does not change this for you.
+- **Not visible:** the logging itself (once a second, only while the game is in front). To check it doesn't cost
+  battery: play the same game for 20 minutes with Frame-rate logging on and 20 with it off, and compare the drain in
+  For You › Your handheld.
 
-What it reads:
-- Play time and sessions that Game Atlas itself records, from launch until you're back in Game Atlas. **It starts
-  empty**: play a game from Game Atlas for a few minutes, then come back.
-- Achievements from your Steam profile's public page. If your Steam game details are private, the Latest
-  achievement card says how to change that.
-- Battery health from Windows' own battery report (no drivers).
-
-Checks:
-- **Overview** cards: Most played, Beat rate, Latest achievement, Device health (with an hours-on-battery chart) and
-  Expedition. Move between them with the D-pad. **A** opens one, **Y** shares.
-- **Games**: filter chips (Playing, Not started, Beaten, Completed, Abandoned, Not tracked). The focused game's
-  details are on the right, including "~N sessions left" on battery once there's drain data. **X** sets a status by
-  hand (Abandoned › Playing › Not started › automatic).
-- **Device health**: battery health %, charge cycles, capacity by month, this week's battery use, and drain by game.
-  **X** changes the sort.
-- **Expedition**: **A** opens the recap. **A** goes to the next card, **Y** shares the card and **B** exits. With less
-  than a year of history it says "since you installed".
-- **Share** (Y): a preview card and four actions. **Send to my phone** shows a QR code: scan it with your phone on the
-  same Wi-Fi and the image opens. Windows may ask to allow Game Atlas on private networks. **Share with Windows…**,
-  **Post to X** (opens the browser, nothing is posted for you) and **Save image to Screenshots** (Pictures ›
-  Screenshots). The checkboxes turn play time and the chapter name on or off.
+## Motion (#99–#101)
+- Each screen eases in **once per session**: Home tiles slide in, the details rise; Library posters rise row by row;
+  Apps plates settle; For You numbers count up and bars grow. The whole entrance is under 0.6 s.
+- Press any button during it: it jumps to the end and the press still works.
+- Turn on **Settings › Accessibility › Reduce motion** (or battery saver): screens just fade in quickly.
+- Changing the Library filter crossfades; posters fade in as they load.
 
 ## Known limits
-- Endings, chapters and "% to the first ending" need the curated game list (#78), which ships empty for now. Until a
-  game is in it, Games shows play time and the achievement Completion %.
-- Completion-time estimates (HowLongToBeat) need a licence first, so there are none yet.
+- Fit badges and community results (other players' tuning) need an online service that doesn't exist yet.
+- Game Atlas can't set the power limit or frame cap itself: Windows has no way to do it without a driver. It sets
+  Windows' power mode and tells you where to set the rest.
+- No per-game in-game settings guides yet ("No settings guide for this game yet").
+- Endings and chapters still need the curated game list, which ships empty.

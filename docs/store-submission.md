@@ -52,16 +52,17 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.5.0)
+## What's new in this version (0.6.0)
 
 Paste into the submission's *What's new in this version* field:
 
-• Analytics: your most-played games, beat rate, latest achievement, battery health and drain by game, all on the device.
-• Expedition: a recap of your time on the map, one card at a time, ready to share.
-• Share your progress as an image: send it to your phone with a QR code, use Windows' share menu, or save it.
-• Apps: programs that aren't games get their own tab, and you can add any app from your Start menu.
-• Font styles: Atlas, plus pixel and retro looks for titles and numbers.
-• The top bar shows just your profile picture; game options and tile shadows are cleaner.
+• For You: games you might like, each with a one-line reason, worked out on your handheld. Not for me and Why this? on every suggestion.
+• Coming soon for you: upcoming games from series and studios you play, with release-day reminders.
+• Game Tuning: frame rate by power limit for each game, the sweet spot for battery, balance or performance, and where to set it.
+• Installed games show their store poster in the Library; focused tiles have more room and a soft glow.
+• Apps show their own icons on larger tiles, with the name underneath.
+• Screens ease in once when you open them (turned off by Reduce motion and battery saver).
+• Font style moved to Settings › Appearance; Arcade and CRT titles are in capitals.
 
 ## Restricted capabilities: text for Submission options
 
