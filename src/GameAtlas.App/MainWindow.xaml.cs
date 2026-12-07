@@ -364,6 +364,7 @@ public sealed partial class MainWindow : Window
     {
         CrashReporter.Add("action", action.ToString());
         Backdrop.NoteInput();
+        Motion.SkipAll(); // a press mid-entrance jumps it to the end, then acts as normal (#99)
         if (_dialog is not null)
         {
             if (action == GameAction.B) _dialog.Hide();

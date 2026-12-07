@@ -289,7 +289,7 @@ Save-Screen '14-library-not-installed'
 
 Send 'e' 3000                    # RB: Apps (#73, #74): Steam's apps and the Microsoft Store, then Add app
 Save-Screen '40-apps'
-Assert-Chrome '40-apps' @('Apps', 'Add app')
+Assert-Chrome '40-apps' @('Options', 'Open')
 Send 'x' 2000                    # X: the app's options
 Save-Screen '41-apps-options'
 Send '{ESC}' 800

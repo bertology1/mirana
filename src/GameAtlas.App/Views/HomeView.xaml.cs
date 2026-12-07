@@ -147,7 +147,25 @@ public sealed partial class HomeView : UserControl, IInputView
         UpdateEmpty();
     }
 
-    public void OnShown() => UpdateSelection();
+    public void OnShown()
+    {
+        UpdateSelection();
+        if (_tiles.Count > 0 && Motion.FirstVisit("home"))
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlayEntrance);
+    }
+
+    /// <summary>
+    /// Home's entrance (#101): the row's tiles slide in from 48 px to the right over 320 ms, 30 ms apart; the hero art
+    /// fades in behind (the backdrop's own fade); the details rise 14 px last. The slow Ken Burns pan starts after.
+    /// Only the tiles on screen.
+    /// </summary>
+    private void PlayEntrance()
+    {
+        var onScreen = _tiles.Take(7).Cast<UIElement>().ToList();
+        Motion.Entrance(onScreen, EntranceKind.Slide, TimeSpan.FromMilliseconds(30), TimeSpan.FromMilliseconds(320), distance: 48);
+        Motion.Entrance([DetailsPanel], EntranceKind.Rise, TimeSpan.Zero, TimeSpan.FromMilliseconds(260), distance: 14,
+            delay: _ => TimeSpan.FromMilliseconds(220));
+    }
 
     /// <summary>
     /// A drawer is open over Home: the remembered tile shows a faint outline and nothing else looks focused,
