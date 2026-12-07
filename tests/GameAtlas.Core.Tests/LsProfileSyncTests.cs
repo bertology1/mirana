@@ -250,3 +250,52 @@ public class AntiCheatTests
     public void A_game_with_anti_cheat_starts_as_not_recommended() =>
         Assert.Equal(FrameGenState.NotRecommended, FrameGenSettings.DefaultFor(antiCheat: true).State);
 }
+
+/// <summary>#123: the scheduled task and the availability states.</summary>
+public class LsTaskTests
+{
+    private const string Exe = @"C:\Steam\steamapps\common\Lossless Scaling\LosslessScaling.exe";
+
+    [Fact]
+    public void Task_runs_the_exe_minimised_elevated_on_demand_only()
+    {
+        var xml = LsTask.Xml(Exe, "S-1-5-21-1");
+        var doc = XDocument.Parse(xml);
+        XNamespace ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
+        Assert.Null(doc.Root!.Element(ns + "Triggers"));
+        Assert.Equal("HighestAvailable", (string?)doc.Descendants(ns + "RunLevel").Single());
+        Assert.Equal("IgnoreNew", (string?)doc.Descendants(ns + "MultipleInstancesPolicy").Single());
+        Assert.Equal("PT0S", (string?)doc.Descendants(ns + "ExecutionTimeLimit").Single());
+        Assert.Equal("-StartMinimized", (string?)doc.Descendants(ns + "Arguments").Single());
+        Assert.Equal(Exe, LsTask.ExeOf(xml));
+        Assert.Equal(@"\GameAtlas\LosslessScaling", (string?)doc.Descendants(ns + "URI").Single());
+    }
+
+    [Fact]
+    public void A_missing_task_or_one_for_an_old_path_needs_repair()
+    {
+        Assert.True(LsTask.NeedsRepair(null, Exe));
+        Assert.True(LsTask.NeedsRepair("not xml", Exe));
+        Assert.True(LsTask.NeedsRepair(LsTask.Xml(@"D:\Old\LosslessScaling.exe", null), Exe));
+        Assert.False(LsTask.NeedsRepair(LsTask.Xml(Exe, null), Exe));
+    }
+
+    private static LsInstall Install(string version) => new(Exe, Version.Parse(version), "1", @"C:\x\Settings.xml", true);
+
+    [Fact]
+    public void Availability_follows_install_setup_and_version()
+    {
+        Assert.Equal(LsAvailability.NotInstalled, LsStatus.Compute(null, null, 1, true).Availability);
+        Assert.Equal(LsAvailability.SetupNeeded, LsStatus.Compute(Install("3.2.2.0"), null, 0, true).Availability);
+        Assert.Equal(LsAvailability.SetupNeeded, LsStatus.Compute(Install("3.2.2.0"), null, 1, taskOk: false).Availability);
+        Assert.Equal(LsAvailability.UnsupportedVersion, LsStatus.Compute(Install("3.3.0.0"), null, 1, true).Availability);
+        Assert.Equal(LsAvailability.Ready, LsStatus.Compute(Install("3.3.0.0"), null, 1, true, allowUntested: true).Availability);
+        var ready = LsStatus.Compute(Install("3.2.2.0"), LsSettingsReader.Parse(LsSettingsReaderTests.FixtureText(), LsSettingsReaderTests.Tested), 1, true);
+        Assert.Equal(LsAvailability.Ready, ready.Availability);
+        Assert.True(ready.ShowsRow);
+        Assert.True(ready.CanWrite);
+        var corrupt = LsStatus.Compute(Install("3.2.2.0"), LsSettingsReader.Parse("<Sett", LsSettingsReaderTests.Tested), 1, true);
+        Assert.True(corrupt.Corrupt);
+        Assert.False(corrupt.ShowsRow);
+    }
+}
