@@ -361,7 +361,9 @@ public sealed partial class HomeView : UserControl, IInputView
         _left = Inset(vw);
         // Room round the tile for the focus scale, ring and glow.
         var grow = Math.Ceiling(_tile * (FocusScale - 1) / 2) + 8;
-        CarouselHost.Height = _tile + 2 * grow;
+        // Room below the row for the tiles' shadows (offset 8 + blur up to 28, #72), so nothing under the row covers them.
+        var shadow = Math.Round(32 * _scale);
+        CarouselHost.Height = _tile + 2 * grow + shadow;
         CarouselHost.Margin = new Thickness(0, Math.Round(vh * 0.008), 0, 0);
         Canvas.SetTop(Track, grow);
         Track.Spacing = Math.Round(Math.Clamp(vh * 0.022, 14, 32));
@@ -371,7 +373,7 @@ public sealed partial class HomeView : UserControl, IInputView
             t.SetDecodeWidth((int)Math.Round(_tile * FocusScale));
         }
 
-        _topGap = Math.Max(8, Math.Round(46 * _scale) - grow);
+        _topGap = Math.Max(8, Math.Round(46 * _scale) - grow - shadow);
         _bottomGap = Math.Round(Math.Clamp(vh * 0.053, 32, 72)); // 64 px above the hint bar at 1200p (#40)
         AnchorDetails();
         DetailsPanel.Spacing = Math.Round(Math.Clamp(vh * 0.017, 10, 24));
