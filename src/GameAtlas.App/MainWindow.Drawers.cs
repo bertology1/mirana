@@ -346,12 +346,12 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Whether the last game started from Game Atlas still has its program running.</summary>
-    private static bool IsRunning(Game? game)
+    private bool IsRunning(Game? game)
     {
         if (game is null) return false;
         try
         {
-            var exe = GameExecutables.Guess(game);
+            var exe = StoredExe(game)?.Name; // #127: the exe learned at launch (or guessed from the store's files)
             if (exe is null) return false;
             var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe));
             foreach (var p in processes) p.Dispose();
