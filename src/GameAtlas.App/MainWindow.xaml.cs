@@ -58,6 +58,7 @@ public sealed partial class MainWindow : Window
         Shell.FontFamily = TypeScale.UiFont;
         Shell.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(TypeScale.Primary);
         _input = new InputRouter(_dispatcher);
+        InitLosslessLive();
         ControllerGlyphs.Start(_dispatcher);
         _input.ActionRaised += OnAction;
 
@@ -268,6 +269,7 @@ public sealed partial class MainWindow : Window
         _services.CurrentSettings = _settings;
         Toasts.Position = _settings.NotificationPosition;
         ApplyLook(_settings);
+        WarmUpLossless();
         ShowProfile(_services.Profile.Cached()); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
         if (IsDemo)
@@ -362,12 +364,11 @@ public sealed partial class MainWindow : Window
             }
             UpdateClock();
             Shell.Focus(FocusState.Programmatic);
-            if (_launchedSinceActive && !_launching)
+            if (_launchedSinceActive && !_launching && !OnBackFromGame())
             {
+                // The game has ended (if it's still running, Game options opened on Now playing, #112).
                 _launchedSinceActive = false;
                 _services.Analytics.SessionEnded();
-                var ls = _settings.Lossless;
-                _ = Task.Run(() => _services.Lossless.OnReturnedToGameAtlas(ls));
             }
             if (_installHandedOff || _services.Library.Current.SyncedAt is { } at && DateTimeOffset.UtcNow - at > ResyncAfter)
             {
@@ -379,6 +380,7 @@ public sealed partial class MainWindow : Window
         else
         {
             _clock.Stop();
+            if (_launchedSinceActive) OnGameInFront();
             if (_launching && !_preparingLaunch) FadeOutSplash(); // the game has focus: fade to black, then stop
 
         }
@@ -642,10 +644,12 @@ public sealed partial class MainWindow : Window
     {
         var lsPathChanged = next.Lossless.ExePathOverride != _settings.Lossless.ExePathOverride;
         var profileChanged = next.Profile != _settings.Profile;
+        var lsBefore = _settings.Lossless;
         _settings = next;
         _services.CurrentSettings = next;
         Toasts.Position = next.NotificationPosition;
         if (lsPathChanged) _services.RefreshLossless();
+        if (!ReferenceEquals(lsBefore, next.Lossless)) ApplyLosslessChanges(lsBefore, next.Lossless);
         ApplyLook(next);
         if (profileChanged) _ = RefreshProfileAsync();
         Home.RefreshTiles();
@@ -911,6 +915,7 @@ public sealed partial class MainWindow : Window
         CrashReporter.Add("launch", "via " + game.Store.Display());
         _launchedSinceActive = true;
         _lastLaunched = game;
+        TrackLaunch(game);
         Backdrop.SetActive(false);
         _services.Sounds.Play(UiSound.Launch);
         // #32: the splash animates alongside the launch, never before it.

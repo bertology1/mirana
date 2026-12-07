@@ -123,6 +123,25 @@ public sealed class LsSettingsFile
         return true;
     }
 
+    /// <summary>
+    /// LS minimises and closes to the tray instead of showing its window (#111). Only call this while LS isn't running:
+    /// it keeps its settings in memory and writes them back when it exits. True when the file changed.
+    /// </summary>
+    public bool EnsureRunsInBackground()
+    {
+        var changed = false;
+        foreach (var name in new[] { "MinimizeToTray", "CloseToTray" })
+        {
+            var e = _doc.Root!.Element(name);
+            if (e is null) { _doc.Root.Add(e = new XElement(name)); changed = true; }
+            if (!string.Equals(e.Value, "true", StringComparison.OrdinalIgnoreCase)) { e.Value = "true"; changed = true; }
+        }
+        return changed;
+    }
+
+    /// <summary>LS's Scale shortcut (#112): <c>Hotkey</c> and <c>HotkeyModifierKeys</c>, Ctrl+Alt+S when the file has none.</summary>
+    public LsHotkey Hotkey => LsHotkey.Parse((string?)_doc.Root!.Element("Hotkey"), (string?)_doc.Root.Element("HotkeyModifierKeys"));
+
     /// <summary>Backs up the original file once, then writes atomically.</summary>
     public void Save()
     {

@@ -36,6 +36,15 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public event Action<Game>? HideRequested;
     /// <summary>Move this to the Apps tab (#73): for a program a store lists as a game.</summary>
     public event Action<Game>? MoveToAppsRequested;
+    /// <summary>Now playing (#112): back to the running game.</summary>
+    public event Action<Game>? ResumeRequested;
+    /// <summary>Now playing (#112): turn Lossless Scaling on or off in the running game, then go back to it.</summary>
+    public event Action<Game>? LiveLosslessToggled;
+    /// <summary>Now playing (#112): close the running game.</summary>
+    public event Action<Game>? CloseGameRequested;
+
+    /// <summary>The game still running when you came back mid-game, how long it's been running, and whether LS is scaling it.</summary>
+    public (string GameId, TimeSpan Played, bool LsOn)? NowPlaying { get; set; }
 
     public GameOptionsView()
     {
@@ -188,6 +197,27 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         var settings = services.CurrentSettings;
         var favourite = settings.Favourites.Contains(game.Id);
         var hidden = settings.HiddenFromHome.Contains(game.Id);
+        if (NowPlaying is { } now && now.GameId == game.Id)
+        {
+            // Now playing (#112): the running game's own rows first.
+            var played = now.Played.TotalHours >= 1 ? $"{(int)now.Played.TotalHours} h {now.Played.Minutes} m" : $"{Math.Max(1, now.Played.Minutes)} m";
+            var live = new List<OptionRow>
+            {
+                new("resume", "Resume game") { Glyph = "\uE768", Detail = $"Now playing · {played}", Activate = () => ResumeRequested?.Invoke(game) },
+                new("lsLive", "Lossless Scaling")
+                {
+                    Glyph = "\uE740", Value = now.LsOn ? "On" : "Off", Detail = (now.LsOn ? "On" : "Off") + " · applies instantly",
+                    Activate = () => LiveLosslessToggled?.Invoke(game), Adjust = _ => LiveLosslessToggled?.Invoke(game),
+                },
+                new("lsSettings", "Lossless Scaling settings")
+                {
+                    Glyph = "\uE713", Opens = true, Detail = "Changes apply the next time you play", Activate = () => LosslessRequested?.Invoke(game),
+                },
+                new("closeGame", "Close game") { Glyph = "\uE711", Detail = "Unsaved progress may be lost", Activate = () => CloseGameRequested?.Invoke(game) },
+            };
+            List.SetRows(live, resetFocus);
+            return;
+        }
         var rows = new List<OptionRow>
         {
             new("start", game.IsInstalled ? "Play" : "Install") { Glyph = game.IsInstalled ? "" : "", Activate = () => LaunchRequested?.Invoke(game) },

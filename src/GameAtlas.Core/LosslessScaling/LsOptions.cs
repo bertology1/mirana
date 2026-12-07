@@ -74,6 +74,8 @@ public sealed record LosslessSettings
     public bool CloseOnReturn { get; set; }
     /// <summary>Seconds LS waits after the game's window appears before scaling.</summary>
     public int AutoScaleDelay { get; set; } = 3;
+    /// <summary>Hold these buttons in a game to turn Lossless Scaling on or off (#112). Empty turns it off.</summary>
+    public string ToggleButtons { get; set; } = "View+RB";
     /// <summary>Starting point for a game that has no profile of its own yet.</summary>
     public LsOptions Defaults { get; set; } = new();
     /// <summary>Per game id.</summary>
@@ -81,6 +83,12 @@ public sealed record LosslessSettings
 
     public LsOptions For(string gameId) =>
         Games.TryGetValue(gameId, out var o) ? o : Defaults with { Enabled = false };
+
+    /// <summary>The button pairs Settings › Lossless Scaling offers for the in-game toggle, "" being off.</summary>
+    public static readonly string[] ToggleChoices = ["View+RB", "View+LB", "View+Y", "LB+RB+Y", ""];
+
+    /// <summary>True when any game uses LS: Game Atlas then starts it hidden at launch (#111).</summary>
+    public bool AnyGameUses => Games.Values.Any(o => o.Enabled);
 
     public LosslessSettings WithGame(string gameId, LsOptions options) =>
         this with { Games = new(Games) { [gameId] = options } };
