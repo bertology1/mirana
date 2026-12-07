@@ -26,6 +26,7 @@ public sealed partial class MainWindow
         HomeTab.SizeChanged += (_, _) => UpdateTabs();
         LibraryTab.SizeChanged += (_, _) => UpdateTabs();
         AppsTab.SizeChanged += (_, _) => UpdateTabs();
+        AnalyticsTab.SizeChanged += (_, _) => UpdateTabs();
         StyleTopBar();
         TypeScale.Changed += () => { StyleTopBar(); UpdateTabs(); };
         Shell.SizeChanged += (_, _) => PlaceTopBar();
@@ -73,12 +74,12 @@ public sealed partial class MainWindow
         ProfileName.FontSize = TypeScale.Scaled(17);
     }
 
-    private bool IsSection(IInputView view) => view is HomeView or LibraryView or AppsView;
+    private bool IsSection(IInputView view) => view is HomeView or LibraryView or AppsView or AnalyticsView;
 
-    private TextBlock[] SectionTabs => [HomeTab, LibraryTab, AppsTab];
+    private TextBlock[] SectionTabs => [HomeTab, LibraryTab, AppsTab, AnalyticsTab];
 
-    /// <summary>The sections in tab order: Home · Library · Apps (#73).</summary>
-    private IInputView[] Sections => [Home, Library, Apps];
+    /// <summary>The sections in tab order: Home · Library · Apps (#73) · Analytics (#76).</summary>
+    private IInputView[] Sections => [Home, Library, Apps, Analytics];
 
     /// <summary>Active tab in the primary colour, the others #9AA6B5; the underline glides under the active one.</summary>
     private void UpdateTabs()
@@ -86,7 +87,7 @@ public sealed partial class MainWindow
         var visible = IsSection(_current);
         Tabs.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (!visible) return;
-        var active = _current switch { LibraryView => LibraryTab, AppsView => AppsTab, _ => HomeTab };
+        var active = _current switch { LibraryView => LibraryTab, AppsView => AppsTab, AnalyticsView => AnalyticsTab, _ => HomeTab };
         foreach (var tab in SectionTabs)
             tab.Foreground = new SolidColorBrush(ReferenceEquals(tab, active) ? TypeScale.Primary : TypeScale.OverlineColor);
         if (active.ActualWidth <= 0) return;
@@ -148,6 +149,8 @@ public sealed partial class MainWindow
     private void LibraryTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchSection(Library);
 
     private void AppsTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchSection(Apps);
+
+    private void AnalyticsTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchSection(Analytics);
 
     private void SectionGlyph_Tapped(object sender, TappedRoutedEventArgs e) =>
         HandleSectionAction((sender as FrameworkElement)?.Tag as string == "1" ? GameAction.RB : GameAction.LB);

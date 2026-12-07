@@ -104,6 +104,14 @@ public sealed partial class MainWindow : Window
         Apps.SettingsChange += (change, toast) => _ = ChangeAppsAsync(change, toast);
         Apps.DataDir = _services.DataDir;
         Apps.BrowseForProgram = BrowseForProgramAsync;
+        // Analytics (#76-#81)
+        Analytics.LaunchRequested += Launch;
+        Analytics.BackRequested += GoBack;
+        Analytics.Toast += t => ShowToast(t);
+        Analytics.SettingsChange += (change, toast) => _ = ChangeAnalyticsAsync(change, toast);
+        Analytics.WindowHandle = _hwnd;
+        Analytics.DataDir = _services.DataDir;
+        _services.Analytics.Updated += () => DispatcherQueue.TryEnqueue(RefreshAnalytics);
         Settings.BackRequested += GoBack;
         Settings.SyncRequested += () => _ = SyncAsync(announce: true);
         Settings.ClearArtworkRequested += () => _ = ClearArtworkAsync();
@@ -246,6 +254,7 @@ public sealed partial class MainWindow : Window
     private async Task StartDemoAsync()
     {
         _demoLibrary = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now);
+        _services.Analytics.Demo = list => GameAtlas.Core.Demo.DemoAnalytics.Create(list, DateTimeOffset.Now); // #76-#81 screenshots
         var games = _demoLibrary.Games;
         ShowGames(games);
         if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-crash-report", StringComparison.OrdinalIgnoreCase)))
@@ -304,6 +313,7 @@ public sealed partial class MainWindow : Window
             if (_launchedSinceActive && !_launching)
             {
                 _launchedSinceActive = false;
+                _services.Analytics.SessionEnded();
                 var ls = _settings.Lossless;
                 _ = Task.Run(() => _services.Lossless.OnReturnedToGameAtlas(ls));
             }
@@ -366,7 +376,7 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Settings, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage];
 
     private void Show(IInputView view)
     {
@@ -374,6 +384,11 @@ public sealed partial class MainWindow : Window
         _current = view;
         if (GameOptions.IsOpen) CloseGameOptions();
         CrashReporter.Add("view", view.GetType().Name.Replace("View", ""));
+        if (ReferenceEquals(view, Analytics))
+        {
+            RefreshAnalytics();
+            _ = _services.Analytics.RefreshAsync(AppsCatalog.Games(AllGames, _settings.KindOverrides));
+        }
         CloseDrawers();
         LeftEdge.Visibility = RightEdge.Visibility = DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
@@ -488,6 +503,25 @@ public sealed partial class MainWindow : Window
         Library.SetGames(games);
         Search.SetGames(games);
         Apps.SetApps(AppsCatalog.Apps(all, _settings.KindOverrides, _settings.UserApps));
+        RefreshAnalytics();
+    }
+
+    /// <summary>Analytics (#76-#81) from the games (not apps), achievements, sessions and the battery report.</summary>
+    private void RefreshAnalytics()
+    {
+        try
+        {
+            var games = AppsCatalog.Games(AllGames, _settings.KindOverrides);
+            Analytics.SetData(_services.Analytics.Input(games, _settings), _services.Analytics.Problem);
+        }
+        catch (Exception ex) { CrashLog.Write("Analytics", ex); }
+    }
+
+    private async Task ChangeAnalyticsAsync(Func<GameAtlasSettings, GameAtlasSettings> change, string toast)
+    {
+        await ChangeSettingsAsync(change(_settings));
+        RefreshAnalytics();
+        ShowToast(toast);
     }
 
     /// <summary>Add, remove or move an app (#73, #74), then show the lists again.</summary>
@@ -819,6 +853,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         _launching = true;
+        _services.Analytics.SessionStarted(game); // play session for Analytics (#79, #80)
         CrashReporter.Add("launch", "via " + game.Store.Display());
         _launchedSinceActive = true;
         _lastLaunched = game;

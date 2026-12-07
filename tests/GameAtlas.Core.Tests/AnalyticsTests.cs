@@ -193,3 +193,26 @@ public class AnalyticsTests
         Assert.DoesNotContain("endingTotal", CuratedGames.Serialize(shipped));
     }
 }
+
+public class DemoAnalyticsTests
+{
+    [Fact]
+    public void TheDemoFillsEveryAnalyticsView()
+    {
+        var now = new DateTimeOffset(2026, 12, 7, 20, 0, 0, TimeSpan.Zero);
+        var games = GameAtlas.Core.Demo.DemoLibrary.Create(now).Games;
+        var input = GameAtlas.Core.Demo.DemoAnalytics.Create(games, now);
+        var progress = AnalyticsCalculator.AllProgress(input);
+        Assert.Equal(PlayStatus.Beaten, progress.Single(p => p.GameId == "steam:1145360").Status);
+        Assert.Equal(PlayStatus.Completed, progress.Single(p => p.GameId == "steam:413150").Status);
+        Assert.Equal(PlayStatus.NotTracked, progress.Single(p => p.GameId == "steam:620").Status);
+        Assert.Equal(PlayStatus.Abandoned, progress.Single(p => p.GameId == "steam:1091500").Status);
+        Assert.True(progress.Single(p => p.GameId == "steam:504230").Estimated);
+        Assert.Equal(5, AnalyticsCalculator.MostPlayed(input).Top.Count);
+        Assert.Equal("The Second Ending", AnalyticsCalculator.Latest(input)!.Achievement.Name);
+        Assert.NotEmpty(AnalyticsCalculator.DrainByGame(input));
+        Assert.Equal(4.0, AnalyticsCalculator.BatteryWeek(input)[5].Hours);
+        Assert.True(BatteryReport.HoursPluggedInFull(input.Battery!, now.AddDays(-7)) >= 8);
+        Assert.Contains(AnalyticsCalculator.Expedition(input).Slides, s => s.Big == "4h 12m");
+    }
+}

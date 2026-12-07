@@ -294,6 +294,28 @@ Send '{ESC}' 800
 Send '~' 6000                    # A: Add an app, the Start menu's apps with their icons
 Save-Screen '42-add-app'
 Send '{ESC}' 1000                # B: closes, focus back on Add app
+Send 'e' 3500                    # RB: Analytics (#76): Overview
+Save-Screen '46-analytics-overview'
+Assert-Chrome '46-analytics-overview' @('Open', 'Share')
+Send '{RIGHT}' 300
+Send '{RIGHT}' 300               # Latest achievement
+Send 'y' 2500                    # Y: Share your progress (#81)
+Save-Screen '47-share-sheet'
+Send '~' 3000                    # A: Send to my phone, the QR code
+Save-Screen '48-share-qr'
+Send '{ESC}' 800                 # B: back to the card
+Send '{ESC}' 1000                # B: close the sheet
+Send '{PGDN}' 2500               # RT: Games (#77)
+Save-Screen '49-analytics-games'
+Send '{PGDN}' 2500               # RT: Device health (#79)
+Save-Screen '50-analytics-health'
+Send '{PGDN}' 2500               # RT: Expedition (#80)
+Send '~' 2500                    # A: the recap
+Send '~' 2500                    # A: next card, the most explored world
+Save-Screen '51-expedition'
+Send '{ESC}' 1000                # B: exit the recap
+Send '{ESC}' 1000                # B: back to Overview
+Send 'q' 2000                    # LB: Apps
 Send 'q' 2000                    # LB: back to the Library
 
 Send 'q' 2500                    # back to Home
