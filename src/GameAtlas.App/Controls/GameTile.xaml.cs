@@ -293,9 +293,12 @@ public sealed partial class GameTile : UserControl
         // Posters (#63): the user's pick, then the store's poster (Steam's own on this PC first), never SteamGridDB's
         // square art. Squares (Home): the square version when there is one, otherwise the cover.
         var source = _shape == TileShape.Poster ? game.Art.Cover : game.Art.Tile;
+        var loading = System.Diagnostics.Stopwatch.StartNew();
         var art = await ImageLoader.LoadAsync(source, DecodeWidth);
         if (art is null || render != _render) return; // recycled or re-rendered meanwhile
         CoverImage.Source = art;
+        // Art that had to be read or decoded fades in over 150 ms instead of popping in (#101); cached art is just there.
+        if (loading.ElapsedMilliseconds > 30) Motion.Entrance([CoverImage], EntranceKind.Fade, TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
         FallbackTitle.Visibility = Visibility.Collapsed;
         if (art.PixelWidth > 0) _ = FitAsync(art, source, game, render);
         else art.ImageOpened += (_, _) => _ = FitAsync(art, source, game, render);

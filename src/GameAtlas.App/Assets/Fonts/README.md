@@ -11,7 +11,7 @@
 | `VT323.ttf` | VT323 | github.com/google/fonts `ofl/vt323` | SIL OFL 1.1 (`VT323-OFL.txt`) |
 | `ChakraPetch-Regular.ttf`, `ChakraPetch-SemiBold.ttf` | Chakra Petch | github.com/google/fonts `ofl/chakrapetch` | SIL OFL 1.1 (`ChakraPetch-OFL.txt`) |
 
-The second group is for Settings › Home screen › Font style (#82), used unchanged. Pixel grids, measured from the
+The second group is for Settings › Appearance › Font style (#82), used unchanged. Pixel grids, measured from the
 outlines (font pixels per em): Press Start 2P 8, VT323 12.5, Pixelify Sans about 11. They're only drawn at sizes where
 that grid lands on whole screen pixels (`FontStyles.SnapSize`).
 

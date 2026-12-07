@@ -1,5 +1,7 @@
 using System.Diagnostics;
 using GameAtlas.Core.Analytics;
+using GameAtlas.Core.Details;
+using GameAtlas.Core.ForYou;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Platform;
 using GameAtlas.Core.Stores;
@@ -20,9 +22,13 @@ public sealed class AnalyticsService
     private DateTimeOffset _batteryReadAt;
     private CuratedGames? _curated;
 
-    public AnalyticsService(HttpClient http, string dataDir)
+    private readonly ForYouSource _forYou;
+    private ForYouShelves _shelves = ForYouShelves.Empty;
+
+    public AnalyticsService(HttpClient http, string dataDir, GameDetailsService details)
     {
         _dataDir = dataDir;
+        _forYou = new ForYouSource(details, Path.Combine(dataDir, "for-you-catalogue.json"));
         Sessions = new SessionLog(Path.Combine(dataDir, "sessions.json"));
         _achievements = new SteamAchievements(http, Path.Combine(dataDir, "achievements"));
     }
@@ -53,15 +59,23 @@ public sealed class AnalyticsService
             BatteryPercent().Percent,
             settings.StatusOverrides,
             settings.TrackAnyway.ToHashSet(),
-            DateTimeOffset.Now);
+            DateTimeOffset.Now,
+            _shelves,
+            settings.ForYou.Reminders);
     }
 
     /// <summary>Battery report (once an hour) and Steam achievements for played games (each every 12 hours).</summary>
-    public async Task RefreshAsync(IReadOnlyList<Game> games, CancellationToken ct = default)
+    public async Task RefreshAsync(IReadOnlyList<Game> games, GameAtlasSettings settings, CancellationToken ct = default)
     {
         if (Demo is not null) return;
         try
         {
+            // For You (#76): worked out here, on the device.
+            var input = Input(games, settings);
+            var owned = await _forYou.OwnedAsync(games, AnalyticsCalculator.AllProgress(input), settings.Favourites);
+            var shelves = await _forYou.ShelvesAsync(owned, settings.ForYou, ct);
+            if (shelves != _shelves) { _shelves = shelves; Updated?.Invoke(); }
+
             if (DateTimeOffset.Now - _batteryReadAt > TimeSpan.FromHours(1))
             {
                 _batteryReadAt = DateTimeOffset.Now;

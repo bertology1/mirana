@@ -1,4 +1,5 @@
 using GameAtlas.Core.Analytics;
+using GameAtlas.Core.ForYou;
 using GameAtlas.Core.Models;
 
 namespace GameAtlas.Core.Demo;
@@ -87,8 +88,51 @@ public static class DemoAnalytics
         var months = Enumerable.Range(0, 12).Select(i => (new DateOnly(now.Year, i + 1, 1), 0.995 - i * 0.0077)).ToList();
         var battery = new BatteryHealth(80000, 72800, 214, months, usage);
 
-        return new AnalyticsInput(games, achievements, curated, sessions, battery, 78,
+        var input = new AnalyticsInput(games, achievements, curated, sessions, battery, 78,
             new Dictionary<string, PlayStatus> { ["steam:1091500"] = PlayStatus.Abandoned },
             new HashSet<string>(), now);
+        return input with { Shelves = Shelves(input, now), Reminders = [] };
+    }
+
+    /// <summary>
+    /// For You (#76) in --demo: made-up catalogue games run through the real <see cref="Recommender"/>, so the reasons
+    /// are the ones the app would give for this library. The titles are invented; none is a real game.
+    /// </summary>
+    private static ForYouShelves Shelves(AnalyticsInput input, DateTimeOffset now)
+    {
+        var genres = new Dictionary<string, string[]>
+        {
+            ["steam:1145360"] = ["Action", "RPG", "Indie"], ["steam:1245620"] = ["Action", "RPG"], ["steam:367520"] = ["Action", "Platformer", "Indie"],
+            ["steam:504230"] = ["Platformer", "Indie"], ["steam:413150"] = ["Simulation", "RPG", "Indie"], ["steam:620"] = ["Puzzle"],
+            ["steam:1091500"] = ["Shooter", "Action", "RPG"], ["steam:1794680"] = ["Action", "Casual", "Indie"],
+        };
+        var progress = AnalyticsCalculator.AllProgress(input).ToDictionary(p => p.GameId);
+        var owned = input.Games.Select(g =>
+        {
+            var p = progress.GetValueOrDefault(g.Id);
+            return new OwnedGame(g.Title, genres.GetValueOrDefault(g.Id, []), [], [], Math.Max(p?.Minutes ?? 0, g.PlaytimeMinutes ?? 0),
+                g.LastPlayed, p?.Status ?? PlayStatus.NotStarted);
+        }).ToList();
+        Candidate C(int id, string title, string[] g, string released, bool tba = false, int meta = 84) =>
+            new(id, title, g, [], [], released, tba, null, "teen", meta);
+        Candidate[] released =
+        [
+            C(9001, "Ember Choir", ["Action", "RPG", "Indie"], "2024-03-14", meta: 90),
+            C(9002, "Saltglass Coast", ["Simulation", "RPG"], "2023-08-02", meta: 86),
+            C(9003, "The Long Orbit", ["Action", "Platformer", "Indie"], "2022-11-20", meta: 88),
+            C(9004, "Mossbound", ["Platformer", "Indie"], "2024-06-11", meta: 85),
+            C(9005, "Cinder Rails", ["Action", "Casual"], "2025-02-03", meta: 82),
+            C(9006, "Gridlock Arena", ["Shooter", "Action"], "2024-09-09", meta: 87),
+        ];
+        var today = DateOnly.FromDateTime(now.Date);
+        Candidate[] upcoming =
+        [
+            C(9101, "Northbound Lights", ["Action", "RPG"], today.AddDays(95).ToString("yyyy-MM-dd")),
+            C(9102, "Paperfall", ["Platformer", "Indie"], today.AddDays(140).ToString("yyyy-MM-dd"), tba: true),
+            C(9103, "Harbor of Lanterns", ["Simulation", "Indie"], today.AddDays(200).ToString("yyyy-MM-dd"), tba: true),
+        ];
+        var suggestions = Recommender.Suggest(owned, released, [], ContentRating.Mature, now);
+        var soon = Recommender.ComingSoon(owned, upcoming, [], ContentRating.Mature, now);
+        return new ForYouShelves(suggestions, soon, Recommender.Qualifying(owned).Count, null);
     }
 }

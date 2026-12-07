@@ -195,6 +195,8 @@ public sealed record GameAtlasSettings
     public SoundSettings Sounds { get; set; } = new();
     public ArtworkSettings Artwork { get; set; } = new();
     public LosslessScaling.LosslessSettings Lossless { get; set; } = new();
+    /// <summary>For You (#76): "Not for me", release reminders and the content-rating filter. Kept on the device.</summary>
+    public ForYou.ForYouSettings ForYou { get; set; } = new();
 
     /// <summary>Show games the user owns but hasn't installed (#27). Steam and GOG only for now.</summary>
     public Dictionary<StoreId, bool> OwnedGames { get; set; } = new()

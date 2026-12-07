@@ -258,7 +258,8 @@ Save-Screen '13-settings-accounts'
 Assert-Chrome '13-settings-accounts' @('Categories', 'Select')
 Send 'e' 1500                    # RB: the next category, Library
 Save-Screen '27-settings-library'
-Send 'e' 1500                    # RB: Home screen, down to Font style (#82)
+Send 'e' 1500                    # RB: Home screen
+Send 'e' 1500                    # RB: Appearance, down to Font style (#82)
 1..12 | ForEach-Object { Send '{DOWN}' 150 }
 Send '{UP}' 300
 Send '{UP}' 300
@@ -276,6 +277,8 @@ Send '{LEFT}' 400
 Send '{LEFT}' 400
 Send '~' 2500
 Send '{ESC}' 1500
+Send 'e' 1500                    # RB: For You settings: content rating, Not for me, reminders, data sources (#76, #78)
+Save-Screen '52-settings-for-you'
 Send '{ESC}' 800                 # B: back to the categories
 Send '{ESC}' 1000                # B: leave Settings
 
@@ -286,7 +289,7 @@ Save-Screen '14-library-not-installed'
 
 Send 'e' 3000                    # RB: Apps (#73, #74): Steam's apps and the Microsoft Store, then Add app
 Save-Screen '40-apps'
-Assert-Chrome '40-apps' @('Apps', 'Add app')
+Assert-Chrome '40-apps' @('Options', 'Open')
 Send 'x' 2000                    # X: the app's options
 Save-Screen '41-apps-options'
 Send '{ESC}' 800
@@ -294,27 +297,37 @@ Send '{ESC}' 800
 Send '~' 6000                    # A: Add an app, the Start menu's apps with their icons
 Save-Screen '42-add-app'
 Send '{ESC}' 1000                # B: closes, focus back on Add app
-Send 'e' 3500                    # RB: Analytics (#76): Overview
-Save-Screen '46-analytics-overview'
-Assert-Chrome '46-analytics-overview' @('Open', 'Share')
+Send 'e' 3500                    # RB: For You (#76): Highlights, on the first suggestion
+Save-Screen '46-for-you-highlights'
+Assert-Chrome '46-for-you-highlights' @('View in store', 'Why this?')
+Send 'y' 2000                    # Y: Why this?
+Save-Screen '53-for-you-why'
+Send '{ESC}' 1000                # B: close it
+1..5 | ForEach-Object { Send '{RIGHT}' 250 }   # past the last poster to Coming soon
+Send 'x' 1500                    # X: remind me on release day
+Save-Screen '54-for-you-reminder'
+Send 'x' 1000                    # X: reminder off again
+Send '{LEFT}' 300                # back to the shelf
+Send '{DOWN}' 300                # down to the cards
+Send '{LEFT}' 300
+Send '{LEFT}' 300                # Latest unlock (the cards: go-to, beaten, latest, handheld)
 Send '{RIGHT}' 300
-Send '{RIGHT}' 300               # Latest achievement
 Send 'y' 2500                    # Y: Share your progress (#81)
 Save-Screen '47-share-sheet'
 Send '~' 3000                    # A: Send to my phone, the QR code
 Save-Screen '48-share-qr'
 Send '{ESC}' 800                 # B: back to the card
 Send '{ESC}' 1000                # B: close the sheet
-Send '{PGDN}' 2500               # RT: Games (#77)
+Send '{PGDN}' 2500               # RT: Your games (#77)
 Save-Screen '49-analytics-games'
-Send '{PGDN}' 2500               # RT: Device health (#79)
+Send '{PGDN}' 2500               # RT: Your handheld (#79)
 Save-Screen '50-analytics-health'
 Send '{PGDN}' 2500               # RT: Expedition (#80)
 Send '~' 2500                    # A: the recap
 Send '~' 2500                    # A: next card, the most explored world
 Save-Screen '51-expedition'
 Send '{ESC}' 1000                # B: exit the recap
-Send '{ESC}' 1000                # B: back to Overview
+Send '{ESC}' 1000                # B: back to Highlights
 Send 'q' 2000                    # LB: Apps
 Send 'q' 2000                    # LB: back to the Library
 

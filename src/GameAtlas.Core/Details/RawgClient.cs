@@ -22,6 +22,8 @@ public sealed record GameDetails
     public int? AveragePlaytimeHours { get; set; }
     public List<string> Developers { get; set; } = [];
     public List<string> Publishers { get; set; } = [];
+    /// <summary>The game database's tags (English), for For You (#76). Empty in details saved before 0.6.</summary>
+    public List<string> Tags { get; set; } = [];
     public DateTimeOffset FetchedAt { get; set; }
 
     public int? ReleaseYear => Released is { Length: >= 4 } r && int.TryParse(r[..4], out var y) ? y : null;
@@ -79,9 +81,43 @@ public sealed class RawgClient(HttpClient http, Func<string?> apiKey, Uri? baseU
             AveragePlaytimeHours = Int(r, "playtime") is > 0 and var p ? p : null,
             Developers = Names(r, "developers"),
             Publishers = Names(r, "publishers"),
+            Tags = r.TryGetProperty("tags", out var tg) && tg.ValueKind == JsonValueKind.Array
+                ? tg.EnumerateArray().Where(x => Str(x, "language") is null or "eng").Select(x => Str(x, "name")).OfType<string>().Take(20).ToList()
+                : [],
             FetchedAt = _time.GetUtcNow(),
         };
     }
+
+    /// <summary>
+    /// A page of the game database's catalogue (#76), for For You's candidates: e.g. "genres=indie&amp;ordering=-rating".
+    /// Only catalogue data comes back; nothing about the player is sent. <paramref name="developer"/> is added to each
+    /// result's developers when the query was for one studio (list results don't carry developers).
+    /// </summary>
+    public async Task<IReadOnlyList<ForYou.Candidate>> ListAsync(string query, string? developer = null, CancellationToken ct = default)
+    {
+        var json = await GetAsync($"games?{query}", ct);
+        if (json is not { } root || !root.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array) return [];
+        var list = new List<ForYou.Candidate>();
+        foreach (var r in results.EnumerateArray())
+        {
+            if (!r.TryGetProperty("id", out var id) || !id.TryGetInt32(out var n)) continue;
+            var tags = r.TryGetProperty("tags", out var t) && t.ValueKind == JsonValueKind.Array
+                ? t.EnumerateArray().Where(x => Str(x, "language") is null or "eng").Select(x => Str(x, "name")).OfType<string>().ToList()
+                : [];
+            var rating = r.TryGetProperty("esrb_rating", out var e) && e.ValueKind == JsonValueKind.Object ? Str(e, "slug") : null;
+            var tba = r.TryGetProperty("tba", out var b) && b.ValueKind == JsonValueKind.True;
+            list.Add(new ForYou.Candidate(n, Str(r, "name") ?? "", Names(r, "genres"), tags, developer is null ? [] : [developer],
+                Str(r, "released"), tba, Str(r, "background_image"), rating, Int(r, "metacritic"), Str(r, "slug")));
+        }
+        return list;
+    }
+
+    /// <summary>The game database's slug for a genre or studio name: "RPG" is "role-playing-games-rpg".</summary>
+    public static string Slug(string name) => name.Trim().ToLowerInvariant() switch
+    {
+        "rpg" => "role-playing-games-rpg",
+        var n => string.Join('-', new string(n.Select(c => char.IsLetterOrDigit(c) ? c : ' ').ToArray()).Split(' ', StringSplitOptions.RemoveEmptyEntries)),
+    };
 
     private static string? Str(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;

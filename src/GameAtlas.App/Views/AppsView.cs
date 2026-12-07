@@ -354,6 +354,21 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
     {
         Layout();
         ShowHints();
+        if (Motion.FirstVisit("apps"))
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlayEntrance);
+    }
+
+    /// <summary>
+    /// Apps' entrance (#101): the tiles fade in, then each icon plate settles from 0.88× to full size, 30 ms apart,
+    /// Add app last. Only the first screen of tiles (two rows); the rest just appear.
+    /// </summary>
+    private void PlayEntrance()
+    {
+        var first = _cells.Take(Columns * 2).ToList();
+        Motion.Entrance([.. first.Select(c => (UIElement)c.Root)], EntranceKind.Fade, TimeSpan.FromMilliseconds(30), TimeSpan.FromMilliseconds(180));
+        var plates = first.Select(c => c.Tile.Child).OfType<UIElement>().ToList();
+        Motion.Entrance(plates, EntranceKind.Settle, TimeSpan.FromMilliseconds(30), TimeSpan.FromMilliseconds(260),
+            delay: i => TimeSpan.FromMilliseconds(60 + 30 * i), fade: false);
     }
 
     public void OnAction(GameAction action)

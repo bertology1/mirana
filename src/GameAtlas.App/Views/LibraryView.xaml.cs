@@ -57,7 +57,25 @@ public sealed partial class LibraryView : UserControl, IInputView
         Apply(keepSelection: true);
     }
 
-    public void OnShown() => Select(_index, scroll: true);
+    public void OnShown()
+    {
+        Select(_index, scroll: true);
+        if (Motion.FirstVisit("library"))
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlayEntrance);
+    }
+
+    /// <summary>
+    /// The Library's entrance (#101): posters rise 14 px over 260 ms, row by row (80 ms a row, 25 ms a tile). Only the
+    /// first screen (three rows); the rest appear as you scroll.
+    /// </summary>
+    private void PlayEntrance()
+    {
+        var tiles = new List<UIElement>();
+        for (var i = 0; i < Math.Min(_shown.Count, Columns * 3); i++)
+            if (Repeater.TryGetElement(i) is { } e) tiles.Add(e);
+        Motion.Entrance(tiles, EntranceKind.Rise, TimeSpan.Zero, TimeSpan.FromMilliseconds(260), distance: 14,
+            delay: i => TimeSpan.FromMilliseconds(80 * (i / Columns) + 25 * (i % Columns)));
+    }
 
     /// <summary>The tile a launch flies out of (#32), when it's on screen.</summary>
     internal GameTile? TileFor(Game game)
@@ -188,15 +206,21 @@ public sealed partial class LibraryView : UserControl, IInputView
         EmptyText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
     }
 
+    private LibraryFilter? _lastFilter;
+
     private void Apply(bool keepSelection)
     {
         var selectedId = keepSelection ? Selected?.Id : null;
         _filters = LibraryGrid.Filters(_games);
         var filter = _filters.FirstOrDefault(f => f.Filter.Key == _filterKey).Filter ?? LibraryFilter.All;
         _filterKey = filter.Key;
+        var changed = _shown.Count > 0 && _lastFilter is not null && filter.Key != _lastFilter.Key;
+        _lastFilter = filter;
         _shown = LibraryGrid.Apply(_games, filter, _sort);
 
         Repeater.ItemsSource = _shown;
+        // A new filter crossfades the grid in 150 ms (#101).
+        if (changed) Motion.Entrance([Repeater], EntranceKind.Fade, TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
         EmptyText.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         var installed = _games.Count(g => g.IsInstalled);
         MetaText.Text = $"{Count(_games.Count)} · {installed} installed";

@@ -12,7 +12,9 @@ public sealed record AnalyticsInput(
     int? BatteryPercentNow,
     IReadOnlyDictionary<string, PlayStatus> StatusOverrides,
     IReadOnlySet<string> TrackAnyway,
-    DateTimeOffset Now);
+    DateTimeOffset Now,
+    ForYou.ForYouShelves? Shelves = null,
+    IReadOnlyList<ForYou.Reminder>? Reminders = null);
 
 public sealed record MostPlayed(IReadOnlyList<(Game Game, double Hours)> Top, bool FromSessions);
 

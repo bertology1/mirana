@@ -60,6 +60,7 @@ public sealed partial class AnalyticsView
                     };
                     Grid.SetColumn(r, i);
                     bars.Children.Add(r);
+                    AnimUpBars.Add(r);
                 }
                 bh.Children.Add(bars);
                 var axis = new Grid();
@@ -73,7 +74,7 @@ public sealed partial class AnalyticsView
                 bh.Children.Add(axis);
             }
         }
-        else bh.Children.Add(Muted("No battery found. Device health is for handhelds and laptops."));
+        else bh.Children.Add(Muted("No battery here. Your handheld page is for handhelds and laptops."));
         top.Children.Add(Card(bh));
 
         // This week
