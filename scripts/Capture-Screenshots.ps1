@@ -314,7 +314,23 @@ Send '{UP}' 400
 Send '~' 1500
 Send '~' 2500                    # Settings opens on the rail
 1..12 | ForEach-Object { Send '{UP}' 150 }   # Settings reopens on the last category: go to the top first
-1..8 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to Lossless Scaling (#112)
+1..3 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to Appearance (#121)
+Send '{RIGHT}' 1200              # into the pane: Font style, then Backdrop style
+Send '{DOWN}' 400                # Backdrop style: Game duotone (the default)
+Save-Screen '70-settings-backdrop-style'
+Send '{RIGHT}' 400
+Send '{RIGHT}' 2500              # Duotone + grain: the dimmed backdrop behind Settings takes the still grain
+Save-Screen '71-settings-duotone-grain'
+Send '{LEFT}' 400
+Send '{LEFT}' 1500               # back to Game duotone for the rest of the run
+Send '{ESC}' 800                 # B: back to the categories
+1..5 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to Controller (#120)
+Send '{RIGHT}' 1200              # Handheld buttons: the Armoury Crate SE steps (the demo shows them as on an Ally)
+Save-Screen '66-settings-controller'
+Send '^%{F13}' 1500              # Ctrl+Alt+F13, what Armoury Crate SE sends for the Armoury Crate button
+Save-Screen '67-settings-controller-test'
+Send '{ESC}' 800                 # B: back to the categories
+Send '{DOWN}' 250                # Lossless Scaling (#112)
 Send '{RIGHT}' 1200              # into the pane: the in-game toggle buttons and the demo previews
 Save-Screen '63-settings-lossless'
 Send '{DOWN}' 300
@@ -328,6 +344,10 @@ Save-Screen '65-in-game-toast'
 Start-Sleep 3
 Send '{ESC}' 800                 # B: back to the categories
 Send '{ESC}' 1000                # B: leave Settings
+Send '^%{F14}' 2500              # Ctrl+Alt+F14 (the Ally's Library button): the game drawer with the game's art (#118, #120)
+Save-Screen '68-game-drawer-art'
+Send '^%{F14}' 1500              # the same button closes it; the hints now show the Armoury Crate and Library buttons
+Save-Screen '69-home-ally-hints'
 
 Send 'e' 2500                    # Library, scrolled to the owned games that aren't installed (#27)
 1..12 | ForEach-Object { Send '{DOWN}' 200 }

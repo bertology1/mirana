@@ -52,17 +52,15 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.7.0)
+## What's new in this version (0.8.0)
 
 Paste into the submission's *What's new in this version* field:
 
-• Lossless Scaling stays out of sight: it starts hidden in the tray and is no longer restarted when you press Play.
-• Turn Lossless Scaling on or off while you play: hold View and press RB (changeable in Settings).
-• Back in Game Atlas mid-game, Game options opens on Now playing: resume, Lossless Scaling, or close the game.
-• New notifications: they pop in and stretch to fit, one at a time, and never take focus. Hold View to open one.
-• Settings › Notifications: where notifications appear, and a chime for big moments.
-• Scrolling lists fade softly at their edges instead of being cut off.
-• Games whose art can't load show their title instead of a blank tile.
+• Duotone backdrops: each game's art in two colours from the game itself. Choose Game duotone, Atlas duotone, duotone with film grain, or the original art in Settings › Appearance.
+• The Game options drawer opens with the game's artwork, logo and hours played.
+• Scrolling lists fade their content softly at the edges, with no band under the filters.
+• Game options always open for the game you have focused.
+• ROG Xbox Ally: set the Armoury Crate and Library buttons to open Game Atlas's drawers (Settings › Controller).
 
 ## Restricted capabilities: text for Submission options
 
