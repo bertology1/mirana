@@ -197,6 +197,10 @@ public sealed record GameAtlasSettings
     public LosslessScaling.LosslessSettings Lossless { get; set; } = new();
     /// <summary>For You (#76): "Not for me", release reminders and the content-rating filter. Kept on the device.</summary>
     public ForYou.ForYouSettings ForYou { get; set; } = new();
+    /// <summary>Game Tuning profiles (#97), by "gameId|battery" or "gameId|plugged": battery and plugged in are separate.</summary>
+    public Dictionary<string, Tuning.TuningProfile> Tuning { get; set; } = [];
+    /// <summary>Frame-rate logging while you play (#98). Needs Performance Log Users membership or admin to work.</summary>
+    public bool FrameLogging { get; set; } = true;
 
     /// <summary>Show games the user owns but hasn't installed (#27). Steam and GOG only for now.</summary>
     public Dictionary<StoreId, bool> OwnedGames { get; set; } = new()
