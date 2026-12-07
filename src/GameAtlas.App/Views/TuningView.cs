@@ -117,6 +117,8 @@ public sealed partial class TuningView : UserControl, IInputView
         _game = game;
         _refreshHz = refreshHz > 0 ? refreshHz : 60;
         _screenHeight = screenHeight > 0 ? screenHeight : 1080;
+        // --demo shows the mockup's 120 Hz handheld screen, whatever the capture machine's screen runs at.
+        if (App.Services.Analytics.Demo is not null) (_refreshHz, _screenHeight) = (120, 1080);
         _focus = 0;
         _guideOpen = false;
         _overlay.Visibility = Visibility.Collapsed;
