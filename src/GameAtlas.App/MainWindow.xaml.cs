@@ -358,7 +358,7 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Settings, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport, About];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Settings, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport, About];
 
     private void Show(IInputView view)
     {
