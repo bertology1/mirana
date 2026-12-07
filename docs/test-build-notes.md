@@ -18,7 +18,7 @@ keeps your settings.
   **folds back** into the circle and shrinks away. It never takes focus: keep moving with the D-pad while it shows.
 - While no. 4 is on screen, **hold View** (about half a second): For You opens. A quick press of View still opens the
   Device drawer.
-- After it has gone, press **View**: the top row of the Device drawer is that notification ("Latest notification",
+- After it has gone, press **B** twice to go back to Home and press **View**: the top row of the Device drawer is that notification ("Latest notification",
   **Open**). **A** opens For You.
 - **Position:** left/right changes it (bottom centre by default; bottom left/right, top left/centre/right). Run the
   test again: the toasts show there, always above the button hints.

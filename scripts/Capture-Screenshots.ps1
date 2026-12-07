@@ -303,10 +303,18 @@ Save-Screen '60-toast-attention'
 Start-Sleep -Milliseconds 11800  # the fourth: a big moment with an action ("Hold View to open")
 Save-Screen '61-toast-big'
 Start-Sleep 8                    # the toast has gone; the Device drawer keeps the latest one with an action
+Send '{ESC}' 800                 # B: back to the categories
+Send '{ESC}' 1500                # B: leave Settings (the Device drawer opens from Home and the Library)
 Send '`' 2000
 Save-Screen '62-device-latest-toast'
 Send '{ESC}' 1200
-Send 'e' 1500                    # RB: Lossless Scaling (#112): the in-game toggle buttons, and the demo previews
+Send '`' 2500                    # back into Settings the same way as before
+1..10 | ForEach-Object { Send '{DOWN}' 150 }
+Send '{UP}' 400
+Send '~' 1500
+Send '~' 2500                    # Settings opens on the rail, on Accounts & profile
+1..8 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to Lossless Scaling (#112)
+Send '{RIGHT}' 1200              # into the pane: the in-game toggle buttons and the demo previews
 Save-Screen '63-settings-lossless'
 Send '{DOWN}' 300
 Send '{DOWN}' 300
