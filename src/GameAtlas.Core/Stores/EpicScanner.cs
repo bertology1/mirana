@@ -20,6 +20,8 @@ public sealed class EpicScanner(string? manifestDirOverride = null) : IStoreScan
         public string? CatalogNamespace { get; set; }
         public string? CatalogItemId { get; set; }
         public string? InstallLocation { get; set; }
+        /// <summary>The game's exe, relative to InstallLocation (#127).</summary>
+        public string? LaunchExecutable { get; set; }
         public string? MainGameAppName { get; set; }
         public List<string>? AppCategories { get; set; }
         [JsonPropertyName("bIsIncompleteInstall")] public bool IsIncompleteInstall { get; set; }

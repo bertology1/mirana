@@ -188,6 +188,10 @@ public sealed record GameAtlasSettings
     /// their glyphs instead of View and Menu.
     /// </summary>
     public bool HandheldButtonsSetUp { get; set; }
+    /// <summary>Each game's real exe (#127), by game id: guessed from the store's files, then learned at launch.</summary>
+    public Dictionary<string, FrameGen.ResolvedExe> GameExes { get; set; } = [];
+    /// <summary>Extra exe names (wildcards allowed) never taken for a game, on top of the built-in launchers and overlays.</summary>
+    public List<string> ExeSkipList { get; set; } = [];
     /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
     public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
     /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>
