@@ -59,13 +59,13 @@ public static class StartMenuApps
         return apps.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    /// <summary>The icon Windows shows for a program file (.exe or .lnk).</summary>
+    /// <summary>The icon Windows shows for a program file (.exe or .lnk), at the jumbo size (256) so Apps tiles stay sharp (#96).</summary>
     public static async Task<IRandomAccessStream?> ThumbnailAsync(string path)
     {
         try
         {
             var file = await StorageFile.GetFileFromPathAsync(path);
-            return await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 96, ThumbnailOptions.UseCurrentScale);
+            return await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 256, ThumbnailOptions.ResizeThumbnail);
         }
         catch (Exception) { return null; }
     }
