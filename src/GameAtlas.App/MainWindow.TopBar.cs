@@ -39,6 +39,7 @@ public sealed partial class MainWindow
     private void PlaceTopBar()
     {
         if (Shell.XamlRoot is null) return;
+        TypeScale.SetRasterScale(Shell.XamlRoot.RasterizationScale); // pixel fonts snap to whole screen pixels (#82)
         var size = Shell.XamlRoot.Size;
         if (size.Width <= 0) return;
         var top = Math.Round(Math.Clamp(size.Height * 0.03, 24, 44));

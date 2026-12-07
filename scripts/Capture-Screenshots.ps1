@@ -258,6 +258,24 @@ Save-Screen '13-settings-accounts'
 Assert-Chrome '13-settings-accounts' @('Categories', 'Select')
 Send 'e' 1500                    # RB: the next category, Library
 Save-Screen '27-settings-library'
+Send 'e' 1500                    # RB: Home screen, down to Font style (#82)
+1..12 | ForEach-Object { Send '{DOWN}' 150 }
+Send '{UP}' 300
+Send '{UP}' 300
+Send '~' 2000                    # A: the Font style page, Atlas in use
+Save-Screen '43-font-style'
+Assert-Chrome '43-font-style' @('Apply', 'Back')
+Send '{RIGHT}' 400
+Send '{RIGHT}' 400
+Send '~' 2500                    # A: Arcade, the whole app restyles
+Save-Screen '44-font-style-arcade'
+Send '{ESC}' 1500                # B: Settings in the Arcade style
+Save-Screen '45-settings-arcade'
+Send '~' 2000                    # back to Font style and put Atlas back for the rest of the run
+Send '{LEFT}' 400
+Send '{LEFT}' 400
+Send '~' 2500
+Send '{ESC}' 1500
 Send '{ESC}' 800                 # B: back to the categories
 Send '{ESC}' 1000                # B: leave Settings
 
