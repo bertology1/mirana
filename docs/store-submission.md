@@ -52,16 +52,16 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.4.0)
+## What's new in this version (0.5.0)
 
 Paste into the submission's *What's new in this version* field:
 
-• A new home screen: your games along the top, with the selected game's details below — play time, last played,
-  genres, release year, Metacritic score and a short description (press Y for more). Game details from RAWG.io.
-• Your profile picture from Windows or Steam, the time, Wi-Fi and battery in the top bar.
-• Updates: Game Atlas, Windows and driver updates in one place, with shortcuts to your graphics and handheld apps.
-• Backgrounds now drift slowly (can be turned off), and the launch screen shows the game's art full screen.
-• The artwork picker has a clearer, darker layout and explains SteamGridDB problems.
+• Analytics: your most-played games, beat rate, latest achievement, battery health and drain by game, all on the device.
+• Expedition: a recap of your time on the map, one card at a time, ready to share.
+• Share your progress as an image: send it to your phone with a QR code, use Windows' share menu, or save it.
+• Apps: programs that aren't games get their own tab, and you can add any app from your Start menu.
+• Font styles: Atlas, plus pixel and retro looks for titles and numbers.
+• The top bar shows just your profile picture; game options and tile shadows are cleaner.
 
 ## Restricted capabilities: text for Submission options
 

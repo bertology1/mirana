@@ -1,48 +1,66 @@
 # What's in this build
 
-**First check:** press **View** to open the Device drawer. The version shown there must match this build's version
-(it is in the installer's last lines: "Installed GameAtlas 0.4.x.0"). If it is older, the install didn't take: run
-`Install-GameAtlas.ps1` again from this folder and read its last lines.
+**First check:** press **View** to open the Device drawer. The version shown there must be **0.5.x.0**, the same as
+the installer's last lines ("Installed GameAtlas 0.5.x.0"). If it still says 0.4, the install didn't take: run
+`Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last one and
+keeps your settings.
 
-## Library (#63, #61)
-- Open **Library** (RB). Tiles are tall 2:3 store posters, 7 per row, with 32 px gaps.
-- A game with no poster shows a coloured poster with its title in the bottom-left corner.
-- The focused tile grows a little and gets a white ring plus a glow in the art's colour. The ring is never cut
-  off, even on the edge tiles.
-- Press **Up** from the top row. The filter pills (All, Installed, store logos) get focus. Use **Left/Right** to
-  change the filter, and **Down** or **B** to go back to the games.
-- **Y** changes the sort (top right). **X** opens Game options.
+## Top bar (#84, #73, #76)
+- The top right shows your profile picture only, in a circle, with no name next to it. With no Windows or Steam
+  picture it shows a plain user silhouette.
+- The sections are now **LB Home · Library · Apps · Analytics RB**. LB/RB walk through all four, and bump at
+  either end.
 
-## Game options drawer (#62)
-- In the Library or on Home, focus a game and press **X**. A drawer slides in from the right, showing the game's
-  header art on top.
-- The rows: Play, Change artwork, Reset artwork, Favourite ‹Off/On›, Lossless Scaling (only if it is installed),
-  Wrong game?, About this game, and Hide from Home.
-- Set **Favourite** to On with **Left/Right**. The game moves to the start of Home.
-- **Hide from Home** takes the game off the Home row; it stays in the Library.
-- **About this game** opens a page with store, play time, genres, release, developer, publisher, scores and the
-  description.
-- **B** always closes the drawer.
+## Tile shadows (#72)
+- On Home, move along the row. The focused tile's shadow is soft all round and is never cut off at the top or bottom.
 
-## Change artwork (#56, #65)
-- Game options › **Change artwork**. The tabs along the top are labelled (Cover, Poster, Background, Logo, Icon);
-  switch them with LB/RB.
-- Covers, posters and icons sit one per column, 224 px wide. Backgrounds and logos are twice as wide, two per row.
-- The focus ring is not clipped at the edges. At 1280×800 all the button hints fit at the bottom.
+## Game options rows (#75)
+- Press **X** on a game. Rows are plain: no boxes, just a dark highlight behind the focused row.
 
-## Library sync (#64)
-- On first start after installing, the bottom-left of the hint bar shows "Syncing library · artwork for
-  <game>", a count ("3 of 10") and a progress bar.
-- Art is fetched for installed games only, one per second. The sync pauses while Game Atlas is in the background.
-- When it finishes, a toast says "Library synced · N games, M new artworks".
-- **Settings › Library › Clear saved artwork** fetches the art again; art you picked yourself is kept.
+## Apps (#73, #74)
+- Press **RB** twice from Home. **Apps** shows programs that aren't games, on the same tiles as the Library.
+- Steam and Epic "application" entries (e.g. Wallpaper Engine) are here, not in the Library or on Home.
+- **Microsoft Store** is already there, marked "Added for you".
+- The last tile is **Add app**. Press **A**: a list of the apps in your Start menu, with their icons. **A** adds one.
+  **Y** opens search (type on a keyboard, or use the on-screen letters). The last row, **Browse for a program**,
+  picks any .exe. **B** closes the list.
+- **A** on an app opens it. **X** gives Open, and Remove from Apps (or Move to Games for a store's app).
+- In the Library, **X › Move to Apps** moves a program there.
 
-## Settings (#57)
-- Open **Settings**. Categories are in a rail on the left, and store accounts are shown as cards with store logos.
+## Font style (#82)
+- **Settings › Home screen › Font style** opens a page with five cards: Atlas (default), Pixel Modern, Arcade,
+  CRT Terminal and Clear. Each card previews its own fonts.
+- Pick one with **Left/Right** and press **A**: the whole app restyles straight away. Pixel fonts are used for titles
+  and big numbers only; everything you read stays in a clear font.
+- Pixel fonts should look crisp (no blurry half-pixels) at 100 %, 125 % and 150 % Windows scaling.
+- Set it back to **Atlas** when you're done.
 
-## SteamGridDB (#46) (not visible)
-- A game with no SteamGridDB art is remembered and not looked up again for 14 days, so syncs get faster.
+## Analytics (#76, #77, #79, #80, #81)
+Press **RB** three times from Home. **LT/RT** switch between Overview, Games, Device health and Expedition.
 
-## Installing (versioning)
-- This build installs over your previous test build as an update, keeping your settings and artwork. You no longer
-  need to uninstall first.
+What it reads:
+- Play time and sessions that Game Atlas itself records, from launch until you're back in Game Atlas. **It starts
+  empty**: play a game from Game Atlas for a few minutes, then come back.
+- Achievements from your Steam profile's public page. If your Steam game details are private, the Latest
+  achievement card says how to change that.
+- Battery health from Windows' own battery report (no drivers).
+
+Checks:
+- **Overview** cards: Most played, Beat rate, Latest achievement, Device health (with an hours-on-battery chart) and
+  Expedition. Move between them with the D-pad. **A** opens one, **Y** shares.
+- **Games**: filter chips (Playing, Not started, Beaten, Completed, Abandoned, Not tracked). The focused game's
+  details are on the right, including "~N sessions left" on battery once there's drain data. **X** sets a status by
+  hand (Abandoned › Playing › Not started › automatic).
+- **Device health**: battery health %, charge cycles, capacity by month, this week's battery use, and drain by game.
+  **X** changes the sort.
+- **Expedition**: **A** opens the recap. **A** goes to the next card, **Y** shares the card and **B** exits. With less
+  than a year of history it says "since you installed".
+- **Share** (Y): a preview card and four actions. **Send to my phone** shows a QR code: scan it with your phone on the
+  same Wi-Fi and the image opens. Windows may ask to allow Game Atlas on private networks. **Share with Windows…**,
+  **Post to X** (opens the browser, nothing is posted for you) and **Save image to Screenshots** (Pictures ›
+  Screenshots). The checkboxes turn play time and the chapter name on or off.
+
+## Known limits
+- Endings, chapters and "% to the first ending" need the curated game list (#78), which ships empty for now. Until a
+  game is in it, Games shows play time and the achievement Completion %.
+- Completion-time estimates (HowLongToBeat) need a licence first, so there are none yet.
