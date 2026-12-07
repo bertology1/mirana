@@ -34,7 +34,7 @@ public sealed partial class GameArtHeader : Grid
     private readonly Grid _titleShadow = new();
     private readonly TextBlock _title = new()
     {
-        FontSize = 58, FontWeight = new FontWeight(800), LineHeight = 58, CharacterSpacing = 20,
+        FontSize = 58, FontWeight = new Windows.UI.Text.FontWeight { Weight = 800 }, LineHeight = 58, CharacterSpacing = 20,
         LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
         TextWrapping = TextWrapping.WrapWholeWords, MaxLines = 2, TextTrimming = TextTrimming.CharacterEllipsis,
         Foreground = new SolidColorBrush(Color.FromArgb(255, 0xF4, 0xF7, 0xFA)),
