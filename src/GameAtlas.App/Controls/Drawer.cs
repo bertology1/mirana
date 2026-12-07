@@ -18,6 +18,9 @@ namespace GameAtlas.App.Controls;
 public sealed partial class Drawer : UserControl
 {
     private const double SlideMs = 200;
+    private static readonly Windows.UI.Color Background14 = Windows.UI.Color.FromArgb(0xFF, 0x14, 0x17, 0x1E);
+    private readonly StackPanel _header;
+    private readonly GameArtHeader _art;
     private readonly bool _left;
     private readonly TextBlock _title;
     private readonly TextBlock _subtitle;
@@ -68,11 +71,17 @@ public sealed partial class Drawer : UserControl
         _subtitleRow.Children.Add(_subtitle);
         header.Children.Add(_subtitleRow);
 
+        _header = header;
+        _art = new GameArtHeader(Background14) { Visibility = Visibility.Collapsed };
+        var top = new Grid();
+        top.Children.Add(header);
+        top.Children.Add(_art);
+
         var grid = new Grid();
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        grid.Children.Add(header);
+        grid.Children.Add(top);
         Grid.SetRow(List, 1);
         grid.Children.Add(List);
         // A footer line (the version in the Device drawer), then room for the full-width hint bar over the bottom.
@@ -84,7 +93,7 @@ public sealed partial class Drawer : UserControl
 
         Content = new Border
         {
-            Background = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x14, 0x17, 0x1E)),
+            Background = new SolidColorBrush(Background14),
             BorderBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
             BorderThickness = left ? new Thickness(0, 0, 1, 0) : new Thickness(1, 0, 0, 0),
             Child = grid,
@@ -115,9 +124,24 @@ public sealed partial class Drawer : UserControl
         _footer.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    /// <summary>
+    /// A game drawer page (#118): the game's art header (overline, logo or title, store logo and hours played) in place
+    /// of the plain header. Submenus keep the same art, with a back arrow beside the overline.
+    /// </summary>
+    public void SetGameHeader(Game game, string overline, bool submenu = false)
+    {
+        _header.Visibility = Visibility.Collapsed;
+        _art.Visibility = Visibility.Visible;
+        _art.SetOverline(overline, submenu);
+        _art.SetMeta(GameArtHeader.Played(game));
+        _art.Show(game);
+    }
+
     /// <summary>Sets the page: an overline (e.g. GAME OPTIONS), title (with a back arrow when it's a submenu), subtitle and optional logo.</summary>
     public void SetHeader(string title, string? subtitle = null, string? logo = null, bool submenu = false, string? overline = null, StoreId? store = null)
     {
+        _header.Visibility = Visibility.Visible;
+        _art.Visibility = Visibility.Collapsed;
         _storeLogo.Content = store is { } s ? StoreIcons.Logo(s, TypeScale.Scaled(24)) : null;
         _storeLogo.Visibility = store is null ? Visibility.Collapsed : Visibility.Visible;
         _overline.Text = overline?.ToUpperInvariant() ?? "";

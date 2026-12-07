@@ -23,6 +23,27 @@ public sealed partial class LosslessView : UserControl, IInputView
     {
         InitializeComponent();
         Hints.SetHints(("◀▶", "Change"), ("LB/RB", "Big step"), ("B", "Back"));
+        HeaderHost.Children.Add(_art);
+        SizeChanged += (_, e) => { if (_game is not null) Panel.Width = Math.Round(Math.Clamp(e.NewSize.Width / 3, 420, 640)); };
+    }
+
+    private readonly GameArtHeader _art = new(Windows.UI.Color.FromArgb(0xFF, 0x14, 0x17, 0x1E));
+
+    /// <summary>#118: a game's page is a game drawer with its art; the defaults page stays plain and full width.</summary>
+    private void ShowHeader(Game? game)
+    {
+        var drawer = game is not null;
+        _art.Visibility = drawer ? Microsoft.UI.Xaml.Visibility.Visible : Microsoft.UI.Xaml.Visibility.Collapsed;
+        PlainHeader.Visibility = drawer ? Microsoft.UI.Xaml.Visibility.Collapsed : Microsoft.UI.Xaml.Visibility.Visible;
+        Panel.HorizontalAlignment = drawer ? Microsoft.UI.Xaml.HorizontalAlignment.Right : Microsoft.UI.Xaml.HorizontalAlignment.Stretch;
+        Panel.Width = drawer ? Math.Round(Math.Clamp(ActualWidth > 0 ? ActualWidth / 3 : 640, 420, 640)) : double.NaN;
+        Panel.Background = drawer ? new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x14, 0x17, 0x1E)) : null;
+        Panel.BorderBrush = new Microsoft.UI.Xaml.Media.SolidColorBrush(Windows.UI.Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF));
+        Panel.BorderThickness = drawer ? new Microsoft.UI.Xaml.Thickness(1, 0, 0, 0) : new Microsoft.UI.Xaml.Thickness(0);
+        if (game is null) return;
+        _art.SetOverline("Lossless Scaling", submenu: true);
+        _art.SetMeta(GameArtHeader.Played(game));
+        _art.Show(game);
     }
 
     /// <summary>Edit a game's profile (game set) or the defaults (game null).</summary>
@@ -34,6 +55,7 @@ public sealed partial class LosslessView : UserControl, IInputView
         _exe = null;
         _exeLooked = game is null;
         SubtitleText.Text = game is null ? "Defaults for games" : game.Title;
+        ShowHeader(game);
         Rebuild(resetFocus: true);
         if (game is not null)
         {
@@ -86,7 +108,7 @@ public static class LosslessRows
                 Reason = !exeLooked ? "Finding the game's program…"
                     : exe is null ? "Couldn't find this game's program, so Lossless Scaling can't match it to the game." : null,
                 Detail = usable && exe is not null
-                    ? $"Matches {exe}. Lossless Scaling starts minimised when you launch the game and scales it automatically."
+                    ? $"Matches {Path.GetFileName(exe)} · runs in the background and scales the game automatically"
                     : null,
                 Activate = () => set(options with { Enabled = !on }),
                 Adjust = _ => set(options with { Enabled = !on }),
