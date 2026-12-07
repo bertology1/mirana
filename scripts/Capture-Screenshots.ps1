@@ -290,6 +290,33 @@ Send '~' 2500
 Send '{ESC}' 1500
 Send 'e' 1500                    # RB: For You settings: content rating, Not for me, reminders, data sources (#76, #78)
 Save-Screen '52-settings-for-you'
+Send 'e' 1200                    # RB: Artwork
+Send 'e' 1200                    # RB: Sounds
+Send 'e' 1500                    # RB: Notifications (#110): Position, Chime, Show test notifications
+Save-Screen '58-settings-notifications'
+Send '{DOWN}' 300
+Send '{DOWN}' 300
+Send '~' 1000                    # A: Show test notifications; the first toast pops and expands into a pill
+Save-Screen '59-toast-done'
+Start-Sleep -Milliseconds 5300   # the next one: attention (amber)
+Save-Screen '60-toast-attention'
+Start-Sleep -Milliseconds 11800  # the fourth: a big moment with an action ("Hold View to open")
+Save-Screen '61-toast-big'
+Start-Sleep 8                    # the toast has gone; the Device drawer keeps the latest one with an action
+Send '`' 2000
+Save-Screen '62-device-latest-toast'
+Send '{ESC}' 1200
+Send 'e' 1500                    # RB: Lossless Scaling (#112): the in-game toggle buttons, and the demo previews
+Save-Screen '63-settings-lossless'
+Send '{DOWN}' 300
+Send '{DOWN}' 300
+Send '~' 1500                    # A: Preview: back in the middle of a game. Game options opens on Now playing
+Save-Screen '64-now-playing'
+Send '{ESC}' 1200
+Send '{DOWN}' 300
+Send '~' 700                     # A: Preview: the in-game toast, in its own always-on-top window
+Save-Screen '65-in-game-toast'
+Start-Sleep 3
 Send '{ESC}' 800                 # B: back to the categories
 Send '{ESC}' 1000                # B: leave Settings
 

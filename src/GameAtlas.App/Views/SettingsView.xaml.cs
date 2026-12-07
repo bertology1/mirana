@@ -28,6 +28,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         new("For You", "\uE734", "Suggestions, release reminders and where For You's numbers come from. Worked out on this handheld.", ["For You", "Data sources"]),
         new("Artwork", "\uEB9F", "Where covers and backgrounds come from.", ["Artwork"]),
         new("Sounds", "\uE767", "Navigation sounds and how loud they are.", ["Sounds"]),
+        new("Notifications", "\uEA8F", "Where notifications appear and how they sound.", ["Notifications"]),
         new("Lossless Scaling", "\uE740", "Frame generation and upscaling while you play.", ["Lossless Scaling"]),
         new("Online services", "\uE774", "The services that supply artwork and game details.", ["Online services"]),
         new("System", "\uE713", "Starting with Windows, crash reports and leaving Game Atlas.", ["System"]),
@@ -58,6 +59,12 @@ public sealed partial class SettingsView : UserControl, IInputView
     public event Action? FontStyleRequested;
     /// <summary>Opens the Lossless Scaling page for the defaults new games start from.</summary>
     public event Action? LosslessDefaultsRequested;
+    /// <summary>Demo only (CI screenshots): Game options as it opens when you come back mid-game (#112).</summary>
+    public event Action? NowPlayingPreviewRequested;
+    /// <summary>Demo only (CI screenshots): the in-game "Lossless Scaling on" toast (#112).</summary>
+    public event Action? InGameToastPreviewRequested;
+    /// <summary>Settings › Notifications › Show test notifications (#110).</summary>
+    public event Action? TestNotificationsRequested;
 
     /// <summary>Window handle, needed to show Store update prompts and the file picker.</summary>
     public nint WindowHandle { get; set; }
@@ -316,6 +323,36 @@ public sealed partial class SettingsView : UserControl, IInputView
 
     private static string OnOff(bool on) => on ? "On" : "Off";
 
+    private static string NextToggle(string current, int d)
+    {
+        var choices = GameAtlas.Core.LosslessScaling.LosslessSettings.ToggleChoices;
+        var i = Math.Max(0, Array.IndexOf(choices, current));
+        return choices[((i + (d < 0 ? -1 : 1)) % choices.Length + choices.Length) % choices.Length];
+    }
+
+    private static readonly GameAtlas.Core.Notifications.ToastPosition[] Positions =
+    [
+        GameAtlas.Core.Notifications.ToastPosition.BottomLeft, GameAtlas.Core.Notifications.ToastPosition.BottomCentre,
+        GameAtlas.Core.Notifications.ToastPosition.BottomRight, GameAtlas.Core.Notifications.ToastPosition.TopLeft,
+        GameAtlas.Core.Notifications.ToastPosition.TopCentre, GameAtlas.Core.Notifications.ToastPosition.TopRight,
+    ];
+
+    private static GameAtlas.Core.Notifications.ToastPosition Step(GameAtlas.Core.Notifications.ToastPosition p, int d)
+    {
+        var i = Array.IndexOf(Positions, p);
+        return Positions[((i + Math.Sign(d == 0 ? 1 : d)) % Positions.Length + Positions.Length) % Positions.Length];
+    }
+
+    private static string PositionName(GameAtlas.Core.Notifications.ToastPosition p) => p switch
+    {
+        GameAtlas.Core.Notifications.ToastPosition.BottomLeft => "Bottom left",
+        GameAtlas.Core.Notifications.ToastPosition.BottomRight => "Bottom right",
+        GameAtlas.Core.Notifications.ToastPosition.TopLeft => "Top left",
+        GameAtlas.Core.Notifications.ToastPosition.TopCentre => "Top centre",
+        GameAtlas.Core.Notifications.ToastPosition.TopRight => "Top right",
+        _ => "Bottom centre",
+    };
+
     private IEnumerable<OptionRow> BuildRows()
     {
         var s = _settings;
@@ -510,6 +547,30 @@ public sealed partial class SettingsView : UserControl, IInputView
             },
         };
 
+        // Notifications (#110)
+        yield return new OptionRow("toastPosition", "Position")
+        {
+            Section = "Notifications",
+            Detail = "Where notifications appear. They're always above the button hints and never take focus.",
+            Value = PositionName(s.NotificationPosition),
+            Activate = () => Change(s with { NotificationPosition = Step(s.NotificationPosition, 1) }),
+            Adjust = d => Change(s with { NotificationPosition = Step(s.NotificationPosition, d) }),
+        };
+        yield return new OptionRow("toastChime", "Chime for big moments")
+        {
+            Section = "Notifications",
+            Detail = "A short sound when something big happens, like a game you're waiting for coming out.",
+            Value = OnOff(s.NotificationChime),
+            Activate = () => Change(s with { NotificationChime = !s.NotificationChime }),
+            Adjust = _ => Change(s with { NotificationChime = !s.NotificationChime }),
+        };
+        yield return new OptionRow("toastTest", "Show test notifications")
+        {
+            Section = "Notifications",
+            Detail = "Plays four notifications one after another: done, attention, an error, and a big moment you can open by holding View.",
+            Activate = () => TestNotificationsRequested?.Invoke(),
+        };
+
         // Artwork
         yield return new OptionRow("autoArt", "Fill in missing artwork")
         {
@@ -531,6 +592,7 @@ public sealed partial class SettingsView : UserControl, IInputView
 
         // Lossless Scaling
         var lsExe = App.Services.LosslessExe;
+        var demo = App.Services.Analytics.Demo is not null;
         if (lsExe is null)
         {
             yield return new OptionRow("lsMissing", "Lossless Scaling isn't installed")
@@ -569,6 +631,35 @@ public sealed partial class SettingsView : UserControl, IInputView
                 Section = "Lossless Scaling",
                 Detail = lsExe,
                 Activate = PickLosslessExe,
+            };
+        }
+        if (lsExe is not null || demo)
+        {
+            // #112: hold these in a game to turn LS on or off. Game Atlas presses LS's own shortcut for you.
+            var ls = s.Lossless;
+            var hotkey = demo ? GameAtlas.Core.LosslessScaling.LsHotkey.Default : App.Services.Lossless.ReadHotkey();
+            yield return new OptionRow("lsToggle", "Turn on or off while playing")
+            {
+                Section = "Lossless Scaling",
+                Detail = $"Hold these buttons in a game. Game Atlas presses Lossless Scaling's shortcut ({hotkey.Display}) for you and the game stays in front. Borderless or windowed games only.",
+                Value = ls.ToggleButtons.Length == 0 ? "Off" : ls.ToggleButtons.Replace("+", " + "),
+                Activate = () => Change(s with { Lossless = ls with { ToggleButtons = NextToggle(ls.ToggleButtons, 1) } }),
+                Adjust = d => Change(s with { Lossless = ls with { ToggleButtons = NextToggle(ls.ToggleButtons, d) } }),
+            };
+        }
+        if (demo)
+        {
+            yield return new OptionRow("lsPreviewNow", "Preview: back in the middle of a game")
+            {
+                Section = "Lossless Scaling",
+                Detail = "Demo only. Game options as it opens when you come back while a game is still running.",
+                Activate = () => NowPlayingPreviewRequested?.Invoke(),
+            };
+            yield return new OptionRow("lsPreviewToast", "Preview: the in-game toast")
+            {
+                Section = "Lossless Scaling",
+                Detail = "Demo only. The notification that shows over the game when you turn Lossless Scaling on.",
+                Activate = () => InGameToastPreviewRequested?.Invoke(),
             };
         }
 

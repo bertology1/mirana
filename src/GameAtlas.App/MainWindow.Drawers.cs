@@ -156,6 +156,17 @@ public sealed partial class MainWindow
     private IEnumerable<OptionRow> QuickRows()
     {
         var d = _device;
+        // The latest notification with an action stays here after its toast has gone (#110).
+        if (Toasts.LatestAction is { } latest)
+        {
+            yield return new OptionRow("latestToast", latest.Toast.Text)
+            {
+                Glyph = latest.Toast.Kind == GameAtlas.Core.Notifications.ToastKind.Big ? "\uE734" : "\uEA8F",
+                Detail = "Latest notification",
+                Value = "Open",
+                Activate = () => { CloseDrawers(); latest.Open(); },
+            };
+        }
         if (!d.Loaded) yield return new OptionRow("loading", "Reading device settings…") { Glyph = "\uE895" };
         if (d.Brightness is { } bright)
         {

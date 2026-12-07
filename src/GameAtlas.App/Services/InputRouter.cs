@@ -37,6 +37,12 @@ public sealed class InputRouter
 
     public event Action<GameAction>? ActionRaised;
 
+    /// <summary>A button (not a direction) held for 600 ms, raised once per press: Hold View opens a toast (#110).</summary>
+    public event Action<GameAction>? Held;
+    private const int HoldMs = 600;
+    private readonly Dictionary<GameAction, long> _pressedAt = [];
+    private readonly HashSet<GameAction> _holdRaised = [];
+
     public InputRouter(DispatcherQueue dispatcher)
     {
         _dispatcher = dispatcher;
@@ -84,7 +90,13 @@ public sealed class InputRouter
             if (!_held.TryGetValue(action, out var next))
             {
                 _held[action] = now + RepeatDelayMs;
+                _pressedAt[action] = now;
                 Raise(action);
+            }
+            else if (!IsDirection(action) && !_holdRaised.Contains(action) && _pressedAt.TryGetValue(action, out var at) && now - at >= HoldMs)
+            {
+                _holdRaised.Add(action);
+                Held?.Invoke(action);
             }
             else if (IsDirection(action) && now >= next)
             {
@@ -92,7 +104,12 @@ public sealed class InputRouter
                 Raise(action);
             }
         }
-        foreach (var action in _held.Keys.Where(a => !pressed.Contains(a)).ToList()) _held.Remove(action);
+        foreach (var action in _held.Keys.Where(a => !pressed.Contains(a)).ToList())
+        {
+            _held.Remove(action);
+            _pressedAt.Remove(action);
+            _holdRaised.Remove(action);
+        }
     }
 
     /// <summary>Keyboard fallback. Returns true when the key was handled.</summary>

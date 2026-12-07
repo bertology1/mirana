@@ -7,11 +7,14 @@ namespace GameAtlas.Core.LosslessScaling;
 
 /// <summary>
 /// Finds Lossless Scaling (Steam app 993090), writes GameAtlas-owned per-game profiles into its
-/// Settings.xml and makes sure it is running with them when a game launches.
+/// Settings.xml and keeps it running silently in the background (#111).
 /// </summary>
 /// <remarks>
 /// LS keeps its settings in memory and writes them back when it exits, so the file is only changed
-/// while LS isn't running: if a profile needs to change, LS is closed first and started again.
+/// while LS isn't running. Game Atlas starts LS once, hidden and set to live in the tray, when Game Atlas starts (or
+/// before the first game that uses it), and from then on relies on LS's AutoScale and each profile's process Filter:
+/// LS is never restarted at Play. Profiles are written when you change them, never while a game is running; a change
+/// made mid-game waits until you're back. The window watchdog (App side) hides LS's window if it shows anyway.
 /// </remarks>
 public sealed class LosslessScalingService(IRegistry registry, string? settingsPathOverride = null, string? steamRootOverride = null)
 {
@@ -61,54 +64,114 @@ public sealed class LosslessScalingService(IRegistry registry, string? settingsP
         catch (Exception e) when (e is IOException or System.Xml.XmlException or UnauthorizedAccessException) { return null; }
     }
 
+    /// <summary>Game ids whose profile changed while a game was running: written when you're back (#111).</summary>
+    private readonly HashSet<string> _pending = [];
+
+    /// <summary>True once Game Atlas has started LS this session (hidden).</summary>
+    public bool StartedByUs => _startedByUs;
+
     /// <summary>
-    /// Called just before a game starts. Writes the game's profile (or removes it when LS is turned
-    /// off for the game) and starts LS minimised. Returns a message when something went wrong.
+    /// At Game Atlas start: when any game uses LS and it isn't running, set it to live in the tray and start it
+    /// hidden, so Play never has to. Returns true when it started LS.
+    /// </summary>
+    public bool WarmUp(LosslessSettings settings)
+    {
+        if (!settings.AnyGameUses || IsRunning()) return false;
+        var exe = FindExe(settings.ExePathOverride);
+        if (exe is null) return false;
+        PrepareFile(LsSettingsFile.Load(SettingsPath));
+        Start(exe);
+        return true;
+    }
+
+    /// <summary>
+    /// When you change a game's Lossless Scaling settings (#111): writes its profile straight away while no game is
+    /// running (LS, hidden in the tray, is closed and started again for it), or keeps it for when you're back.
+    /// Returns true when the change waits for the game to end ("applies next time you play").
+    /// </summary>
+    public bool ApplyProfile(Game game, LosslessSettings settings, LsEnvironment env, bool gameRunning)
+    {
+        if (gameRunning) { _pending.Add(game.Id); return true; }
+        var exe = FindExe(settings.ExePathOverride);
+        if (exe is null) return false;
+        var file = LsSettingsFile.Load(SettingsPath);
+        if (!Change(file, game, settings, env)) return false;
+        var wasRunning = Close(TimeSpan.FromSeconds(4));
+        file = LsSettingsFile.Load(SettingsPath); // re-read: LS may have just saved its own changes
+        Change(file, game, settings, env);
+        PrepareFile(file, force: true);
+        if (wasRunning || settings.For(game.Id).Enabled) Start(exe);
+        return false;
+    }
+
+    /// <summary>
+    /// Called just before a game starts. Normally the profile is already written and LS is already running hidden, so
+    /// this does nothing. Starts LS hidden if it isn't running yet. Only when the profile is out of date (changed
+    /// outside Game Atlas, or the first Play after an update) is it written here, before the game starts. Returns a
+    /// message when something went wrong.
     /// </summary>
     public string? PrepareLaunch(Game game, LosslessSettings settings, LsEnvironment env)
     {
         var options = settings.For(game.Id);
         var exe = FindExe(settings.ExePathOverride);
         if (exe is null) return options.Enabled ? "Lossless Scaling isn't installed." : null;
+        if (options.Enabled && GameExecutables.Guess(game) is null)
+            return $"Couldn't find {game.Title}'s program, so Lossless Scaling wasn't set up.";
 
         var file = LsSettingsFile.Load(SettingsPath);
-        bool changed;
-        if (options.Enabled)
+        if (Change(file, game, settings, env))
         {
-            var process = GameExecutables.Guess(game);
-            if (process is null) return $"Couldn't find {game.Title}'s program, so Lossless Scaling wasn't set up.";
-            changed = file.Upsert(game.Title, process, options, env.HdrOn, settings.AutoScaleDelay, env.RefreshRate);
-        }
-        else
-        {
-            changed = file.Remove(game.Title);
-        }
-
-        if (changed)
-        {
-            // LS would overwrite the file with its in-memory copy when it exits.
+            // LS would overwrite the file with its in-memory copy when it exits. No game is running yet.
             var wasRunning = Close(TimeSpan.FromSeconds(4));
-            file = Reapply(game, options, settings, env); // re-read: LS may have just saved its own changes
-            file.Save();
-            if (wasRunning && !options.Enabled) Start(exe);
+            file = LsSettingsFile.Load(SettingsPath);
+            Change(file, game, settings, env);
+            PrepareFile(file, force: true);
+            if (wasRunning || options.Enabled) Start(exe);
+            return null;
         }
-        if (options.Enabled && !IsRunning()) Start(exe);
+        if (options.Enabled && !IsRunning())
+        {
+            PrepareFile(file);
+            Start(exe);
+        }
         return null;
     }
 
-    private LsSettingsFile Reapply(Game game, LsOptions options, LosslessSettings settings, LsEnvironment env)
+    /// <summary>Adds, updates or removes the game's profile in <paramref name="file"/>. True when it changed.</summary>
+    private static bool Change(LsSettingsFile file, Game game, LosslessSettings settings, LsEnvironment env)
     {
-        var file = LsSettingsFile.Load(SettingsPath);
-        if (options.Enabled)
-            file.Upsert(game.Title, GameExecutables.Guess(game)!, options, env.HdrOn, settings.AutoScaleDelay, env.RefreshRate);
-        else
-            file.Remove(game.Title);
-        return file;
+        var options = settings.For(game.Id);
+        if (!options.Enabled) return file.Remove(game.Title);
+        return GameExecutables.Guess(game) is { } process
+            && file.Upsert(game.Title, process, options, env.HdrOn, settings.AutoScaleDelay, env.RefreshRate);
     }
 
-    /// <summary>When the user comes back to GameAtlas: closes LS if GameAtlas started it and the setting asks for it.</summary>
-    public void OnReturnedToGameAtlas(LosslessSettings settings)
+    /// <summary>Tray options on, then saved. Only while LS isn't running.</summary>
+    private static void PrepareFile(LsSettingsFile file, bool force = false)
     {
+        if (file.EnsureRunsInBackground() || force) file.Save();
+    }
+
+    /// <summary>LS's Scale shortcut from its Settings.xml (#112), Ctrl+Alt+S when it has none.</summary>
+    public LsHotkey ReadHotkey()
+    {
+        try { return LsSettingsFile.Load(SettingsPath).Hotkey; }
+        catch (Exception e) when (e is IOException or System.Xml.XmlException or UnauthorizedAccessException) { return LsHotkey.Default; }
+    }
+
+    /// <summary>
+    /// When the user comes back to GameAtlas and no game is running any more: writes profiles changed mid-game, and
+    /// closes LS if GameAtlas started it and the setting asks for it.
+    /// </summary>
+    public void OnReturnedToGameAtlas(LosslessSettings settings, IEnumerable<Game> games, LsEnvironment env, bool gameRunning)
+    {
+        if (gameRunning) return;
+        if (_pending.Count > 0)
+        {
+            foreach (var game in games.Where(g => _pending.Contains(g.Id)).ToList())
+                ApplyProfile(game, settings, env, gameRunning: false);
+            _pending.Clear();
+        }
         if (!_startedByUs || !settings.CloseOnReturn) return;
         Close(TimeSpan.FromSeconds(4));
         _startedByUs = false;
@@ -119,7 +182,8 @@ public sealed class LosslessScalingService(IRegistry registry, string? settingsP
         using var _ = Process.Start(new ProcessStartInfo(exe)
         {
             UseShellExecute = true,
-            WindowStyle = ProcessWindowStyle.Minimized,
+            // Hidden; LS is set to live in the tray, and the App's watchdog hides its window if it shows anyway.
+            WindowStyle = ProcessWindowStyle.Hidden,
             WorkingDirectory = Path.GetDirectoryName(exe) ?? "",
         });
         _startedByUs = true;
