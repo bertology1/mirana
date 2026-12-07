@@ -86,7 +86,11 @@ public static class EdgeFade
             }
             catch (Exception ex) { CrashLog.Write("EdgeFade (row)", ex); }
         };
-        return (before, after) => { wanted = (before, after); mask?.Show(before, after); };
+        return (before, after) =>
+        {
+            wanted = (before, after);
+            mask?.Show(before, after);
+        };
     }
 
     /// <summary>The masked copy of one element and the gradient that fades its edges.</summary>
@@ -174,9 +178,15 @@ public static class EdgeFade
             sprite.Brush = mask;
             ElementCompositionPreview.SetElementChildVisual(copyHost, sprite);
 
+            var innerVisual = ElementCompositionPreview.GetElementVisual(inner);
             var placed = (W: -1f, H: -1f, X: float.NaN, Y: float.NaN);
             void Layout()
             {
+                // XAML can write the element visual's opacity back (re-parenting, a re-render): keep the original hidden.
+                if (innerVisual.Opacity != 0)
+                {
+                    innerVisual.Opacity = 0;
+                }
                 var w = (float)capture.ActualWidth;
                 var h = (float)capture.ActualHeight;
                 if (w <= 0 || h <= 0) return;
@@ -208,7 +218,7 @@ public static class EdgeFade
             // The original stays in the tree for input and focus, but isn't drawn: its own grid is see-through on the
             // compositor (XAML still lays it out and renders it). The surface still draws it, as a visual surface
             // renders its source visual's tree, not the parents above it.
-            ElementCompositionPreview.GetElementVisual(inner).Opacity = 0;
+            innerVisual.Opacity = 0;
             return new Mask(compositor, start, end);
         }
 
