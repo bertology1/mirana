@@ -103,7 +103,7 @@ public sealed partial class FontStyleView : UserControl, IInputView
         var ui = Font(style.UiFile, style.UiFamily);
         var title = Font(style.DisplayFile, style.DisplayFamily);
         double Size(double s) => style.IsPixel ? FontStyles.SnapSize(TypeScale.Scaled(s), style.PixelGrid, scale) : TypeScale.Scaled(s);
-        FontWeight Weight(ushort w) => new() { Weight = style.SingleWeight ? (ushort)400 : w };
+        Windows.UI.Text.FontWeight Weight(ushort w) => new() { Weight = style.SingleWeight ? (ushort)400 : w };
 
         var name = new TextBlock
         {
