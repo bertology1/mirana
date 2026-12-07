@@ -88,7 +88,7 @@ public sealed partial class MainWindow
         }
         GameOptions.NowPlaying = null;
         var ls = _settings.Lossless;
-        var games = _services.Library.Current.Games;
+        var games = AllGames;
         var env = DisplayInfo.Environment(_hwnd);
         _ = Task.Run(() => _services.Lossless.OnReturnedToGameAtlas(ls, games, env, gameRunning: false));
         return false;
@@ -100,7 +100,7 @@ public sealed partial class MainWindow
         if (IsDemo || _services.LosslessExe is null) return;
         var ids = before.Games.Keys.Union(after.Games.Keys).Where(id => before.For(id) != after.For(id)).ToHashSet();
         if (ids.Count == 0) return;
-        var games = _services.Library.Current.Games.Where(g => ids.Contains(g.Id)).ToList();
+        var games = AllGames.Where(g => ids.Contains(g.Id)).ToList();
         var env = DisplayInfo.Environment(_hwnd);
         var running = _launchedSinceActive && GameStillRunning();
         _ = Task.Run(async () =>
@@ -199,7 +199,7 @@ public sealed partial class MainWindow
     /// <summary>Demo only (CI screenshots): Game options as it opens when you come back mid-game.</summary>
     private void PreviewNowPlaying()
     {
-        var game = _services.Library.Current.Games.FirstOrDefault(g => g.IsInstalled);
+        var game = AllGames.FirstOrDefault(g => g.IsInstalled);
         if (game is null) return;
         GameOptions.NowPlaying = (game.Id, TimeSpan.FromMinutes(72), true);
         OpenGameOptions(game);
