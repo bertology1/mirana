@@ -48,6 +48,7 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
         var playtimes = user is null ? new Dictionary<string, int>() : SteamAccount.Playtimes(root, user);
 
         var games = new List<Game>();
+        var manifests = new List<(string Apps, AppManifest M)>();
         foreach (var lib in libraries)
         {
             ct.ThrowIfCancellationRequested();
@@ -59,24 +60,58 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
                 try { m = ParseAppManifest(File.ReadAllText(file)); }
                 catch (IOException) { continue; }
                 if (m is null || m.State is InstallState.NotInstalled or InstallState.Installing || IsTool(m)) continue;
-                games.Add(new Game
-                {
-                    Id = $"steam:{m.AppId}",
-                    Store = StoreId.Steam,
-                    StoreGameId = m.AppId,
-                    Title = m.Name,
-                    InstallDir = Path.Combine(apps, "common", m.InstallDir),
-                    Launch = new UriLaunch($"steam://rungameid/{m.AppId}"),
-                    Art = FindArt(root, m.AppId),
-                    LastPlayed = m.LastPlayed,
-                    PlaytimeMinutes = playtimes.TryGetValue(m.AppId, out var minutes) ? minutes : null,
-                    Install = m.State,
-                    InstallProgress = m.Progress,
-                });
+                manifests.Add((apps, m));
             }
+        }
+
+        // Each app's type from Steam's own cache (#73), no network: Application → Apps, Tool → hidden, the rest games.
+        var types = ReadTypes(root, manifests.Select(x => x.M.AppId));
+        foreach (var (apps, m) in manifests)
+        {
+            var type = types.GetValueOrDefault(m.AppId);
+            if (type is not null && IsToolType(type)) continue;
+            games.Add(new Game
+            {
+                Id = $"steam:{m.AppId}",
+                Store = StoreId.Steam,
+                StoreGameId = m.AppId,
+                Title = m.Name,
+                InstallDir = Path.Combine(apps, "common", m.InstallDir),
+                Launch = new UriLaunch($"steam://rungameid/{m.AppId}"),
+                Art = FindArt(root, m.AppId),
+                LastPlayed = m.LastPlayed,
+                PlaytimeMinutes = playtimes.TryGetValue(m.AppId, out var minutes) ? minutes : null,
+                Install = m.State,
+                InstallProgress = m.Progress,
+                Kind = type is not null && IsAppType(type) ? GameKind.App : GameKind.Game,
+            });
         }
         return games;
     }
+
+    /// <summary>Steam's types for these app ids, from appcache\appinfo.vdf; empty when it can't be read.</summary>
+    private static Dictionary<string, string> ReadTypes(string root, IEnumerable<string> appIds)
+    {
+        var wanted = new HashSet<uint>();
+        foreach (var id in appIds) if (uint.TryParse(id, out var n)) wanted.Add(n);
+        var result = new Dictionary<string, string>();
+        if (wanted.Count == 0) return result;
+        try
+        {
+            using var stream = new FileStream(Path.Combine(root, "appcache", "appinfo.vdf"), FileMode.Open, FileAccess.Read,
+                FileShare.ReadWrite | FileShare.Delete, 1 << 16);
+            foreach (var (id, entry) in SteamAppInfo.Read(stream, wanted)) result[id.ToString()] = entry.Type;
+        }
+        catch (Exception e) when (e is IOException or InvalidDataException or EndOfStreamException or UnauthorizedAccessException) { }
+        return result;
+    }
+
+    /// <summary>Steam's "Application" type: programs that aren't games (#73).</summary>
+    public static bool IsAppType(string type) => type.Equals("application", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Redistributables, runtimes, Proton and other tools: shown nowhere (#73).</summary>
+    public static bool IsToolType(string type) => type.Equals("tool", StringComparison.OrdinalIgnoreCase)
+        || type.Equals("config", StringComparison.OrdinalIgnoreCase) || type.Equals("dlc", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsTool(AppManifest m) =>
         NonGameAppIds.Contains(m.AppId) ||

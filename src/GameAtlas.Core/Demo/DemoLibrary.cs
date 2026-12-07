@@ -24,6 +24,9 @@ public static class DemoLibrary
     /// <summary>Owned but not installed (#27), so the Library's "Not installed" tiles and install hand-off show.</summary>
     private static readonly (string Id, string Title)[] Owned = [("105600", "Terraria"), ("220", "Half-Life 2")];
 
+    /// <summary>Steam "Application" types (#73): they go to the Apps tab, not Home or the Library.</summary>
+    private static readonly (string Id, string Title)[] Apps = [("431960", "Wallpaper Engine"), ("993090", "Lossless Scaling")];
+
     public static GameLibrary Create(DateTimeOffset now) => new()
     {
         SyncedAt = now,
@@ -60,7 +63,18 @@ public static class DemoLibrary
             Title = "A Game With No Artwork Yet",
             Launch = new UriLaunch("goggalaxy://openGameView/demo-no-art"),
             Install = InstallState.NotInstalled,
-        }).ToList(),
+        }).Concat(Apps.Select(a => new Game
+        {
+            Id = $"steam:{a.Id}",
+            Store = StoreId.Steam,
+            StoreGameId = a.Id,
+            Kind = GameKind.App,
+            Title = a.Title,
+            Launch = new UriLaunch($"steam://rungameid/{a.Id}"),
+            Art = Art(a.Id),
+            DefaultArt = Art(a.Id),
+            Install = InstallState.Installed,
+        })).ToList(),
         Results = [new StoreSyncResult(StoreId.Steam, true, Games.Length)],
         Accounts = Services.LibraryService.Accounts(
         [

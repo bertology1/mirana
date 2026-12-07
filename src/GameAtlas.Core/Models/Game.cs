@@ -77,6 +77,26 @@ public sealed record GameArt(string? Cover = null, string? Hero = null, string? 
 [JsonConverter(typeof(JsonStringEnumConverter<ArtKind>))]
 public enum ArtKind { Cover, Hero, Logo, Icon, Square }
 
+/// <summary>
+/// A game, or a program that isn't one (#73): Steam items whose type is Application (Wallpaper Engine, Lossless
+/// Scaling) and Epic's "applications" go to the Apps tab instead of the Library and Home.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<GameKind>))]
+public enum GameKind { Game, App }
+
+/// <summary>An app the user added to Apps (#74), or that was added for them (Microsoft Store).</summary>
+public sealed record UserApp
+{
+    /// <summary>Stable id: "user:&lt;aumid or path&gt;".</summary>
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required LaunchTarget Launch { get; init; }
+    /// <summary>A cached icon (local PNG) or null for a generic one.</summary>
+    public string? Icon { get; init; }
+    /// <summary>Added by Game Atlas on first run (Microsoft Store), shown with an "Added for you" badge.</summary>
+    public bool AddedForYou { get; init; }
+}
+
 /// <summary>Where a game stands on this PC (tile status badge, #21).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<InstallState>))]
 public enum InstallState { Installed, UpdateAvailable, Updating, Installing, NotInstalled }
@@ -100,6 +120,8 @@ public sealed record Game
     public InstallState Install { get; init; } = InstallState.Installed;
     /// <summary>0–1 while <see cref="Install"/> is Updating or Installing, when the store reports it.</summary>
     public double? InstallProgress { get; init; }
+    /// <summary>Game or App, as the store classifies it (#73). The user can override it per game.</summary>
+    public GameKind Kind { get; init; } = GameKind.Game;
     /// <summary>The game's files are on this PC and it can be started (the store finishes a pending update itself).</summary>
     public bool IsInstalled => Install is InstallState.Installed or InstallState.UpdateAvailable or InstallState.Updating;
 }
@@ -183,6 +205,13 @@ public sealed record GameAtlasSettings
     public List<string> Favourites { get; set; } = [];
     /// <summary>Games left off Home (Game options › Hide from Home, #62). They stay in the Library.</summary>
     public List<string> HiddenFromHome { get; set; } = [];
+
+    /// <summary>"Move to Apps" / "Move to Games" (#73), per game id; kept across syncs.</summary>
+    public Dictionary<string, GameKind> KindOverrides { get; set; } = [];
+    /// <summary>Apps the user added (#74), in the order they were added.</summary>
+    public List<UserApp> UserApps { get; set; } = [];
+    /// <summary>Microsoft Store has been added to Apps once (first run, #74); removing it afterwards sticks.</summary>
+    public bool AppsSeeded { get; set; }
 
     /// <summary>Crash reports (#36): Ask (default), Always send or Never.</summary>
     public Diagnostics.CrashReportMode CrashReports { get; set; } = Diagnostics.CrashReportMode.Ask;

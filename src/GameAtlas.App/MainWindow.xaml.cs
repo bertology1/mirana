@@ -99,6 +99,11 @@ public sealed partial class MainWindow : Window
         Library.LaunchRequested += Launch;
         Library.OptionsRequested += OpenGameOptions;
         Library.BackRequested += GoBack;
+        Apps.LaunchRequested += LaunchApp;
+        Apps.BackRequested += GoBack;
+        Apps.SettingsChange += (change, toast) => _ = ChangeAppsAsync(change, toast);
+        Apps.DataDir = _services.DataDir;
+        Apps.BrowseForProgram = BrowseForProgramAsync;
         Settings.BackRequested += GoBack;
         Settings.SyncRequested += () => _ = SyncAsync(announce: true);
         Settings.ClearArtworkRequested += () => _ = ClearArtworkAsync();
@@ -134,6 +139,11 @@ public sealed partial class MainWindow : Window
         GameOptions.AboutRequested += game => { CloseGameOptions(); About.SetGame(game); OpenForGame(game, About); };
         GameOptions.FavouriteToggled += game => _ = ToggleFavouriteAsync(game);
         GameOptions.HideRequested += game => _ = ToggleHiddenAsync(game);
+        GameOptions.MoveToAppsRequested += game =>
+        {
+            CloseGameOptions();
+            _ = ChangeAppsAsync(s => AppsCatalog.Move(s, game.Id, GameKind.App), $"{game.Title} moved to Apps");
+        };
         About.BackRequested += GoBack;
         DetailsMatch.BackRequested += GoBack;
         DetailsMatch.Toast += ShowToast;
@@ -200,6 +210,12 @@ public sealed partial class MainWindow : Window
         Shell.Focus(FocusState.Programmatic);
         _foreground.TakeForeground(); // #33: at sign-in Windows may not hand over the foreground on the first try
         _settings = await _services.Settings.LoadAsync();
+        if (!_settings.AppsSeeded)
+        {
+            // Apps starts with the Microsoft Store in it, marked "Added for you" (#74). Once: removing it sticks.
+            _settings = AppsCatalog.Seed(_settings);
+            _ = _services.Settings.SaveAsync(_settings);
+        }
         _services.CurrentSettings = _settings;
         ApplyLook(_settings);
         ShowProfile(_services.Profile.Cached()); // instant, offline
@@ -223,9 +239,7 @@ public sealed partial class MainWindow : Window
     {
         _demoLibrary = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now);
         var games = _demoLibrary.Games;
-        Home.SetGames(games);
-        Library.SetGames(games);
-        Search.SetGames(games);
+        ShowGames(games);
         if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-crash-report", StringComparison.OrdinalIgnoreCase)))
             ShowDemoCrashReport(); // CI screenshots of the prompt (#36); nothing is sent
         try
@@ -236,9 +250,9 @@ public sealed partial class MainWindow : Window
             var tiles = (withArt ?? games).Select(g => $"tile {g.Title}: {(g.Art.Square is not null && g.Art.Tile == g.Art.Square ? "square art" : "cover poster")}");
             try { File.WriteAllLines(Path.Combine(_services.DataDir, "art-check.txt"), _services.Artwork.LastReport.Concat(tiles)); }
             catch (IOException) { }
-            if (withArt is not null) { games = withArt; Home.SetGames(games); Library.SetGames(games); Search.SetGames(games); }
+            if (withArt is not null) { games = withArt; ShowGames(games); }
             await Task.Run(() => _services.Details.RefreshAsync(games));
-            Home.SetGames(games);
+            Home.SetGames(AppsCatalog.Games(games, _settings.KindOverrides));
         }
         catch (Exception ex) { CrashLog.Write("Demo", ex); }
         if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-sync", StringComparison.OrdinalIgnoreCase)))
@@ -451,14 +465,65 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>Home's row after Favourite or Hide from Home changed (#62).</summary>
-    private void RefreshHomeRow() => Home.SetGames(_demoLibrary?.Games ?? _services.Library.Current.Games);
+    private void RefreshHomeRow() => Home.SetGames(AppsCatalog.Games(AllGames, _settings.KindOverrides));
+
+    private IReadOnlyList<Game> AllGames => _demoLibrary?.Games ?? _services.Library.Current.Games;
+
+    /// <summary>
+    /// Everything the stores found, split (#73): games go to Home, the Library and Search; apps (Steam's and Epic's
+    /// "application" type, anything moved to Apps) and the apps you added go to the Apps tab.
+    /// </summary>
+    private void ShowGames(IReadOnlyList<Game> all)
+    {
+        var games = AppsCatalog.Games(all, _settings.KindOverrides);
+        Home.SetGames(games);
+        Library.SetGames(games);
+        Search.SetGames(games);
+        Apps.SetApps(AppsCatalog.Apps(all, _settings.KindOverrides, _settings.UserApps));
+    }
+
+    /// <summary>Add, remove or move an app (#73, #74), then show the lists again.</summary>
+    private async Task ChangeAppsAsync(Func<GameAtlasSettings, GameAtlasSettings> change, string toast)
+    {
+        await ChangeSettingsAsync(change(_settings));
+        ShowGames(AllGames);
+        ShowToast(toast);
+    }
+
+    /// <summary>Opens an app from the Apps tab. A store's app launches like a game; your own apps open directly.</summary>
+    private async void LaunchApp(AppEntry app)
+    {
+        if (app.Game is { } game) { Launch(game); return; }
+        _services.Sounds.Play(UiSound.Launch);
+        ShowToast($"Opening {app.Name}…");
+        try { await Task.Run(() => GameLauncher.Launch(app.Launch)); }
+        catch (Exception ex)
+        {
+            CrashLog.Write("Open app", ex);
+            ShowToast($"Couldn't open {app.Name}. It may have been uninstalled.");
+        }
+    }
+
+    private async Task<string?> BrowseForProgramAsync()
+    {
+        try
+        {
+            var picker = new Windows.Storage.Pickers.FileOpenPicker { SuggestedStartLocation = Windows.Storage.Pickers.PickerLocationId.ComputerFolder };
+            picker.FileTypeFilter.Add(".exe");
+            WinRT.Interop.InitializeWithWindow.Initialize(picker, _hwnd);
+            return (await picker.PickSingleFileAsync())?.Path;
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write("Browse for program", ex);
+            return null;
+        }
+    }
 
     private void ApplyLibrary(GameLibrary library)
     {
         if (_demoLibrary is not null) return; // --demo: the fixed library stays, whatever a launch writes
-        Home.SetGames(library.Games);
-        Library.SetGames(library.Games);
-        Search.SetGames(library.Games);
+        ShowGames(library.Games);
         if (GameOptions.Game is { } g) GameOptions.Refresh(_services.Library.Find(g.Id));
         RefreshSettings();
     }

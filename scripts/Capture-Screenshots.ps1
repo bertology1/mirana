@@ -266,6 +266,18 @@ Send 'e' 2500                    # Library, scrolled to the owned games that are
 Start-Sleep 2
 Save-Screen '14-library-not-installed'
 
+Send 'e' 3000                    # RB: Apps (#73, #74): Steam's apps and the Microsoft Store, then Add app
+Save-Screen '40-apps'
+Assert-Chrome '40-apps' @('Apps', 'Add app')
+Send 'x' 2000                    # X: the app's options
+Save-Screen '41-apps-options'
+Send '{ESC}' 800
+1..3 | ForEach-Object { Send '{RIGHT}' 250 }   # to the Add app tile
+Send '~' 6000                    # A: Add an app, the Start menu's apps with their icons
+Save-Screen '42-add-app'
+Send '{ESC}' 1000                # B: closes, focus back on Add app
+Send 'q' 2000                    # LB: back to the Library
+
 Send 'q' 2500                    # back to Home
 Send '~' 1600                    # A: the tile flies into the splash cover (#32)
 Save-Screen '18-launch-splash'
