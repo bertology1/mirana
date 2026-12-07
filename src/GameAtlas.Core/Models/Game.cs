@@ -183,6 +183,11 @@ public sealed record GameAtlasSettings
     public bool BackdropMotion { get; set; } = true;
     /// <summary>The backdrop's colour treatment (#121): Game duotone by default.</summary>
     public Art.BackdropStyle BackdropStyle { get; set; } = Art.BackdropStyle.GameDuotone;
+    /// <summary>
+    /// The Armoury Crate and Library buttons have sent Game Atlas's shortcuts at least once (#120): the hint bar shows
+    /// their glyphs instead of View and Menu.
+    /// </summary>
+    public bool HandheldButtonsSetUp { get; set; }
     /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
     public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
     /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>
