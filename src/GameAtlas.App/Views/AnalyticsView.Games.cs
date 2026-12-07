@@ -10,6 +10,7 @@ using GameAtlas.Core.Models;
 using GameAtlas.Core.Navigation;
 using Windows.UI;
 using Colors = Microsoft.UI.Colors;
+using GameAtlas.App.Controls;
 
 namespace GameAtlas.App.Views;
 
@@ -86,6 +87,7 @@ public sealed partial class AnalyticsView
         for (var i = 0; i < shown.Count; i++) rows.Children.Add(GameRow(shown[i], i == _gameIndex && !_inChips));
         if (shown.Count == 0) rows.Children.Add(Muted("No games here yet."));
         _gamesScroller = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Padding = new Thickness(3) };
+        EdgeFade.Attach(_gamesScroller); // soft edges instead of hard cuts (#108)
 
         var body = new Grid { ColumnSpacing = 32 };
         body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

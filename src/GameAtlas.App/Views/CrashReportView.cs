@@ -56,6 +56,7 @@ public sealed partial class CrashReportView : UserControl, IInputView
             Visibility = Visibility.Collapsed,
             Margin = new Thickness(0, 24, 0, 0),
         };
+        EdgeFade.Attach(_scroller); // soft edges instead of hard cuts (#108)
 
         var header = new StackPanel { Spacing = 14 };
         header.Children.Add(_overline);

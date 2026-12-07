@@ -46,6 +46,7 @@ public sealed partial class AboutGameView : UserControl, IInputView
             HorizontalScrollMode = ScrollMode.Disabled,
             Padding = new Thickness(0, 0, 24, 24),
         };
+        EdgeFade.Attach(_scroller); // soft edges instead of hard cuts (#108)
 
         var header = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 28) };
         header.Children.Add(_overline);
