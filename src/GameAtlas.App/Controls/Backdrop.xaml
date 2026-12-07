@@ -18,6 +18,8 @@
                  canvas doesn't clip it, so the pan can bring the hidden parts into view (#42). -->
             <Canvas x:Name="MoverA"><Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" /></Canvas>
             <Canvas x:Name="MoverB"><Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" /></Canvas>
+            <!-- #121 "Duotone + grain": a still grain texture, made once, at 16 %. It doesn't pan with the art. -->
+            <Image x:Name="Grain" Stretch="Fill" Opacity="0" Canvas.ZIndex="3" />
         </Grid>
         <!-- Left fade, always on (#43): near-black #040507 over the left third so the details sit on a calm, solid
              area, fading out by 70 % of the width. Static, above the art and below the UI; the art pans under it. -->

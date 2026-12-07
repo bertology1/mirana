@@ -426,6 +426,27 @@ public sealed partial class SettingsView : UserControl, IInputView
             Activate = () => FontStyleRequested?.Invoke(),
         };
 
+        // #121: the backdrop's colour treatment.
+        BackdropStyle[] styles = [BackdropStyle.GameDuotone, BackdropStyle.AtlasDuotone, BackdropStyle.DuotoneGrain, BackdropStyle.Original];
+        string[] styleNames = ["Game duotone", "Atlas duotone", "Duotone + grain", "Original art"];
+        var styleIndex = Math.Max(0, Array.IndexOf(styles, s.BackdropStyle));
+        yield return new OptionRow("backdropStyle", "Backdrop style")
+        {
+            Section = "Appearance",
+            Detail = s.BackdropStyle switch
+            {
+                BackdropStyle.AtlasDuotone => "Every game in ink and Atlas teal. Calm and the same everywhere.",
+                BackdropStyle.DuotoneGrain => "Game duotone with a still, fine film grain, like a printed poster.",
+                BackdropStyle.Original => "The artwork in full colour behind the dark scrim.",
+                _ => "Two colours from each game's own art: its darkest shade and its most vivid colour. Text always sits on the dark tone.",
+            },
+            Choices = styleNames,
+            ChoiceIndex = styleIndex,
+            Enabled = s.Backdrop != BackdropMode.Off,
+            Adjust = d => Change(s with { BackdropStyle = styles[(styleIndex + Math.Sign(d) + styles.Length) % styles.Length] }),
+            Activate = () => Change(s with { BackdropStyle = styles[(styleIndex + 1) % styles.Length] }),
+        };
+
         // Accessibility (#17, #25)
         double[] sizes = [1.0, 1.25, 1.5];
         var sizeIndex = Math.Max(0, Array.FindIndex(sizes, x => Math.Abs(x - s.TextScale) < 0.01));
