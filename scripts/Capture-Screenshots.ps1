@@ -312,7 +312,8 @@ Send '`' 2500                    # back into Settings the same way as before
 1..10 | ForEach-Object { Send '{DOWN}' 150 }
 Send '{UP}' 400
 Send '~' 1500
-Send '~' 2500                    # Settings opens on the rail, on Accounts & profile
+Send '~' 2500                    # Settings opens on the rail
+1..12 | ForEach-Object { Send '{UP}' 150 }   # Settings reopens on the last category: go to the top first
 1..8 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to Lossless Scaling (#112)
 Send '{RIGHT}' 1200              # into the pane: the in-game toggle buttons and the demo previews
 Save-Screen '63-settings-lossless'
