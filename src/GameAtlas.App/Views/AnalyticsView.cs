@@ -105,6 +105,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         RenderPills();
         _content.Children.Clear();
         if (_input is null) return;
+        ClearAnim();
         _content.Children.Add(_sub switch
         {
             Sub.Highlights => BuildHighlights(),
@@ -113,6 +114,9 @@ public sealed partial class AnalyticsView : UserControl, IInputView
             _ => BuildExpeditionEntry(),
         });
         ShowHints();
+        // Each view animates in once per session, the first time it's on screen (#99, #100).
+        if (Visibility == Visibility.Visible && Motion.FirstVisit($"foryou-{_sub}"))
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlayEntrance);
     }
 
     private string ExpeditionName => $"Expedition {(_input?.Now ?? DateTimeOffset.Now).Year}";
@@ -201,8 +205,12 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     /// A card as the For You mockups draw them (#76): #161A25, a 2 px #2A3142 edge, 6 px corners and a hard shadow
     /// 6 px down and right. Focused: a 3 px white edge.
     /// </summary>
-    internal static CardBox Card(UIElement child, bool focused = false, Color? fill = null, Color? line = null, Thickness? padding = null) =>
-        new(child, focused, fill ?? CardFill, line ?? CardLine, padding ?? new Thickness(30, 26, 30, 26));
+    internal static CardBox Card(UIElement child, bool focused = false, Color? fill = null, Color? line = null, Thickness? padding = null)
+    {
+        var card = new CardBox(child, focused, fill ?? CardFill, line ?? CardLine, padding ?? new Thickness(30, 26, 30, 26));
+        AnimCards.Add(card);
+        return card;
+    }
 
     internal sealed class CardBox : Grid
     {
@@ -223,6 +231,29 @@ public sealed partial class AnalyticsView : UserControl, IInputView
             };
             Children.Add(Inner);
         }
+    }
+
+    // What the current view's entrance animates (#100), gathered while it's built. UI thread only.
+    private static readonly List<UIElement> AnimCards = [], AnimUpBars = [], AnimRightBars = [];
+    private static readonly List<TextBlock> AnimNumbers = [];
+
+    private static void ClearAnim() { AnimCards.Clear(); AnimUpBars.Clear(); AnimRightBars.Clear(); AnimNumbers.Clear(); }
+
+    /// <summary>
+    /// For You's entrance (#100), once per view per session: cards rise 60 ms apart; big numbers count up over
+    /// 700 ms; bars grow from the baseline over 420 ms, 40 ms apart; horizontal bars over 500 ms, 80 ms apart.
+    /// </summary>
+    private void PlayEntrance()
+    {
+        var cards = AnimCards.ToList();
+        var up = AnimUpBars.ToList();
+        var right = AnimRightBars.ToList();
+        var numbers = AnimNumbers.ToList();
+        Motion.Entrance(cards, EntranceKind.Rise, TimeSpan.FromMilliseconds(60), TimeSpan.FromMilliseconds(260), distance: 14);
+        Motion.Entrance(up, EntranceKind.GrowUp, TimeSpan.FromMilliseconds(40), TimeSpan.FromMilliseconds(420), fade: false,
+            delay: i => TimeSpan.FromMilliseconds(80 + 40 * i));
+        Motion.Entrance(right, EntranceKind.GrowRight, TimeSpan.FromMilliseconds(80), TimeSpan.FromMilliseconds(500), fade: false);
+        foreach (var n in numbers) Motion.CountUp(n, TimeSpan.FromMilliseconds(700));
     }
 
     internal static TextBlock Heading(string text)
@@ -256,6 +287,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     {
         var t = TypeScale.Number(new TextBlock { Text = text }, size);
         t.Foreground = new SolidColorBrush(color);
+        AnimNumbers.Add(t);
         return t;
     }
 
@@ -269,7 +301,12 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         var track = new Rectangle { Fill = new SolidColorBrush(square ? Color.FromArgb(255, 0x26, 0x2C, 0x3A) : Track), RadiusX = r, RadiusY = r };
         Grid.SetColumnSpan(track, 2);
         g.Children.Add(track);
-        if (fraction > 0) g.Children.Add(new Rectangle { Fill = new SolidColorBrush(color), RadiusX = r, RadiusY = r });
+        if (fraction > 0)
+        {
+            var fill = new Rectangle { Fill = new SolidColorBrush(color), RadiusX = r, RadiusY = r };
+            AnimRightBars.Add(fill);
+            g.Children.Add(fill);
+        }
         return g;
     }
 
@@ -329,7 +366,9 @@ public sealed partial class AnalyticsView : UserControl, IInputView
             var label = Muted(week[i].Hours > 0 ? Hours(week[i].Hours) : "", 16);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             stack.Children.Add(label);
-            stack.Children.Add(new Rectangle { Height = Math.Max(2, height * week[i].Hours / max), Fill = new SolidColorBrush(Blue) });
+            var bar = new Rectangle { Height = Math.Max(2, height * week[i].Hours / max), Fill = new SolidColorBrush(Blue) };
+            AnimUpBars.Add(bar);
+            stack.Children.Add(bar);
             col.Children.Add(stack);
             var day = Muted(week[i].Day.ToDateTime(TimeOnly.MinValue).ToString("ddd"), 16);
             day.HorizontalAlignment = HorizontalAlignment.Center;

@@ -60,6 +60,7 @@ public sealed partial class AnalyticsView
                     };
                     Grid.SetColumn(r, i);
                     bars.Children.Add(r);
+                    AnimUpBars.Add(r);
                 }
                 bh.Children.Add(bars);
                 var axis = new Grid();
