@@ -31,9 +31,9 @@
              grid rule's 16 px focus padding (#61). -->
         <ScrollViewer x:Name="Scroller" Grid.Row="2"
                       VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-            <ItemsRepeater x:Name="Repeater" Margin="80,22,80,32" ElementPrepared="Repeater_ElementPrepared">
+            <ItemsRepeater x:Name="Repeater" Margin="56,22,56,32" ElementPrepared="Repeater_ElementPrepared">
                 <ItemsRepeater.Layout>
-                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="32" MinColumnSpacing="32"
+                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="48" MinColumnSpacing="40"
                                        ItemsStretch="None" MaximumRowsOrColumns="7" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>

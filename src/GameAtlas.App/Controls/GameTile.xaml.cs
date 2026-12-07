@@ -113,7 +113,9 @@ public sealed partial class GameTile : UserControl
             var changed = _focus != value;
             _focus = value;
             var focused = value == TileFocus.Focused;
-            FocusRing.Visibility = GlowRing.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
+            // #93/#94: the 3 px white ring and a soft glow (the lifted shadow); no hard second ring.
+            FocusRing.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
+            GlowRing.Visibility = Visibility.Collapsed;
             FaintRing.Visibility = value == TileFocus.Current ? Visibility.Visible : Visibility.Collapsed;
             if (Root.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
             Root.Scale = focused ? new Vector3(FocusScale, FocusScale, 1) : Vector3.One;
@@ -143,6 +145,9 @@ public sealed partial class GameTile : UserControl
             _shadowLayer.Children.InsertAtTop(_shadowVisual);
             _shadow = c.CreateDropShadow();
             _shadow.Color = Colors.Black;
+            // Cast from the card's rounded shape, not the layer's bounds: the layer is bigger than the card (#72), and the
+            // default policy would cast a hard-edged rectangle the size of the whole layer.
+            _shadow.SourcePolicy = Microsoft.UI.Composition.CompositionDropShadowSourcePolicy.InheritFromVisualContent;
             _shadowLayer.Shadow = _shadow;
             Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetElementChildVisual(ShadowHost, _shadowLayer);
             SizeShadow(new Windows.Foundation.Size(ActualWidth, ActualHeight));
@@ -151,26 +156,41 @@ public sealed partial class GameTile : UserControl
         catch (Exception ex) { _shadow = null; CrashLog.Write("Tile shadow", ex); } // cosmetic only
     }
 
+    /// <summary>
+    /// How far the shadow reaches past the card on each side: the largest offset (8) plus blur (28), rounded up. A
+    /// LayerVisual clips its shadow to its own bounds (#72), so the layer is this much bigger than the card on every
+    /// side, and the card's shape sits inside it at the same place as the card.
+    /// </summary>
+    public const float ShadowReach = 40;
+
     private void SizeShadow(Windows.Foundation.Size size)
     {
         if (_shadowShape is null || _shadowVisual is null || _shadowLayer is null) return;
         var v = new Vector2((float)size.Width, (float)size.Height);
         _shadowShape.Size = v;
         _shadowVisual.Size = v;
-        _shadowLayer.Size = v;
+        _shadowVisual.Offset = new Vector3(ShadowReach, ShadowReach, 0);
+        _shadowLayer.Size = v + new Vector2(2 * ShadowReach);
+        _shadowLayer.Offset = new Vector3(-ShadowReach, -ShadowReach, 0);
     }
 
     /// <summary>
-    /// Resting: a black shadow, offset 8, blur 24, 50 %. Focused (#18, #61): a lift in the art's colour, offset 6, blur 28,
-    /// 60 %, over the same 150 ms as the scale; the 6 px glow ring keeps the edge visible on any art.
+    /// Resting: a black shadow, offset 8, blur 24, 50 %. Focused (#93, #94): a soft glow in the art's colour all round,
+    /// 28 px blur with a 2 px spread, over the same 150 ms as the scale. It replaces the old 6 px hard glow ring.
     /// </summary>
     private void LiftShadow(bool lifted, bool animate = true)
     {
         if (_shadow is null) return;
-        // Focused: a soft lift in the art's colour, kept small so it fits the grid's 16 px focus padding (#61).
-        var offset = new Vector3(0, lifted ? 6 : 8, 0);
+        var offset = new Vector3(0, lifted ? 0 : 8, 0);
         var blur = lifted ? 28f : 24f;
-        var opacity = lifted ? 0.6f : 0.5f;
+        var opacity = lifted ? 0.85f : 0.5f;
+        // The 2 px spread: the shape the glow is cast from grows 2 px on every side while focused.
+        if (_shadowShape is not null && _shadowVisual is not null)
+        {
+            var spread = lifted ? TileGrid.GlowSpread : 0f;
+            _shadowShape.Offset = new Vector2(-spread);
+            _shadowShape.Size = _shadowVisual.Size + new Vector2(2 * spread);
+        }
         var color = lifted ? _accent ?? DefaultGlow : Colors.Black;
         if (!animate || !Motion.Allowed)
         {

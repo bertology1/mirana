@@ -31,7 +31,7 @@
              Play and Game options. Each part fades and rises in turn when the game changes (#25). -->
         <StackPanel x:Name="DetailsPanel" Grid.Row="1" Margin="80,26,80,0" Spacing="18"
                     HorizontalAlignment="Left" VerticalAlignment="Top">
-            <Grid x:Name="LogoHost" MinHeight="170">
+            <Grid x:Name="LogoHost" MinHeight="210">
                 <!-- The logo, fitted to its box, bottom-left, over a static shadow drawn from its own alpha. -->
                 <!-- A Canvas sized to the logo's visible part: transparent margins in the image overflow it unseen,
                      so the logo fills its box by what you see. -->
@@ -49,10 +49,10 @@
             <Grid x:Name="DescriptionBlock" HorizontalAlignment="Left">
                 <!-- A soft text shadow (composition DropShadow from the text's alpha mask), static. -->
                 <Border x:Name="DescriptionShadow" IsHitTestVisible="False" />
-                <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis"
-                           MaxWidth="760" HorizontalAlignment="Left" />
+                <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" MaxLines="4" TextTrimming="WordEllipsis"
+                           MaxWidth="840" HorizontalAlignment="Left" />
             </Grid>
-            <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="16" Margin="0,6,0,0" />
+            <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="16" Margin="0,6,0,0" Visibility="Collapsed" />
         </StackPanel>
 
         <controls:HintsBar x:Name="Hints" Grid.Row="2" />

@@ -17,9 +17,9 @@ using VirtualKey = Windows.System.VirtualKey;
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// Apps (#73, #74): programs that aren't games, on the shared tile grid (#61): 224 × 224 square tiles, 32 px gaps,
-/// 7 columns, 80 px margins. Each tile shows the app's own icon centred on a colour sampled from it, and its name.
-/// Steam apps keep the store's logo. The last tile, Add app, opens a list of the apps in the Start menu.
+/// Apps (#73, #74, #96): programs that aren't games, on the Library's grid (#93): 224 × 224 square tiles, 40 px
+/// between columns and 48 between rows, 7 columns, 56 px margins. Each tile shows the app's own icon centred on a plate,
+/// on a colour sampled from it; the name sits below, with the store's logo before it for store apps. The last tile, Add app, opens a list of the apps in the Start menu.
 /// A opens the focused app, X its options (Open, Move to Games, Remove from Apps), B goes Home.
 /// </summary>
 public sealed partial class AppsView : UserControl, IInputView, ITextInputView
@@ -76,7 +76,7 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         subtitle.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
         subtitle.VerticalAlignment = VerticalAlignment.Bottom;
         subtitle.Margin = new Thickness(0, 0, 0, 5);
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(80, 6, 80, 0) };
+        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(Margin56, 6, Margin56, 0) };
         header.Children.Add(title);
         header.Children.Add(subtitle);
 
@@ -87,7 +87,7 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
             HorizontalScrollMode = ScrollMode.Disabled,
         };
         // Room inside the scroller for the focus ring, scale and shadow (#61, #72).
-        _grid.Margin = new Thickness(80, 24, 80, 40);
+        _grid.Margin = new Thickness(Margin56, 24, Margin56, 40);
         _grid.HorizontalAlignment = HorizontalAlignment.Left;
 
         var page = new Grid();
@@ -128,139 +128,168 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
     private void Layout()
     {
         if (ActualWidth <= 0 || XamlRoot is null) return;
-        var width = Math.Max(400, ActualWidth - 160);
+        var width = Math.Max(400, ActualWidth - 2 * Margin56);
         (_cell, _gap) = TileGrid.Fit(width, Columns, XamlRoot.RasterizationScale);
         Build();
         Select(_index);
     }
+
+    /// <summary>Side margins of the grid at 1080p, as in the Library (#93).</summary>
+    private const double Margin56 = 56;
+
+    /// <summary>A grid cell: the tile, the glow behind it, and its name below (#96).</summary>
+    private sealed record Cell(FrameworkElement Root, Grid Lift, Border Tile, CardGlow? Glow, TextBlock Name);
+    private readonly List<Cell> _cells = [];
 
     private void Build()
     {
         _grid.Children.Clear();
         _grid.RowDefinitions.Clear();
         _grid.ColumnDefinitions.Clear();
-        _grid.ColumnSpacing = _grid.RowSpacing = _gap;
+        _grid.ColumnSpacing = _gap;
+        _grid.RowSpacing = TileGrid.RowGapFor(_gap);
         for (var c = 0; c < Columns; c++) _grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(_cell) });
         _tiles.Clear();
+        _cells.Clear();
         for (var i = 0; i <= _apps.Count; i++)
         {
-            var tile = i < _apps.Count ? AppTile(_apps[i]) : AddTile();
+            var cell = i < _apps.Count ? AppCell(_apps[i]) : AddCell();
             var index = i;
-            tile.Tapped += (_, _) => { Select(index); Activate(); };
-            if (i / Columns >= _grid.RowDefinitions.Count) _grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(_cell) });
-            Grid.SetRow(tile, i / Columns);
-            Grid.SetColumn(tile, i % Columns);
-            _grid.Children.Add(tile);
-            _tiles.Add(tile);
+            cell.Root.Tapped += (_, _) => { Select(index); Activate(); };
+            if (i / Columns >= _grid.RowDefinitions.Count) _grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Grid.SetRow(cell.Root, i / Columns);
+            Grid.SetColumn(cell.Root, i % Columns);
+            _grid.Children.Add(cell.Root);
+            _tiles.Add(cell.Tile);
+            _cells.Add(cell);
         }
     }
 
-    private Border AppTile(AppEntry app)
+    /// <summary>
+    /// An app tile (#96): 224 × 224 in the app's colour, with its own icon centred on a 112 px rounded plate (radius 28,
+    /// 56 px on every side). No text on the art: the name sits below, with the store's logo before it for store apps.
+    /// </summary>
+    private Cell AppCell(AppEntry app)
     {
         var k = _cell / TileGrid.Column;
-        var fill = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(0, 1) };
+        var fill = new LinearGradientBrush { StartPoint = new(0.2, 0), EndPoint = new(0.8, 1) };
         var accent = FallbackColor(app.Name);
         fill.GradientStops.Add(new GradientStop { Color = accent, Offset = 0 });
-        fill.GradientStops.Add(new GradientStop { Color = Shade(accent, 0.55), Offset = 1 });
-        var content = new Grid();
+        fill.GradientStops.Add(new GradientStop { Color = Shade(accent, 0.5), Offset = 1 });
 
-        var iconSize = Math.Round(96 * k);
-        var iconBox = new Border
+        var plateSize = Math.Round(_cell / 2);
+        var plate = new Border
         {
-            Width = iconSize, Height = iconSize, CornerRadius = new CornerRadius(Math.Round(22 * k)),
-            Background = new SolidColorBrush(Color.FromArgb(0x40, 0, 0, 0)),
-            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, Math.Round(44 * k), 0, 0),
+            Width = plateSize, Height = plateSize, CornerRadius = new CornerRadius(Math.Round(28 * k)),
+            Background = new SolidColorBrush(Color.FromArgb(0x52, 0x08, 0x0B, 0x10)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)), BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
         };
-        var glyph = new FontIcon { Glyph = app.Launch is UriLaunch { Uri: "ms-windows-store:" } ? "" : "", FontSize = Math.Round(40 * k), Foreground = new SolidColorBrush(Colors.White) };
-        iconBox.Child = glyph;
-        content.Children.Add(iconBox);
+        var iconSize = Math.Round(68 * k);
+        var iconBox = new Grid { Width = iconSize, Height = iconSize, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        iconBox.Children.Add(new FontIcon
+        {
+            Glyph = app.Launch is UriLaunch { Uri: "ms-windows-store:" } ? "" : "",
+            FontSize = Math.Round(44 * k), Foreground = new SolidColorBrush(Colors.White),
+        });
+        plate.Child = iconBox;
+
+        var tile = Frame(plate, fill);
+        var cell = Wrap(tile, app.Name, app.Store, glow: true);
         if (app.Icon is { } icon)
-            _ = LoadIconAsync(icon, iconBox, fill, (int)Math.Round(iconSize * 1.5));
-
-        var name = TypeScale.Text(app.Name, TypeScale.HintToken);
-        name.FontWeight = FontWeights.SemiBold;
-        name.TextTrimming = TextTrimming.CharacterEllipsis;
-        name.TextAlignment = TextAlignment.Center;
-        name.HorizontalAlignment = HorizontalAlignment.Center;
-        name.VerticalAlignment = VerticalAlignment.Bottom;
-        name.Margin = new Thickness(12, 0, 12, Math.Round(18 * k));
-        content.Children.Add(name);
-
-        var badge = app.AddedForYou ? "Added for you" : app.Store is { } s ? $"From {s.Display()}" : null;
-        if (badge is not null)
-        {
-            var b = TypeScale.Text(badge, TypeScale.SecondaryToken);
-            b.FontSize = TypeScale.Scaled(13);
-            b.FontWeight = FontWeights.SemiBold;
-            content.Children.Add(new Border
-            {
-                Child = b, Padding = new Thickness(8, 3, 8, 4), CornerRadius = new CornerRadius(6),
-                Background = new SolidColorBrush(Color.FromArgb(0xB0, 0x0B, 0x0E, 0x13)),
-                HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10),
-            });
-        }
-        // Storefronts are shown by logo, never by name (design rule): the badge says where it's from, the logo which store.
-        if (app.Store is { } store)
-        {
-            var logo = StoreIcons.Logo(store, 20);
-            content.Children.Add(new Border
-            {
-                Child = logo, Padding = new Thickness(5), CornerRadius = new CornerRadius(8),
-                Background = new SolidColorBrush(Color.FromArgb(0xB0, 0x0B, 0x0E, 0x13)),
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(10),
-            });
-        }
-
-        var tile = Frame(content, fill);
-        AutomationProperties.SetName(tile, badge is null ? app.Name : $"{app.Name}, {badge}");
-        return tile;
+            _ = LoadIconAsync(icon, iconBox, fill, cell.Glow, (int)Math.Round(iconSize * 2));
+        AutomationProperties.SetName(cell.Root, app.Name);
+        return cell;
     }
 
-    private Border AddTile()
+    /// <summary>Add app (#96): the same size, a dashed outline with a + inside, "Add app" below.</summary>
+    private Cell AddCell()
     {
         var content = new Grid();
         content.Children.Add(new Rectangle
         {
-            Stroke = new SolidColorBrush(Color.FromArgb(0x80, 0x9A, 0xA6, 0xB5)), StrokeThickness = 2,
-            StrokeDashArray = [4, 3], RadiusX = 14, RadiusY = 14,
+            Stroke = new SolidColorBrush(Color.FromArgb(0x47, 0xFF, 0xFF, 0xFF)), StrokeThickness = 2,
+            StrokeDashArray = [4, 3], RadiusX = 16, RadiusY = 16,
         });
-        var stack = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Spacing = 10 };
-        stack.Children.Add(new FontIcon { Glyph = "", FontSize = 34, Foreground = new SolidColorBrush(TypeScale.Primary) });
-        var label = TypeScale.Text("Add app", TypeScale.HintToken);
-        label.FontWeight = FontWeights.SemiBold;
-        stack.Children.Add(label);
-        content.Children.Add(stack);
-        var tile = Frame(content, new SolidColorBrush(Colors.Transparent));
-        AutomationProperties.SetName(tile, "Add app");
-        return tile;
+        content.Children.Add(new FontIcon
+        {
+            Glyph = "", FontSize = Math.Round(40 * _cell / TileGrid.Column), Foreground = new SolidColorBrush(TypeScale.Primary),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+        });
+        var cell = Wrap(Frame(content, new SolidColorBrush(Colors.Transparent)), "Add app", null, glow: false);
+        AutomationProperties.SetName(cell.Root, "Add app");
+        return cell;
     }
 
-    private Border Frame(UIElement content, Brush background)
+    /// <summary>The tile with its shadow host behind it, and the name row 14 px below.</summary>
+    private Cell Wrap(Border tile, string text, StoreId? store, bool glow)
     {
-        var tile = new Border
+        var lift = new Grid
         {
-            Width = _cell, Height = _cell, CornerRadius = new CornerRadius(14), Background = background,
-            BorderBrush = new SolidColorBrush(Colors.White), Child = content,
+            Width = _cell, Height = _cell,
             ScaleTransition = new Vector3Transition { Duration = Motion.Focus },
         };
-        tile.SizeChanged += (_, e) => tile.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
-        return tile;
+        lift.SizeChanged += (_, e) => lift.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
+        CardGlow? cardGlow = null;
+        if (glow)
+        {
+            var host = new Border();
+            cardGlow = new CardGlow(host, 16);
+            lift.Children.Add(host);
+        }
+        lift.Children.Add(tile);
+
+        var name = TypeScale.Text(text, TypeScale.BodyToken);
+        name.FontSize = TypeScale.Scaled(19);
+        name.FontWeight = FontWeights.SemiBold;
+        name.Foreground = new SolidColorBrush(NameColor);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        name.TextWrapping = TextWrapping.NoWrap;
+        name.MaxLines = 1;
+        name.VerticalAlignment = VerticalAlignment.Center;
+        // Centred under the tile, never wider than it. Storefronts are shown by logo, never by name (design rule).
+        var row = new Grid { HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = _cell, ColumnSpacing = 8 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        if (store is { } s)
+        {
+            var logo = StoreIcons.Logo(s, Math.Round(20 * _cell / TileGrid.Column));
+            logo.VerticalAlignment = VerticalAlignment.Center;
+            row.Children.Add(logo);
+        }
+        Grid.SetColumn(name, 1);
+        row.Children.Add(name);
+
+        var root = new StackPanel { Spacing = 14, Width = _cell };
+        root.Children.Add(lift);
+        root.Children.Add(row);
+        return new Cell(root, lift, tile, cardGlow, name);
     }
 
-    private static async Task LoadIconAsync(string icon, Border box, LinearGradientBrush fill, int decode)
+    private static readonly Color NameColor = Color.FromArgb(255, 0xC9, 0xD2, 0xDC);
+    private static readonly Color NameFocused = Color.FromArgb(255, 0xF4, 0xF7, 0xFA);
+
+    private static Border Frame(UIElement content, Brush background) => new()
     {
+        CornerRadius = new CornerRadius(16), Background = background,
+        BorderBrush = new SolidColorBrush(Colors.White), Child = content,
+    };
+
+    private static async Task LoadIconAsync(string icon, Grid box, LinearGradientBrush fill, CardGlow? glow, int decode)
+    {
+        // Decoded at twice the drawn size so small (48 px) icons are scaled from the largest one saved (#96).
         var bitmap = await ImageLoader.LoadAsync(icon, decode);
         if (bitmap is not null)
         {
-            box.Background = new SolidColorBrush(Colors.Transparent);
-            box.Child = new Image { Source = bitmap, Stretch = Stretch.Uniform };
+            box.Children.Clear();
+            box.Children.Add(new Image { Source = bitmap, Stretch = Stretch.Uniform });
         }
-        // Centred on a colour sampled from the icon (#73).
+        // The tile takes a colour sampled from the icon (#73); the focus glow uses it too.
         if (await ArtSampler.AccentAsync(icon) is { } c)
         {
             fill.GradientStops[0].Color = c;
-            fill.GradientStops[1].Color = Shade(c, 0.55);
+            fill.GradientStops[1].Color = Shade(c, 0.5);
+            if (glow is not null) glow.Color = c;
         }
     }
 
@@ -271,26 +300,35 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
     {
         Color[] palette =
         [
-            Color.FromArgb(255, 0x2F, 0x6F, 0xD6), Color.FromArgb(255, 0x2A, 0x8C, 0x9A), Color.FromArgb(255, 0xC2, 0x8A, 0x1F),
-            Color.FromArgb(255, 0x2E, 0x9E, 0x5B), Color.FromArgb(255, 0x6B, 0x4E, 0xD8), Color.FromArgb(255, 0x3A, 0x86, 0xB8),
+            Color.FromArgb(255, 0x3A, 0x7B, 0xD5), Color.FromArgb(255, 0x2F, 0x8F, 0xA8), Color.FromArgb(255, 0xE0, 0xA9, 0x3A),
+            Color.FromArgb(255, 0x3F, 0xBF, 0x5A), Color.FromArgb(255, 0x7B, 0x6C, 0xF0), Color.FromArgb(255, 0x4A, 0xA3, 0xC8),
         ];
         var h = 0;
         foreach (var ch in name) h = h * 31 + ch;
         return palette[Math.Abs(h % palette.Length)];
     }
 
+    /// <summary>
+    /// Focus (#96, as #93): 1.04×, a 3 px white ring and a soft glow in the icon's colour; the name turns bold and
+    /// brighter. Without motion the scale is left out, as on the other grids.
+    /// </summary>
     private void Select(int index)
     {
-        if (_tiles.Count == 0) return;
-        _index = Math.Clamp(index, 0, _tiles.Count - 1);
-        for (var i = 0; i < _tiles.Count; i++)
+        if (_cells.Count == 0) return;
+        _index = Math.Clamp(index, 0, _cells.Count - 1);
+        for (var i = 0; i < _cells.Count; i++)
         {
             var on = i == _index;
-            _tiles[i].BorderThickness = new Thickness(on ? 3 : 0);
-            if (_tiles[i].ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
-            _tiles[i].Scale = on && Motion.Allowed ? new Vector3(TileGrid.FocusScale, TileGrid.FocusScale, 1) : Vector3.One;
+            var cell = _cells[i];
+            var was = cell.Tile.BorderThickness.Left > 0;
+            cell.Tile.BorderThickness = new Thickness(on ? TileGrid.Ring : 0);
+            if (cell.Lift.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
+            cell.Lift.Scale = on && Motion.Allowed ? new Vector3(TileGrid.FocusScale, TileGrid.FocusScale, 1) : Vector3.One;
+            cell.Name.FontWeight = on ? FontWeights.Bold : FontWeights.SemiBold;
+            cell.Name.Foreground = new SolidColorBrush(on ? NameFocused : NameColor);
+            if (was != on) cell.Glow?.Lift(on);
         }
-        _tiles[_index].StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = Motion.Allowed });
+        _cells[_index].Root.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = Motion.Allowed });
         ShowHints();
     }
 
@@ -389,7 +427,8 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
     {
         if (_optionsApp is not { } app) return;
         _optionsTitle.Text = app.Name;
-        _optionsSubtitle.Text = app.AddedForYou ? "Added for you" : app.Store is { } s ? $"From {s.Display()}" : "Added by you";
+        // No store names (design rule) and no "Added for you" (#96).
+        _optionsSubtitle.Text = app.Store is not null ? "From your store account" : app.AddedForYou ? "Suggested for handhelds" : "Added by you";
         var rows = new List<OptionRow>
         {
             new("open", "Open") { Glyph = "", Activate = () => { CloseOptions(); LaunchRequested?.Invoke(app); } },
