@@ -86,7 +86,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     }
 
     /// <summary>The highlighted game (the Game drawer applies to it).</summary>
-    internal Game? Selected => _index >= 0 && _index < _shown.Count ? _shown[_index] : null;
+    internal Game? Selected => SelectionFollow.At(_shown, _index);
 
     /// <summary>A drawer is open: the focused tile drops to a faint outline (#18).</summary>
     public void SetCovered(bool covered)
@@ -211,7 +211,9 @@ public sealed partial class LibraryView : UserControl, IInputView
 
     private void Apply(bool keepSelection)
     {
-        var selectedId = keepSelection ? Selected?.Id : null;
+        // #119: the highlight follows the game by id, not its old position in a list that has since changed.
+        List<string> before = keepSelection ? _shown.Select(g => g.Id).ToList() : new();
+        var beforeIndex = _index;
         _filters = LibraryGrid.Filters(_games);
         var filter = _filters.FirstOrDefault(f => f.Filter.Key == _filterKey).Filter ?? LibraryFilter.All;
         _filterKey = filter.Key;
@@ -228,7 +230,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         BuildFilters();
         BuildSort();
 
-        var keep = selectedId is null ? -1 : _shown.ToList().FindIndex(g => g.Id == selectedId);
+        var keep = before.Count == 0 ? -1 : SelectionFollow.IndexAfter(before, beforeIndex, _shown.Select(g => g.Id).ToList());
         _index = Math.Max(0, keep);
         if (keep < 0) Scroller.ChangeView(null, 0, null, true);
         Select(_index, scroll: keep >= 0);

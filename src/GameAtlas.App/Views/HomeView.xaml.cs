@@ -105,14 +105,15 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     /// <summary>The highlighted game.</summary>
-    internal Game? Selected => _index < _recent.Count ? _recent[_index] : null;
+    internal Game? Selected => GameAtlas.Core.Navigation.SelectionFollow.At(_recent, _index);
 
     /// <summary>The tile a launch flies out of (#32).</summary>
     internal GameTile? TileFor(Game game) => _tiles.FirstOrDefault(t => t.Game?.Id == game.Id);
 
     public void SetGames(IReadOnlyList<Game> games)
     {
-        var selectedId = Selected?.Id;
+        var before = _recent.Select(g => g.Id).ToList();
+        var beforeIndex = _index;
         _games = games;
         // Home is for playing: games you own but haven't installed live in the Library (#27). Favourites lead and
         // games hidden from Home are left out (#62).
@@ -124,8 +125,9 @@ public sealed partial class HomeView : UserControl, IInputView
         foreach (var g in _recent) AddTile(g);
 
         // Keep the same game selected after a sync, unless it moved off the row.
-        var found = selectedId is null ? -1 : _recent.ToList().FindIndex(g => g.Id == selectedId);
-        _index = Math.Clamp(found >= 0 ? found : _index, 0, Math.Max(0, _tiles.Count - 1));
+        // #119: by id, so a game that moved off the row hands over to its neighbour, never to whatever now sits at the old index.
+        var found = GameAtlas.Core.Navigation.SelectionFollow.IndexAfter(before, beforeIndex, _recent.Select(g => g.Id).ToList());
+        _index = Math.Clamp(found, 0, Math.Max(0, _tiles.Count - 1));
         _detailsFor = null;
         UpdateEmpty();
         Layout();
