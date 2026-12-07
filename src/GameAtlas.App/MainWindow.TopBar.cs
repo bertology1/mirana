@@ -66,9 +66,6 @@ public sealed partial class MainWindow
             t.FontSize = TypeScale.Scaled(20);
             TypeScale.Tabular(t);
         }
-        AvatarInitials.FontFamily = TypeScale.UiFont;
-        ProfileName.FontFamily = TypeScale.UiFont;
-        ProfileName.FontSize = TypeScale.Scaled(17);
     }
 
     private bool IsSection(IInputView view) => view is HomeView or LibraryView;

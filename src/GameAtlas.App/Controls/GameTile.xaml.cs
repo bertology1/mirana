@@ -151,13 +151,22 @@ public sealed partial class GameTile : UserControl
         catch (Exception ex) { _shadow = null; CrashLog.Write("Tile shadow", ex); } // cosmetic only
     }
 
+    /// <summary>
+    /// How far the shadow reaches past the card on each side: the largest offset (8) plus blur (28), rounded up. A
+    /// LayerVisual clips its shadow to its own bounds (#72), so the layer is this much bigger than the card on every
+    /// side, and the card's shape sits inside it at the same place as the card.
+    /// </summary>
+    public const float ShadowReach = 40;
+
     private void SizeShadow(Windows.Foundation.Size size)
     {
         if (_shadowShape is null || _shadowVisual is null || _shadowLayer is null) return;
         var v = new Vector2((float)size.Width, (float)size.Height);
         _shadowShape.Size = v;
         _shadowVisual.Size = v;
-        _shadowLayer.Size = v;
+        _shadowVisual.Offset = new Vector3(ShadowReach, ShadowReach, 0);
+        _shadowLayer.Size = v + new Vector2(2 * ShadowReach);
+        _shadowLayer.Offset = new Vector3(-ShadowReach, -ShadowReach, 0);
     }
 
     /// <summary>
