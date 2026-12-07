@@ -356,7 +356,7 @@ public class ShellTests
         Assert.Equal(GameAtlas.Core.Navigation.DrawerSide.Right, d.Open);
         Assert.Equal("root", d.Page);
 
-        d.Push("lossless");
+        d.Push("artwork");
         Assert.True(d.Back());
         Assert.Equal("root", d.Page);
         Assert.True(d.IsOpen);
@@ -695,40 +695,6 @@ public class LibraryGridTests
     [Fact]
     public void Installed_filter_hides_games_not_on_this_pc() =>
         Assert.DoesNotContain(LibraryGrid.Apply(Games, LibraryFilter.Installed, LibrarySort.Title), g => g.Title == "Mid");
-}
-
-public class LsResetTests
-{
-    private static readonly GameAtlas.Core.LosslessScaling.LsEnvironment Env = new(26100, false, 120, 1080);
-
-    /// <summary>Every field reachable in the form, with all its dependent fields shown.</summary>
-    private static readonly GameAtlas.Core.LosslessScaling.LsOptions Busy = new()
-    {
-        ScalingType = GameAtlas.Core.LosslessScaling.LsScalingType.LS1,
-        ScalingMode = GameAtlas.Core.LosslessScaling.LsScalingMode.Custom,
-        FrameGeneration = GameAtlas.Core.LosslessScaling.LsFrameGeneration.LSFG3,
-    };
-
-    [Fact]
-    public void Every_field_can_be_reset_to_the_default()
-    {
-        var defaults = new GameAtlas.Core.LosslessScaling.LsOptions();
-        foreach (var field in GameAtlas.Core.LosslessScaling.LsForm.Fields(Busy, Env).Where(f => !f.IsHeader && f.Adjust is not null))
-        {
-            var changed = field.Adjust!(Busy, 1);
-            var back = GameAtlas.Core.LosslessScaling.LsForm.ResetField(field.Key, changed, Busy);
-            Assert.True(back == Busy, $"{field.Key} did not reset");
-        }
-    }
-
-    [Fact]
-    public void Modified_lists_the_fields_that_differ()
-    {
-        var defaults = new GameAtlas.Core.LosslessScaling.LsOptions();
-        var mine = defaults with { SyncMode = GameAtlas.Core.LosslessScaling.LsSyncMode.Off, DrawFps = false };
-        var modified = GameAtlas.Core.LosslessScaling.LsForm.Modified(mine, defaults, Env);
-        Assert.Equal(["drawFps", "syncMode"], modified.Order());
-    }
 }
 
 /// <summary>#62: Favourite pins a game to the start of Home; Hide from Home leaves it out.</summary>

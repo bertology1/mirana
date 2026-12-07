@@ -64,10 +64,6 @@
                     </Grid>
                 </Border>
 
-                <Border x:Name="LsBadge" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="10,10,10,16"
-                        Padding="8,3,8,4" CornerRadius="8" Background="#D1080B10" Visibility="Collapsed">
-                    <TextBlock Text="LS" FontSize="15" FontWeight="Bold" Foreground="{StaticResource AccentBrush}" />
-                </Border>
 
                 <!-- Update / install progress (#21): 6 px along the bottom edge. -->
                 <Grid x:Name="ProgressBar" Height="6" VerticalAlignment="Bottom" Background="#99000000" Visibility="Collapsed">

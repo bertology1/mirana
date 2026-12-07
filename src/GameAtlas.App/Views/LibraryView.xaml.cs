@@ -188,13 +188,6 @@ public sealed partial class LibraryView : UserControl, IInputView
         if (target != _index) Select(target, scroll: true);
     }
 
-    /// <summary>Re-renders visible tiles (e.g. the LS badge after a settings change).</summary>
-    public void RefreshTiles()
-    {
-        for (var i = 0; i < _shown.Count; i++)
-            if (Repeater.TryGetElement(i) is GameTile tile) tile.RefreshBadges();
-    }
-
     private void ApplyType()
     {
         TypeScale.Style(TitleText, TypeScale.TitleToken);

@@ -94,30 +94,6 @@ one and keeps your settings.
   title on a colour tile, never an empty one. On your own library: any game whose art fails to load shows its title;
   there's no flash of a broken image.
 
-### Lossless Scaling stays out of sight (#111)
-You need Lossless Scaling installed and turned on for at least one game (X › Lossless Scaling).
-- Start Game Atlas: **you don't see Lossless Scaling's window**. It's in the tray (the ^ by the clock).
-- Press **Play** on a game that uses it: LS isn't closed and restarted any more, its window doesn't pop up, and the
-  game scales on its own after the Scaling delay.
-- If LS's window ever appears, Game Atlas hides it within a second and puts the game back in front.
-- Change a game's Lossless Scaling settings while **no game** is running: they're saved to LS straight away. While a
-  game is running: "Lossless Scaling changes apply the next time you play".
-- **Not visible:** LS's MinimizeToTray/CloseToTray are switched on in its settings (only while LS is closed; a backup
-  of your Settings.xml is kept as `Settings.xml.gameatlas-backup`).
-
-### Turn Lossless Scaling on or off while playing (#112)
-- In a game (borderless or windowed), **hold View and press RB**. The game stays in front; a toast at the bottom of the
-  screen says **Lossless Scaling on** (or **off**). Do it again to switch back.
-- **Settings › Lossless Scaling › Turn on or off while playing:** left/right changes the buttons (View + RB, View + LB,
-  View + Y, LB + RB + Y, or Off). The line under it shows LS's own shortcut (Ctrl+Alt+S unless you changed it in LS).
-- Press the Home/vendor button to come back while the game runs: **Game options opens on Now playing**: Resume game,
-  Lossless Scaling (On/Off, **A** switches it and takes you back to the game), Lossless Scaling settings ("Changes
-  apply the next time you play") and Close game.
-- If it can't: exclusive fullscreen → "Set the game to borderless or windowed"; a game running as administrator, or
-  no game window in front, each say so.
-- **Screenshots only (demo):** Settings › Lossless Scaling has two demo-only rows, *Preview: back in the middle of a
-  game* and *Preview: the in-game toast*. You won't see them on your handheld.
-
 ## Known limits
 - Fit badges and community results (other players' tuning) need an online service that doesn't exist yet.
 - Game Atlas can't set the power limit or frame cap itself: Windows has no way to do it without a driver. It sets

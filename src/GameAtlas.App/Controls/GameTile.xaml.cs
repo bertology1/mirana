@@ -219,10 +219,6 @@ public sealed partial class GameTile : UserControl
         GlowRing.BorderBrush = new SolidColorBrush(Color.FromArgb(0x8C, c.R, c.G, c.B));
     }
 
-    /// <summary>Shows or hides the "LS" badge (Lossless Scaling on for this game).</summary>
-    public void RefreshBadges() =>
-        LsBadge.Visibility = _game is not null && App.Services.IsLosslessEnabled(_game.Id) ? Visibility.Visible : Visibility.Collapsed;
-
     /// <summary>Badges are designed for a ~300 px tile; they shrink a little on small tiles and grow on big ones.</summary>
     private void SizeBadges(double width)
     {
@@ -282,7 +278,6 @@ public sealed partial class GameTile : UserControl
         AutomationProperties.SetName(this, game.Title);
         ShowStore(game.Store);
         ShowStatus(game);
-        RefreshBadges();
         Card.Background = _shape == TileShape.Poster ? PosterBrush(Hsl(Hue(game.Title), 0.55, 0.38)) : FallbackBrush(game.Title);
         _accent = null;
         PaintGlow();

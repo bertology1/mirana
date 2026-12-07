@@ -58,7 +58,7 @@ public sealed partial class MainWindow : Window
         Shell.FontFamily = TypeScale.UiFont;
         Shell.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(TypeScale.Primary);
         _input = new InputRouter(_dispatcher);
-        InitLosslessLive();
+        InitNowPlaying();
         InitHandheldButtons();
         ControllerGlyphs.Start(_dispatcher);
         _input.ActionRaised += OnAction;
@@ -90,11 +90,6 @@ public sealed partial class MainWindow : Window
         Home.DockRequested += OnDock;
         Home.OptionsRequested += OpenGameOptions;
         Home.SelectionChanged += game => { if (ReferenceEquals(_current, Home)) Backdrop.Show(game); };
-        Home.LosslessRequested += game =>
-        {
-            Lossless.Edit(game, _settings.Lossless, DisplayInfo.Environment(_hwnd));
-            OpenForGame(game, Lossless);
-        };
         Home.ArtworkRequested += game => { ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
         Home.ProfileRequested += OpenProfileSettings;
         Home.ProfileFocusChanged += focused => ProfileButton.BorderThickness = new Thickness(focused ? 3 : 0);
@@ -139,11 +134,6 @@ public sealed partial class MainWindow : Window
             ShowToast($"Font style: {FontStyles.Get(id).Name}");
         };
         Settings.TestNotificationsRequested += ShowTestToasts;
-        Settings.LosslessDefaultsRequested += () =>
-        {
-            Lossless.Edit(null, _settings.Lossless, DisplayInfo.Environment(_hwnd));
-            Open(Lossless);
-        };
         Settings.WindowHandle = _hwnd;
 
         // Game options (#62): the drawer closes before anything it opens, and B puts focus back on the same tile.
@@ -151,13 +141,6 @@ public sealed partial class MainWindow : Window
         GameOptions.LaunchRequested += game => { CloseGameOptions(); Launch(game); };
         GameOptions.ArtworkRequested += game => { CloseGameOptions(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
         GameOptions.ResetArtworkRequested += game => _ = ResetArtworkAsync(game);
-        GameOptions.LosslessRequested += game =>
-        {
-            CloseGameOptions();
-            Lossless.Edit(game, _settings.Lossless, DisplayInfo.Environment(_hwnd));
-            OpenForGame(game, Lossless);
-        };
-        GameOptions.LosslessToggled += game => _ = ToggleLosslessAsync(game);
         GameOptions.DetailsRequested += game => { CloseGameOptions(); DetailsMatch.SetGame(game); OpenForGame(game, DetailsMatch); };
         GameOptions.AboutRequested += game => { CloseGameOptions(); About.SetGame(game); OpenForGame(game, About); };
         GameOptions.FavouriteToggled += game => _ = ToggleFavouriteAsync(game);
@@ -208,15 +191,6 @@ public sealed partial class MainWindow : Window
         ArtPicker.Library = () => (_demoLibrary ?? _services.Library.Current).Games;
         ArtPicker.Toast += ShowToast;
         ArtPicker.GameUpdated += game => _ = OnArtworkChangedAsync(game);
-        Lossless.BackRequested += GoBack;
-        Lossless.OptionsChanged += (gameId, options) =>
-        {
-            var ls = _settings.Lossless;
-            _ = ChangeSettingsAsync(_settings with
-            {
-                Lossless = gameId is null ? ls with { Defaults = options with { Enabled = false } } : ls.WithGame(gameId, options),
-            });
-        };
 
         _services.Library.Changed += (_, lib) => _dispatcher.TryEnqueue(() => ApplyLibrary(lib));
         Activated += OnActivated;
@@ -270,7 +244,6 @@ public sealed partial class MainWindow : Window
         _services.CurrentSettings = _settings;
         Toasts.Position = _settings.NotificationPosition;
         ApplyLook(_settings);
-        WarmUpLossless();
         ShowProfile(_services.Profile.Cached()); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
         if (IsDemo)
@@ -433,7 +406,7 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Lossless, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage, TuningPage];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage, TuningPage];
 
     private void Show(IInputView view)
     {
@@ -457,7 +430,7 @@ public sealed partial class MainWindow : Window
         Backdrop.Show(view switch
         {
             HomeView => Home.Selected,
-            ArtPickerView or LosslessView or DetailsMatchView or AboutGameView => _gamePageFor,
+            ArtPickerView or DetailsMatchView or AboutGameView => _gamePageFor,
             _ => null,
         }, immediately: !ReferenceEquals(view, Home));
         view.OnShown();
@@ -467,7 +440,7 @@ public sealed partial class MainWindow : Window
 
     private void Open(IInputView view)
     {
-        if (view is not (ArtPickerView or LosslessView or DetailsMatchView or AboutGameView)) _gamePageFor = null;
+        if (view is not (ArtPickerView or DetailsMatchView or AboutGameView)) _gamePageFor = null;
         _history.Push(_current);
         Show(view);
     }
@@ -533,15 +506,6 @@ public sealed partial class MainWindow : Window
         await ChangeSettingsAsync(_settings with { HiddenFromHome = list });
         RefreshHomeRow();
         ShowToast(hide ? $"{game.Title} is hidden from Home. It's still in the Library." : $"{game.Title} is back on Home");
-    }
-
-    private async Task ToggleLosslessAsync(Game game)
-    {
-        var ls = _settings.Lossless;
-        var current = ls.For(game.Id);
-        await ChangeSettingsAsync(_settings with { Lossless = ls.WithGame(game.Id, current with { Enabled = !current.Enabled }) });
-        Home.RefreshTiles();
-        Library.RefreshTiles();
     }
 
     /// <summary>Home's row after Favourite or Hide from Home changed (#62).</summary>
@@ -646,18 +610,13 @@ public sealed partial class MainWindow : Window
 
     private async Task ChangeSettingsAsync(GameAtlasSettings next)
     {
-        var lsPathChanged = next.Lossless.ExePathOverride != _settings.Lossless.ExePathOverride;
         var profileChanged = next.Profile != _settings.Profile;
-        var lsBefore = _settings.Lossless;
         _settings = next;
         _services.CurrentSettings = next;
         Toasts.Position = next.NotificationPosition;
-        if (lsPathChanged) _services.RefreshLossless();
-        if (!ReferenceEquals(lsBefore, next.Lossless)) ApplyLosslessChanges(lsBefore, next.Lossless);
         ApplyLook(next);
         if (profileChanged) _ = RefreshProfileAsync();
         Home.RefreshTiles();
-        Library.RefreshTiles();
         RefreshSettings();
         if (GameOptions.IsOpen) GameOptions.Refresh(null);
         await _services.Settings.SaveAsync(next);
@@ -929,19 +888,6 @@ public sealed partial class MainWindow : Window
 
         try
         {
-            if (_settings.Lossless.Games.ContainsKey(game.Id) && _services.LosslessExe is not null)
-            {
-                SetSplashStatus("Setting up Lossless Scaling…");
-                var env = DisplayInfo.Environment(_hwnd);
-                var settings = _settings.Lossless;
-                _preparingLaunch = true; // LS starting may take focus for a moment
-                string? problem;
-                try { problem = await Task.Run(() => _services.Lossless.PrepareLaunch(game, settings, env)); }
-                catch (Exception ex) { problem = $"Lossless Scaling couldn't be set up: {ex.Message}"; }
-                finally { _preparingLaunch = false; }
-                if (problem is not null) ShowToast(problem);
-                SetSplashStatus(game);
-            }
             await Task.Run(() => GameLauncher.Launch(game.Launch));
             await _services.Library.MarkPlayedAsync(game.Id);
         }
@@ -968,7 +914,7 @@ public sealed partial class MainWindow : Window
     private void ShowTestToasts()
     {
         ShowToast("Library synced", StoreId.Steam);
-        ShowToast("Turn on Lossless Scaling's frame generation to use it here");
+        ShowToast("Wait for the sync to finish, then try again");
         ShowToast("Couldn't reach SteamGridDB. Check your connection and try again");
         ShowToast(new GameAtlas.Core.Notifications.Toast("Test notification: a game you're waiting for is out now", GameAtlas.Core.Notifications.ToastKind.Big,
             "For You", HasAction: true), () => { CloseGameOptions(); SwitchSection(Analytics); });

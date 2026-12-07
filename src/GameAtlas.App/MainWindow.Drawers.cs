@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Input;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.App.Views;
-using GameAtlas.Core.LosslessScaling;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Navigation;
 using Windows.Devices.Radios;
@@ -15,7 +14,7 @@ namespace GameAtlas.App;
 
 /// <summary>
 /// The two drawers that replaced the home dock: View opens the Device drawer on the left (device settings and
-/// power), Menu opens the Game drawer on the right (the selected game's options and Lossless Scaling).
+/// power), Menu opens the Game drawer on the right (the selected game's options).
 /// B goes back a level and then closes, Esc closes, and only one is open at a time. Device values are read
 /// when a page opens and after each change; nothing polls.
 /// </summary>
@@ -25,8 +24,6 @@ public sealed partial class MainWindow
     private Drawer? _leftDrawer;
     private Drawer? _rightDrawer;
     private Game? _drawerGame;
-    private string? _drawerExe;
-    private bool _drawerExeLooked;
     private Game? _lastLaunched;
     private DeviceSnapshot _device = new();
     private PowerCapabilities? _powerCaps;
@@ -435,18 +432,13 @@ public sealed partial class MainWindow
         if (newlyOpened)
         {
             _drawerGame = DrawerGameNow();
-            _drawerExe = null;
-            _drawerExeLooked = _drawerGame is null;
-            if (_drawerGame is { } g) _ = GuessExeAsync(g);
         }
         var game = _drawerGame;
-        var ls = _settings.Lossless;
-        var env = DisplayInfo.Environment(_hwnd);
         var rows = new List<OptionRow>();
         if (game is null)
         {
-            d.SetHeader("Lossless Scaling", "Defaults for new games", overline: "Game options");
-            rows.AddRange(LosslessRows.Build(null, ls.Defaults, env, null, true, SetDrawerLossless).Select(Sectioned));
+            d.SetHeader("Game options", "Highlight a game on Home or in the Library first");
+            rows.Add(new OptionRow("close", "Back") { Glyph = "\uE72B", Activate = CloseDrawers });
         }
         else
         {
@@ -466,38 +458,9 @@ public sealed partial class MainWindow
                 Section = "Game", Glyph = "", Opens = true, Detail = "Fix the description and details",
                 Activate = () => { CloseDrawers(); DetailsMatch.SetGame(game); OpenForGame(game, DetailsMatch); },
             });
-            rows.AddRange(LosslessRows.Build(game, ls.For(game.Id), env, _drawerExe, _drawerExeLooked, SetDrawerLossless).Select(Sectioned));
         }
         d.SetHints(("A", "Select"), ("B", "Back")); // as in the #118 mockup; ◀▶ and Y still work on the rows that use them
         d.List.SetRows(rows, resetFocus);
-    }
-
-    /// <summary>Lossless Scaling rows sit under their own heading in the drawer.</summary>
-    private static OptionRow Sectioned(OptionRow row) =>
-        row.Section is null ? row with { Section = "Lossless Scaling" } : row;
-
-    private async Task GuessExeAsync(Game game)
-    {
-        string? exe = null;
-        try { exe = await Task.Run(() => GameExecutables.Guess(game)); }
-        catch (Exception) { }
-        if (!ReferenceEquals(game, _drawerGame)) return;
-        _drawerExe = exe;
-        _drawerExeLooked = true;
-        if (_drawers.Open == DrawerSide.Right) RenderRight();
-    }
-
-    private void SetDrawerLossless(LsOptions options)
-    {
-        var next = LsForm.Normalize(options);
-        var ls = _settings.Lossless;
-        var game = _drawerGame;
-        _ = ChangeSettingsAsync(_settings with
-        {
-            Lossless = game is null ? ls with { Defaults = next with { Enabled = false } } : ls.WithGame(game.Id, next),
-        });
-        // ChangeSettingsAsync updates _settings synchronously before it saves, so the rows show the new values.
-        if (_drawers.Open == DrawerSide.Right) RenderRight();
     }
 
     // ---------------------------------------------------------------- Touch

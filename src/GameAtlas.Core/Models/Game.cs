@@ -78,8 +78,8 @@ public sealed record GameArt(string? Cover = null, string? Hero = null, string? 
 public enum ArtKind { Cover, Hero, Logo, Icon, Square }
 
 /// <summary>
-/// A game, or a program that isn't one (#73): Steam items whose type is Application (Wallpaper Engine, Lossless
-/// Scaling) and Epic's "applications" go to the Apps tab instead of the Library and Home.
+/// A game, or a program that isn't one (#73): Steam items whose type is Application (Wallpaper Engine, OBS Studio) and
+/// Epic's "applications" go to the Apps tab instead of the Library and Home.
 /// </summary>
 [JsonConverter(typeof(JsonStringEnumConverter<GameKind>))]
 public enum GameKind { Game, App }
@@ -201,7 +201,6 @@ public sealed record GameAtlasSettings
     public bool LaunchSplash { get; set; } = true;
     public SoundSettings Sounds { get; set; } = new();
     public ArtworkSettings Artwork { get; set; } = new();
-    public LosslessScaling.LosslessSettings Lossless { get; set; } = new();
     /// <summary>For You (#76): "Not for me", release reminders and the content-rating filter. Kept on the device.</summary>
     public ForYou.ForYouSettings ForYou { get; set; } = new();
     /// <summary>Game Tuning profiles (#97), by "gameId|battery" or "gameId|plugged": battery and plugged in are separate.</summary>

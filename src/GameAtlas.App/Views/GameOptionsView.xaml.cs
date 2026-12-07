@@ -9,7 +9,7 @@ namespace GameAtlas.App.Views;
 
 /// <summary>
 /// Game options (#62): X on a tile in Home or the Library opens this right-hand drawer over the screen, with Play
-/// focused first. Change artwork, Reset artwork, Favourite, Lossless Scaling, Wrong game?, About this game and Hide
+/// focused first. Change artwork, Reset artwork, Favourite, Wrong game?, About this game and Hide
 /// from Home. B closes it and focus goes back to the same tile; nothing else takes input while it's open.
 /// </summary>
 public sealed partial class GameOptionsView : UserControl, IInputView
@@ -22,10 +22,6 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public event Action<Game>? LaunchRequested;
     public event Action<Game>? ArtworkRequested;
     public event Action<Game>? ResetArtworkRequested;
-    /// <summary>A on Lossless Scaling: its settings for this game.</summary>
-    public event Action<Game>? LosslessRequested;
-    /// <summary>◀▶ on Lossless Scaling: on or off for this game.</summary>
-    public event Action<Game>? LosslessToggled;
     /// <summary>"Wrong game?": choose which entry the title, details and art come from.</summary>
     public event Action<Game>? DetailsRequested;
     /// <summary>About this game: its own page with the facts and the description.</summary>
@@ -38,13 +34,11 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public event Action<Game>? MoveToAppsRequested;
     /// <summary>Now playing (#112): back to the running game.</summary>
     public event Action<Game>? ResumeRequested;
-    /// <summary>Now playing (#112): turn Lossless Scaling on or off in the running game, then go back to it.</summary>
-    public event Action<Game>? LiveLosslessToggled;
     /// <summary>Now playing (#112): close the running game.</summary>
     public event Action<Game>? CloseGameRequested;
 
-    /// <summary>The game still running when you came back mid-game, how long it's been running, and whether LS is scaling it.</summary>
-    public (string GameId, TimeSpan Played, bool LsOn)? NowPlaying { get; set; }
+    /// <summary>The game still running when you came back mid-game, and how long it's been running.</summary>
+    public (string GameId, TimeSpan Played)? NowPlaying { get; set; }
 
     public GameOptionsView()
     {
@@ -176,15 +170,6 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             var live = new List<OptionRow>
             {
                 new("resume", "Resume game") { Glyph = "\uE768", Detail = $"Now playing · {played}", Activate = () => ResumeRequested?.Invoke(game) },
-                new("lsLive", "Lossless Scaling")
-                {
-                    Glyph = "\uE740", Value = now.LsOn ? "On" : "Off", Detail = (now.LsOn ? "On" : "Off") + " · applies instantly",
-                    Activate = () => LiveLosslessToggled?.Invoke(game), Adjust = _ => LiveLosslessToggled?.Invoke(game),
-                },
-                new("lsSettings", "Lossless Scaling settings")
-                {
-                    Glyph = "\uE713", Opens = true, Detail = "Changes apply the next time you play", Activate = () => LosslessRequested?.Invoke(game),
-                },
                 new("closeGame", "Close game") { Glyph = "\uE711", Detail = "Unsaved progress may be lost", Activate = () => CloseGameRequested?.Invoke(game) },
             };
             List.SetRows(live, resetFocus);
@@ -210,15 +195,6 @@ public sealed partial class GameOptionsView : UserControl, IInputView
                 Activate = () => FavouriteToggled?.Invoke(game), Adjust = _ => FavouriteToggled?.Invoke(game),
             },
         };
-        if (services.LosslessExe is not null)
-        {
-            var on = services.IsLosslessEnabled(game.Id);
-            rows.Add(new OptionRow("ls", "Lossless Scaling")
-            {
-                Glyph = "", Value = on ? "On" : "Off",
-                Activate = () => LosslessRequested?.Invoke(game), Adjust = _ => LosslessToggled?.Invoke(game),
-            });
-        }
         rows.Add(new OptionRow("details", "Wrong game?")
         {
             Glyph = "", Opens = true, Detail = "Fix the title, details and art", Activate = () => DetailsRequested?.Invoke(game),

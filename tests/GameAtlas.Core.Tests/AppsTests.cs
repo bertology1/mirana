@@ -18,17 +18,17 @@ public class AppsTests
         var root = Path.Combine(t.Path, "Steam");
         t.Write("Steam/steamapps/appmanifest_620.acf", "\"AppState\" { \"appid\" \"620\" \"name\" \"Portal 2\" \"StateFlags\" \"4\" }");
         t.Write("Steam/steamapps/appmanifest_431960.acf", "\"AppState\" { \"appid\" \"431960\" \"name\" \"Wallpaper Engine\" \"StateFlags\" \"4\" }");
-        t.Write("Steam/steamapps/appmanifest_993090.acf", "\"AppState\" { \"appid\" \"993090\" \"name\" \"Lossless Scaling\" \"StateFlags\" \"4\" }");
+        t.Write("Steam/steamapps/appmanifest_1905180.acf", "\"AppState\" { \"appid\" \"1905180\" \"name\" \"OBS Studio\" \"StateFlags\" \"4\" }");
         t.Write("Steam/steamapps/appmanifest_1007.acf", "\"AppState\" { \"appid\" \"1007\" \"name\" \"Some SDK\" \"StateFlags\" \"4\" }");
         Directory.CreateDirectory(Path.Combine(root, "appcache"));
         File.WriteAllBytes(Path.Combine(root, "appcache", "appinfo.vdf"), OwnedGamesTests.AppInfo(true,
-            (620, "Portal 2", "Game"), (431960, "Wallpaper Engine", "Application"), (993090, "Lossless Scaling", "Application"), (1007, "Some SDK", "Tool")));
+            (620, "Portal 2", "Game"), (431960, "Wallpaper Engine", "Application"), (1905180, "OBS Studio", "Application"), (1007, "Some SDK", "Tool")));
 
         var games = await new SteamScanner(new FakeRegistry(), root).ScanAsync();
 
         Assert.Equal(GameKind.Game, games.Single(g => g.Title == "Portal 2").Kind);
         Assert.Equal(GameKind.App, games.Single(g => g.Title == "Wallpaper Engine").Kind);
-        Assert.Equal(GameKind.App, games.Single(g => g.Title == "Lossless Scaling").Kind);
+        Assert.Equal(GameKind.App, games.Single(g => g.Title == "OBS Studio").Kind);
         Assert.DoesNotContain(games, g => g.Title == "Some SDK");
     }
 
@@ -78,9 +78,9 @@ public class AppsTests
         var s = AppsCatalog.Add(AppsCatalog.Seed(new GameAtlasSettings()),
             new UserApp { Id = AppsCatalog.IdFor(new AppxLaunch("Spotify!App")), Name = "Spotify", Launch = new AppxLaunch("Spotify!App") });
         s = AppsCatalog.Add(s, s.UserApps[1]); // added twice: kept once
-        var apps = AppsCatalog.Apps([G("Wallpaper Engine", GameKind.App), G("Lossless Scaling", GameKind.App)], s.KindOverrides, s.UserApps);
+        var apps = AppsCatalog.Apps([G("Wallpaper Engine", GameKind.App), G("OBS Studio", GameKind.App)], s.KindOverrides, s.UserApps);
 
-        Assert.Equal(["Microsoft Store", "Spotify", "Lossless Scaling", "Wallpaper Engine"], apps.Select(a => a.Name));
+        Assert.Equal(["Microsoft Store", "Spotify", "OBS Studio", "Wallpaper Engine"], apps.Select(a => a.Name));
         Assert.Equal("user:Spotify!App", apps[1].Id);
     }
 

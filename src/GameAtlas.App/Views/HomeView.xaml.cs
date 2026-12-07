@@ -62,9 +62,8 @@ public sealed partial class HomeView : UserControl, IInputView
 
     public event Action<Game>? LaunchRequested;
     public event Action<DockAction>? DockRequested;
-    /// <summary>Game options (launch options, artwork, Lossless Scaling, details match, the full description).</summary>
+    /// <summary>Game options (launch options, artwork, details match, the full description).</summary>
     public event Action<Game>? OptionsRequested;
-    public event Action<Game>? LosslessRequested;
     public event Action<Game>? ArtworkRequested;
     /// <summary>Y: search the library.</summary>
     public event Action? SearchRequested;
@@ -135,10 +134,9 @@ public sealed partial class HomeView : UserControl, IInputView
         UpdateSelection();
     }
 
-    /// <summary>Re-renders tiles and actions (e.g. the LS badge after a settings change).</summary>
+    /// <summary>Re-renders the actions after a settings change.</summary>
     public void RefreshTiles()
     {
-        foreach (var t in _tiles) t.RefreshBadges();
         BuildActions();
         UpdateFocus();
     }

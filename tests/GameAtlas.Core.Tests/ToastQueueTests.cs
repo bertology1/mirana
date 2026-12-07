@@ -37,8 +37,8 @@ public class ToastQueueTests
     {
         var q = new ToastQueue();
         q.Add(new Toast("Library synced"));
-        q.Add(new Toast("Lossless Scaling on", ShowDuringGame: true));
-        Assert.Equal("Lossless Scaling on", q.Next(gameRunning: true)!.Text);
+        q.Add(new Toast("Game Atlas is updating", ShowDuringGame: true));
+        Assert.Equal("Game Atlas is updating", q.Next(gameRunning: true)!.Text);
         q.Finished();
         Assert.Null(q.Next(gameRunning: true));
         Assert.Equal("Library synced", q.Next(gameRunning: false)!.Text);

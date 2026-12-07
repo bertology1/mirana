@@ -29,7 +29,6 @@ handhelds like the ROG Ally, Legion Go and MSI Claw.
 • All Games grid with store filters and sorting.
 • The selected game's artwork fills the screen, and a splash shows while a game starts.
 • Missing covers filled in from SteamGridDB, or pick your own cover, background, logo and icon per game.
-• Lossless Scaling set up per game from the controller, started automatically when you play.
 • Subtle navigation sounds, with volume control.
 • Set it as your Home app in the Xbox full screen experience on Windows 11.
 • Fully navigable with a controller or keyboard.
@@ -44,7 +43,6 @@ Steam, Xbox, Epic Games and GOG games in one library
 Controller-first, centred home screen
 Full-screen game artwork and launch splash
 Custom artwork from SteamGridDB
-Per-game Lossless Scaling settings
 Works as the Xbox full screen experience Home app
 All Games grid with store filters
 Near-zero power use while you play

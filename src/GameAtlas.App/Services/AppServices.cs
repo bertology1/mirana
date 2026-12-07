@@ -1,6 +1,5 @@
 using GameAtlas.Core.Art;
 using GameAtlas.Core.Details;
-using GameAtlas.Core.LosslessScaling;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Platform;
 using GameAtlas.Core.Profile;
@@ -32,7 +31,6 @@ public sealed class AppServices
         Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork,
             LibraryService.DefaultOwnedSources(Registries.Default));
         Settings = new SettingsStore(Path.Combine(DataDir, "settings.json"));
-        Lossless = new LosslessScalingService(Registries.Default);
         Details = new GameDetailsService(
             new RawgClient(http, ApiKeyVault.Rawg.EffectiveKey, ApiKeyVault.Rawg.ProxyUri()),
             Path.Combine(DataDir, "details"));
@@ -47,7 +45,6 @@ public sealed class AppServices
     public LibraryService Library { get; }
     public SettingsStore Settings { get; }
     public ArtworkService Artwork { get; }
-    public LosslessScalingService Lossless { get; }
     public GameDetailsService Details { get; }
     public ProfileService Profile { get; }
     public Lazy<DeviceInfo> Device { get; }
@@ -67,24 +64,6 @@ public sealed class AppServices
             Sounds.Configure(value.Sounds);
         }
     }
-
-    private string? _lsExe;
-    private bool _lsChecked;
-
-    /// <summary>LosslessScaling.exe, looked up once (call <see cref="RefreshLossless"/> after the path setting changes).</summary>
-    public string? LosslessExe
-    {
-        get
-        {
-            if (!_lsChecked) { _lsExe = Lossless.FindExe(_settings.Lossless.ExePathOverride); _lsChecked = true; }
-            return _lsExe;
-        }
-    }
-
-    public void RefreshLossless() => _lsChecked = false;
-
-    public bool IsLosslessEnabled(string gameId) =>
-        LosslessExe is not null && _settings.Lossless.Games.TryGetValue(gameId, out var o) && o.Enabled;
 
     private static string? WindowsSid()
     {

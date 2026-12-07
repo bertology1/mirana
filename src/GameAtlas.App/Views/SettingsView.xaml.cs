@@ -4,7 +4,6 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
-using GameAtlas.Core.LosslessScaling;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Updates;
 using GameAtlas.Core.ForYou;
@@ -31,7 +30,6 @@ public sealed partial class SettingsView : UserControl, IInputView
         new("Sounds", "\uE767", "Navigation sounds and how loud they are.", ["Sounds"]),
         new("Notifications", "\uEA8F", "Where notifications appear and how they sound.", ["Notifications"]),
         new("Controller", "\uE7FC", "Buttons on your handheld that open Game Atlas's drawers.", ["Handheld buttons"]),
-        new("Lossless Scaling", "\uE740", "Frame generation and upscaling while you play.", ["Lossless Scaling"]),
         new("Online services", "\uE774", "The services that supply artwork and game details.", ["Online services"]),
         new("System", "\uE713", "Starting with Windows, crash reports and leaving Game Atlas.", ["System"]),
         new("About", "\uE946", "Updates, credits and trademarks.", ["About"]),
@@ -59,12 +57,8 @@ public sealed partial class SettingsView : UserControl, IInputView
     public event Action? UpdatesRequested;
     /// <summary>Opens the Font style page (#82).</summary>
     public event Action? FontStyleRequested;
-    /// <summary>Opens the Lossless Scaling page for the defaults new games start from.</summary>
-    public event Action? LosslessDefaultsRequested;
     /// <summary>Demo only (CI screenshots): Game options as it opens when you come back mid-game (#112).</summary>
     public event Action? NowPlayingPreviewRequested;
-    /// <summary>Demo only (CI screenshots): the in-game "Lossless Scaling on" toast (#112).</summary>
-    public event Action? InGameToastPreviewRequested;
     /// <summary>Settings › Notifications › Show test notifications (#110).</summary>
     public event Action? TestNotificationsRequested;
 
@@ -378,13 +372,6 @@ public sealed partial class SettingsView : UserControl, IInputView
 
     private static string OnOff(bool on) => on ? "On" : "Off";
 
-    private static string NextToggle(string current, int d)
-    {
-        var choices = GameAtlas.Core.LosslessScaling.LosslessSettings.ToggleChoices;
-        var i = Math.Max(0, Array.IndexOf(choices, current));
-        return choices[((i + (d < 0 ? -1 : 1)) % choices.Length + choices.Length) % choices.Length];
-    }
-
     private static readonly GameAtlas.Core.Notifications.ToastPosition[] Positions =
     [
         GameAtlas.Core.Notifications.ToastPosition.BottomLeft, GameAtlas.Core.Notifications.ToastPosition.BottomCentre,
@@ -666,81 +653,15 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
         foreach (var row in ServiceRows()) yield return row;
 
-        // Lossless Scaling
-        var lsExe = App.Services.LosslessExe;
-        var demo = App.Services.Analytics.Demo is not null;
-        if (lsExe is null)
-        {
-            yield return new OptionRow("lsMissing", "Lossless Scaling isn't installed")
+        foreach (var row in HandheldRows(s)) yield return row;
+
+        if (App.Services.Analytics.Demo is not null)
+            yield return new OptionRow("previewNow", "Preview: back in the middle of a game")
             {
-                Section = "Lossless Scaling",
-                Detail = "Install Lossless Scaling to set it up for each game from Game Atlas, or choose where it is.",
-                Activate = PickLosslessExe,
-            };
-        }
-        else
-        {
-            var ls = s.Lossless;
-            yield return new OptionRow("lsDefaults", "Default settings for games")
-            {
-                Section = "Lossless Scaling",
-                Detail = "Where each game's Lossless Scaling settings start. Turn it on per game from the game's options (Y).",
-                Activate = () => LosslessDefaultsRequested?.Invoke(),
-            };
-            yield return new OptionRow("lsClose", "Close Lossless Scaling when you return")
-            {
-                Section = "Lossless Scaling",
-                Detail = "Closes it when you come back to Game Atlas, if Game Atlas started it.",
-                Value = OnOff(ls.CloseOnReturn),
-                Activate = () => Change(s with { Lossless = ls with { CloseOnReturn = !ls.CloseOnReturn } }),
-                Adjust = _ => Change(s with { Lossless = ls with { CloseOnReturn = !ls.CloseOnReturn } }),
-            };
-            yield return new OptionRow("lsDelay", "Scaling delay")
-            {
-                Section = "Lossless Scaling",
-                Detail = "How long Lossless Scaling waits after the game's window appears before it starts scaling.",
-                Value = $"{ls.AutoScaleDelay} s",
-                Adjust = d => Change(s with { Lossless = ls with { AutoScaleDelay = Math.Clamp(ls.AutoScaleDelay + (Math.Abs(d) >= 10 ? Math.Sign(d) * 5 : d), 0, 30) } }),
-            };
-            yield return new OptionRow("lsPath", "Lossless Scaling location")
-            {
-                Section = "Lossless Scaling",
-                Detail = lsExe,
-                Activate = PickLosslessExe,
-            };
-        }
-        if (lsExe is not null || demo)
-        {
-            // #112: hold these in a game to turn LS on or off. Game Atlas presses LS's own shortcut for you.
-            var ls = s.Lossless;
-            var hotkey = demo ? GameAtlas.Core.LosslessScaling.LsHotkey.Default : App.Services.Lossless.ReadHotkey();
-            yield return new OptionRow("lsToggle", "Turn on or off while playing")
-            {
-                Section = "Lossless Scaling",
-                Detail = $"Hold these buttons in a game. Game Atlas presses Lossless Scaling's shortcut ({hotkey.Display}) for you and the game stays in front. Borderless or windowed games only.",
-                Value = ls.ToggleButtons.Length == 0 ? "Off" : ls.ToggleButtons.Replace("+", " + "),
-                Activate = () => Change(s with { Lossless = ls with { ToggleButtons = NextToggle(ls.ToggleButtons, 1) } }),
-                Adjust = d => Change(s with { Lossless = ls with { ToggleButtons = NextToggle(ls.ToggleButtons, d) } }),
-            };
-        }
-        if (demo)
-        {
-            yield return new OptionRow("lsPreviewNow", "Preview: back in the middle of a game")
-            {
-                Section = "Lossless Scaling",
+                Section = "System",
                 Detail = "Demo only. Game options as it opens when you come back while a game is still running.",
                 Activate = () => NowPlayingPreviewRequested?.Invoke(),
             };
-            yield return new OptionRow("lsPreviewToast", "Preview: the in-game toast")
-            {
-                Section = "Lossless Scaling",
-                Detail = "Demo only. The notification that shows over the game when you turn Lossless Scaling on.",
-                Activate = () => InGameToastPreviewRequested?.Invoke(),
-            };
-        }
-
-        foreach (var row in HandheldRows(s)) yield return row;
-
         yield return new OptionRow("startup", "Start Game Atlas when Windows starts")
         {
             Section = "System",
@@ -848,28 +769,6 @@ public sealed partial class SettingsView : UserControl, IInputView
             var file = await picker.PickSingleFileAsync();
             if (file is null) return;
             Change(_settings with { Profile = _settings.Profile with { Source = ProfileSource.Custom, CustomImage = file.Path } });
-        }
-        catch (Exception)
-        {
-            Toast?.Invoke("Couldn't open the file picker.");
-        }
-    }
-
-    private async void PickLosslessExe()
-    {
-        try
-        {
-            var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.ComputerFolder };
-            picker.FileTypeFilter.Add(".exe");
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WindowHandle);
-            var file = await picker.PickSingleFileAsync();
-            if (file is null) return;
-            if (!file.Name.Equals(LosslessScalingService.ProcessName + ".exe", StringComparison.OrdinalIgnoreCase))
-            {
-                Toast?.Invoke("That isn't LosslessScaling.exe.");
-                return;
-            }
-            Change(_settings with { Lossless = _settings.Lossless with { ExePathOverride = file.Path } });
         }
         catch (Exception)
         {

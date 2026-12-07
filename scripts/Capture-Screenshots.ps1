@@ -331,19 +331,6 @@ Save-Screen '66-settings-controller'
 Send '^%{F13}' 1500              # Ctrl+Alt+F13, what Armoury Crate SE sends for the Armoury Crate button
 Save-Screen '67-settings-controller-test'
 Send '{ESC}' 800                 # B: back to the categories
-Send '{DOWN}' 250                # Lossless Scaling (#112)
-Send '{RIGHT}' 1200              # into the pane: the in-game toggle buttons and the demo previews
-Save-Screen '63-settings-lossless'
-Send '{DOWN}' 300
-Send '{DOWN}' 300
-Send '~' 1500                    # A: Preview: back in the middle of a game. Game options opens on Now playing
-Save-Screen '64-now-playing'
-Send '{ESC}' 1200
-Send '{DOWN}' 300
-Send '~' 700                     # A: Preview: the in-game toast, in its own always-on-top window
-Save-Screen '65-in-game-toast'
-Start-Sleep 3
-Send '{ESC}' 800                 # B: back to the categories
 Send '{ESC}' 1000                # B: leave Settings
 Send '^%{F14}' 2500              # Ctrl+Alt+F14 (the Ally's Library button): the game drawer with the game's art (#118, #120)
 Save-Screen '68-game-drawer-art'

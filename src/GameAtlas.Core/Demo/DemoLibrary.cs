@@ -25,7 +25,7 @@ public static class DemoLibrary
     private static readonly (string Id, string Title)[] Owned = [("105600", "Terraria"), ("220", "Half-Life 2")];
 
     /// <summary>Steam "Application" types (#73): they go to the Apps tab, not Home or the Library.</summary>
-    private static readonly (string Id, string Title)[] Apps = [("431960", "Wallpaper Engine"), ("993090", "Lossless Scaling")];
+    private static readonly (string Id, string Title)[] Apps = [("431960", "Wallpaper Engine"), ("1905180", "OBS Studio")];
 
     public static GameLibrary Create(DateTimeOffset now) => new()
     {

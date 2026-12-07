@@ -53,7 +53,7 @@ try {
     Write-Host ''
     Write-Host "GameAtlas $($existing.Version) from the Microsoft Store is installed." -ForegroundColor Yellow
     Write-Host 'A test build can only be installed after removing it. Your games are found again on the next sync,'
-    Write-Host 'but Game Atlas settings, chosen artwork and Lossless Scaling choices on this PC are reset.'
+    Write-Host 'but Game Atlas settings and chosen artwork on this PC are reset.'
     $answer = Read-Host 'Remove the Store version and install the test build? (y/n)'
     if ($answer -notmatch '^(y|yes)$') { throw 'Cancelled: the Store version was kept.' }
     Remove-AppxPackage -Package $existing.PackageFullName

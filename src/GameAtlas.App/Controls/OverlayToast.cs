@@ -13,8 +13,7 @@ using Windows.UI;
 namespace GameAtlas.App.Controls;
 
 /// <summary>
-/// The one toast that shows over a game (#110, #112): "Lossless Scaling on/off" after the in-game toggle. A small
-/// always-on-top window that never takes focus or input (WS_EX_NOACTIVATE | WS_EX_TRANSPARENT), shown without
+/// The one toast that shows over a game (#110): a small always-on-top window that never takes focus or input (WS_EX_NOACTIVATE | WS_EX_TRANSPARENT), shown without
 /// activating, shaped like the toast pill, gone after 2.5 s. Over a game it only fades: no pop or stretch.
 /// </summary>
 public sealed class OverlayToast

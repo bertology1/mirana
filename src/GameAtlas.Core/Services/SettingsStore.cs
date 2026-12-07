@@ -19,7 +19,6 @@ public sealed class SettingsStore(string file)
             EnabledStores = stores,
             Sounds = saved.Sounds ?? new(),
             Artwork = saved.Artwork ?? new(),
-            Lossless = saved.Lossless ?? new(),
             Profile = saved.Profile ?? new(),
         };
     }
