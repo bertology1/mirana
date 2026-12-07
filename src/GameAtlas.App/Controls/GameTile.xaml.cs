@@ -143,6 +143,9 @@ public sealed partial class GameTile : UserControl
             _shadowLayer.Children.InsertAtTop(_shadowVisual);
             _shadow = c.CreateDropShadow();
             _shadow.Color = Colors.Black;
+            // Cast from the card's rounded shape, not the layer's bounds: the layer is bigger than the card (#72), and the
+            // default policy would cast a hard-edged rectangle the size of the whole layer.
+            _shadow.SourcePolicy = Microsoft.UI.Composition.CompositionDropShadowSourcePolicy.InheritFromVisualContent;
             _shadowLayer.Shadow = _shadow;
             Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetElementChildVisual(ShadowHost, _shadowLayer);
             SizeShadow(new Windows.Foundation.Size(ActualWidth, ActualHeight));
