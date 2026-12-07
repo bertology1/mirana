@@ -30,6 +30,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         new("Sounds", "\uE767", "Navigation sounds and how loud they are.", ["Sounds"]),
         new("Notifications", "\uEA8F", "Where notifications appear and how they sound.", ["Notifications"]),
         new("Controller", "\uE7FC", "Buttons on your handheld that open Game Atlas's drawers.", ["Handheld buttons"]),
+        new("Frame Generation", "\uE945", "Smoother motion with Lossless Scaling's frame generation, set per game.", ["Frame Generation"]),
         new("Online services", "\uE774", "The services that supply artwork and game details.", ["Online services"]),
         new("System", "\uE713", "Starting with Windows, crash reports and leaving Game Atlas.", ["System"]),
         new("About", "\uE946", "Updates, credits and trademarks.", ["About"]),
@@ -178,6 +179,12 @@ public sealed partial class SettingsView : UserControl, IInputView
             LeavePane();
             return true;
         }
+        if (action == GameAction.Y && List.Focused?.Key == "ls-card" && _ls.Availability == GameAtlas.Core.FrameGen.LsAvailability.UnsupportedVersion && !_ls.Corrupt)
+        {
+            App.Services.Sounds.Play(UiSound.Open);
+            UpdatesRequested?.Invoke(); // #129: Y = Check for Game Atlas update
+            return true;
+        }
         return List.HandleAction(action);
     }
 
@@ -192,6 +199,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         var changed = index != _category;
         _category = index;
         var category = Categories[index];
+        if (changed && category.Name == "Frame Generation") LsRefreshRequested?.Invoke(); // #122: when settings open
         PaneIcon.Glyph = category.Glyph;
         PaneTitle.Text = category.Name;
         PaneText.Text = category.Text;
@@ -662,6 +670,8 @@ public sealed partial class SettingsView : UserControl, IInputView
                 Detail = "Demo only. Game options as it opens when you come back while a game is still running.",
                 Activate = () => NowPlayingPreviewRequested?.Invoke(),
             };
+        foreach (var row in FrameGenRows(s)) yield return row;
+
         yield return new OptionRow("startup", "Start Game Atlas when Windows starts")
         {
             Section = "System",

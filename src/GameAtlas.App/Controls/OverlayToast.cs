@@ -26,7 +26,7 @@ public sealed class OverlayToast
     private TextBlock? _text;
     private DispatcherTimer? _hide;
 
-    public void Show(string message, ToastKind kind, ToastPosition position)
+    public void Show(string message, ToastKind kind, ToastPosition position, TimeSpan? duration = null)
     {
         try
         {
@@ -66,6 +66,7 @@ public sealed class OverlayToast
             SetWindowPos(hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
             _root.Opacity = 1;
             _hide!.Stop();
+            _hide.Interval = duration ?? TimeSpan.FromMilliseconds(2500);
             _hide.Start();
         }
         catch (Exception ex) { CrashLog.Write("OverlayToast", ex); }

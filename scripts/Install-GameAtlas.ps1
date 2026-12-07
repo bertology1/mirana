@@ -10,7 +10,11 @@
 
   The window always stays open at the end, so any error can be read. A log is written to
   install-log.txt next to this script.
+
+  -Uninstall removes Game Atlas and the hidden Lossless Scaling start task it set up (#136):
+  the \GameAtlas folder in Task Scheduler. Lossless Scaling and its own settings stay.
 #>
+param([switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
 
 function Pause-AndExit([int]$code) {
@@ -22,14 +26,38 @@ $principal = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIde
 if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
   Write-Host 'Asking for admin rights (needed once, to trust the test certificate)...'
   try {
-    Start-Process powershell.exe -Verb RunAs -ArgumentList @(
-      '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
+    $relaunch = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"")
+    if ($Uninstall) { $relaunch += '-Uninstall' }
+    Start-Process powershell.exe -Verb RunAs -ArgumentList $relaunch
   } catch {
     Write-Host 'Admin rights were declined, so nothing was installed.' -ForegroundColor Red
     Pause-AndExit 1
   }
   Write-Host 'Continuing in the new administrator window.'
   exit
+}
+
+function Remove-LosslessTask {
+  # The task Game Atlas registers to start Lossless Scaling hidden (#123), and its \GameAtlas folder.
+  try {
+    $scheduler = New-Object -ComObject Schedule.Service
+    $scheduler.Connect()
+    $folder = $scheduler.GetFolder('\GameAtlas')
+    foreach ($task in @($folder.GetTasks(1))) { $folder.DeleteTask($task.Name, 0) }
+    $scheduler.GetFolder('\').DeleteFolder('GameAtlas', 0)
+    Write-Host 'Removed the Lossless Scaling start task (Task Scheduler \GameAtlas).'
+  } catch {
+    Write-Host 'No Lossless Scaling start task to remove.'
+  }
+}
+
+if ($Uninstall) {
+  foreach ($package in @(Get-AppxPackage -Name 'mshroom.GameAtlas' -ErrorAction SilentlyContinue)) {
+    Remove-AppxPackage -Package $package.PackageFullName
+    Write-Host "Removed GameAtlas $($package.Version)."
+  }
+  Remove-LosslessTask
+  Pause-AndExit 0
 }
 
 Start-Transcript -Path (Join-Path $PSScriptRoot 'install-log.txt') -Force | Out-Null

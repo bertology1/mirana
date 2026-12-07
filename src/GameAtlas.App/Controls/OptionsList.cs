@@ -46,6 +46,12 @@ public sealed record OptionRow(string Key, string Label)
     /// <summary>Differs from the default: a teal dot and "Modified"; Y puts it back (#23).</summary>
     public bool Modified { get; init; }
     public Action? Reset { get; init; }
+    /// <summary>0–1: a ring that fills while A is held (#128: turning on frame generation for a Not recommended game).</summary>
+    public double? HoldProgress { get; init; }
+    /// <summary>A spinner on the right while something is being saved (#128).</summary>
+    public bool Busy { get; init; }
+    /// <summary>A store's logo at the end of the label, in place of its name (#129: "…sold separately on [logo]").</summary>
+    public StoreId? TrailingStore { get; init; }
 }
 
 /// <summary>
@@ -282,11 +288,34 @@ public sealed partial class OptionsList : UserControl
         VerticalAlignment = VerticalAlignment.Center,
     };
 
+    /// <summary>The label with a store's logo after its last word, wrapping as text does.</summary>
+    private static RichTextBlock LabelWithLogo(string label, StoreId store, double size, Color color)
+    {
+        var block = new RichTextBlock
+        {
+            FontFamily = TypeScale.UiFont,
+            FontSize = TypeScale.Scaled(size),
+            FontWeight = new Windows.UI.Text.FontWeight { Weight = 500 },
+            Foreground = new SolidColorBrush(color),
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = false,
+        };
+        var paragraph = new Microsoft.UI.Xaml.Documents.Paragraph();
+        paragraph.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = label + " " });
+        var logo = StoreIcons.Logo(store, TypeScale.Scaled(size * 1.3));
+        logo.Margin = new Thickness(0, 0, 0, -TypeScale.Scaled(size * 0.3));
+        paragraph.Inlines.Add(new Microsoft.UI.Xaml.Documents.InlineUIContainer { Child = logo });
+        block.Blocks.Add(paragraph);
+        return block;
+    }
+
     private static Border CreateRow(OptionRow row, bool compact)
     {
         var dim = !row.Enabled || (row.Activate is null && row.Adjust is null && row.Value is null && row.Fraction is null);
         var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        if (!string.IsNullOrEmpty(row.Label))
+        if (!string.IsNullOrEmpty(row.Label) && row.TrailingStore is { } trailing)
+            text.Children.Add(LabelWithLogo(row.Label, trailing, compact ? 19 : 20, dim ? TypeScale.Disabled : TypeScale.Primary));
+        else if (!string.IsNullOrEmpty(row.Label))
             text.Children.Add(Ui(row.Label, compact ? 19 : 20, 500, dim ? TypeScale.Disabled : TypeScale.Primary));
         if (row.Modified)
         {
@@ -369,6 +398,28 @@ public sealed partial class OptionsList : UserControl
             Grid.SetColumn(value, 1);
             grid.Children.Add(value);
         }
+        if (row.HoldProgress is not null || row.Busy)
+        {
+            var ring = new ProgressRing
+            {
+                IsIndeterminate = row.Busy,
+                Minimum = 0,
+                Maximum = 1,
+                Value = row.HoldProgress ?? 0,
+                Width = TypeScale.Scaled(28),
+                Height = TypeScale.Scaled(28),
+                Foreground = new SolidColorBrush(Teal),
+                Background = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Right,
+            };
+            if (grid.Children.OfType<StackPanel>().FirstOrDefault(c => Grid.GetColumn(c) == 1) is { } values) values.Children.Insert(0, ring);
+            else
+            {
+                Grid.SetColumn(ring, 1);
+                grid.Children.Add(ring);
+            }
+        }
         var border = new Border
         {
             // Drawers (#75): one continuous list. Rows have no fill at rest and sit 2 px apart; only focus fills one.
@@ -383,6 +434,7 @@ public sealed partial class OptionsList : UserControl
         };
         border.SizeChanged += (_, e) => border.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
         var label = string.IsNullOrEmpty(row.Label) ? row.Store?.Display() ?? "" : row.Store is { } s ? $"{s.Display()}, {row.Label}" : row.Label;
+        if (row.TrailingStore is { } spoken) label += " " + spoken.Display(); // the logo, read out by name
         var name = row.Value is null ? label : $"{label}, {row.Value}";
         if (!row.Enabled) name += row.Reason is null ? ", unavailable" : $", unavailable: {row.Reason}";
         if (row.Modified) name += ", modified";

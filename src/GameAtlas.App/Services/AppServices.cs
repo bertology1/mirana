@@ -39,7 +39,11 @@ public sealed class AppServices
         Posters = new GameAtlas.Core.ForYou.PosterLookup(sgdb, Path.Combine(DataDir, "for-you-posters.json"));
         Analytics = new AnalyticsService(http, DataDir, Details) { CurrentSettings = () => CurrentSettings };
         Analytics.Platform = () => Device.Value.Gpus.FirstOrDefault()?.DriverVersion;
+        Lossless = new LosslessService(DataDir);
     }
+
+    /// <summary>Lossless Scaling, for frame generation (#122–#129). Sold separately; nothing of it ships with Game Atlas.</summary>
+    public LosslessService Lossless { get; }
 
     public string DataDir { get; }
     public LibraryService Library { get; }

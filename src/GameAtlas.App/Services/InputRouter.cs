@@ -43,8 +43,22 @@ public sealed class InputRouter
     private readonly Dictionary<GameAction, long> _pressedAt = [];
     private readonly HashSet<GameAction> _holdRaised = [];
 
+    /// <summary>The app's router, for views that need to know whether a button is still held (#128's hold-A).</summary>
+    public static InputRouter? Current { get; private set; }
+
+    /// <summary>True while the button (or its keyboard key: Enter or Space for A) is held down.</summary>
+    public bool IsDown(GameAction action)
+    {
+        if (_held.ContainsKey(action)) return true;
+        if (action != GameAction.A) return false;
+        static bool Key(VirtualKey k) =>
+            Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        return Key(VirtualKey.Enter) || Key(VirtualKey.Space) || Key(VirtualKey.GamepadA);
+    }
+
     public InputRouter(DispatcherQueue dispatcher)
     {
+        Current = this;
         _dispatcher = dispatcher;
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(PollMs);

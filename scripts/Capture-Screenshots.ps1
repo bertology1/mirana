@@ -331,11 +331,45 @@ Save-Screen '66-settings-controller'
 Send '^%{F13}' 1500              # Ctrl+Alt+F13, what Armoury Crate SE sends for the Armoury Crate button
 Save-Screen '67-settings-controller-test'
 Send '{ESC}' 800                 # B: back to the categories
+Send '{DOWN}' 250                # down the rail to Frame Generation (#129, #136)
+Send '{RIGHT}' 1500              # into the pane: the demo shows Lossless Scaling as ready
+Save-Screen '72-settings-frame-gen-ready'
+1..3 | ForEach-Object { Send '{DOWN}' 250 }  # to "Preview: Lossless Scaling state" (demo only)
+Send '{RIGHT}' 1200              # Not installed: the card with the Steam logo
+Save-Screen '73-settings-frame-gen-not-installed'
+Send '{RIGHT}' 1200              # Setup needed
+Save-Screen '74-settings-frame-gen-setup'
+Send '{RIGHT}' 1200              # An untested LS version: read-only
+Save-Screen '75-settings-frame-gen-untested'
+Send '{RIGHT}' 1200              # A damaged Settings.xml: restore the copy
+Save-Screen '76-settings-frame-gen-damaged'
+Send '{RIGHT}' 1000              # back to Ready for the rest of the run
+Send '{ESC}' 800                 # B: back to the categories
 Send '{ESC}' 1000                # B: leave Settings
 Send '^%{F14}' 2500              # Ctrl+Alt+F14 (the Ally's Library button): the game drawer with the game's art (#118, #120)
 Save-Screen '68-game-drawer-art'
 Send '^%{F14}' 1500              # the same button closes it; the hints now show the Armoury Crate and Library buttons
 Save-Screen '69-home-ally-hints'
+Send 'x' 2500                    # X: Game options, with Frame generation under Play (#128)
+Send '{DOWN}' 600                # the Frame generation row: Off
+Save-Screen '77-game-options-frame-gen-off'
+Send 'x' 1500                    # X: quick toggle, On · 2x
+Save-Screen '78-game-options-frame-gen-on'
+Send '~' 1800                    # A: the Frame generation panel
+Save-Screen '79-frame-gen-panel'
+Send '{DOWN}' 400                # Mode
+Send '{RIGHT}' 1200              # Adaptive: Target fps replaces Multiplier
+Save-Screen '80-frame-gen-adaptive'
+1..5 | ForEach-Object { Send '{DOWN}' 300 }  # down to Game exe
+Save-Screen '81-frame-gen-exe-row'
+Send '~' 1500                    # A: the game exe list
+Save-Screen '82-frame-gen-exe-list'
+Send '{ESC}' 1000                # B: back to the panel
+Send 'y' 1200                    # Y: Reset to defaults (Fixed 2x)
+Save-Screen '83-frame-gen-reset'
+Send '{ESC}' 1200                # B: back to Game options, on the Frame generation row
+Save-Screen '84-game-options-after-panel'
+Send '{ESC}' 1500                # B: close Game options
 
 Send 'e' 2500                    # Library, scrolled to the owned games that aren't installed (#27)
 1..12 | ForEach-Object { Send '{DOWN}' 200 }

@@ -110,6 +110,10 @@ jobs:
           Write-Host "$($msix.Name): $($sig.Status) by $($sig.SignerCertificate.Subject)"
           if (-not $sig.SignerCertificate) { throw "$($msix.Name) is not signed" }
 
+      - name: Check no Lossless Scaling files ship (#136)
+        shell: pwsh
+        run: .\scripts\Check-NoLosslessFiles.ps1
+
       - name: Add install script
         shell: pwsh
         run: |
@@ -223,6 +227,10 @@ jobs:
           $upload = Get-ChildItem store -Recurse -Filter *.msixupload | Select-Object -First 1
           if (-not $upload) { throw 'No .msixupload was produced' }
           Write-Host "$($upload.Name) ($([math]::Round($upload.Length / 1MB)) MB)"
+
+      - name: Check no Lossless Scaling files ship (#136)
+        shell: pwsh
+        run: .\scripts\Check-NoLosslessFiles.ps1
 
       - uses: actions/upload-artifact@v5
         with:

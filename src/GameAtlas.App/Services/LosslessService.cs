@@ -227,10 +227,13 @@ public sealed class LosslessService : ILsProcess
             using var p = Process.Start(new ProcessStartInfo("schtasks.exe", $"/Query /TN \"{LsTask.Name}\" /XML")
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.Unicode,
             });
             if (p is null) return null;
-            var output = p.StandardOutput.ReadToEnd();
+            // schtasks writes UTF-16 to a pipe on some Windows builds and the console code page on others.
+            using var bytes = new MemoryStream();
+            p.StandardOutput.BaseStream.CopyTo(bytes);
+            var raw = bytes.ToArray();
+            var output = raw.Length > 1 && raw.Take(200).Count(b => b == 0) > 20 ? Encoding.Unicode.GetString(raw) : Encoding.UTF8.GetString(raw);
             p.WaitForExit(3000);
             return p.ExitCode == 0 && output.Contains("<Task", StringComparison.Ordinal) ? output : null;
         }

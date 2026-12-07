@@ -396,7 +396,7 @@ public sealed partial class MainWindow
 
     private bool _restoreFullScreen;
 
-    private async Task<bool> ConfirmAsync(string title, string text, string primary)
+    private async Task<bool> ConfirmAsync(string title, string text, string primary, string close = "Cancel")
     {
         if (_dialog is not null) return false;
         _dialog = new ContentDialog
@@ -405,7 +405,7 @@ public sealed partial class MainWindow
             Title = title,
             Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 },
             PrimaryButtonText = primary,
-            CloseButtonText = "Cancel",
+            CloseButtonText = close,
             DefaultButton = ContentDialogButton.Close,
         };
         try { return await _dialog.ShowAsync() == ContentDialogResult.Primary; }

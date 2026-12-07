@@ -39,7 +39,13 @@ public sealed partial class MainWindow
     }
 
     /// <summary>A game took the foreground after Play.</summary>
-    private void OnGameInFront() { }
+    private async void OnGameInFront()
+    {
+        // #135: once the game has settled in front, check whether it's in exclusive full screen.
+        if (_lastLaunched is not { } game) return;
+        await Task.Delay(TimeSpan.FromSeconds(5));
+        if (_activeState == false && _launchedSinceActive && ReferenceEquals(_lastLaunched, game)) MaybeBorderlessHint(game);
+    }
 
     /// <summary>
     /// Back in Game Atlas after Play. True when the game is still running: Game options opens on Now playing and the

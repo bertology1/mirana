@@ -200,6 +200,7 @@ public sealed partial class MainWindow : Window
         _foreground.Changed += SetActive;
         _foreground.NeedsTap += () => ShowToast("Tap the screen to start using your controller.");
         InitGameExe();
+        InitFrameGen();
         Closed += (_, _) =>
         {
             _foreground.Dispose();
@@ -250,9 +251,11 @@ public sealed partial class MainWindow : Window
         if (IsDemo)
         {
             await StartDemoAsync();
+            ShowLsState();
             return;
         }
         ApplyLibrary(await _services.Library.LoadAsync());
+        _ = CatchUpFrameGenAsync(); // #122/#123: find LS, retry unwritten changes, start it if a game uses it
         MaybeOfferCrashReport();
         _ = SyncAsync(announce: false); // refresh in the background on every start
         MaybeCheckForUpdates();
@@ -345,7 +348,9 @@ public sealed partial class MainWindow : Window
                 // The game has ended (if it's still running, Game options opened on Now playing, #112).
                 _launchedSinceActive = false;
                 _services.Analytics.SessionEnded();
+                _ = CatchUpFrameGenAsync(); // the game closed: write what waited, learned exes included
             }
+            else if (!_launchedSinceActive) _ = RefreshLsAsync(); // #129: states refresh on resume
             if (_installHandedOff || _services.Library.Current.SyncedAt is { } at && DateTimeOffset.UtcNow - at > ResyncAfter)
             {
                 _installHandedOff = false; // back from the store's installer: pick up the new game (#27)
@@ -485,6 +490,7 @@ public sealed partial class MainWindow : Window
     private void CloseGameOptions()
     {
         GameOptions.Close();
+        _ = FlushFrameGenAsync(); // #125: written when you leave the page
         Home.SetCovered(_drawers.IsOpen);
         Library.SetCovered(_drawers.IsOpen);
     }
@@ -890,6 +896,7 @@ public sealed partial class MainWindow : Window
 
         try
         {
+            await PrepareFrameGenAsync(game); // #123: LS running (hidden) before a frame generation game starts
             await Task.Run(() => GameLauncher.Launch(game.Launch));
             await _services.Library.MarkPlayedAsync(game.Id);
         }

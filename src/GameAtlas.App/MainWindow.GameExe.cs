@@ -33,8 +33,29 @@ public sealed partial class MainWindow
         if (stored?.Source != ExeSource.Chosen && !IsDemo) _resolver?.Start(game, _settings.ExeSkipList);
     }
 
+    private GameAtlas.App.Controls.OverlayToast? _overlay;
+    private bool _borderlessHintShown;
+
+    /// <summary>
+    /// #135: frame generation needs a borderless or windowed game. When a game with it on runs in exclusive full screen,
+    /// say so once per session, in a 4 s toast over the game that never takes focus.
+    /// </summary>
+    private void MaybeBorderlessHint(Game game)
+    {
+        if (_borderlessHintShown || !FrameGenOf(game).IsOn || !LsNow.ShowsRow) return;
+        if (SHQueryUserNotificationState(out var state) != 0 || state != QunsRunningD3dFullScreen) return;
+        _borderlessHintShown = true;
+        CrashLog.Note("Frame generation", $"{game.Title} is in exclusive full screen: showed the borderless hint");
+        (_overlay ??= new()).Show("Set the game to Borderless or Windowed for frame generation.",
+            GameAtlas.Core.Notifications.ToastKind.Attention, _settings.NotificationPosition, TimeSpan.FromSeconds(4));
+    }
+
+    private const int QunsRunningD3dFullScreen = 3;
+    [System.Runtime.InteropServices.DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
+
     private void OnGameExeResolved(Game game, GameWindowPicker.Seen picked)
     {
+        MaybeBorderlessHint(game);
         if (_lastLaunched?.Id == game.Id) _playingProcess = Path.GetFileNameWithoutExtension(picked.ExeName);
         var stored = StoredExe(game);
         var learned = GameExeLookup.Learn(stored, picked.ExeName, picked.ExePath, picked.Title, DateTimeOffset.Now, File.Exists);

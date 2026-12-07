@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
+using GameAtlas.Core.FrameGen;
 using GameAtlas.Core.Models;
 
 namespace GameAtlas.App.Views;
@@ -90,6 +91,14 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     {
         if (!IsOpen) return;
         IsOpen = false;
+        CancelHold();
+        if (_page != Page.Main)
+        {
+            var wasFrameGen = _page != Page.Main;
+            _page = Page.Main;
+            Hints.SetHints(("◀▶", "Change"), ("B", "Close"), ("A", "Select"));
+            if (wasFrameGen) FrameGenDone?.Invoke();
+        }
         Panel.Translation = new Vector3(Motion.Allowed ? 32 : 0, 0, 0);
         Panel.Opacity = 0;
         Scrim.Opacity = 0;
@@ -105,6 +114,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     private async void SetGame(Game game)
     {
         var fresh = !ReferenceEquals(game, _game) && game.Id != _game?.Id;
+        if (fresh && _page != Page.Main) { _page = Page.Main; FrameGenDone?.Invoke(); }
         _game = game;
         ShowHeader(game);
         Rebuild(resetFocus: fresh || !IsOpen);
@@ -130,7 +140,27 @@ public sealed partial class GameOptionsView : UserControl, IInputView
 
     public void OnAction(GameAction action)
     {
+        if (_holdTimer is not null && action != GameAction.A) CancelHold();
+        if (action == GameAction.Y && _game is { } g)
+        {
+            // Y in the panel: Reset to defaults. Y on the row of an untested LS version: check for a Game Atlas update.
+            if (_page == Page.FrameGen && Info(g) is { Status.Availability: not LsAvailability.UnsupportedVersion } info
+                && info.Settings.State != FrameGenState.FollowLsProfile)
+            {
+                App.Services.Sounds.Play(UiSound.Back);
+                Change(g, info.Settings.ResetTuning());
+                return;
+            }
+            if (Info(g) is { Status.Availability: LsAvailability.UnsupportedVersion })
+            {
+                App.Services.Sounds.Play(UiSound.Open);
+                UpdateCheckRequested?.Invoke();
+                return;
+            }
+        }
         if (List.HandleAction(action)) return;
+        if (action == GameAction.B && BackFromPage()) return;
+        if (_page != Page.Main) return; // X does nothing in a sub-page; B went back above
         if (action is GameAction.B or GameAction.X)
         {
             App.Services.Sounds.Play(UiSound.Back);
@@ -151,7 +181,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         if (game.LastPlayed is { } when) parts.Add(HomeView.LastPlayedText(when));
         if (!game.IsInstalled) parts.Add("Not installed");
         var nowPlaying = NowPlaying is { } now && now.GameId == game.Id;
-        _art.SetOverline(nowPlaying ? "Now playing" : "Game options", submenu: false);
+        _art.SetOverline(_page != Page.Main ? Overline() : nowPlaying ? "Now playing" : "Game options", submenu: _page != Page.Main);
         _art.SetMeta(string.Join(" · ", parts));
         _art.Show(game);
     }
@@ -163,6 +193,8 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         var settings = services.CurrentSettings;
         var favourite = settings.Favourites.Contains(game.Id);
         var hidden = settings.HiddenFromHome.Contains(game.Id);
+        if (_page == Page.FrameGen) { List.SetRows(FrameGenPanelRows(game), resetFocus); return; }
+        if (_page == Page.ExePick) { List.SetRows(ExePickRows(game), resetFocus); return; }
         if (NowPlaying is { } now && now.GameId == game.Id)
         {
             // Now playing (#112): the running game's own rows first.
@@ -194,7 +226,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
                 Glyph = favourite ? "" : "", Detail = "Pin to the start of Home", Value = favourite ? "On" : "Off",
                 Activate = () => FavouriteToggled?.Invoke(game), Adjust = _ => FavouriteToggled?.Invoke(game),
             },
-        };
+        });
         rows.Add(new OptionRow("details", "Wrong game?")
         {
             Glyph = "", Opens = true, Detail = "Fix the title, details and art", Activate = () => DetailsRequested?.Invoke(game),

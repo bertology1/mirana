@@ -50,15 +50,14 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.8.0)
+## What's new in this version (0.9.0)
 
 Paste into the submission's *What's new in this version* field:
 
-• Duotone backdrops: each game's art in two colours from the game itself. Choose Game duotone, Atlas duotone, duotone with film grain, or the original art in Settings › Appearance.
-• The Game options drawer opens with the game's artwork, logo and hours played.
-• Scrolling lists fade their content softly at the edges, with no band under the filters.
-• Game options always open for the game you have focused.
-• ROG Xbox Ally: set the Armoury Crate and Library buttons to open Game Atlas's drawers (Settings › Controller).
+• Frame generation: works with Lossless Scaling (sold separately). Game Atlas isn't affiliated with or endorsed by Lossless Scaling's developer. Set it up once and it runs hidden in the background, then turn frame generation on per game from Game options with the controller.
+• Game Atlas learns which program each game runs as, so Now playing finds the game again.
+• Games with anti-cheat are marked Not recommended for frame generation.
+• Settings › Frame Generation shows whether Lossless Scaling is ready, and keeps a backup of its settings before every change.
 
 ## Restricted capabilities: text for Submission options
 
@@ -67,7 +66,7 @@ Partner Center truncates long justifications, so paste this short version (about
 ```
 runFullTrust: Game Atlas is a WinUI 3 desktop game launcher. It needs full trust to read the install records of Steam, Epic, GOG and the Xbox app, and to launch games through those stores. It collects no personal data.
 
-unvirtualizedResources: Game Atlas can set up Lossless Scaling per game. That app keeps its profiles in %LocalAppData%\Lossless Scaling\Settings.xml, so Game Atlas must edit that one file in place. Only that folder is unvirtualized; the file is backed up first.
+unvirtualizedResources: Game Atlas can set up Lossless Scaling (sold separately) per game. That app keeps its profiles in %LocalAppData%\Lossless Scaling\Settings.xml, so Game Atlas must edit that one file in place. Only that folder is unvirtualized; the file is backed up first.
 ```
 
 Longer explanations, for certification questions:
