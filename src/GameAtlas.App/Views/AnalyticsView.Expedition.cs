@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Analytics;
 using GameAtlas.Core.Navigation;
@@ -135,7 +136,7 @@ public sealed partial class AnalyticsView
         Grid.SetRow(body, 2);
         root.Children.Add(body);
 
-        var hints = new Controls.HintsBar();
+        var hints = new HintsBar();
         hints.SetHints(("A", _slide + 1 < ex.Slides.Count ? "Next" : "Finish"), ("Y", "Share this card"), ("B", "Exit"));
         hints.Margin = new Thickness(-96, 0, -96, 0);
         Grid.SetRow(hints, 3);
