@@ -199,6 +199,10 @@ public sealed record GameAtlasSettings
     public ForYou.ForYouSettings ForYou { get; set; } = new();
     /// <summary>Game Tuning profiles (#97), by "gameId|battery" or "gameId|plugged": battery and plugged in are separate.</summary>
     public Dictionary<string, Tuning.TuningProfile> Tuning { get; set; } = [];
+    /// <summary>Where toasts appear (#110). Always above the hint bar.</summary>
+    public Notifications.ToastPosition NotificationPosition { get; set; } = Notifications.ToastPosition.BottomCentre;
+    /// <summary>A short chime with big moments (a release you asked to be reminded of) (#110).</summary>
+    public bool NotificationChime { get; set; } = true;
     /// <summary>Frame-rate logging while you play (#98). Needs Performance Log Users membership or admin to work.</summary>
     public bool FrameLogging { get; set; } = true;
 

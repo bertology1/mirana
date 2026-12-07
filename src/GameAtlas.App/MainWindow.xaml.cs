@@ -25,7 +25,6 @@ public sealed partial class MainWindow : Window
     private readonly InputRouter _input;
     private readonly DispatcherQueue _dispatcher;
     private readonly DispatcherQueueTimer _clock;
-    private readonly DispatcherQueueTimer _toastTimer;
     private readonly DispatcherQueueTimer _splashTimer;
     private readonly Stack<IInputView> _history = new();
     private readonly nint _hwnd;
@@ -64,10 +63,15 @@ public sealed partial class MainWindow : Window
 
         _clock = _dispatcher.CreateTimer();
         _clock.Tick += (_, _) => UpdateClock();
-        _toastTimer = _dispatcher.CreateTimer();
-        _toastTimer.Interval = TimeSpan.FromSeconds(4);
-        _toastTimer.IsRepeating = false;
-        _toastTimer.Tick += (_, _) => ToastBorder.Visibility = Visibility.Collapsed;
+        _input.Held += action =>
+        {
+            // Hold View opens the toast on screen when it has an action (#110). The press already opened the Device
+            // drawer, which closes again.
+            if (action != GameAction.View || Toasts.ShowingAction is not { } open) return;
+            CloseDrawers();
+            open();
+        };
+        Toasts.BigMoment += () => { if (_settings.NotificationChime) _services.Sounds.Play(UiSound.Confirm); };
         _splashTimer = _dispatcher.CreateTimer();
         _splashTimer.Interval = SplashTimeout;
         _splashTimer.IsRepeating = false;
@@ -132,6 +136,7 @@ public sealed partial class MainWindow : Window
             FontStylePage.SetApplied(id);
             ShowToast($"Font style: {FontStyles.Get(id).Name}");
         };
+        Settings.TestNotificationsRequested += ShowTestToasts;
         Settings.LosslessDefaultsRequested += () =>
         {
             Lossless.Edit(null, _settings.Lossless, DisplayInfo.Environment(_hwnd));
@@ -189,7 +194,13 @@ public sealed partial class MainWindow : Window
         Updates.Toast += ShowToast;
         Updates.RestartRequested += () => _ = ConfirmRestartAsync();
         Updates.AttentionChanged += attention =>
+        {
+            var was = UpdateDot.Visibility == Visibility.Visible;
             UpdateDot.Visibility = attention ? Visibility.Visible : Visibility.Collapsed;
+            if (attention && !was)
+                ShowToast(new GameAtlas.Core.Notifications.Toast("Updates need your attention", GameAtlas.Core.Notifications.ToastKind.Attention, HasAction: true),
+                    () => Open(Updates));
+        };
         Updates.WindowHandle = _hwnd;
         ArtPicker.BackRequested += GoBack;
         ArtPicker.Library = () => (_demoLibrary ?? _services.Library.Current).Games;
@@ -255,6 +266,7 @@ public sealed partial class MainWindow : Window
             _ = _services.Settings.SaveAsync(_settings);
         }
         _services.CurrentSettings = _settings;
+        Toasts.Position = _settings.NotificationPosition;
         ApplyLook(_settings);
         ShowProfile(_services.Profile.Cached()); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
@@ -276,7 +288,9 @@ public sealed partial class MainWindow : Window
         var today = DateOnly.FromDateTime(DateTime.Today);
         var due = _settings.ForYou.Reminders.Where(r => !r.Tba && DateOnly.TryParse(r.Released, System.Globalization.CultureInfo.InvariantCulture, out var d) && d <= today).ToList();
         if (due.Count == 0) return;
-        foreach (var r in due) ShowToast($"{r.Title} is out now");
+        foreach (var r in due)
+            ShowToast(new GameAtlas.Core.Notifications.Toast($"{r.Title} is out now", GameAtlas.Core.Notifications.ToastKind.Big, "Your reminder", HasAction: true),
+                () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri($"https://store.steampowered.com/search/?term={Uri.EscapeDataString(r.Title)}")));
         var forYou = _settings.ForYou.Copy();
         forYou.Reminders = [.. forYou.Reminders.Except(due)];
         await ChangeSettingsAsync(_settings with { ForYou = forYou });
@@ -334,6 +348,9 @@ public sealed partial class MainWindow : Window
         _windowActive = active;
         _input.SetWindowActive(active);
         _services.Sounds.SetActive(active);
+        // While a game is in front, toasts wait and play when you're back (#110).
+        if (!active && _launchedSinceActive) Toasts.GameRunning = true;
+        else if (active) Toasts.GameRunning = false;
         Backdrop.SetActive(active && !_launching);
         if (active)
         {
@@ -627,6 +644,7 @@ public sealed partial class MainWindow : Window
         var profileChanged = next.Profile != _settings.Profile;
         _settings = next;
         _services.CurrentSettings = next;
+        Toasts.Position = next.NotificationPosition;
         if (lsPathChanged) _services.RefreshLossless();
         ApplyLook(next);
         if (profileChanged) _ = RefreshProfileAsync();
@@ -933,15 +951,21 @@ public sealed partial class MainWindow : Window
     private void ShowToast(string message) => ShowToast(message, null);
 
     /// <summary>A toast with the store's logo before the message (stores are shown by logo, never by name).</summary>
-    private void ShowToast(string message, StoreId? store)
+    private void ShowToast(string message, StoreId? store) =>
+        Toasts.Show(new GameAtlas.Core.Notifications.Toast(message, GameAtlas.Core.Notifications.ToastQueue.Classify(message), Store: store));
+
+    /// <summary>Settings › Notifications › Show test notifications: one of each kind, queued one at a time (#110).</summary>
+    private void ShowTestToasts()
     {
-        ToastText.Text = message;
-        ToastLogo.Content = store is { } s ? StoreIcons.Logo(s, 26) : null;
-        ToastLogo.Visibility = store is null ? Visibility.Collapsed : Visibility.Visible;
-        ToastBorder.Visibility = Visibility.Visible;
-        _toastTimer.Stop();
-        _toastTimer.Start();
+        ShowToast("Library synced", StoreId.Steam);
+        ShowToast("Turn on Lossless Scaling's frame generation to use it here");
+        ShowToast("Couldn't reach SteamGridDB. Check your connection and try again");
+        ShowToast(new GameAtlas.Core.Notifications.Toast("Test notification: a game you're waiting for is out now", GameAtlas.Core.Notifications.ToastKind.Big,
+            "For You", HasAction: true), () => { CloseGameOptions(); SwitchSection(Analytics); });
     }
+
+    /// <summary>A toast with an action (#110): "Hold View to open", 6 s, and kept in the Device drawer.</summary>
+    private void ShowToast(GameAtlas.Core.Notifications.Toast toast, Action? open = null) => Toasts.Show(toast, open);
 
     /// <summary>Ticks once per minute, aligned to the minute, and only while GameAtlas is focused.</summary>
     private void UpdateClock()

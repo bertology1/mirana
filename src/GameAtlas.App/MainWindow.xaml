@@ -144,16 +144,8 @@
                 </Grid>
             </Grid>
 
-            <!-- Toast -->
-            <Border x:Name="ToastBorder" Grid.RowSpan="2" Canvas.ZIndex="11" Visibility="Collapsed"
-                    HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,84,0,0" Padding="24,12"
-                    CornerRadius="22" Background="#FFEEF1F6" MaxWidth="900">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <ContentControl x:Name="ToastLogo" IsTabStop="False" VerticalAlignment="Center" Visibility="Collapsed" />
-                    <TextBlock x:Name="ToastText" FontSize="16" FontWeight="SemiBold" Foreground="#FF101218"
-                               TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
-                </StackPanel>
-            </Border>
+            <!-- Toasts (#110): console-style, never focusable, above everything -->
+            <controls:ToastHost x:Name="Toasts" Grid.RowSpan="2" Canvas.ZIndex="11" />
         </Grid>
     </UserControl>
 </Window>
