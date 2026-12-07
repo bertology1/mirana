@@ -30,7 +30,9 @@ keeps your settings.
 ## For You (#76–#82)
 Press **RB** three times. The tab is now called **For You**. **LT/RT** switch between **Highlights**, **Your games**,
 **Your handheld** and **Expedition**.
-- **Highlights › You might like:** posters with a one-line reason each ("Because you played …"). **X** = Not for
+- **Highlights › You might like:** real portrait posters (from SteamGridDB, the same source as Library art; fixed:
+  they were cropped landscape screenshots that didn't fill their space). The white focus ring hugs the poster.
+  Coming soon uses the same posters. They load the first time you open For You, then come from the cache. Posters with a one-line reason each ("Because you played …"). **X** = Not for
   me (it disappears and similar games are less likely), **Y** = Why this? (what it was matched on), **A** opens the
   game's store page in the browser. It needs at least 3 games with some play time; with fewer it asks you to play or
   favourite a few first.

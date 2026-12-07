@@ -115,7 +115,13 @@ public sealed partial class AnalyticsView
             {
                 var w = (e.NewSize.Width - 4 * 32) / 5;
                 var h = Math.Max(120, Math.Min(w * 1.5, e.NewSize.Height - 64));
-                foreach (var (art, _) in posters) { art.Height = h; art.Width = Math.Min(w, h / 1.5); }
+                foreach (var (art, frame) in posters)
+                {
+                    art.Height = h;
+                    art.Width = Math.Min(w, h / 1.5);
+                    // The focus ring and the reason line are as wide as the poster, never the whole column.
+                    if (frame.Child is FrameworkElement stack) stack.Width = art.Width;
+                }
             };
             content = row;
         }
@@ -131,12 +137,9 @@ public sealed partial class AnalyticsView
             CornerRadius = new CornerRadius(8), Background = Gradient(s.Game.Title), HorizontalAlignment = HorizontalAlignment.Left,
         };
         var layers = new Grid();
-        if (s.Game.Image is { } src)
-        {
-            var img = new Image { Stretch = Stretch.UniformToFill };
-            layers.Children.Add(img);
-            _ = LoadInto(img, src, 480);
-        }
+        var img = new Image { Stretch = Stretch.UniformToFill };
+        layers.Children.Add(img);
+        _ = LoadPoster(img, s.Game, 480);
         var shade = new Border
         {
             VerticalAlignment = VerticalAlignment.Bottom, Padding = new Thickness(14, 16, 14, 14),
@@ -167,10 +170,25 @@ public sealed partial class AnalyticsView
         {
             Child = stack, Padding = new Thickness(6), Margin = new Thickness(-9), CornerRadius = new CornerRadius(12),
             BorderBrush = new SolidColorBrush(focused ? Colors.White : Colors.Transparent), BorderThickness = new Thickness(3),
-            VerticalAlignment = VerticalAlignment.Top,
+            VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
         };
         AutomationProperties.SetName(cell, $"{s.Game.Title}. {s.Reason}");
         return (cell, art);
+    }
+
+    /// <summary>
+    /// The game's portrait poster from SteamGridDB; RAWG's landscape screenshot only when there's none (it's cropped
+    /// to fill). The demo's invented games keep their colour blocks.
+    /// </summary>
+    private static async Task LoadPoster(Image img, Candidate game, int decode)
+    {
+        string? src = null;
+        if (App.Services.Analytics.Demo is null)
+        {
+            try { src = await App.Services.Posters.PosterAsync(game.Title); } catch (Exception) { }
+        }
+        src ??= game.Image;
+        if (src is not null) await LoadInto(img, src, decode);
     }
 
     private static async Task LoadInto(Image img, string src, int decode)
@@ -214,7 +232,9 @@ public sealed partial class AnalyticsView
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var art = new Border { Width = 64, Height = 96, CornerRadius = new CornerRadius(4), Background = Gradient(u.Game.Title) };
-            if (u.Game.Image is { } src) { var img = new Image { Stretch = Stretch.UniformToFill }; art.Child = img; _ = LoadInto(img, src, 192); }
+            var soonArt = new Image { Stretch = Stretch.UniformToFill };
+            art.Child = soonArt;
+            _ = LoadPoster(soonArt, u.Game, 192);
             row.Children.Add(art);
             var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
             var name = Plain(u.Game.Title, 19, semibold: true);
