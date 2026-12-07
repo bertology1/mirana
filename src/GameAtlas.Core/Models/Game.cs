@@ -181,6 +181,8 @@ public sealed record GameAtlasSettings
     public BackdropMode Backdrop { get; set; } = BackdropMode.On;
     /// <summary>Slow pan and zoom (Ken Burns) on the backdrop.</summary>
     public bool BackdropMotion { get; set; } = true;
+    /// <summary>The backdrop's colour treatment (#121): Game duotone by default.</summary>
+    public Art.BackdropStyle BackdropStyle { get; set; } = Art.BackdropStyle.GameDuotone;
     /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
     public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
     /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>
