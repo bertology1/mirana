@@ -95,7 +95,7 @@ public sealed class AnalyticsService
             });
             if (p is null) return null;
             if (!p.WaitForExit(20000)) { try { p.Kill(); } catch (Exception) { } return null; }
-            return File.Exists(path) ? BatteryReport.Parse(File.ReadAllText(path)) : null;
+            return File.Exists(path) ? GameAtlas.Core.Analytics.BatteryReport.Parse(File.ReadAllText(path)) : null;
         }
         catch (Exception ex) when (ex is IOException or System.ComponentModel.Win32Exception or InvalidOperationException) { return null; }
     }
