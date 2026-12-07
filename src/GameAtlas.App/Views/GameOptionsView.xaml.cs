@@ -210,6 +210,10 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         var rows = new List<OptionRow>
         {
             new("start", game.IsInstalled ? "Play" : "Install") { Glyph = game.IsInstalled ? "" : "", Activate = () => LaunchRequested?.Invoke(game) },
+        };
+        rows.AddRange(FrameGenRows(game)); // #128: Frame generation, below Play
+        rows.AddRange(new List<OptionRow>
+        {
             new("art", "Change artwork")
             {
                 Glyph = "", Opens = true, Detail = "Cover, poster, background, logo or icon",
