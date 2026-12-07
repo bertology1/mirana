@@ -6,16 +6,24 @@
     xmlns:controls="using:GameAtlas.App.Controls">
     <Grid>
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <StackPanel HorizontalAlignment="Center" Margin="0,16,0,8" Spacing="4">
-            <TextBlock Text="Lossless Scaling" HorizontalAlignment="Center" FontSize="28" FontWeight="SemiBold" />
-            <TextBlock x:Name="SubtitleText" HorizontalAlignment="Center" FontSize="15" Foreground="{StaticResource MutedBrush}"
-                       TextTrimming="CharacterEllipsis" MaxWidth="1000" />
-        </StackPanel>
-        <controls:OptionsList x:Name="List" Grid.Row="1" />
-        <controls:HintsBar x:Name="Hints" Grid.Row="2" />
+        <!-- #118: for a game this is a game drawer: 640 px on the right with the game's art header (back arrow beside
+             the overline). For the defaults it stays a plain centred page. -->
+        <Grid x:Name="Panel">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid x:Name="HeaderHost" />
+            <StackPanel x:Name="PlainHeader" HorizontalAlignment="Center" Margin="0,16,0,8" Spacing="4">
+                <TextBlock Text="Lossless Scaling" HorizontalAlignment="Center" FontSize="28" FontWeight="SemiBold" />
+                <TextBlock x:Name="SubtitleText" HorizontalAlignment="Center" FontSize="15" Foreground="{StaticResource MutedBrush}"
+                           TextTrimming="CharacterEllipsis" MaxWidth="1000" />
+            </StackPanel>
+            <controls:OptionsList x:Name="List" Grid.Row="1" />
+        </Grid>
+        <controls:HintsBar x:Name="Hints" Grid.Row="1" />
     </Grid>
 </UserControl>

@@ -97,7 +97,7 @@ public sealed partial class MainWindow
         var open = _drawers.Open;
         var vw = Shell.XamlRoot?.Size.Width ?? 1280;
         var leftWidth = Math.Clamp(vw * 0.23, 340, 440);
-        var rightWidth = Math.Clamp(vw * 0.25, 360, 480); // #23: 480 at 1080p
+        var rightWidth = Math.Clamp(vw / 3, 420, 640); // #118: 640 at 1080p, room for the art header
         DrawerLayer.Visibility = open == DrawerSide.None ? Visibility.Collapsed : Visibility.Visible;
         DrawerScrim.Opacity = open == DrawerSide.None ? 0 : 1;
         LeftEdge.Visibility = RightEdge.Visibility = open == DrawerSide.None && DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
@@ -450,8 +450,7 @@ public sealed partial class MainWindow
         }
         else
         {
-            var played = game.PlaytimeMinutes is int m and > 0 ? m >= 60 ? $"{m / 60} h played" : $"{m} min played" : null;
-            d.SetHeader(game.Title, played, overline: "Game options", store: game.Store);
+            d.SetGameHeader(game, "Game options"); // #118: the game's art, as on Launch options
             rows.Add(new OptionRow("options", "Launch options")
             {
                 Section = "Game", Glyph = "\uE768", Opens = true, Detail = "Play, artwork, details and the full description",
@@ -469,7 +468,7 @@ public sealed partial class MainWindow
             });
             rows.AddRange(LosslessRows.Build(game, ls.For(game.Id), env, _drawerExe, _drawerExeLooked, SetDrawerLossless).Select(Sectioned));
         }
-        d.SetHints(("◀▶", "Change"), ("Y", "Reset to default"), ("B", "Close"), ("A", "Open"));
+        d.SetHints(("A", "Select"), ("B", "Back")); // as in the #118 mockup; ◀▶ and Y still work on the rows that use them
         d.List.SetRows(rows, resetFocus);
     }
 

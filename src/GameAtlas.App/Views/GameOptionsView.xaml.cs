@@ -58,10 +58,10 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         _hide.Tick += (_, _) => { _hide.Stop(); if (!IsOpen) Visibility = Visibility.Collapsed; };
         SizeChanged += (_, e) =>
         {
-            // 560 px at 1080p, never more than 45 % of a small screen.
-            Panel.Width = Math.Round(Math.Min(560 * Math.Max(1, TypeScale.Factor * 0.9), e.NewSize.Width * 0.45 + 120));
-            Header.Height = Math.Round(Panel.Width * 262 / 560);
+            // #118: a third of the screen, 640 px at 1080p, like the X Game options drawer.
+            Panel.Width = Math.Round(Math.Clamp(e.NewSize.Width / 3, 420, 640));
         };
+        HeaderHost.Children.Add(_art);
     }
 
     internal Game? Game => _game;
@@ -144,50 +144,22 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         }
     }
 
+    private readonly GameArtHeader _art = new(Windows.UI.Color.FromArgb(0xFF, 0x14, 0x17, 0x1E));
+
     /// <summary>
-    /// The store's wide header art (Steam's header capsule, which has the logo in it), else the background already saved
-    /// for the game with its logo over it, else a blurred cover with the title in the display face.
+    /// #118: the game's art header, shared with the X Game options drawer: hero, else Steam's header capsule, else the
+    /// poster blurred, else the title on colour; logo or title; store logo with hours played and when last played.
     /// </summary>
-    private async void ShowHeader(Game game)
+    private void ShowHeader(Game game)
     {
-        TitleText.FontFamily = TypeScale.DisplayFont;
-        TitleText.Text = game.Title;
-        StoreMark.Content = StoreIcons.Logo(game.Store, 24);
         var parts = new List<string>();
-        if (game.PlaytimeMinutes is int m and > 0) parts.Add(m >= 60 ? $"{m / 60} h played" : $"{m} min played");
+        if (GameArtHeader.Played(game) is { } played) parts.Add(played);
         if (game.LastPlayed is { } when) parts.Add(HomeView.LastPlayedText(when));
         if (!game.IsInstalled) parts.Add("Not installed");
-        MetaText.Text = string.Join(" · ", parts);
-        MetaText.FontFamily = TypeScale.UiFont;
-
-        HeaderImage.Source = null;
-        HeaderBlur.Source = null;
-        LogoImage.Source = null;
-        LogoImage.Visibility = Visibility.Collapsed;
-        TitleText.Visibility = Visibility.Visible;
-        var width = (int)Math.Round(Panel.Width * (XamlRoot?.RasterizationScale ?? 1));
-
-        string? header = game.Store == StoreId.Steam
-            ? $"https://shared.steamstatic.com/store_item_assets/steam/apps/{game.StoreGameId}/header.jpg" : null;
-        var storeHeader = await ImageLoader.LoadAsync(header, width);
-        if (!ReferenceEquals(game, _game)) return;
-        if (storeHeader is not null)
-        {
-            // The store's header capsule already carries the game's logo: show it as it is, nothing over it.
-            HeaderImage.Source = storeHeader;
-            TitleText.Visibility = Visibility.Collapsed;
-            return;
-        }
-        var hero = await ImageLoader.LoadAsync(game.Art.Hero, width);
-        if (!ReferenceEquals(game, _game)) return;
-        if (hero is not null) HeaderImage.Source = hero;
-        else HeaderBlur.Source = await ImageLoader.LoadAsync(game.Art.Cover, 32); // a tiny decode stretched: blurred
-
-        var logo = await ImageLoader.LoadAsync(game.Art.Logo, 720);
-        if (!ReferenceEquals(game, _game) || logo is null) return;
-        LogoImage.Source = logo;
-        LogoImage.Visibility = Visibility.Visible;
-        TitleText.Visibility = Visibility.Collapsed;
+        var nowPlaying = NowPlaying is { } now && now.GameId == game.Id;
+        _art.SetOverline(nowPlaying ? "Now playing" : "Game options", submenu: false);
+        _art.SetMeta(string.Join(" · ", parts));
+        _art.Show(game);
     }
 
     private void Rebuild(bool resetFocus = false)
