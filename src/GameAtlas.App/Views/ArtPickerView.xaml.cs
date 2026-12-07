@@ -508,7 +508,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         _cell = new Windows.Foundation.Size(width, height);
         GridLayout.MaximumRowsOrColumns = _cols;
         GridLayout.MinColumnSpacing = gap;
-        GridLayout.MinRowSpacing = gap;
+        GridLayout.MinRowSpacing = TileGrid.RowGapFor(gap); // 48 px rows, 40 px columns (#93)
         GridLayout.MinItemWidth = _cell.Width;
         GridLayout.MinItemHeight = _cell.Height;
         // Every cell gets the size outright: the layout otherwise measures the first cell, whose picture's own size
