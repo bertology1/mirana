@@ -77,10 +77,16 @@ public static class DeviceDetector
 /// <summary>Known Windows handhelds, by manufacturer and model (SMBIOS product name).</summary>
 public static class Handhelds
 {
+    /// <summary>The ROG Xbox Allys: their Armoury Crate and Library buttons can open the drawers (#120).</summary>
+    public static bool IsXboxAlly(string? name) => name is "ROG Xbox Ally" or "ROG Xbox Ally X";
+
     public static string? Name(string manufacturer, string model)
     {
         var mf = manufacturer.ToUpperInvariant();
         var md = model.ToUpperInvariant();
+        // The ROG Xbox Ally (RC73YA) and Ally X (RC73XA) (#120) before the older Allys: their names contain "ALLY" too.
+        if (mf.Contains("ASUS") && (md.Contains("RC73XA") || md.Contains("XBOX ALLY X"))) return "ROG Xbox Ally X";
+        if (mf.Contains("ASUS") && (md.Contains("RC73") || md.Contains("XBOX ALLY"))) return "ROG Xbox Ally";
         if (mf.Contains("ASUS") && (md.Contains("RC71L") || md.Contains("ROG ALLY") && !md.Contains("X"))) return "ROG Ally";
         if (mf.Contains("ASUS") && (md.Contains("RC72L") || md.Contains("ROG ALLY X"))) return "ROG Ally X";
         if (mf.Contains("LENOVO") && (md.Contains("83E1") || md.Contains("LEGION GO"))) return "Legion Go";

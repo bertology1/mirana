@@ -274,6 +274,11 @@ public class UpdatesTests
         Assert.Equal("Legion Go", Handhelds.Name("LENOVO", "83E1"));
         Assert.Equal("ROG Ally X", Handhelds.Name("ASUSTeK COMPUTER INC.", "ROG Ally X RC72LA"));
         Assert.Equal("MSI Claw", Handhelds.Name("Micro-Star International Co., Ltd.", "Claw A1M"));
+        // #120: the ROG Xbox Allys, whose Armoury Crate and Library buttons open the drawers.
+        Assert.Equal("ROG Xbox Ally X", Handhelds.Name("ASUSTeK COMPUTER INC.", "ROG Xbox Ally X RC73XA"));
+        Assert.Equal("ROG Xbox Ally", Handhelds.Name("ASUSTeK COMPUTER INC.", "ROG Xbox Ally RC73YA"));
+        Assert.True(Handhelds.IsXboxAlly(Handhelds.Name("ASUSTeK COMPUTER INC.", "RC73XA")));
+        Assert.False(Handhelds.IsXboxAlly(Handhelds.Name("ASUSTeK COMPUTER INC.", "ROG Ally X RC72LA")));
         Assert.Equal(GpuVendor.Nvidia, DeviceDetector.Vendor("NVIDIA GeForce RTX 4060"));
         Assert.Equal(GpuVendor.Intel, DeviceDetector.Vendor("Intel(R) Arc(TM) Graphics"));
     }

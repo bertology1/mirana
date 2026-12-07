@@ -186,6 +186,7 @@ public static class TuningDevice
     {
         "ROG Ally" => (7, 30),
         "ROG Ally X" => (7, 30),
+        "ROG Xbox Ally" or "ROG Xbox Ally X" => (7, 35),
         "Legion Go" => (5, 30),
         "MSI Claw" => (8, 35),
         _ => (5, 30),
@@ -194,7 +195,7 @@ public static class TuningDevice
     /// <summary>Where to set the power limit and frame cap on this handheld.</summary>
     public static IReadOnlyList<string> Steps(string? handheld, int watts, int cap) => handheld switch
     {
-        "ROG Ally" or "ROG Ally X" =>
+        "ROG Ally" or "ROG Ally X" or "ROG Xbox Ally" or "ROG Xbox Ally X" =>
         [
             $"Press the Command Center button, then Operating mode › Manual, and set the power limit to {watts} W.",
             $"Armoury Crate SE › Settings › Frame rate limiter: {cap} fps (VRR is on by default).",

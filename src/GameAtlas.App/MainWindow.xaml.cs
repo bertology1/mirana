@@ -59,6 +59,7 @@ public sealed partial class MainWindow : Window
         Shell.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(TypeScale.Primary);
         _input = new InputRouter(_dispatcher);
         InitLosslessLive();
+        InitHandheldButtons();
         ControllerGlyphs.Start(_dispatcher);
         _input.ActionRaised += OnAction;
 
@@ -354,6 +355,7 @@ public sealed partial class MainWindow : Window
         if (!active && _launchedSinceActive) Toasts.GameRunning = true;
         else if (active) Toasts.GameRunning = false;
         Backdrop.SetActive(active && !_launching);
+        _handheld?.SetActive(active && !_launching); // #120: only while Game Atlas is in front
         if (active)
         {
             if (_restoreFullScreen)
@@ -632,6 +634,7 @@ public sealed partial class MainWindow : Window
         Backdrop.Mode = s.Backdrop;
         Backdrop.MotionEnabled = s.BackdropMotion && !s.ReduceMotion;
         Backdrop.SetVignette(s.Vignette);
+        ControllerGlyphs.SetAllyButtons(s.HandheldButtonsSetUp);
         TypeScale.SetFactor(s.TextScale);
         TypeScale.SetStyle(s.FontStyle);
     }
@@ -911,6 +914,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         _launching = true;
+        _handheld?.SetActive(false); // #120: the Ally's buttons go back to Windows while the game runs
         _services.Analytics.SessionStarted(game); // play session for Analytics (#79, #80)
         CrashReporter.Add("launch", "via " + game.Store.Display());
         _launchedSinceActive = true;
