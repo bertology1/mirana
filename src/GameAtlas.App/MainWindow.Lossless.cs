@@ -25,7 +25,7 @@ public sealed partial class MainWindow
         _inGame = new InGameButtons(_dispatcher);
         _inGame.Held += () => _ = ToggleInGameAsync();
         GameOptions.ResumeRequested += _ => ResumeGame();
-        GameOptions.LiveLosslessToggled += _ => _ = ToggleFromGameAtlasAsync();
+        GameOptions.LiveLosslessToggled += game => _ = ToggleFromGameAtlasAsync();
         GameOptions.CloseGameRequested += game => _ = CloseRunningGameAsync(game);
         Settings.NowPlayingPreviewRequested += PreviewNowPlaying;
         Settings.InGameToastPreviewRequested += () =>
