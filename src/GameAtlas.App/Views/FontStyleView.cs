@@ -13,7 +13,7 @@ using Colors = Microsoft.UI.Colors;
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// Settings › Home screen › Font style (#82): five cards, each previewing a style in its own fonts: a title, a big
+/// Settings › Appearance › Font style (#82): five cards, each previewing a style in its own fonts: a title, a big
 /// number and a line of body text. Left/Right choose, A applies (the whole app restyles at once), B goes back.
 /// Pixel fonts in the previews are snapped to their grid, the same as everywhere else.
 /// </summary>
@@ -27,7 +27,7 @@ public sealed partial class FontStyleView : UserControl, IInputView
     private readonly Grid _cards = new() { ColumnSpacing = 24 };
     private readonly HintsBar _hints = new();
     private readonly TextBlock _title = TypeScale.Text("Font style", TypeScale.TitleToken);
-    private readonly TextBlock _crumb = TypeScale.Text("Settings › Home screen", TypeScale.SecondaryToken);
+    private readonly TextBlock _crumb = TypeScale.Text("Settings › Appearance", TypeScale.SecondaryToken);
     private readonly TextBlock _intro = TypeScale.Text(
         "Atlas is the default. The other styles add a pixel or retro font for titles and numbers; everything you read stays clear.",
         TypeScale.BodyToken);
@@ -113,7 +113,8 @@ public sealed partial class FontStyleView : UserControl, IInputView
         };
         var heading = new TextBlock
         {
-            Text = "Level clear", FontFamily = title, FontSize = Size(36), FontWeight = Weight(700),
+            // Arcade and CRT Terminal titles are set in capitals, as in the mockup (#82).
+            Text = style.UpperTitles ? "LEVEL CLEAR" : "Level clear", FontFamily = title, FontSize = Size(36), FontWeight = Weight(700),
             Foreground = new SolidColorBrush(TypeScale.Primary), TextWrapping = TextWrapping.WrapWholeWords,
         };
         var number = new TextBlock

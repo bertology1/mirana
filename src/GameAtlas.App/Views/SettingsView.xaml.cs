@@ -6,6 +6,7 @@ using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.LosslessScaling;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.ForYou;
 using GameAtlas.Core.Art;
 using GameAtlas.Core.Profile;
 using Windows.Storage.Pickers;
@@ -22,7 +23,9 @@ public sealed partial class SettingsView : UserControl, IInputView
     [
         new("Accounts & profile", "\uE77B", "Who you are on the Home screen, and which stores Game Atlas reads your games from.", []),
         new("Library", "\uF0E2", "Which stores Game Atlas looks in for your games, and when it last checked.", ["Library"]),
-        new("Home screen", "\uE80F", "What the Home screen shows, and how easy it is to read.", ["Home screen", "Accessibility"]),
+        new("Home screen", "\uE80F", "What the Home screen shows behind your games.", ["Home screen"]),
+        new("Appearance", "\uE790", "Font style, text size and motion: how Game Atlas looks and how easy it is to read.", ["Appearance", "Accessibility"]),
+        new("For You", "\uE734", "Suggestions, release reminders and where For You's numbers come from. Worked out on this handheld.", ["For You", "Data sources"]),
         new("Artwork", "\uEB9F", "Where covers and backgrounds come from.", ["Artwork"]),
         new("Sounds", "\uE767", "Navigation sounds and how loud they are.", ["Sounds"]),
         new("Lossless Scaling", "\uE740", "Frame generation and upscaling while you play.", ["Lossless Scaling"]),
@@ -378,7 +381,7 @@ public sealed partial class SettingsView : UserControl, IInputView
 
         yield return new OptionRow("fontStyle", "Font style")
         {
-            Section = "Accessibility",
+            Section = "Appearance",
             Detail = "Atlas, or a pixel or retro font for titles and numbers.",
             Value = FontStyles.Get(s.FontStyle).Name,
             Opens = true,
@@ -403,6 +406,67 @@ public sealed partial class SettingsView : UserControl, IInputView
             Value = OnOff(s.ReduceMotion),
             Activate = () => Change(s with { ReduceMotion = !s.ReduceMotion }),
             Adjust = _ => Change(s with { ReduceMotion = !s.ReduceMotion }),
+        };
+
+        // For You (#76, #78)
+        ContentRating[] ratings = [ContentRating.Everyone, ContentRating.Teen, ContentRating.Mature, ContentRating.Any];
+        var ratingIndex = Math.Max(0, Array.IndexOf(ratings, s.ForYou.MaxRating));
+        string RatingName(ContentRating r) => r switch
+        {
+            ContentRating.Everyone => "Everyone",
+            ContentRating.Teen => "Up to Teen",
+            ContentRating.Mature => "Up to Mature",
+            _ => "Any rating",
+        };
+        ForYouSettings WithRating(ContentRating r) { var f = s.ForYou.Copy(); f.MaxRating = r; return f; }
+        yield return new OptionRow("forYouRating", "Content rating for suggestions")
+        {
+            Section = "For You",
+            Detail = "Suggestions and Coming soon only show games up to this rating (ESRB). Unrated games are left out at Everyone.",
+            Value = RatingName(ratings[ratingIndex]),
+            Adjust = d => Change(s with { ForYou = WithRating(ratings[Math.Clamp(ratingIndex + Math.Sign(d), 0, ratings.Length - 1)]) }),
+            Activate = () => Change(s with { ForYou = WithRating(ratings[(ratingIndex + 1) % ratings.Length]) }),
+        };
+        var notForMe = s.ForYou.NotForMe.Count;
+        yield return new OptionRow("forYouNotForMe", notForMe == 0 ? "No games marked Not for me" : $"Forget {notForMe} {(notForMe == 1 ? "game" : "games")} marked Not for me")
+        {
+            Section = "For You",
+            Detail = "X on a suggestion hides it and makes similar games less likely. This brings them back.",
+            Enabled = notForMe > 0,
+            Activate = () => { var f = s.ForYou.Copy(); f.NotForMe = []; Change(s with { ForYou = f }); },
+        };
+        var reminders = s.ForYou.Reminders.Count;
+        yield return new OptionRow("forYouReminders", reminders == 0 ? "No release reminders" : $"Clear {reminders} release {(reminders == 1 ? "reminder" : "reminders")}")
+        {
+            Section = "For You",
+            Detail = reminders == 0 ? "X on a Coming soon game reminds you on release day." : string.Join(", ", s.ForYou.Reminders.Select(r => r.Title)),
+            Enabled = reminders > 0,
+            Activate = () => { var f = s.ForYou.Copy(); f.Reminders = []; Change(s with { ForYou = f }); },
+        };
+        yield return new OptionRow("sourcePlay", "Play time and sessions")
+        {
+            Section = "Data sources",
+            Detail = "Recorded by Game Atlas on this handheld when you start a game from it, plus the play time your stores report. Never uploaded.",
+        };
+        yield return new OptionRow("sourceAchievements", "Achievements")
+        {
+            Section = "Data sources",
+            Detail = "From your store profile (Steam: your public profile page; no sign-in or key). Saved on this handheld.",
+        };
+        yield return new OptionRow("sourceCurated", "Endings, chapters and story length")
+        {
+            Section = "Data sources",
+            Detail = "Game Atlas's own curated list, shipped with the app: which achievements mark an ending or a chapter. Games not on it show estimates.",
+        };
+        yield return new OptionRow("sourceRawg", "Game details and suggestions")
+        {
+            Section = "Data sources",
+            Detail = "Genres, studios, release dates and the catalogue suggestions are picked from come from RAWG.io. Only game names are sent, never your play history.",
+        };
+        yield return new OptionRow("sourceBattery", "Battery")
+        {
+            Section = "Data sources",
+            Detail = "Windows' own battery report (powercfg). No drivers or extra tools.",
         };
 
         // Sounds

@@ -124,8 +124,24 @@ public static class TypeScale
         t.CharacterSpacing = pixelTitle ? 0 : token.Tracking;
         if (token == BodyToken) t.LineHeight = Math.Round(t.FontSize * 1.55);
         if (token.Upper && t.Text is { } s) t.Text = s.ToUpperInvariant();
+        else if (token.Display) Capitals(t, pixelTitle && Current.UpperTitles);
         if (token == OverlineToken) t.Foreground = new SolidColorBrush(OverlineColor);
         return t;
+    }
+
+    // The text a title had before it was set in capitals, and what it was changed to: if the text has changed since,
+    // the new text is the original.
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextBlock, Tuple<string, string>> Originals = new();
+
+    /// <summary>Arcade and CRT Terminal set titles in capitals (#82); other styles get the text back as written.</summary>
+    private static void Capitals(TextBlock t, bool upper)
+    {
+        var text = t.Text ?? "";
+        var original = Originals.TryGetValue(t, out var pair) && pair.Item2 == text ? pair.Item1 : text;
+        var shown = upper ? original.ToUpperInvariant() : original;
+        if (shown != text) t.Text = shown;
+        if (upper) Originals.AddOrUpdate(t, Tuple.Create(original, shown));
+        else Originals.Remove(t);
     }
 
     /// <summary>A new TextBlock in a token's style.</summary>

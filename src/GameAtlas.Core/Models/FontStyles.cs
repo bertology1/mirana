@@ -1,6 +1,6 @@
 namespace GameAtlas.Core.Models;
 
-/// <summary>Settings › Home screen › Font style (#82).</summary>
+/// <summary>Settings › Appearance › Font style (#82).</summary>
 public enum FontStyleId { Atlas, PixelModern, Arcade, CrtTerminal, Clear }
 
 /// <summary>
@@ -21,6 +21,8 @@ public sealed record FontStyleInfo(
     string Note)
 {
     public bool IsPixel => PixelGrid > 0;
+    /// <summary>Titles in this style are set in capitals (Arcade, CRT Terminal; #82).</summary>
+    public bool UpperTitles => Id is FontStyleId.Arcade or FontStyleId.CrtTerminal;
 }
 
 public static class FontStyles
