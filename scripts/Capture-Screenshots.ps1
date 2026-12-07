@@ -274,6 +274,7 @@ Send 'e' 1500                    # RB: Appearance, down to Font style (#82)
 1..12 | ForEach-Object { Send '{DOWN}' 150 }
 Send '{UP}' 300
 Send '{UP}' 300
+Send '{UP}' 300                  # past Backdrop style (#121)
 Send '~' 2000                    # A: the Font style page, Atlas in use
 Save-Screen '43-font-style'
 Assert-Chrome '43-font-style' @('Apply', 'Back')
