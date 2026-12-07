@@ -32,7 +32,10 @@ public sealed partial class HomeView : UserControl, IInputView
     private enum Zone { Profile, Row, Actions }
 
     private const int RecentCount = 16;
-    private const float FocusScale = 1.08f;
+    /// <summary>The focused tile's scale (#94): the grid's 1.04, down from 1.08.</summary>
+    private const float FocusScale = TileGrid.FocusScale;
+    /// <summary>Extra room either side of the focused tile at 1080p (#94), animated with the focus move.</summary>
+    private const double FocusRoom = 16;
 
     private readonly List<GameTile> _tiles = [];
     private readonly List<(HomeAction Action, FrameworkElement Element)> _actions = [];
@@ -323,6 +326,7 @@ public sealed partial class HomeView : UserControl, IInputView
     {
         var index = _tiles.Count;
         var tile = new GameTile { FocusScale = FocusScale, Width = _tile, Height = _tile, DecodeWidth = (int)_tile };
+        tile.TranslationTransition = new Vector3Transition { Duration = Motion.Focus };
         tile.SetGame(game);
         tile.Tapped += (_, _) =>
         {
@@ -359,14 +363,15 @@ public sealed partial class HomeView : UserControl, IInputView
         _scale = Math.Clamp(vh / 1080, 0.7, 1.4);
         _tile = Math.Round(Math.Clamp(Math.Min(vh * 0.28, vw * 0.16), 140, 380));
         _left = Inset(vw);
-        // Room round the tile for the focus scale, ring and glow.
-        var grow = Math.Ceiling(_tile * (FocusScale - 1) / 2) + 8;
+        // Room round the tile for the focus scale, the ring and the soft glow (28 px blur + 2 px spread, #94), so the
+        // row and the top bar never cut the glow off.
+        var grow = Math.Ceiling(_tile * (FocusScale - 1) / 2) + Math.Round((TileGrid.Glow + TileGrid.GlowSpread) * _scale);
         // Room below the row for the tiles' shadows (offset 8 + blur up to 28, #72), so nothing under the row covers them.
         var shadow = Math.Round(32 * _scale);
         CarouselHost.Height = _tile + 2 * grow + shadow;
         CarouselHost.Margin = new Thickness(0, Math.Round(vh * 0.008), 0, 0);
         Canvas.SetTop(Track, grow);
-        Track.Spacing = Math.Round(Math.Clamp(vh * 0.022, 14, 32));
+        Track.Spacing = Math.Round(32 * _scale); // 32 px at 1080p (#94)
         foreach (var t in _tiles)
         {
             t.Width = t.Height = _tile;
@@ -410,11 +415,23 @@ public sealed partial class HomeView : UserControl, IInputView
     /// </summary>
     private void Position()
     {
+        // #94: the focused tile gets 16 px of extra room on each side. The tiles after it move right by 32, the focused
+        // tile by 16; each tile animates its own shift with the focus move (150 ms ease-out), so the row never jumps.
+        var room = Math.Round(FocusRoom * _scale);
+        var duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
+        for (var i = 0; i < _tiles.Count; i++)
+        {
+            if (_tiles[i].TranslationTransition is { } tt) tt.Duration = duration;
+            var shift = i < _index ? 0 : i == _index ? room : 2 * room;
+            _tiles[i].Translation = new Vector3((float)shift, 0, 0);
+        }
         var step = _tile + Track.Spacing;
         var visible = ActualWidth - 2 * _left;
-        var content = _tiles.Count * step - Track.Spacing;
+        var content = _tiles.Count * step - Track.Spacing + 2 * room;
         var maxShift = Math.Max(0, content - visible);
-        var x = _left - Math.Min(_index * step, maxShift);
+        // The focused tile's own edge (not its extra room) lines up with the left inset.
+        var x = _left - room - Math.Min(_index * step, maxShift - room);
+        if (_index == 0 || maxShift <= room) x = _left - room;
         if (Track.TranslationTransition is { } t) t.Duration = Motion.Allowed ? Motion.Section : TimeSpan.FromMilliseconds(1);
         Track.Translation = new Vector3((float)x, 0, 0);
     }
