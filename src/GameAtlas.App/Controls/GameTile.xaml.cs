@@ -296,13 +296,18 @@ public sealed partial class GameTile : UserControl
         var loading = System.Diagnostics.Stopwatch.StartNew();
         var art = await ImageLoader.LoadAsync(source, DecodeWidth);
         if (art is null || render != _render) return; // recycled or re-rendered meanwhile
-        CoverImage.Source = art;
-        // Art that had to be read or decoded fades in over 150 ms instead of popping in (#101); cached art is just there.
-        if (loading.ElapsedMilliseconds > 30) Motion.Entrance([CoverImage], EntranceKind.Fade, TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
-        FallbackTitle.Visibility = Visibility.Collapsed;
-        if (art.PixelWidth > 0) _ = FitAsync(art, source, game, render);
-        else art.ImageOpened += (_, _) => _ = FitAsync(art, source, game, render);
-        art.ImageFailed += (_, _) =>
+        // #109: the title stays until the art has really opened. Web art returns before it's downloaded and decoded;
+        // hiding the title then left a bare colour tile whenever the image failed, stalled or was a cached failure.
+        void Opened()
+        {
+            if (render != _render) return;
+            CoverImage.Source = art;
+            // Art that had to be read or decoded fades in over 150 ms instead of popping in (#101); cached art is just there.
+            if (loading.ElapsedMilliseconds > 30) Motion.Entrance([CoverImage], EntranceKind.Fade, TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
+            FallbackTitle.Visibility = Visibility.Collapsed;
+            _ = FitAsync(art, source, game, render);
+        }
+        void Failed()
         {
             ImageLoader.Forget(source, DecodeWidth);
             if (render != _render) return;
@@ -310,7 +315,16 @@ public sealed partial class GameTile : UserControl
             BlurImage.Source = null;
             Card.Background = _shape == TileShape.Poster ? PosterBrush(Hsl(Hue(game.Title), 0.55, 0.38)) : FallbackBrush(game.Title);
             FallbackTitle.Visibility = Visibility.Visible;
-        };
+        }
+        if (ImageLoader.HasFailed(art)) { Failed(); return; }
+        if (art.PixelWidth > 0) Opened();
+        else
+        {
+            art.ImageOpened += (_, _) => Opened();
+            art.ImageFailed += (_, _) => Failed();
+            // Setting the source starts the download; the image stays hidden behind the title until it opens.
+            CoverImage.Source = art;
+        }
 
         // The focus glow takes the art's colour (#18), read from a tiny decode once per image.
         var accent = await ArtSampler.AccentAsync(source);

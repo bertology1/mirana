@@ -23,6 +23,9 @@ public static class ImageLoader
         if (Cache.TryGetValue(key, out cached)) return cached; // loaded by another caller meanwhile
         if (ArtFiles.IsWeb(file))
         {
+            // A web image that fails (404, not an image) is dropped from the cache at once, so no tile is handed a
+            // broken image whose failure already happened (#109).
+            bitmap.ImageFailed += (_, _) => { FailedTable.AddOrUpdate(bitmap, true); Cache.Remove(key); Order.Remove(key); };
             bitmap.UriSource = new Uri(file);
         }
         else
@@ -48,6 +51,11 @@ public static class ImageLoader
         }
         return bitmap;
     }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<BitmapImage, object> FailedTable = new();
+
+    /// <summary>True when this image already failed to load (#109).</summary>
+    public static bool HasFailed(BitmapImage image) => FailedTable.TryGetValue(image, out _);
 
     /// <summary>Drops every decoded image (after Clear saved artwork, #64).</summary>
     public static void ForgetAll()
