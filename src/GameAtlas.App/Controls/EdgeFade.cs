@@ -131,13 +131,23 @@ public static class EdgeFade
             Canvas.SetZIndex(wrapper, Canvas.GetZIndex(source));
             parent.Children.RemoveAt(at);
             var inner = new Grid();
-            inner.Children.Add(source);
+            // Room for focus glows above and below (the Home row): the copy is taken from a box that reaches past the
+            // element by that much, as a visual surface can't start above its source.
+            var capture = source;
+            if (overflow > 0)
+            {
+                var box = new Grid { Padding = new Thickness(0, overflow, 0, overflow), Margin = new Thickness(0, -overflow, 0, -overflow) };
+                box.Children.Add(source);
+                inner.Children.Add(box);
+                capture = box;
+            }
+            else inner.Children.Add(source);
             wrapper.Children.Add(inner);
             var copyHost = new Grid { IsHitTestVisible = false };
             wrapper.Children.Add(copyHost);
             parent.Children.Insert(at, wrapper);
 
-            var visual = ElementCompositionPreview.GetElementVisual(source);
+            var visual = ElementCompositionPreview.GetElementVisual(capture);
             var compositor = visual.Compositor;
             var surface = compositor.CreateVisualSurface();
             surface.SourceVisual = visual;
@@ -167,22 +177,20 @@ public static class EdgeFade
             var placed = (W: -1f, H: -1f, X: float.NaN, Y: float.NaN);
             void Layout()
             {
-                var w = (float)source.ActualWidth;
-                var h = (float)source.ActualHeight;
+                var w = (float)capture.ActualWidth;
+                var h = (float)capture.ActualHeight;
                 if (w <= 0 || h <= 0) return;
                 // Where the element sits in the wrapper (its margin and alignment), so the copy lands exactly on it.
-                var p = source.TransformToVisual(copyHost).TransformPoint(new Point(0, 0));
+                var p = capture.TransformToVisual(copyHost).TransformPoint(new Point(0, 0));
                 var now = (W: w, H: h, X: (float)p.X, Y: (float)p.Y);
                 if (now == placed) return;
                 placed = now;
-                var pad = (float)overflow;
-                surface.SourceOffset = new Vector2(0, -pad);
-                surface.SourceSize = new Vector2(w, h + 2 * pad);
-                sprite.Offset = new Vector3(now.X, now.Y - pad, 0);
-                sprite.Size = new Vector2(w, h + 2 * pad);
+                surface.SourceSize = new Vector2(w, h);
+                sprite.Offset = new Vector3(now.X, now.Y, 0);
+                sprite.Size = new Vector2(w, h);
                 // Absolute stops along the fading axis, in the sprite's own pixels.
-                var length = horizontal ? w : h + 2 * pad;
-                var lead = horizontal ? 0 : pad;
+                var length = horizontal ? w : h;
+                var lead = horizontal || overflow <= 0 ? 0 : (float)overflow;
                 gradient.StartPoint = Vector2.Zero;
                 gradient.EndPoint = horizontal ? new Vector2(length, 0) : new Vector2(0, length);
                 float O(double px) => (float)Math.Clamp(px / length, 0, 1);
@@ -193,8 +201,8 @@ public static class EdgeFade
                 end[1].Offset = O(length - lead - endPx * KneeAt);
                 end[2].Offset = O(length - lead);
             }
-            source.SizeChanged += (_, _) => Layout();
-            source.LayoutUpdated += (_, _) => Layout(); // a margin change moves it without resizing it
+            capture.SizeChanged += (_, _) => Layout();
+            capture.LayoutUpdated += (_, _) => Layout(); // a margin change moves it without resizing it
             Layout();
 
             // The original stays in the tree for input and focus, but isn't drawn: its own grid is see-through on the
