@@ -38,6 +38,7 @@ public sealed class AppServices
             Path.Combine(DataDir, "details"));
         Profile = new ProfileService(Registries.Default, http, DataDir, WindowsSid(), Environment.UserName);
         Device = new Lazy<DeviceInfo>(() => DeviceDetector.Detect(Registries.Default));
+        Posters = new GameAtlas.Core.ForYou.PosterLookup(sgdb, Path.Combine(DataDir, "for-you-posters.json"));
         Analytics = new AnalyticsService(http, DataDir, Details);
     }
 
@@ -50,6 +51,8 @@ public sealed class AppServices
     public ProfileService Profile { get; }
     public Lazy<DeviceInfo> Device { get; }
     public AnalyticsService Analytics { get; }
+    /// <summary>Portrait posters for For You's catalogue games, from SteamGridDB.</summary>
+    public GameAtlas.Core.ForYou.PosterLookup Posters { get; }
     public IWindowsUpdateAgent WindowsUpdate { get; } = new WindowsUpdateAgent();
     public SoundService Sounds { get; } = new();
 
