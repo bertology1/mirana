@@ -28,6 +28,8 @@ public sealed class ForegroundWatcher : IDisposable
     public event Action<bool>? Changed;
     /// <summary>Still not in front after a few seconds of trying: the user has to tap the screen.</summary>
     public event Action? NeedsTap;
+    /// <summary>Any window became the foreground window (#127: the game process resolver watches this after a launch).</summary>
+    public event Action<nint>? ForegroundWindowChanged;
 
     public ForegroundWatcher(nint hwnd, DispatcherQueue dispatcher)
     {
@@ -104,7 +106,11 @@ public sealed class ForegroundWatcher : IDisposable
     }
 
     private void OnWinEvent(nint hook, uint type, nint hwnd, int idObject, int idChild, uint thread, uint time) =>
-        _dispatcher.TryEnqueue(() => Report(IsForeground));
+        _dispatcher.TryEnqueue(() =>
+        {
+            Report(IsForeground);
+            ForegroundWindowChanged?.Invoke(hwnd);
+        });
 
     private void Report(bool foreground)
     {

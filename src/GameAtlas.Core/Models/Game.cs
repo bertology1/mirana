@@ -192,6 +192,18 @@ public sealed record GameAtlasSettings
     public Dictionary<string, FrameGen.ResolvedExe> GameExes { get; set; } = [];
     /// <summary>Extra exe names (wildcards allowed) never taken for a game, on top of the built-in launchers and overlays.</summary>
     public List<string> ExeSkipList { get; set; } = [];
+    /// <summary>Each game's frame generation settings (#126), by game id. A game with none is Off.</summary>
+    public Dictionary<string, FrameGen.FrameGenSettings> FrameGenByGame { get; set; } = [];
+    /// <summary>The title Game Atlas last gave each game's LS profile (#126), by game id: finds it if LS drops the ga:id marker.</summary>
+    public Dictionary<string, string> LsProfileTitles { get; set; } = [];
+    /// <summary>Changes that couldn't be written to LS yet, by game id (#128: "Your change is saved and will retry").</summary>
+    public List<string> LsPendingGames { get; set; } = [];
+    /// <summary>The LS setup Game Atlas has done (#123): 0 none, 1 the hidden scheduled task and tray settings.</summary>
+    public int LsSetupVersion { get; set; }
+    /// <summary>The old integration's "GameAtlas: …" profiles were removed (#126, once).</summary>
+    public bool LsLegacyCleaned { get; set; }
+    /// <summary>Hidden developer setting (#124): write LS settings on an untested LS version.</summary>
+    public bool LsAllowUntested { get; set; }
     /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
     public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
     /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>

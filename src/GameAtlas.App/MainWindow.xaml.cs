@@ -199,6 +199,7 @@ public sealed partial class MainWindow : Window
         _foreground = new ForegroundWatcher(_hwnd, _dispatcher);
         _foreground.Changed += SetActive;
         _foreground.NeedsTap += () => ShowToast("Tap the screen to start using your controller.");
+        InitGameExe();
         Closed += (_, _) =>
         {
             _foreground.Dispose();
@@ -805,6 +806,7 @@ public sealed partial class MainWindow : Window
             _ = RefreshProfileAsync();
             // Game details from RAWG, in the background; the home screen picks them up as they arrive.
             var games = library.Games;
+            _ = PrefillGameExesAsync(games); // #127
             _ = Task.Run(async () => { try { await _services.Details.RefreshAsync(games); } catch (Exception) { } });
             var failed = library.Results.Count(r => !r.Ok && !r.Error!.Contains("not installed", StringComparison.OrdinalIgnoreCase));
             var art = _services.Artwork.LastNewArtworks;

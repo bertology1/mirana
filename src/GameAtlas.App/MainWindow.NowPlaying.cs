@@ -26,8 +26,8 @@ public sealed partial class MainWindow
     private void TrackLaunch(Game game)
     {
         _playStarted = DateTimeOffset.Now;
-        _playingProcess = null;
         GameOptions.NowPlaying = null;
+        WatchLaunch(game); // #127: the game's real exe
     }
 
     private bool GameStillRunning()
