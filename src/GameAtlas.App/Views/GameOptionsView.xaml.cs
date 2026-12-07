@@ -32,6 +32,8 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public event Action<Game>? AboutRequested;
     public event Action<Game>? FavouriteToggled;
     public event Action<Game>? HideRequested;
+    /// <summary>Move this to the Apps tab (#73): for a program a store lists as a game.</summary>
+    public event Action<Game>? MoveToAppsRequested;
 
     public GameOptionsView()
     {
@@ -225,6 +227,10 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         {
             Glyph = hidden ? "" : "", Detail = hidden ? null : game.IsInstalled ? null : "Only installed games are on Home",
             Activate = () => HideRequested?.Invoke(game),
+        });
+        rows.Add(new OptionRow("toApps", "Move to Apps")
+        {
+            Glyph = "\uE71D", Detail = "For programs that aren't games", Activate = () => MoveToAppsRequested?.Invoke(game),
         });
         List.SetRows(rows, resetFocus);
     }

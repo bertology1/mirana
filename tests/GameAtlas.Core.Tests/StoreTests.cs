@@ -85,10 +85,10 @@ public class EpicTests
     public void SkipsDlcNonGamesAndIncompleteInstalls()
     {
         var dlc = Fortnite(); dlc.AppName = "dlc1"; dlc.MainGameAppName = "Fortnite";
-        var app = Fortnite(); app.AppCategories = ["applications"];
+        var plugin = Fortnite(); plugin.AppCategories = ["plugins"];
         var partial = Fortnite(); partial.IsIncompleteInstall = true;
         Assert.Null(EpicScanner.ToGame(dlc));
-        Assert.Null(EpicScanner.ToGame(app));
+        Assert.Null(EpicScanner.ToGame(plugin)); // applications are kept as apps now (#73)
         Assert.Null(EpicScanner.ToGame(partial));
     }
 

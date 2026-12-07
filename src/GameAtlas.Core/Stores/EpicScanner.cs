@@ -45,12 +45,17 @@ public sealed class EpicScanner(string? manifestDirOverride = null) : IStoreScan
         return games;
     }
 
-    /// <summary>Returns null for DLC, non-game apps and incomplete installs.</summary>
+    /// <summary>Returns null for DLC and incomplete installs; Epic "applications" are returned as apps (#73).</summary>
     public static Game? ToGame(EpicManifest m)
     {
         if (string.IsNullOrEmpty(m.AppName) || string.IsNullOrEmpty(m.DisplayName) || m.IsIncompleteInstall) return null;
         if (!string.IsNullOrEmpty(m.MainGameAppName) && m.MainGameAppName != m.AppName) return null; // DLC
-        if (m.AppCategories is { Count: > 0 } cats && !cats.Contains("games")) return null;
+        var kind = GameKind.Game;
+        if (m.AppCategories is { Count: > 0 } cats && !cats.Contains("games"))
+        {
+            if (!cats.Contains("applications")) return null;
+            kind = GameKind.App;
+        }
         var key = Uri.EscapeDataString($"{m.CatalogNamespace}:{m.CatalogItemId}:{m.AppName}");
         return new Game
         {
@@ -60,6 +65,7 @@ public sealed class EpicScanner(string? manifestDirOverride = null) : IStoreScan
             Title = m.DisplayName,
             InstallDir = m.InstallLocation,
             Launch = new UriLaunch($"com.epicgames.launcher://apps/{key}?action=launch&silent=true"),
+            Kind = kind,
         };
     }
 }

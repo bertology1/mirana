@@ -1,0 +1,94 @@
+using GameAtlas.Core.Analytics;
+using GameAtlas.Core.Models;
+
+namespace GameAtlas.Core.Demo;
+
+/// <summary>
+/// Sample Analytics data for the --demo screenshots (#76–#81): sessions, achievements, a curated list and a battery
+/// report for the demo library. Generic names; nothing here is real data about these games. Never used outside --demo.
+/// </summary>
+public static class DemoAnalytics
+{
+    public static AnalyticsInput Create(IReadOnlyList<Game> games, DateTimeOffset now)
+    {
+        var rng = new Random(7);
+        var sessions = new List<PlaySession>();
+        string[] played = ["steam:1145360", "steam:1245620", "steam:504230", "steam:413150", "steam:367520", "steam:1794680"];
+        double[] drain = [24, 17, 11, 9, 21, 14];
+        string[] mode = ["Best performance", "Balanced", "Best power efficiency", "Best power efficiency", "Balanced", "Balanced"];
+        for (var day = 60; day >= 0; day--)
+        {
+            var count = rng.Next(0, 3);
+            for (var i = 0; i < count; i++)
+            {
+                var g = rng.Next(0, played.Length);
+                if (g > 2 && rng.NextDouble() < 0.5) g = rng.Next(0, 3); // the first three get played most
+                var start = now.Date.AddDays(-day).AddHours(rng.Next(0, 2) == 0 ? 19 + rng.Next(0, 5) : 9 + rng.Next(0, 8)).AddMinutes(rng.Next(0, 60));
+                var length = TimeSpan.FromMinutes(35 + rng.Next(0, 110));
+                var onBattery = rng.NextDouble() < 0.7;
+                var startPct = 90 - rng.Next(0, 20);
+                var used = (int)Math.Round(drain[g] * length.TotalHours);
+                var startAt = new DateTimeOffset(start, now.Offset);
+                if (startAt + length > now) continue;
+                sessions.Add(new PlaySession(played[g], startAt, startAt + length, onBattery, startPct, onBattery ? Math.Max(5, startPct - used) : startPct, mode[g]));
+            }
+        }
+        // One long night for the recap's longest session.
+        var longStart = new DateTimeOffset(now.Date.AddDays(-12).AddHours(21).AddMinutes(30), now.Offset);
+        sessions.Add(new PlaySession(played[0], longStart, longStart.AddHours(4).AddMinutes(12), false, 100, 100, mode[0]));
+
+        Achievement A(string id, string name, bool on, double hoursAgo, double pct) =>
+            new(id, name, on, on ? now.AddHours(-hoursAgo) : null, pct);
+        var achievements = new Dictionary<string, GameAchievements>
+        {
+            ["steam:1145360"] = new("steam:1145360",
+            [
+                A("E1", "First Ending", true, 300, 31), A("E2", "The Second Ending", true, 2, 8.2), A("E3", "Third Ending", false, 0, 5),
+                A("E4", "Fourth Ending", false, 0, 3), A("E5", "Fifth Ending", false, 0, 1.4),
+                .. Enumerable.Range(1, 35).Select(i => A($"H{i}", $"Milestone {i}", i <= 24, 20 + i * 30, 40 - i)),
+            ], now),
+            ["steam:1245620"] = new("steam:1245620",
+            [
+                .. Enumerable.Range(1, 11).Select(i => A($"C{i}", $"Chapter {i} cleared", i <= 7, 400 - i * 40, 90 - i * 6)),
+                .. Enumerable.Range(1, 45).Select(i => A($"R{i}", $"Discovery {i}", i <= 16, 30 + i * 9, 50 - i)),
+            ], now),
+            ["steam:504230"] = new("steam:504230", [.. Enumerable.Range(1, 30).Select(i => A($"S{i}", $"Summit {i}", i <= 6, 60 + i * 20, 70 - i))], now),
+            ["steam:413150"] = new("steam:413150", [.. Enumerable.Range(1, 40).Select(i => A($"F{i}", $"Season goal {i}", true, 900 + i * 30, 60 - i))], now),
+            ["steam:367520"] = new("steam:367520",
+            [
+                A("K1", "Old Ending", true, 30, 41), A("K2", "Hidden Ending", true, 26, 12), A("K3", "True Ending", true, 25, 6.1),
+                .. Enumerable.Range(1, 60).Select(i => A($"K{i + 3}", $"Charm {i}", i <= 22, 50 + i * 12, 45 - i * 0.5)),
+            ], now),
+        };
+        // Recent unlocks for "this week".
+        var week = achievements["steam:1245620"].List.Select((a, i) => i is >= 11 and < 24 && a.Unlocked ? a with { UnlockedAt = now.AddHours(-10 - i * 6) } : a).ToList();
+        achievements["steam:1245620"] = achievements["steam:1245620"] with { List = week };
+
+        var curated = new CuratedGames(
+        [
+            new CuratedGame { Id = "steam:1145360", Endings = ["E1", "E2", "E3", "E4", "E5"], Source = "demo" },
+            new CuratedGame { Id = "steam:1245620", Chapters = [.. Enumerable.Range(1, 11).Select(i => $"C{i}")], Source = "demo" },
+            new CuratedGame { Id = "steam:504230", MainStoryHours = 50, Source = "demo" },
+            new CuratedGame { Id = "steam:367520", Endings = ["K1", "K2", "K3"], Source = "demo" },
+            new CuratedGame { Id = "steam:620", MultiplayerOnly = true, Source = "demo" },
+        ]);
+
+        double[] perDay = [1.5, 2.2, 0.8, 3.1, 2.6, 4, 3.4];
+        var usage = new List<BatteryUsage>();
+        for (var i = 0; i < 7; i++)
+        {
+            var day = now.Date.AddDays(i - 6);
+            var dayStart = new DateTimeOffset(day.AddHours(8), now.Offset);
+            var batteryEnd = dayStart.AddHours(perDay[i]);
+            usage.Add(new BatteryUsage(dayStart, batteryEnd, false, 0.9));
+            usage.Add(new BatteryUsage(batteryEnd, dayStart.AddHours(perDay[i] + 4.4), true, 1.0)); // docked at 100 %
+            usage.Add(new BatteryUsage(dayStart.AddHours(perDay[i] + 4.4), new DateTimeOffset(day.AddDays(1).AddHours(8), now.Offset), true, 0.8));
+        }
+        var months = Enumerable.Range(0, 12).Select(i => (new DateOnly(now.Year, i + 1, 1), 0.995 - i * 0.0077)).ToList();
+        var battery = new BatteryHealth(80000, 72800, 214, months, usage);
+
+        return new AnalyticsInput(games, achievements, curated, sessions, battery, 78,
+            new Dictionary<string, PlayStatus> { ["steam:1091500"] = PlayStatus.Abandoned },
+            new HashSet<string>(), now);
+    }
+}

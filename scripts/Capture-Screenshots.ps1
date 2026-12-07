@@ -258,6 +258,24 @@ Save-Screen '13-settings-accounts'
 Assert-Chrome '13-settings-accounts' @('Categories', 'Select')
 Send 'e' 1500                    # RB: the next category, Library
 Save-Screen '27-settings-library'
+Send 'e' 1500                    # RB: Home screen, down to Font style (#82)
+1..12 | ForEach-Object { Send '{DOWN}' 150 }
+Send '{UP}' 300
+Send '{UP}' 300
+Send '~' 2000                    # A: the Font style page, Atlas in use
+Save-Screen '43-font-style'
+Assert-Chrome '43-font-style' @('Apply', 'Back')
+Send '{RIGHT}' 400
+Send '{RIGHT}' 400
+Send '~' 2500                    # A: Arcade, the whole app restyles
+Save-Screen '44-font-style-arcade'
+Send '{ESC}' 1500                # B: Settings in the Arcade style
+Save-Screen '45-settings-arcade'
+Send '~' 2000                    # back to Font style and put Atlas back for the rest of the run
+Send '{LEFT}' 400
+Send '{LEFT}' 400
+Send '~' 2500
+Send '{ESC}' 1500
 Send '{ESC}' 800                 # B: back to the categories
 Send '{ESC}' 1000                # B: leave Settings
 
@@ -265,6 +283,40 @@ Send 'e' 2500                    # Library, scrolled to the owned games that are
 1..12 | ForEach-Object { Send '{DOWN}' 200 }
 Start-Sleep 2
 Save-Screen '14-library-not-installed'
+
+Send 'e' 3000                    # RB: Apps (#73, #74): Steam's apps and the Microsoft Store, then Add app
+Save-Screen '40-apps'
+Assert-Chrome '40-apps' @('Apps', 'Add app')
+Send 'x' 2000                    # X: the app's options
+Save-Screen '41-apps-options'
+Send '{ESC}' 800
+1..3 | ForEach-Object { Send '{RIGHT}' 250 }   # to the Add app tile
+Send '~' 6000                    # A: Add an app, the Start menu's apps with their icons
+Save-Screen '42-add-app'
+Send '{ESC}' 1000                # B: closes, focus back on Add app
+Send 'e' 3500                    # RB: Analytics (#76): Overview
+Save-Screen '46-analytics-overview'
+Assert-Chrome '46-analytics-overview' @('Open', 'Share')
+Send '{RIGHT}' 300
+Send '{RIGHT}' 300               # Latest achievement
+Send 'y' 2500                    # Y: Share your progress (#81)
+Save-Screen '47-share-sheet'
+Send '~' 3000                    # A: Send to my phone, the QR code
+Save-Screen '48-share-qr'
+Send '{ESC}' 800                 # B: back to the card
+Send '{ESC}' 1000                # B: close the sheet
+Send '{PGDN}' 2500               # RT: Games (#77)
+Save-Screen '49-analytics-games'
+Send '{PGDN}' 2500               # RT: Device health (#79)
+Save-Screen '50-analytics-health'
+Send '{PGDN}' 2500               # RT: Expedition (#80)
+Send '~' 2500                    # A: the recap
+Send '~' 2500                    # A: next card, the most explored world
+Save-Screen '51-expedition'
+Send '{ESC}' 1000                # B: exit the recap
+Send '{ESC}' 1000                # B: back to Overview
+Send 'q' 2000                    # LB: Apps
+Send 'q' 2000                    # LB: back to the Library
 
 Send 'q' 2500                    # back to Home
 Send '~' 1600                    # A: the tile flies into the splash cover (#32)

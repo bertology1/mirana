@@ -25,6 +25,8 @@ public sealed partial class MainWindow
         TabUnderline.ScaleTransition = new Vector3Transition { Duration = Motion.Section };
         HomeTab.SizeChanged += (_, _) => UpdateTabs();
         LibraryTab.SizeChanged += (_, _) => UpdateTabs();
+        AppsTab.SizeChanged += (_, _) => UpdateTabs();
+        AnalyticsTab.SizeChanged += (_, _) => UpdateTabs();
         StyleTopBar();
         TypeScale.Changed += () => { StyleTopBar(); UpdateTabs(); };
         Shell.SizeChanged += (_, _) => PlaceTopBar();
@@ -39,6 +41,7 @@ public sealed partial class MainWindow
     private void PlaceTopBar()
     {
         if (Shell.XamlRoot is null) return;
+        TypeScale.SetRasterScale(Shell.XamlRoot.RasterizationScale); // pixel fonts snap to whole screen pixels (#82)
         var size = Shell.XamlRoot.Size;
         if (size.Width <= 0) return;
         var top = Math.Round(Math.Clamp(size.Height * 0.03, 24, 44));
@@ -59,7 +62,7 @@ public sealed partial class MainWindow
 
     private void StyleTopBar()
     {
-        foreach (var tab in new[] { HomeTab, LibraryTab }) TypeScale.Style(tab, TypeScale.SectionToken);
+        foreach (var tab in SectionTabs) TypeScale.Style(tab, TypeScale.SectionToken);
         foreach (var t in new[] { ClockText, BatteryText })
         {
             t.FontFamily = TypeScale.UiFont;
@@ -68,7 +71,12 @@ public sealed partial class MainWindow
         }
     }
 
-    private bool IsSection(IInputView view) => view is HomeView or LibraryView;
+    private bool IsSection(IInputView view) => view is HomeView or LibraryView or AppsView or AnalyticsView;
+
+    private TextBlock[] SectionTabs => [HomeTab, LibraryTab, AppsTab, AnalyticsTab];
+
+    /// <summary>The sections in tab order: Home · Library · Apps (#73) · Analytics (#76).</summary>
+    private IInputView[] Sections => [Home, Library, Apps, Analytics];
 
     /// <summary>Active tab in the primary colour, the others #9AA6B5; the underline glides under the active one.</summary>
     private void UpdateTabs()
@@ -76,8 +84,8 @@ public sealed partial class MainWindow
         var visible = IsSection(_current);
         Tabs.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
         if (!visible) return;
-        var active = _current is LibraryView ? LibraryTab : HomeTab;
-        foreach (var tab in new[] { HomeTab, LibraryTab })
+        var active = _current switch { LibraryView => LibraryTab, AppsView => AppsTab, AnalyticsView => AnalyticsTab, _ => HomeTab };
+        foreach (var tab in SectionTabs)
             tab.Foreground = new SolidColorBrush(ReferenceEquals(tab, active) ? TypeScale.Primary : TypeScale.OverlineColor);
         if (active.ActualWidth <= 0) return;
         var x = active.TransformToVisual(Tabs).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
@@ -87,12 +95,14 @@ public sealed partial class MainWindow
         TabUnderline.Scale = new Vector3((float)(active.ActualWidth / 100), 1, 1);
     }
 
-    /// <summary>LB / RB between Home and Library. True when used.</summary>
+    /// <summary>LB / RB between Home, Library and Apps. True when used.</summary>
     private bool HandleSectionAction(GameAction action)
     {
         if (action is not (GameAction.LB or GameAction.RB) || !IsSection(_current)) return false;
-        IInputView target = action == GameAction.RB ? Library : Home;
-        if (ReferenceEquals(target, _current)) { _services.Sounds.Play(UiSound.Bump); return true; }
+        var at = Array.IndexOf(Sections, _current);
+        var next = at + (action == GameAction.RB ? 1 : -1);
+        if (next < 0 || next >= Sections.Length) { _services.Sounds.Play(UiSound.Bump); return true; }
+        var target = Sections[next];
         SwitchSection(target);
         return true;
     }
@@ -101,7 +111,7 @@ public sealed partial class MainWindow
     {
         if (ReferenceEquals(target, _current)) return;
         _services.Sounds.Play(UiSound.Page);
-        var direction = ReferenceEquals(target, Library) ? 1 : -1;
+        var direction = Array.IndexOf(Sections, target) > Array.IndexOf(Sections, _current) ? 1 : -1;
         _history.Clear(); // sections are peers: B from the Library goes Home, not "back"
         Show(target);
         SlideIn((UIElement)target, direction);
@@ -134,6 +144,10 @@ public sealed partial class MainWindow
     private void HomeTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchSection(Home);
 
     private void LibraryTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchSection(Library);
+
+    private void AppsTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchSection(Apps);
+
+    private void AnalyticsTab_Tapped(object sender, TappedRoutedEventArgs e) => SwitchSection(Analytics);
 
     private void SectionGlyph_Tapped(object sender, TappedRoutedEventArgs e) =>
         HandleSectionAction((sender as FrameworkElement)?.Tag as string == "1" ? GameAction.RB : GameAction.LB);

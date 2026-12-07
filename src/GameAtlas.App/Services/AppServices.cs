@@ -38,6 +38,7 @@ public sealed class AppServices
             Path.Combine(DataDir, "details"));
         Profile = new ProfileService(Registries.Default, http, DataDir, WindowsSid(), Environment.UserName);
         Device = new Lazy<DeviceInfo>(() => DeviceDetector.Detect(Registries.Default));
+        Analytics = new AnalyticsService(http, DataDir);
     }
 
     public string DataDir { get; }
@@ -48,6 +49,7 @@ public sealed class AppServices
     public GameDetailsService Details { get; }
     public ProfileService Profile { get; }
     public Lazy<DeviceInfo> Device { get; }
+    public AnalyticsService Analytics { get; }
     public IWindowsUpdateAgent WindowsUpdate { get; } = new WindowsUpdateAgent();
     public SoundService Sounds { get; } = new();
 
