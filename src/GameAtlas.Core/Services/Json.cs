@@ -38,7 +38,8 @@ internal static class Json
     public static async Task WriteAsync<T>(string path, T value, JsonTypeInfo<T> type, CancellationToken ct = default)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        var tmp = path + ".tmp";
+        // A temp file of its own per write: two saves at once (quick setting changes) must not share one.
+        var tmp = $"{path}.{Guid.NewGuid():N}.tmp";
         await using (var s = File.Create(tmp))
             await JsonSerializer.SerializeAsync(s, value, type, ct);
         File.Move(tmp, path, overwrite: true);

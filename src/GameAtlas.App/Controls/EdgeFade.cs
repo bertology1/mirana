@@ -82,11 +82,17 @@ public static class EdgeFade
             try
             {
                 mask = Mask.Create(row, horizontal: true, Side, Side, overflow);
+                CrashLog.Note("EdgeFade row", mask is null ? "not attached" : $"attached, {row.ActualWidth:0}x{row.ActualHeight:0}");
                 mask?.Show(wanted.Item1, wanted.Item2);
             }
             catch (Exception ex) { CrashLog.Write("EdgeFade (row)", ex); }
         };
-        return (before, after) => { wanted = (before, after); mask?.Show(before, after); };
+        return (before, after) =>
+        {
+            if (wanted != (before, after)) CrashLog.Note("EdgeFade row", $"edges {before}/{after}, mask {(mask is null ? "pending" : "on")}");
+            wanted = (before, after);
+            mask?.Show(before, after);
+        };
     }
 
     /// <summary>The masked copy of one element and the gradient that fades its edges.</summary>
