@@ -92,6 +92,36 @@ public sealed class ArtStore(string overridesFile, string autoFile)
         catch (IOException) { } // tried again next time
     }
 
+    /// <summary>
+    /// #92: earlier syncs saved SteamGridDB square art into the Cover slot, which hid the store's poster in the Library.
+    /// A saved cover that isn't 2:3 is moved to the Square slot (or dropped if there is one), so the store poster shows
+    /// again with no re-sync. Runs once; covers the user picked (overrides) are left alone.
+    /// </summary>
+    public async Task FixNonPosterCoversAsync(Func<string, double?> measure)
+    {
+        var marker = autoFile + ".covers92";
+        if (File.Exists(marker)) return;
+        await LoadAsync();
+        var fixedCount = 0;
+        foreach (var (id, entry) in _auto!.ToList())
+        {
+            if (entry.Art.Cover is not { } cover) continue;
+            var aspect = measure(cover);
+            if (aspect is not { } a || ImageSize.IsPoster(a)) continue;
+            var art = entry.Art.With(ArtKind.Cover, null);
+            if (art.Square is null && ImageSize.IsSquare(a)) art = art.With(ArtKind.Square, cover);
+            _auto[id] = entry with { Art = art, CoverAspect = null, SquareChecked = false };
+            fixedCount++;
+        }
+        if (fixedCount > 0) await Json.WriteAsync(autoFile, _auto, GameAtlasJson.Default.DictionaryStringAutoArt);
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(marker))!);
+            await File.WriteAllTextAsync(marker, $"{fixedCount}");
+        }
+        catch (IOException) { } // tried again next time
+    }
+
     private async Task LoadAsync()
     {
         if (_overrides is not null && _auto is not null) return;

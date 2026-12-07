@@ -111,6 +111,7 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
 
     public async Task<IReadOnlyList<Game>> ApplyKnownAsync(IReadOnlyList<Game> games, CancellationToken ct)
     {
+        await store.FixNonPosterCoversAsync(MeasureLocal);
         var auto = await store.AutoAsync();
         var overrides = await store.OverridesAsync();
         return games.Select(g => Compose(g, auto, overrides)).ToList();
@@ -161,21 +162,18 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
                         {
                             ArtKind.Hero => SgdbCategory.Hero,
                             ArtKind.Logo => SgdbCategory.Logo,
-                            _ => SgdbCategory.SquareGrid,
+                            // The Cover slot is the Library's 2:3 poster (#92): never square art, which goes to Square.
+                            _ => SgdbCategory.PortraitGrid,
                         };
                         await PaceAsync(ct);
                         var images = await sgdb.ImagesAsync(id, category, hideFlagged: settings().HideFlagged, ct: ct);
-                        if (images.Count == 0 && kind == ArtKind.Cover && sgdb.LastStatus == SgdbStatus.Ok)
-                        {
-                            await PaceAsync(ct);
-                            images = await sgdb.ImagesAsync(id, SgdbCategory.PortraitGrid, hideFlagged: settings().HideFlagged, ct: ct);
-                        }
                         if (sgdb.LastStatus != SgdbStatus.Ok) break;
                         if (images.Count == 0) continue;
                         await PaceAsync(ct);
                         var local = await cache.GetAsync(Pick(images).Url, ct);
-                        if (local is not null) art = art.With(kind, local);
-                        else complete = false;
+                        if (local is null) { complete = false; continue; }
+                        if (kind == ArtKind.Cover && MeasureLocal(local) is { } got && !ImageSize.IsPoster(got)) continue; // not 2:3
+                        art = art.With(kind, local);
                     }
                 }
 
@@ -247,6 +245,10 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
         var local = cover.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? await cache.GetAsync(cover, ct) : cover;
         return local is null ? null : ImageSize.Aspect(local);
     }
+
+    /// <summary>Width / height of a local image file, or null for a web address or an unreadable file.</summary>
+    private static double? MeasureLocal(string path) =>
+        path.StartsWith("http", StringComparison.OrdinalIgnoreCase) || !File.Exists(path) ? null : ImageSize.Aspect(path);
 
     private static string Size(string path) => ImageSize.Read(path) is { } sz ? $"{sz.Width}x{sz.Height}" : "?";
 

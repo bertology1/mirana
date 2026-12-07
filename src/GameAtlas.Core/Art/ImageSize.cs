@@ -13,6 +13,9 @@ public static class ImageSize
 
     public static bool IsSquare(double aspect) => aspect is >= 0.9 and <= 1.1;
 
+    /// <summary>A 2:3 poster (0.667), allowing for the slightly different store sizes (342x482, 660x930).</summary>
+    public static bool IsPoster(double aspect) => aspect is >= 0.6 and <= 0.74;
+
     public static (int Width, int Height)? Read(string path)
     {
         try
