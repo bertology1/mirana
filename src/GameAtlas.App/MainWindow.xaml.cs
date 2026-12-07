@@ -614,15 +614,15 @@ public sealed partial class MainWindow : Window
     private void ShowProfile(ProfileInfo info)
     {
         _profile = info;
-        AvatarInitials.Text = info.Initials;
+        AvatarBlank.Content ??= GameAtlas.App.Controls.BlankUser.Create(40);
         AvatarImage.Source = null;
         if (info.ImagePath is { } path)
         {
             ImageLoader.Forget(path, 96);
             _ = LoadAvatarAsync(path);
         }
-        ProfileName.Text = info.DisplayName;
-        ProfileName.Visibility = _settings.Profile.ShowName ? Visibility.Visible : Visibility.Collapsed;
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ProfileButton, info.DisplayName);
+        ToolTipService.SetToolTip(ProfileButton, info.DisplayName);
         ProfileButton.Padding = new Thickness(3);
         RefreshSettings();
     }

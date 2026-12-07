@@ -444,8 +444,11 @@ public sealed partial class OptionsList : UserControl
         return g;
     }
 
-    /// <summary>A round picture, or initials on a plain circle while it loads or when there's none.</summary>
-    internal static Border Avatar(string? image, string? initials, double size)
+    /// <summary>
+    /// A round picture. While it loads or when there's none: the standard blank user image with <paramref name="blank"/>
+    /// (the profile, #84), otherwise initials on a plain circle.
+    /// </summary>
+    internal static Border Avatar(string? image, string? initials, double size, bool blank = false)
     {
         var circle = new Border
         {
@@ -453,7 +456,7 @@ public sealed partial class OptionsList : UserControl
             Height = size,
             CornerRadius = new CornerRadius(size / 2),
             Background = Brush("PanelBrush"),
-            Child = new TextBlock
+            Child = blank ? BlankUser.Create(size) : new TextBlock
             {
                 Text = initials ?? "",
                 FontSize = size * 0.4,
