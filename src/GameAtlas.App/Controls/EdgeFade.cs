@@ -27,6 +27,7 @@ public static class EdgeFade
     /// <summary>Opacity at 28 of the top's 88 px (the mockup's rgba(0,0,0,.35) 28px stop).</summary>
     private const double KneeAlpha = 0.35, KneeAt = 28.0 / 88.0;
     private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(150);
+    private static readonly List<object> Keep = [];
 
     /// <summary>Adds the fades once the scroller is in the tree. Horizontal: left and right instead of top and bottom.</summary>
     public static void Attach(ScrollViewer scroller, bool horizontal = false, double top = Top, double bottom = Bottom)
@@ -180,9 +181,17 @@ public static class EdgeFade
             sprite.Brush = mask;
             ElementCompositionPreview.SetElementChildVisual(copyHost, sprite);
 
+            var innerVisual = ElementCompositionPreview.GetElementVisual(inner);
+            var resets = 0;
             var placed = (W: -1f, H: -1f, X: float.NaN, Y: float.NaN);
             void Layout()
             {
+                // XAML can write the element visual's opacity back (re-parenting, a re-render): keep the original hidden.
+                if (innerVisual.Opacity != 0)
+                {
+                    innerVisual.Opacity = 0;
+                    if (resets++ < 3) CrashLog.Note("EdgeFade", $"original shown again ({source.Name}), hidden");
+                }
                 var w = (float)capture.ActualWidth;
                 var h = (float)capture.ActualHeight;
                 if (w <= 0 || h <= 0) return;
@@ -214,7 +223,17 @@ public static class EdgeFade
             // The original stays in the tree for input and focus, but isn't drawn: its own grid is see-through on the
             // compositor (XAML still lays it out and renders it). The surface still draws it, as a visual surface
             // renders its source visual's tree, not the parents above it.
-            ElementCompositionPreview.GetElementVisual(inner).Opacity = 0;
+            innerVisual.Opacity = 0;
+            // Diagnostics for #117 (the Home row): what the mask looks like once the screen has settled.
+            var check = Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread().CreateTimer();
+            check.Interval = TimeSpan.FromSeconds(4);
+            check.IsRepeating = false;
+            check.Tick += (_, _) => CrashLog.Note("EdgeFade", $"{source.Name}: capture {capture.ActualWidth:0}x{capture.ActualHeight:0}, "
+                + $"sprite {sprite.Size.X:0}x{sprite.Size.Y:0} at {sprite.Offset.X:0},{sprite.Offset.Y:0}, surface {surface.SourceSize.X:0}x{surface.SourceSize.Y:0}, "
+                + $"original opacity {innerVisual.Opacity}, copy host {copyHost.ActualWidth:0}x{copyHost.ActualHeight:0}, in tree {wrapper.XamlRoot is not null}, "
+                + $"stops {string.Join(" ", gradient.ColorStops.Select(c => $"{c.Offset:0.00}/{c.Color.A}"))}, end {gradient.EndPoint.X:0},{gradient.EndPoint.Y:0}");
+            Keep.Add(check);
+            check.Start();
             return new Mask(compositor, start, end);
         }
 
