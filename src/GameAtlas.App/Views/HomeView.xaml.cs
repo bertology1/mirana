@@ -102,6 +102,7 @@ public sealed partial class HomeView : UserControl, IInputView
         TypeScale.Changed += () => { ApplyType(); Layout(); RenderFacts(); BuildActions(); UpdateFocus(); };
         ControllerGlyphs.Changed += () => { BuildActions(); UpdateFocus(); };
         UpdateHints();
+        _rowFade = EdgeFade.AttachRow(CarouselHost, overflow: 64);
     }
 
     /// <summary>The highlighted game.</summary>
@@ -457,7 +458,11 @@ public sealed partial class HomeView : UserControl, IInputView
         if (_index == 0 || maxShift <= room) x = _left - room;
         if (Track.TranslationTransition is { } t) t.Duration = Motion.Allowed ? Motion.Section : TimeSpan.FromMilliseconds(1);
         Track.Translation = new Vector3((float)x, 0, 0);
+        // #117: the row's ends fade through a mask where more tiles run past the screen edge.
+        _rowFade?.Invoke(x < _left - room - 1, x + content > ActualWidth + 1);
     }
+
+    private Action<bool, bool>? _rowFade;
 
     private void UpdateSelection()
     {

@@ -1,7 +1,8 @@
+using System.Numerics;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Shapes;
+using Microsoft.UI.Xaml.Hosting;
 using GameAtlas.App.Services;
 using Windows.Foundation;
 using Windows.UI;
@@ -9,17 +10,23 @@ using Windows.UI;
 namespace GameAtlas.App.Controls;
 
 /// <summary>
-/// Soft edges on scrolling areas instead of hard cuts (#108). A gradient in the colour behind the scroller sits over
-/// each edge (64 px at the top, 80 px at the bottom, 48 px left and right on horizontal rows) and shows only while
-/// content continues past that edge, fading in and out over 150 ms. Stops 1 / .88 / .45 / 0 so there's no band.
-/// The overlays never take input, and anything brought into view is kept the fade's height plus 16 px clear of it.
-/// One helper for every scroller: <c>EdgeFade.Attach(scroller)</c>.
+/// Soft edges on scrolling areas (#108, #117): the content itself fades out at an edge, through an opacity mask, so
+/// whatever is behind it (the backdrop art, a drawer) shows through unchanged: no strip in a guessed colour, no band
+/// and no line. The scroller is drawn through a <see cref="CompositionVisualSurface"/> into a sprite whose brush is a
+/// <see cref="CompositionMaskBrush"/> (source: the surface; mask: a linear gradient), and the original is clipped
+/// away on the compositor only, so input, focus and scrolling still go to it.
+/// The mask, as in the mockup: top transparent at the edge, 35 % at 28 px, solid at 88 px; bottom fades over the last
+/// 96 px; 48 px left and right on horizontal rows. An edge fades only while there's more content beyond it, in and
+/// out over 150 ms. Anything brought into view is kept the fade's height + 16 px clear of it.
+/// One helper for every scroller: <c>EdgeFade.Attach(scroller)</c>; <c>EdgeFade.AttachRow</c> for a row that
+/// slides without a scroller (the Home row).
 /// </summary>
 public static class EdgeFade
 {
-    public const double Top = 64, Bottom = 80, Side = 48, Clearance = 16;
-
-    private static readonly Color Fallback = Color.FromArgb(255, 0x0B, 0x0E, 0x13);
+    public const double Top = 88, Bottom = 96, Side = 48, Clearance = 16;
+    /// <summary>Opacity at 28 of the top's 88 px (the mockup's rgba(0,0,0,.35) 28px stop).</summary>
+    private const double KneeAlpha = 0.35, KneeAt = 28.0 / 88.0;
+    private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(150);
 
     /// <summary>Adds the fades once the scroller is in the tree. Horizontal: left and right instead of top and bottom.</summary>
     public static void Attach(ScrollViewer scroller, bool horizontal = false, double top = Top, double bottom = Bottom)
@@ -29,69 +36,25 @@ public static class EdgeFade
         {
             if (attached) return;
             attached = true;
-            try { Build(scroller, horizontal, top, bottom); }
+            try
+            {
+                var mask = Mask.Create(scroller, horizontal, horizontal ? Side : top, horizontal ? Side : bottom, overflow: 0);
+                if (mask is null) return;
+                void Update()
+                {
+                    double offset, max;
+                    if (horizontal) { offset = scroller.HorizontalOffset; max = scroller.ScrollableWidth; }
+                    else { offset = scroller.VerticalOffset; max = scroller.ScrollableHeight; }
+                    mask.Show(offset > 1, offset < max - 1);
+                }
+                scroller.ViewChanging += (_, _) => Update();
+                scroller.ViewChanged += (_, _) => Update();
+                scroller.SizeChanged += (_, _) => Update();
+                scroller.LayoutUpdated += (_, _) => Update();
+                Update();
+            }
             catch (Exception ex) { CrashLog.Write("EdgeFade", ex); }
         };
-    }
-
-    private static void Build(ScrollViewer scroller, bool horizontal, double top, double bottom)
-    {
-        if (scroller.Parent is not Panel host)
-        {
-            // Not in a panel (a Border's child, a ContentControl's content): wrap it in a Grid so the fades can sit over it.
-            host = new Grid();
-            switch (scroller.Parent)
-            {
-                case Border border: border.Child = null; border.Child = host; break;
-                case ContentControl cc: cc.Content = null; cc.Content = host; break;
-                case UserControl uc: uc.Content = null; uc.Content = host; break;
-                default: return;
-            }
-            host.Children.Add(scroller);
-        }
-
-        var colour = BackgroundBehind(scroller);
-        var start = Strip(colour, horizontal ? new Point(0, 0.5) : new Point(0.5, 0), horizontal ? new Point(1, 0.5) : new Point(0.5, 1));
-        var end = Strip(colour, horizontal ? new Point(1, 0.5) : new Point(0.5, 1), horizontal ? new Point(0, 0.5) : new Point(0.5, 0));
-        foreach (var strip in new[] { start, end })
-        {
-            Grid.SetRow(strip, Grid.GetRow(scroller));
-            Grid.SetColumn(strip, Grid.GetColumn(scroller));
-            Grid.SetRowSpan(strip, Grid.GetRowSpan(scroller));
-            Grid.SetColumnSpan(strip, Grid.GetColumnSpan(scroller));
-            Canvas.SetZIndex(strip, Canvas.GetZIndex(scroller) + 1);
-        }
-        // Inside the scroller's own margin, so the fade starts exactly at its edge.
-        var m = scroller.Margin;
-        if (horizontal)
-        {
-            start.Width = Side; start.HorizontalAlignment = HorizontalAlignment.Left; start.Margin = new Thickness(m.Left, m.Top, 0, m.Bottom);
-            end.Width = Side; end.HorizontalAlignment = HorizontalAlignment.Right; end.Margin = new Thickness(0, m.Top, m.Right, m.Bottom);
-        }
-        else
-        {
-            start.Height = top; start.VerticalAlignment = VerticalAlignment.Top; start.Margin = new Thickness(m.Left, m.Top, m.Right, 0);
-            end.Height = bottom; end.VerticalAlignment = VerticalAlignment.Bottom; end.Margin = new Thickness(m.Left, 0, m.Right, m.Bottom);
-        }
-        var at = host.Children.IndexOf(scroller);
-        host.Children.Insert(at + 1, end);
-        host.Children.Insert(at + 1, start);
-
-        void Update()
-        {
-            double offset, max;
-            if (horizontal) { offset = scroller.HorizontalOffset; max = scroller.ScrollableWidth; }
-            else { offset = scroller.VerticalOffset; max = scroller.ScrollableHeight; }
-            var visible = scroller.Visibility == Visibility.Visible;
-            start.Opacity = visible && offset > 1 ? 1 : 0;
-            end.Opacity = visible && offset < max - 1 ? 1 : 0;
-        }
-        scroller.ViewChanging += (_, _) => Update();
-        scroller.ViewChanged += (_, _) => Update();
-        scroller.SizeChanged += (_, _) => Update();
-        scroller.LayoutUpdated += (_, _) => Update();
-        scroller.RegisterPropertyChangedCallback(UIElement.VisibilityProperty, (_, _) => Update());
-        Update();
 
         // Bring-into-view keeps the focused item the fade's height + 16 px clear of each edge.
         scroller.BringIntoViewRequested += (_, args) =>
@@ -103,35 +66,164 @@ public static class EdgeFade
         };
     }
 
-    private static Rectangle Strip(Color colour, Point from, Point to)
+    /// <summary>
+    /// A row that slides on its own (no scroller): left and right fades that the owner switches with the returned
+    /// action (more before, more after). <paramref name="overflow"/> keeps room above and below for focus glows.
+    /// </summary>
+    public static Action<bool, bool> AttachRow(FrameworkElement row, double overflow)
     {
-        var brush = new LinearGradientBrush { StartPoint = from, EndPoint = to };
-        foreach (var (alpha, at) in new[] { (1.0, 0.0), (0.88, 0.3), (0.45, 0.65), (0.0, 1.0) })
-            brush.GradientStops.Add(new GradientStop { Color = Color.FromArgb((byte)Math.Round(alpha * 255), colour.R, colour.G, colour.B), Offset = at });
-        return new Rectangle
+        Mask? mask = null;
+        (bool, bool) wanted = (false, false);
+        var attached = false;
+        row.Loaded += (_, _) =>
         {
-            Fill = brush, IsHitTestVisible = false, Opacity = 0,
-            OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(150) },
+            if (attached) return;
+            attached = true;
+            try
+            {
+                mask = Mask.Create(row, horizontal: true, Side, Side, overflow);
+                mask?.Show(wanted.Item1, wanted.Item2);
+            }
+            catch (Exception ex) { CrashLog.Write("EdgeFade (row)", ex); }
         };
+        return (before, after) => { wanted = (before, after); mask?.Show(before, after); };
     }
 
-    /// <summary>The first solid background behind the scroller: the panel, border or drawer it sits on.</summary>
-    private static Color BackgroundBehind(FrameworkElement element)
+    /// <summary>The masked copy of one element and the gradient that fades its edges.</summary>
+    private sealed class Mask
     {
-        for (var e = element.Parent as FrameworkElement; e is not null; e = (e.Parent ?? VisualTreeHelper.GetParent(e)) as FrameworkElement)
+        private readonly Compositor _compositor;
+        private readonly CompositionColorGradientStop[] _start;
+        private readonly CompositionColorGradientStop[] _end;
+        private bool? _startOn, _endOn;
+
+        private Mask(Compositor compositor, CompositionColorGradientStop[] start, CompositionColorGradientStop[] end)
         {
-            var brush = e switch
-            {
-                Panel p => p.Background,
-                Border b => b.Background,
-                Control c => c.Background,
-                _ => null,
-            };
-            if (brush is SolidColorBrush { Color.A: >= 0xC0 } solid)
-                return Color.FromArgb(255, solid.Color.R, solid.Color.G, solid.Color.B);
+            _compositor = compositor;
+            _start = start;
+            _end = end;
         }
-        return Application.Current.Resources.TryGetValue("BgBrush", out var bg) && bg is SolidColorBrush s
-            ? Color.FromArgb(255, s.Color.R, s.Color.G, s.Color.B)
-            : Fallback;
+
+        public static Mask? Create(FrameworkElement source, bool horizontal, double startPx, double endPx, double overflow)
+        {
+            // The element gets a grid of its own (so hiding it hides nothing else) and a sibling above it for the copy.
+            if (source.Parent is not Panel parent)
+            {
+                // Not in a panel (a Border's child, a ContentControl's content): give it a grid first.
+                parent = new Grid();
+                switch (source.Parent)
+                {
+                    case Border border: border.Child = null; border.Child = parent; break;
+                    case UserControl uc: uc.Content = null; uc.Content = parent; break;
+                    case ContentControl cc: cc.Content = null; cc.Content = parent; break;
+                    default: return null;
+                }
+                parent.Children.Add(source);
+            }
+            var at = parent.Children.IndexOf(source);
+            // The element keeps its own size, margin and alignment inside the wrapper; the wrapper takes its place in
+            // the parent's grid.
+            var wrapper = new Grid();
+            Grid.SetRow(wrapper, Grid.GetRow(source));
+            Grid.SetColumn(wrapper, Grid.GetColumn(source));
+            Grid.SetRowSpan(wrapper, Grid.GetRowSpan(source));
+            Grid.SetColumnSpan(wrapper, Grid.GetColumnSpan(source));
+            Canvas.SetZIndex(wrapper, Canvas.GetZIndex(source));
+            parent.Children.RemoveAt(at);
+            var inner = new Grid();
+            inner.Children.Add(source);
+            wrapper.Children.Add(inner);
+            var copyHost = new Grid { IsHitTestVisible = false };
+            wrapper.Children.Add(copyHost);
+            parent.Children.Insert(at, wrapper);
+
+            var visual = ElementCompositionPreview.GetElementVisual(source);
+            var compositor = visual.Compositor;
+            var surface = compositor.CreateVisualSurface();
+            surface.SourceVisual = visual;
+            var surfaceBrush = compositor.CreateSurfaceBrush(surface);
+            surfaceBrush.Stretch = CompositionStretch.None;
+            surfaceBrush.HorizontalAlignmentRatio = 0;
+            surfaceBrush.VerticalAlignmentRatio = 0;
+
+            var gradient = compositor.CreateLinearGradientBrush();
+            gradient.MappingMode = CompositionMappingMode.Absolute;
+            CompositionColorGradientStop Stop(float offset, double alpha)
+            {
+                var stop = compositor.CreateColorGradientStop(offset, Color.FromArgb((byte)Math.Round(alpha * 255), 0, 0, 0));
+                gradient.ColorStops.Add(stop);
+                return stop;
+            }
+            var start = new[] { Stop(0, 0), Stop(0, KneeAlpha), Stop(0, 1) };
+            var end = new[] { Stop(1, 1), Stop(1, KneeAlpha), Stop(1, 0) };
+
+            var mask = compositor.CreateMaskBrush();
+            mask.Source = surfaceBrush;
+            mask.Mask = gradient;
+            var sprite = compositor.CreateSpriteVisual();
+            sprite.Brush = mask;
+            ElementCompositionPreview.SetElementChildVisual(copyHost, sprite);
+
+            var placed = (W: -1f, H: -1f, X: float.NaN, Y: float.NaN);
+            void Layout()
+            {
+                var w = (float)source.ActualWidth;
+                var h = (float)source.ActualHeight;
+                if (w <= 0 || h <= 0) return;
+                // Where the element sits in the wrapper (its margin and alignment), so the copy lands exactly on it.
+                var p = source.TransformToVisual(copyHost).TransformPoint(new Point(0, 0));
+                var now = (W: w, H: h, X: (float)p.X, Y: (float)p.Y);
+                if (now == placed) return;
+                placed = now;
+                var pad = (float)overflow;
+                surface.SourceOffset = new Vector2(0, -pad);
+                surface.SourceSize = new Vector2(w, h + 2 * pad);
+                sprite.Offset = new Vector3(now.X, now.Y - pad, 0);
+                sprite.Size = new Vector2(w, h + 2 * pad);
+                // Absolute stops along the fading axis, in the sprite's own pixels.
+                var length = horizontal ? w : h + 2 * pad;
+                var lead = horizontal ? 0 : pad;
+                gradient.StartPoint = Vector2.Zero;
+                gradient.EndPoint = horizontal ? new Vector2(length, 0) : new Vector2(0, length);
+                float O(double px) => (float)Math.Clamp(px / length, 0, 1);
+                start[0].Offset = O(lead);
+                start[1].Offset = O(lead + startPx * KneeAt);
+                start[2].Offset = O(lead + startPx);
+                end[0].Offset = O(length - lead - endPx);
+                end[1].Offset = O(length - lead - endPx * KneeAt);
+                end[2].Offset = O(length - lead);
+            }
+            source.SizeChanged += (_, _) => Layout();
+            source.LayoutUpdated += (_, _) => Layout(); // a margin change moves it without resizing it
+            Layout();
+
+            // The original stays in the tree for input and focus, but isn't drawn: its own grid is see-through on the
+            // compositor (XAML still lays it out and renders it). The surface still draws it, as a visual surface
+            // renders its source visual's tree, not the parents above it.
+            ElementCompositionPreview.GetElementVisual(inner).Opacity = 0;
+            return new Mask(compositor, start, end);
+        }
+
+        /// <summary>Fades an edge in where there's more content beyond it, out where there isn't (150 ms).</summary>
+        public void Show(bool start, bool end)
+        {
+            if (_startOn != start) { _startOn = start; Animate(_start, start, reversed: false); }
+            if (_endOn != end) { _endOn = end; Animate(_end, end, reversed: true); }
+        }
+
+        private void Animate(CompositionColorGradientStop[] stops, bool on, bool reversed)
+        {
+            // Off: every stop of that edge is solid. On: transparent at the edge, 35 % at the knee, solid inside.
+            double[] alphas = reversed ? [1, KneeAlpha, 0] : [0, KneeAlpha, 1];
+            var duration = Motion.Allowed ? Fade : TimeSpan.FromMilliseconds(1);
+            for (var i = 0; i < stops.Length; i++)
+            {
+                var target = Color.FromArgb((byte)Math.Round((on ? alphas[i] : 1) * 255), 0, 0, 0);
+                var animation = _compositor.CreateColorKeyFrameAnimation();
+                animation.InsertKeyFrame(1f, target);
+                animation.Duration = duration;
+                stops[i].StartAnimation("Color", animation);
+            }
+        }
     }
 }
