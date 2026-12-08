@@ -26,7 +26,6 @@ public sealed partial class AnalyticsView
         var page = PageGrid();
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         // Battery health
         var bh = new StackPanel { Spacing = 10 };
@@ -72,7 +71,13 @@ public sealed partial class AnalyticsView
         // This week
         var weekStart = input.Now.AddDays(-7);
         var week = new StackPanel { Spacing = 22 };
-        week.Children.Add(Heading("This week"));
+        var weekHead = new Grid();
+        weekHead.Children.Add(Heading("This week"));
+        var source = Muted("From Windows battery data · no extra drivers installed", 16);
+        source.HorizontalAlignment = HorizontalAlignment.Right;
+        source.VerticalAlignment = VerticalAlignment.Center;
+        weekHead.Children.Add(source);
+        week.Children.Add(weekHead);
         var stats = new Grid { ColumnSpacing = 24 };
         for (var i = 0; i < 3; i++) stats.ColumnDefinitions.Add(new ColumnDefinition());
         var onBattery = input.Sessions.Where(s => s.OnBattery && s.End > weekStart).Sum(s => s.Length.TotalHours);
@@ -135,8 +140,6 @@ public sealed partial class AnalyticsView
             table.Children.Add(Muted("Play a game on battery for 10 minutes or more from Game Atlas and its drain shows here.", 18));
         var drainCard = Place(page, Card(table), 0, 1, span: 4);
         drainCard.VerticalAlignment = VerticalAlignment.Top;
-        var source = Muted("From Windows battery data · no extra drivers installed", 16);
-        Place(page, source, 0, 2, span: 4);
         return page;
     }
 
