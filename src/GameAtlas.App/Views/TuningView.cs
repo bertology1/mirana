@@ -34,7 +34,8 @@ public sealed partial class TuningView : UserControl, IInputView
     private readonly TextBlock _crumb = Text("", 17, Dim);
     private readonly TextBlock _device = Text("", 18, Soft);
     private readonly StackPanel _pills = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
-    private readonly Grid _cards = new() { ColumnSpacing = 28 };
+    /// <summary>#160: the cards sit on the page grid (four columns, 32 px gutters at 1080p), two columns each.</summary>
+    private readonly Grid _cards = AnalyticsView.PageGrid(0);
     private readonly Grid _overlay = new() { Visibility = Visibility.Collapsed };
     private readonly HintsBar _hints = new();
 
@@ -70,13 +71,13 @@ public sealed partial class TuningView : UserControl, IInputView
         var left = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24 };
         left.Children.Add(_art);
         left.Children.Add(titleBlock);
-        var header = new Grid { Height = 112, Padding = new Thickness(96, 0, 96, 0) };
+        var header = new Grid { Height = 112 };
         header.Children.Add(left);
         _device.HorizontalAlignment = HorizontalAlignment.Right;
         _device.VerticalAlignment = VerticalAlignment.Center;
         header.Children.Add(_device);
 
-        var goalRow = new Grid { Padding = new Thickness(96, 0, 96, 0) };
+        var goalRow = new Grid();
         var goals = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         var goalLabel = Text("Goal", 19, Dim);
         goalLabel.Margin = new Thickness(0, 0, 8, 0);
@@ -90,9 +91,18 @@ public sealed partial class TuningView : UserControl, IInputView
         change.VerticalAlignment = VerticalAlignment.Center;
         goalRow.Children.Add(change);
 
-        _cards.Margin = new Thickness(96, 28, 96, 24);
-        _cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
-        _cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+        _cards.VerticalAlignment = VerticalAlignment.Stretch;
+        // #160: the shared 64 px page margins (#152), scaled with the window.
+        void PlaceRows()
+        {
+            var m = PageLayout.Margin;
+            header.Padding = new Thickness(m, 0, m, 0);
+            goalRow.Padding = new Thickness(m, 0, m, 0);
+            _cards.Margin = new Thickness(m, 28, m, 24);
+            _cards.ColumnSpacing = _cards.RowSpacing = PageLayout.Gutter;
+        }
+        PlaceRows();
+        PageLayout.Changed += PlaceRows;
 
         var page = new Grid { Background = new SolidColorBrush(Page) };
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -173,10 +183,8 @@ public sealed partial class TuningView : UserControl, IInputView
         _result = TuningAdvisor.Recommend(points, _goal, _refreshHz, TuningDevice.Range(_handheld), stale);
 
         _cards.Children.Clear();
-        _cards.Children.Add(ChartCard(_result));
-        var setup = SetupCard(_result);
-        Grid.SetColumn(setup, 1);
-        _cards.Children.Add(setup);
+        AnalyticsView.Place(_cards, ChartCard(_result), 0, span: 2);
+        AnalyticsView.Place(_cards, SetupCard(_result), 2, span: 2);
         UpdateFocus();
         UpdateHints();
     }
@@ -658,6 +666,8 @@ public sealed partial class TuningView : UserControl, IInputView
         return t;
     }
 
+    /// <summary>#160: For You's flat card (#153): #141A22, a faint 1 px edge, 18 px corners, no hard shadow.</summary>
     private static AnalyticsView.CardBox Card(UIElement child) =>
-        new(child, false, AnalyticsView.CardFill, AnalyticsView.CardLine, new Thickness(32, 28, 32, 28));
+        new(child, false, AnalyticsView.GridCardFill, AnalyticsView.GridCardLine,
+            new Thickness(AnalyticsView.Px(28), AnalyticsView.Px(24), AnalyticsView.Px(28), AnalyticsView.Px(24)));
 }

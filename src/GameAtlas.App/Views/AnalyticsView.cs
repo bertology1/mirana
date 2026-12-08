@@ -191,46 +191,30 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     internal static CardBox Card(UIElement child, bool focused = false, Color? fill = null, Color? line = null, Thickness? padding = null)
     {
         var card = new CardBox(child, focused, fill ?? GridCardFill, line ?? GridCardLine,
-            padding ?? new Thickness(Px(28), Px(24), Px(28), Px(24)), grid: true);
+            padding ?? new Thickness(Px(28), Px(24), Px(28), Px(24)));
         AnimCards.Add(card);
         return card;
     }
 
+    /// <summary>The one card style (#153, #160): For You and Tuning.</summary>
     internal sealed class CardBox : Grid
     {
         public Border Inner { get; }
 
-        /// <param name="grid">#153's flat card (For You); otherwise the older card with a hard shadow (Tuning).</param>
-        public CardBox(UIElement child, bool focused, Color fill, Color line, Thickness padding, bool grid = false)
+        public CardBox(UIElement child, bool focused, Color fill, Color line, Thickness padding)
         {
-            if (grid)
-            {
-                Inner = new Border
-                {
-                    Child = child, Padding = padding, CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(fill),
-                    BorderBrush = new SolidColorBrush(line), BorderThickness = new Thickness(1),
-                };
-                Children.Add(Inner);
-                if (focused)
-                    Children.Add(new Border
-                    {
-                        CornerRadius = new CornerRadius(18), BorderBrush = new SolidColorBrush(Colors.White),
-                        BorderThickness = new Thickness(3), IsHitTestVisible = false,
-                    });
-                return;
-            }
-            Margin = new Thickness(0, 0, 6, 6);
-            Children.Add(new Border
-            {
-                CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Color.FromArgb(255, 0x05, 0x07, 0x0B)),
-                Translation = new System.Numerics.Vector3(6, 6, 0),
-            });
             Inner = new Border
             {
-                Child = child, Padding = padding, CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(fill),
-                BorderBrush = new SolidColorBrush(focused ? Colors.White : line), BorderThickness = new Thickness(focused ? 3 : 2),
+                Child = child, Padding = padding, CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(fill),
+                BorderBrush = new SolidColorBrush(line), BorderThickness = new Thickness(1),
             };
             Children.Add(Inner);
+            if (focused)
+                Children.Add(new Border
+                {
+                    CornerRadius = new CornerRadius(18), BorderBrush = new SolidColorBrush(Colors.White),
+                    BorderThickness = new Thickness(3), IsHitTestVisible = false,
+                });
         }
     }
 
@@ -330,7 +314,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
             box.Child = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
     }
 
-    internal static string Hours(double h) => h >= 10 ? $"{Math.Round(h):0}h" : $"{h:0.#}h";
+    internal static string Hours(double h) => h >= 10 ? $"{Math.Round(h):0} h" : $"{h:0.#} h";
 
     /// <summary>A controller button glyph: A green, B red, X blue, Y yellow.</summary>
     internal static Border ButtonDot(string button)
