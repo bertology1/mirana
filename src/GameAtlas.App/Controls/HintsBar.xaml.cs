@@ -128,7 +128,7 @@ public sealed partial class HintsBar : UserControl
         var (fill, ink) = face
             ? ps ? (Color.FromArgb(255, 0x1E, 0x23, 0x2C), PlayStationColor(button)) : (ButtonColor(button), Color.FromArgb(255, 0x0B, 0x0E, 0x13))
             : (Color.FromArgb(255, 0xE3, 0xE8, 0xEE), Color.FromArgb(255, 0x0B, 0x0E, 0x13));
-        var icon = button switch { "⧉" => "", "☰" or "≡" => "", ControllerGlyphs.LibraryButton => "\uE8F1", _ => null };
+        var icon = button switch { "⧉" => "", "☰" or "≡" => "", _ => null };
         UIElement content = icon is not null
             ? new FontIcon { Glyph = icon, FontSize = Math.Round(size * 0.5), Foreground = new SolidColorBrush(ink) }
             : new TextBlock
