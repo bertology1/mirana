@@ -330,7 +330,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
             box.Child = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
     }
 
-    internal static string Hours(double h) => h >= 10 ? $"{Math.Round(h):0}h" : $"{h:0.#}h";
+    internal static string Hours(double h) => h >= 10 ? $"{Math.Round(h):0} h" : $"{h:0.#} h";
 
     /// <summary>A controller button glyph: A green, B red, X blue, Y yellow.</summary>
     internal static Border ButtonDot(string button)
