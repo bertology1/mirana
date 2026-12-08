@@ -45,7 +45,8 @@ public static class HomeFacts
     /// <summary>
     /// The description without a store tagline heading in front of it (#148): a short first line or paragraph that
     /// isn't a sentence ("The Unknown Journey Continues…", "A NEW ADVENTURE AWAITS!") and has more text after it is
-    /// dropped, as is a first line that repeats the tagline the store gives separately, or the game's title.
+    /// dropped, as is a first line that repeats the tagline the store gives separately, or the game's title. The
+    /// paragraphs are joined into one, so no blank line takes one of Home's three lines.
     /// </summary>
     public static string Description(string? text, string? tagline = null, string? title = null)
     {
@@ -60,7 +61,8 @@ public static class HomeFacts
             var rest = d[(cut + 1)..].Trim();
             if (rest.Length > 0 && (IsHeading(first) || Same(first, title))) d = rest;
         }
-        return d;
+        // Home shows three lines at most: paragraphs run on as one text, so a blank line never takes one of them.
+        return string.Join(' ', d.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
     }
 
     private static bool Same(string line, string? title) =>
