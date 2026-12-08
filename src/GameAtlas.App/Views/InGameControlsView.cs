@@ -68,10 +68,13 @@ public sealed partial class InGameControlsView : UserControl, IInputView
         points.Children.Add(Point("More to come", "Upscaling and shaders will join the same widget."));
         left.Children.Add(points);
 
-        var notice = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        // A grid, not a horizontal stack: the text gets the width that's left and wraps inside it.
+        var notice = new Grid { ColumnSpacing = 12 };
+        notice.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        notice.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         notice.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 0, 0) });
         var noticeText = Paragraph("Windows will ask for permission once, so Lossless Scaling can run hidden in the background.", 18, Text2);
-        noticeText.MaxWidth = 600;
+        Grid.SetColumn(noticeText, 1);
         notice.Children.Add(noticeText);
         left.Children.Add(new Border
         {
@@ -201,13 +204,14 @@ public sealed partial class InGameControlsView : UserControl, IInputView
 
     private static UIElement Point(string title, string text)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        var row = new Grid { ColumnSpacing = 16 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         row.Children.Add(new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 9, 0, 0) });
         var words = new StackPanel { Spacing = 4 };
         words.Children.Add(Words(title, 20, Text, FontWeights.SemiBold));
-        var body = Paragraph(text, 18, Text2);
-        body.MaxWidth = 560;
-        words.Children.Add(body);
+        words.Children.Add(Paragraph(text, 18, Text2));
+        Grid.SetColumn(words, 1);
         row.Children.Add(words);
         return row;
     }
