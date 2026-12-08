@@ -1,11 +1,45 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.12.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed GameAtlas 0.12.x.0"). If it still says 0.11, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.13.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed GameAtlas 0.13.x.0"). If it still says 0.12, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in 0.12: a 5-second heads-up, A in the widget, no Game options at start, the grey widget icon
+## New in 0.13: frame generation On/Off with the Scale hotkey, widget controls, the widget icon
+
+No permission prompt this time. **Restart the device after installing** (Game Bar keeps widget icons until it
+restarts). Don't uninstall: that deletes Game Atlas's settings and library.
+
+### 1. Frame generation On/Off works like Lossless Scaling's Scale hotkey (#202)
+- **Before:** turning frame generation off in the widget rewrote Lossless Scaling's settings and restarted it, which
+  could fail while it was scaling: frame generation stayed on.
+- **Now:** On/Off is the Scale hotkey, a toggle. When Game Bar closes and the game is back in front, Game Atlas presses
+  your current Scale hotkey if Lossless Scaling isn't already in the state you asked for; it never presses it
+  otherwise. On/Off alone doesn't restart Lossless Scaling. Other changes (Multiplier, Mode…) still restart it as before.
+- **Check Off:** in a game with frame generation running, press the Xbox button, open Game Atlas's widget, move to
+  **Frame generation** and press **A** (or Left): **Off**. Close Game Bar. About 2 s later Lossless Scaling stops
+  scaling (its tray window's button reads **Scale**).
+- **Check On:** open the widget again, **Frame generation** › **On**, close Game Bar: the toast "Frame generation starts
+  in 5 seconds", then it scales.
+- **Check Game options:** come back to Game Atlas mid-game (Game options opens on Now playing), go to **Frame
+  generation** and switch it **Off**, then **Resume**: it stops scaling about 2 s later. **On** the same way shows the
+  toast, then it scales (if the game was started with frame generation off, Game Atlas says it turns on at the next start).
+- **Not visible:** `broker.log` / `log.txt` have "Hotkey (off): Stopped" (or AlreadyOff, NotInFront…).
+
+### 2. Widget controls respond again (#203)
+- **Before (0.12):** nothing in the widget could be changed.
+- **Now:** the extra key handling 0.12 added no longer swallows keys. Frame generation On/Off also works when Lossless
+  Scaling is a version Game Atlas hasn't tested (then only On/Off can change; the other rows are greyed).
+- **Check:** in the widget, Up/Down move, Left/Right change a value, **A** toggles, **X** saves, **Y** undoes.
+- **If anything doesn't respond:** send `Collect-GameAtlasLogs.ps1`'s zip. `widget.log` has a line "Key … on …" for each
+  press and `broker.log` "Widget: … changed / changed nothing (why)".
+
+### 3. Grey widget icon (#204)
+- **Check:** after installing, **restart the device**, then press the Xbox button: Game Atlas's icon in Game Bar's widget
+  list is grey. If it's still coloured after a restart, say so: this build's CI log confirms the grey files are in the
+  package and its resource index, so the next step is how Game Bar picks the icon.
+
+## Earlier: 0.12, a 5-second heads-up, A in the widget, no Game options at start, the grey widget icon
 
 No permission prompt this time: the Lossless Scaling task didn't change.
 

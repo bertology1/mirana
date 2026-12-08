@@ -50,9 +50,15 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.12.0)
+## What's new in this version (0.13.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Frame generation on and off in Game Bar works like Lossless Scaling's own Scale hotkey: quick, without restarting Lossless Scaling.
+• Turning frame generation off from Game options during a game takes effect when you go back to it.
+• Fixes: the in-game controls respond again; Game Atlas's Game Bar icon is grey.
+
+## What's new in 0.12.0
 
 • A heads-up over the game: "Frame generation starts in 5 seconds".
 • In-game controls: A now switches frame generation on and off, as well as Left and Right.
