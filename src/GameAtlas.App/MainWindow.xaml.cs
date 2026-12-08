@@ -198,6 +198,7 @@ public sealed partial class MainWindow : Window
         _foreground.Changed += SetActive;
         _foreground.NeedsTap += () => ShowToast("Tap the screen to start using your controller.");
         InitGameExe();
+        _foreground.ForegroundWindowChanged += OnForegroundForFront; // #194
         InitFrameGen();
         InitInGameControls();
         Closed += (_, _) =>
@@ -344,12 +345,11 @@ public sealed partial class MainWindow : Window
             UpdateClock();
             Shell.Focus(FocusState.Programmatic);
             _ = BackFromWidgetAsync(); // #163: take the widget's saves, and go where it asked
-            if (_launchedSinceActive && !_launching && !OnBackFromGame())
+            if (_launchedSinceActive && !_launching)
             {
-                // The game has ended (if it's still running, Game options opened on Now playing, #112).
-                _launchedSinceActive = false;
-                _services.Analytics.SessionEnded();
-                _ = CatchUpFrameGenAsync(); // the game closed: write what waited, learned exes included
+                // #194: back before the game settled in front is Windows' doing, not the player's.
+                if (!_front.Settled(DateTimeOffset.Now)) OnEarlyReturn();
+                else BackInFront();
             }
             else if (!_launchedSinceActive) _ = RefreshLsAsync(); // #129: states refresh on resume
             if (_installHandedOff || _services.Library.Current.SyncedAt is { } at && DateTimeOffset.UtcNow - at > ResyncAfter)
@@ -366,6 +366,16 @@ public sealed partial class MainWindow : Window
             if (_launching && !_preparingLaunch) FadeOutSplash(); // the game has focus: fade to black, then stop
 
         }
+    }
+
+    /// <summary>The player is back after Play: Game options on Now playing if the game still runs, else the session ends.</summary>
+    private void BackInFront()
+    {
+        if (OnBackFromGame()) return;
+        // The game has ended (if it's still running, Game options opened on Now playing, #112).
+        _launchedSinceActive = false;
+        _services.Analytics.SessionEnded();
+        _ = CatchUpFrameGenAsync(); // the game closed: write what waited, learned exes included
     }
 
     private void Shell_KeyDown(object sender, KeyRoutedEventArgs e)
