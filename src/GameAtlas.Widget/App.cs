@@ -14,7 +14,9 @@ namespace GameAtlas.Widget;
 
 public static class Program
 {
-    [STAThread]
+    // A UWP app starts on a multi-threaded apartment: Windows.UI.Xaml makes its own UI thread for the window. With
+    // [STAThread], Application.Start fails (0x8001010E) and Game Bar says the widget is "not playing nice".
+    [MTAThread]
     public static void Main()
     {
         WidgetLog.Write($"Started, process {Environment.ProcessId}");
