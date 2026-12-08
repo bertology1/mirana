@@ -152,7 +152,6 @@ public sealed partial class GameTile : UserControl
             Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.SetElementChildVisual(ShadowHost, _shadowLayer);
             SizeShadow(new Windows.Foundation.Size(ActualWidth, ActualHeight));
             LiftShadow(_focus == TileFocus.Focused, animate: false);
-            _shadowLayer.Opacity = _shadowHidden ? 0 : 1;
         }
         catch (Exception ex) { _shadow = null; CrashLog.Write("Tile shadow", ex); } // cosmetic only
     }
@@ -163,25 +162,6 @@ public sealed partial class GameTile : UserControl
     /// side, and the card's shape sits inside it at the same place as the card.
     /// </summary>
     public const float ShadowReach = 40;
-
-    private bool _shadowHidden;
-
-    /// <summary>
-    /// #154: hides the tile's shadow (150 ms) while the tile is in a row's edge fade, where the tile itself fades out
-    /// anyway, and shows it again when it leaves. Compositor only.
-    /// </summary>
-    public void SetShadowHidden(bool hidden)
-    {
-        if (_shadowHidden == hidden) return;
-        _shadowHidden = hidden;
-        if (_shadowLayer is null) return;
-        var target = hidden ? 0f : 1f;
-        if (!Motion.Allowed) { _shadowLayer.Opacity = target; return; }
-        var animation = _shadowLayer.Compositor.CreateScalarKeyFrameAnimation();
-        animation.InsertKeyFrame(1f, target);
-        animation.Duration = TimeSpan.FromMilliseconds(150);
-        _shadowLayer.StartAnimation("Opacity", animation);
-    }
 
     private void SizeShadow(Windows.Foundation.Size size)
     {
