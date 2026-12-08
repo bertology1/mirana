@@ -5,7 +5,38 @@ the same as the installer's last lines ("Installed GameAtlas 0.10.x.0"). If it s
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## Fixes in this build: the app closing, and the widget's "something's not playing nice"
+## New fixes in this build: things that came back every time, and frame generation in game
+
+### 1. "Turn on in-game controls?" shows once
+- **Before:** the card came back at every start. Game Atlas and the widget's background helper each kept their own
+  copy of the settings, and the helper's saves (for example **Save profile** in the widget) put back an old copy in
+  which you hadn't answered yet.
+- **Check:** start Game Atlas. If the card shows, press **B** (Not now). Close Game Atlas (Alt+F4 on a keyboard, or end it
+  in Task Manager) and start it again: no card. Open the widget in a game, press **X** to save a profile,
+  close the game, restart Game Atlas: still no card. It now counts as asked as soon as it's shown.
+
+### 2. Windows asks for permission once
+- **Before:** the same old copy also forgot that Lossless Scaling was set up, so the permission prompt came back.
+- **This update asks once more** (the start-up task changed, see 3). Go to **Settings › Frame Generation** and press
+  **A** on **Set up** (the Lossless Scaling card): accept Windows' prompt. Then close and restart Game
+  Atlas, and start a game with frame generation on again: **no prompt**. If the task is already there, Game Atlas no
+  longer asks at all; it only records it.
+
+### 3. Starting a game: the game stays in front, and Lossless Scaling scales it
+- **Before:** Lossless Scaling runs as administrator, so Game Atlas couldn't hide its window; the window sat over the
+  game, and a second later Game Atlas took the front back. The game lost focus, Game options (Now playing) opened over
+  Game Atlas, and Lossless Scaling's auto scale, which only follows the window in front, never started.
+- **Now:** the task (already administrator) starts Lossless Scaling, minimises it to the tray as soon as its window
+  shows, and hands the front back to the game. Game Atlas never takes the front back.
+- **Check:** with frame generation **On** for a game (Game options › Frame generation), close Lossless Scaling if it's
+  running, then press **A** on the game. The game opens **in front, with focus** (the controller works in it); **no**
+  Game options drawer; **no** Lossless Scaling window. Its tray icon is there. After the delay (about 5 s) Lossless
+  Scaling starts scaling: open its window from the tray and the button reads **Unscale**.
+- **Check in game with the widget:** press the Xbox button, change **Multiplier** in Game Atlas's widget, press **X**,
+  close Game Bar. Lossless Scaling restarts with the new value: no window over the game, the game keeps focus, and it
+  scales again after the delay.
+
+## Earlier fixes in this build: the app closing, and the widget's "something's not playing nice"
 
 - **Game Atlas no longer reads the widget's saves before its own settings have loaded.** Before, on a PC with
   Lossless Scaling, it could do both at once at start. Start Game Atlas from the Start menu (not a game): it should stay

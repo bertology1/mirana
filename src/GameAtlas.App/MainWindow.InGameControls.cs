@@ -44,6 +44,8 @@ public sealed partial class MainWindow
         _inGameControlsAskedThisRun = true;
         InGameControls.ShowAsk();
         Open(InGameControls);
+        // Shown once, however the card is left (an answer, B, or a game started from behind it).
+        _ = ChangeSettingsAsync(_settings with { InGameControlsAsked = true });
     }
 
     private async Task InGameControlsDecidedAsync(InGameControlsChoice choice)

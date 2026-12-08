@@ -53,11 +53,15 @@ public sealed class LosslessService : ILsProcess
                     return LsStatus.NotInstalled;
                 }
                 var read = LsSettingsReader.Read(install.SettingsPath, install.FileVersion, AllowUntested);
-                var taskOk = !LsTask.NeedsRepair(QueryTask(), install.ExePath);
+                var (xml, missing) = QueryTask();
+                // #123: only a task Windows says is missing, or one that starts another exe, needs the setup again. When
+                // the query itself fails (access, a busy Task Scheduler), the setup Game Atlas recorded stands: asking
+                // for permission again every time is worse than one failed start, which is logged.
+                var taskOk = xml is not null ? !LsTask.NeedsRepair(xml, install.ExePath) : !missing && setupVersion >= LsTask.SetupVersion;
                 var s = LsStatus.Compute(install, read, setupVersion, taskOk, AllowUntested);
                 Note?.Invoke("Lossless Scaling",
                     $"{install.ExePath} · {install.FileVersion} · build {install.SteamBuildId ?? "?"} · located in {located} ms · " +
-                    $"settings {read.Gate} · task {(taskOk ? "ok" : "missing or stale")} · {s.Availability}");
+                    $"settings {read.Gate} · task {(xml is not null ? (taskOk ? "ok" : "starts another exe") : missing ? "missing" : "couldn't be read, assumed ok")} · {s.Availability}");
                 return s;
             });
             if (status.Install is { } i)
@@ -144,7 +148,9 @@ public sealed class LosslessService : ILsProcess
                 Note?.Invoke("Lossless Scaling", "Its window showed; closed it to the tray");
             }
             else Note?.Invoke("Lossless Scaling", "Its window showed; Close to tray isn't confirmed, so it was left open");
-            if (focus != 0 && IsWindow(focus)) SetForegroundWindow(focus);
+            // Never take the foreground back here: a game may have started meanwhile, and putting Game Atlas in front
+            // took its focus (Game options opened over it, and LS's auto scale never started). The task's script
+            // gives the foreground back from the elevated side.
             return;
         }
     }
@@ -154,6 +160,9 @@ public sealed class LosslessService : ILsProcess
     {
         foreach (var w in Windows()) PostMessage(w, WmClose, 0, 0);
         if (await WaitAsync(() => !IsRunning(), grace, ct)) return true;
+        // LS is elevated, so the close above doesn't reach it: the task's script stops it when it's running (setup 2).
+        await RunAsync("schtasks.exe", $"/Run /TN \"{LsTask.Name}\"", ct);
+        if (await WaitAsync(() => !IsRunning(), TimeSpan.FromSeconds(4), ct)) return true;
         await RunAsync("schtasks.exe", $"/End /TN \"{LsTask.Name}\"", ct);
         if (await WaitAsync(() => !IsRunning(), TimeSpan.FromSeconds(2), ct)) return true;
         foreach (var p in Process.GetProcessesByName(LsLocator.ProcessName))
@@ -224,7 +233,11 @@ public sealed class LosslessService : ILsProcess
         return code == 0;
     }
 
-    private static string? QueryTask()
+    /// <summary>
+    /// The registered task's XML; or none, with whether Windows said it doesn't exist (as opposed to a query that
+    /// failed for another reason, such as access).
+    /// </summary>
+    private static (string? Xml, bool Missing) QueryTask()
     {
         try
         {
@@ -232,16 +245,18 @@ public sealed class LosslessService : ILsProcess
             {
                 UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true,
             });
-            if (p is null) return null;
+            if (p is null) return (null, false);
             // schtasks writes UTF-16 to a pipe on some Windows builds and the console code page on others.
             using var bytes = new MemoryStream();
             p.StandardOutput.BaseStream.CopyTo(bytes);
+            var error = p.StandardError.ReadToEnd();
             var raw = bytes.ToArray();
             var output = raw.Length > 1 && raw.Take(200).Count(b => b == 0) > 20 ? Encoding.Unicode.GetString(raw) : Encoding.UTF8.GetString(raw);
             p.WaitForExit(3000);
-            return p.ExitCode == 0 && output.Contains("<Task", StringComparison.Ordinal) ? output : null;
+            if (p.ExitCode == 0 && output.Contains("<Task", StringComparison.Ordinal)) return (output, false);
+            return (null, error.Contains("cannot find", StringComparison.OrdinalIgnoreCase));
         }
-        catch (Exception) { return null; }
+        catch (Exception) { return (null, false); }
     }
 
     private static async Task<int> RunAsync(string exe, string args, CancellationToken ct)

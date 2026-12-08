@@ -1,3 +1,4 @@
+using System.Text;
 using System.Xml.Linq;
 using GameAtlas.Core.FrameGen;
 
@@ -257,7 +258,7 @@ public class LsTaskTests
     private const string Exe = @"C:\Steam\steamapps\common\Lossless Scaling\LosslessScaling.exe";
 
     [Fact]
-    public void Task_runs_the_exe_minimised_elevated_on_demand_only()
+    public void Task_runs_the_hidden_start_script_elevated_on_demand_only()
     {
         var xml = LsTask.Xml(Exe, "S-1-5-21-1");
         var doc = XDocument.Parse(xml);
@@ -266,18 +267,37 @@ public class LsTaskTests
         Assert.Equal("HighestAvailable", (string?)doc.Descendants(ns + "RunLevel").Single());
         Assert.Equal("IgnoreNew", (string?)doc.Descendants(ns + "MultipleInstancesPolicy").Single());
         Assert.Equal("PT0S", (string?)doc.Descendants(ns + "ExecutionTimeLimit").Single());
-        Assert.Equal("-StartMinimized", (string?)doc.Descendants(ns + "Arguments").Single());
+        Assert.Equal("conhost.exe", (string?)doc.Descendants(ns + "Command").Single());
+        var args = (string)doc.Descendants(ns + "Arguments").Single();
+        Assert.StartsWith("--headless powershell.exe ", args);
+        var script = Encoding.Unicode.GetString(Convert.FromBase64String(args[(args.LastIndexOf(' ') + 1)..]));
+        Assert.Equal(LsTask.Script(Exe), script);
+        Assert.Contains($"$ls = '{Exe}'", script);
+        Assert.Contains("Stop-Process -Force", script);
+        Assert.Contains("ShowWindowAsync($h, 6)", script);
+        Assert.Contains("SetForegroundWindow($before)", script);
         Assert.Equal(Exe, LsTask.ExeOf(xml));
+        Assert.True(LsTask.IsCurrent(xml));
         Assert.Equal(@"\GameAtlas\LosslessScaling", (string?)doc.Descendants(ns + "URI").Single());
     }
 
     [Fact]
-    public void A_missing_task_or_one_for_an_old_path_needs_repair()
+    public void The_script_quotes_a_path_with_an_apostrophe()
+    {
+        Assert.Contains("$ls = 'D:\\Games''s\\LosslessScaling.exe'", LsTask.Script(@"D:\Games's\LosslessScaling.exe"));
+    }
+
+    [Fact]
+    public void A_missing_task_one_for_an_old_path_or_a_setup_1_task_needs_repair()
     {
         Assert.True(LsTask.NeedsRepair(null, Exe));
         Assert.True(LsTask.NeedsRepair("not xml", Exe));
         Assert.True(LsTask.NeedsRepair(LsTask.Xml(@"D:\Old\LosslessScaling.exe", null), Exe));
         Assert.False(LsTask.NeedsRepair(LsTask.Xml(Exe, null), Exe));
+        // Setup 1 ran LS itself: Windows wouldn't let Game Atlas hide its window, so it's set up again (once).
+        var setup1 = $"<Task xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><Actions><Exec><Command>\"{Exe}\"</Command></Exec></Actions></Task>";
+        Assert.Equal(Exe, LsTask.ExeOf(setup1));
+        Assert.True(LsTask.NeedsRepair(setup1, Exe));
     }
 
     private static LsInstall Install(string version) => new(Exe, Version.Parse(version), "1", @"C:\x\Settings.xml", true);
@@ -285,16 +305,19 @@ public class LsTaskTests
     [Fact]
     public void Availability_follows_install_setup_and_version()
     {
-        Assert.Equal(LsAvailability.NotInstalled, LsStatus.Compute(null, null, 1, true).Availability);
+        const int V = LsTask.SetupVersion;
+        // Setup 1 (LS run directly) is set up again once.
+        Assert.Equal(LsAvailability.SetupNeeded, LsStatus.Compute(Install("3.2.2.0"), null, 1, true).Availability);
+        Assert.Equal(LsAvailability.NotInstalled, LsStatus.Compute(null, null, V, true).Availability);
         Assert.Equal(LsAvailability.SetupNeeded, LsStatus.Compute(Install("3.2.2.0"), null, 0, true).Availability);
-        Assert.Equal(LsAvailability.SetupNeeded, LsStatus.Compute(Install("3.2.2.0"), null, 1, taskOk: false).Availability);
-        Assert.Equal(LsAvailability.UnsupportedVersion, LsStatus.Compute(Install("3.3.0.0"), null, 1, true).Availability);
-        Assert.Equal(LsAvailability.Ready, LsStatus.Compute(Install("3.3.0.0"), null, 1, true, allowUntested: true).Availability);
-        var ready = LsStatus.Compute(Install("3.2.2.0"), LsSettingsReader.Parse(LsSettingsReaderTests.FixtureText(), LsSettingsReaderTests.Tested), 1, true);
+        Assert.Equal(LsAvailability.SetupNeeded, LsStatus.Compute(Install("3.2.2.0"), null, V, taskOk: false).Availability);
+        Assert.Equal(LsAvailability.UnsupportedVersion, LsStatus.Compute(Install("3.3.0.0"), null, V, true).Availability);
+        Assert.Equal(LsAvailability.Ready, LsStatus.Compute(Install("3.3.0.0"), null, V, true, allowUntested: true).Availability);
+        var ready = LsStatus.Compute(Install("3.2.2.0"), LsSettingsReader.Parse(LsSettingsReaderTests.FixtureText(), LsSettingsReaderTests.Tested), V, true);
         Assert.Equal(LsAvailability.Ready, ready.Availability);
         Assert.True(ready.ShowsRow);
         Assert.True(ready.CanWrite);
-        var corrupt = LsStatus.Compute(Install("3.2.2.0"), LsSettingsReader.Parse("<Sett", LsSettingsReaderTests.Tested), 1, true);
+        var corrupt = LsStatus.Compute(Install("3.2.2.0"), LsSettingsReader.Parse("<Sett", LsSettingsReaderTests.Tested), V, true);
         Assert.True(corrupt.Corrupt);
         Assert.False(corrupt.ShowsRow);
     }
