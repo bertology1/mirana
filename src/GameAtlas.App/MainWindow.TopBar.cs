@@ -34,9 +34,9 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Clear space above the bar, about 3 % of the window height (24-44 px, 32 px at 1080p), and side padding equal to
-    /// the page's own content margin, so LB lines up with the first tile on Home and with "All games" on the Library
-    /// (#44). The pages sit below the bar, so they move down with it.
+    /// #152: one place on every page. The bar is a 48 px band 24 px from the top with 64 px sides (at 1080p, scaled
+    /// with the window's height; <see cref="PageLayout"/>), so the section tabs sit at the same spot on Home, Library,
+    /// Apps and For You, lined up with each page's content margin. The pages start under the bar.
     /// </summary>
     private void PlaceTopBar()
     {
@@ -44,20 +44,20 @@ public sealed partial class MainWindow
         TypeScale.SetRasterScale(Shell.XamlRoot.RasterizationScale); // pixel fonts snap to whole screen pixels (#82)
         var size = Shell.XamlRoot.Size;
         if (size.Width <= 0) return;
-        var top = Math.Round(Math.Clamp(size.Height * 0.03, 24, 44));
+        PageLayout.Update(size.Height);
+        var top = PageLayout.TabsTop;
         var side = _current switch
         {
-            HomeView => HomeView.Inset(size.Width),
-            LibraryView => 80,
             ArtPickerView or SettingsView => size.Width < 1500 ? 40 : 64,
-            _ => 40,
+            _ => PageLayout.Margin,
         };
-        TopBar.Padding = new Thickness(side, top, side, 6);
+        TopBar.Padding = new Thickness(side, top, side, 0);
+        TopBar.Height = PageLayout.BarBottom;
         // The picker's title (#56) and Settings' title (#57) sit in the top bar's row, where Home and Library sit.
-        var band = Math.Max(TopBar.ActualHeight, 76);
+        var band = PageLayout.BarBottom;
         ArtPicker.Margin = new Thickness(0, -band, 0, 0);
         Settings.Margin = new Thickness(0, -band, 0, 0);
-        Settings.SetTitleBand(band, top, 6);
+        Settings.SetTitleBand(band, top, 0);
     }
 
     private void StyleTopBar()
@@ -75,6 +75,9 @@ public sealed partial class MainWindow
 
     private TextBlock[] SectionTabs => [HomeTab, LibraryTab, AppsTab, AnalyticsTab];
 
+    /// <summary>Inactive section tabs (#152): #AEB8C4.</summary>
+    private static readonly Color InactiveTab = Color.FromArgb(255, 0xAE, 0xB8, 0xC4);
+
     /// <summary>The sections in tab order: Home · Library · Apps (#73) · Analytics (#76).</summary>
     private IInputView[] Sections => [Home, Library, Apps, Analytics];
 
@@ -86,7 +89,7 @@ public sealed partial class MainWindow
         if (!visible) return;
         var active = _current switch { LibraryView => LibraryTab, AppsView => AppsTab, AnalyticsView => AnalyticsTab, _ => HomeTab };
         foreach (var tab in SectionTabs)
-            tab.Foreground = new SolidColorBrush(ReferenceEquals(tab, active) ? TypeScale.Primary : TypeScale.OverlineColor);
+            tab.Foreground = new SolidColorBrush(ReferenceEquals(tab, active) ? TypeScale.Primary : InactiveTab);
         if (active.ActualWidth <= 0) return;
         var x = active.TransformToVisual(Tabs).TransformPoint(new Windows.Foundation.Point(0, 0)).X;
         if (TabUnderline.TranslationTransition is { } t) t.Duration = Motion.Allowed ? Motion.Section : TimeSpan.FromMilliseconds(1);

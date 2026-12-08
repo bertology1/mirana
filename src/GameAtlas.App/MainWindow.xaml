@@ -19,10 +19,10 @@
 
             <!-- Top bar (#20). Left: the sections, LB Home · Library · Apps · Analytics RB, with a teal underline that glides between them.
                  Right: Wi-Fi, battery, clock and the profile picture. The version is in the Device drawer. -->
-            <Grid x:Name="TopBar" Padding="40,18,40,6" Canvas.ZIndex="2" MinHeight="76">
+            <Grid x:Name="TopBar" Padding="64,24,64,0" Canvas.ZIndex="2" Height="72">
                 <TextBlock x:Name="VersionText" Visibility="Collapsed" />
                 <Grid x:Name="Tabs" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="22">
+                    <StackPanel Orientation="Horizontal" Spacing="28">
                         <Border x:Name="LbGlyph" Height="30" Padding="9,0" CornerRadius="8" Background="#FFE3E8EE"
                                 VerticalAlignment="Center" Tapped="SectionGlyph_Tapped" Tag="-1">
                             <TextBlock Text="LB" FontSize="14" FontWeight="Bold" Foreground="#FF0B0E13" VerticalAlignment="Center" />

@@ -15,9 +15,9 @@ namespace GameAtlas.App.Views;
 /// The Library section, "All games" (#26): seven columns of the stores' own 2:3 posters on the shared 224 / 32 tile
 /// grid (#61, #63). The Library never asks SteamGridDB for anything: posters come from the user's pick, the store's
 /// files on this PC, or the art saved by the last sync, and otherwise the title on a generated colour.
-/// X opens the game's options, Y changes the sort (recently played, A–Z, play time), LT/RT page through the grid and
-/// B goes Home. Up from the top row reaches the filter pills, where Left and Right change the filter. The filter and
-/// the focused game are kept for next time.
+/// X opens the game's options, Y changes the sort (recently played, A–Z, play time), LT/RT switch the view pill
+/// (All, Installed, each store; #152) and B goes Home. The pills are never in the D-pad's way. The filter and the
+/// focused game are kept for next time.
 /// </summary>
 public sealed partial class LibraryView : UserControl, IInputView
 {
@@ -32,8 +32,6 @@ public sealed partial class LibraryView : UserControl, IInputView
     private LibrarySort _sort = LibrarySort.RecentlyPlayed;
     private int _index;
     private bool _covered;
-    /// <summary>Focus is on the filter pills (Up from the top row), not the grid.</summary>
-    private bool _inFilters;
 
     public event Action<Game>? LaunchRequested;
     public event Action? BackRequested;
@@ -43,12 +41,15 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         InitializeComponent();
         EdgeFade.Attach(Scroller); // soft edges instead of hard cuts (#108)
+        Pills.Requested += i => { if (i < _filters.Count) ShowFilter(i); };
+        PageLayout.Changed += PlaceRows;
+        Loaded += (_, _) => PlaceRows();
         // Sized after the layout pass, never inside it (#34): changing the grid's item size from SizeChanged can
         // start a layout cycle, which WinUI ends with a fail-fast.
         Scroller.SizeChanged += (_, e) => { var w = e.NewSize.Width; DispatcherQueue.TryEnqueue(() => SizeTiles(w)); };
         ApplyType();
-        TypeScale.Changed += () => { ApplyType(); BuildFilters(); BuildSort(); };
-        ControllerGlyphs.Changed += () => { BuildFilters(); BuildSort(); };
+        TypeScale.Changed += () => { ApplyType(); BuildSort(); };
+        ControllerGlyphs.Changed += BuildSort;
         UpdateHints();
     }
 
@@ -100,34 +101,16 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         var sounds = App.Services.Sounds;
         var last = _shown.Count - 1;
-        if (_inFilters)
-        {
-            switch (action)
-            {
-                case GameAction.Left: StepFilter(-1); break;
-                case GameAction.Right: StepFilter(+1); break;
-                case GameAction.Y: CycleSort(); break;
-                case GameAction.Down or GameAction.A or GameAction.B:
-                    sounds.Play(action == GameAction.B ? UiSound.Back : UiSound.Move);
-                    SetFilterFocus(false);
-                    break;
-                case GameAction.Up: sounds.Play(UiSound.Bump); break;
-                default: break;
-            }
-            return;
-        }
         switch (action)
         {
             case GameAction.Left: Move(_index - 1); break;
             case GameAction.Right: Move(_index + 1); break;
             case GameAction.Up:
-                if (_index - Columns >= 0) Move(_index - Columns);
-                else if (_filters.Count > 1) { sounds.Play(UiSound.Move); SetFilterFocus(true); }
-                else sounds.Play(UiSound.Bump);
+                if (_index - Columns >= 0) Move(_index - Columns); else sounds.Play(UiSound.Bump);
                 break;
             case GameAction.Down: if (_index < last) Move(Math.Min(last, _index + Columns)); else sounds.Play(UiSound.Bump); break;
-            case GameAction.LT: Page(-1); break;
-            case GameAction.RT: Page(1); break;
+            case GameAction.LT: StepFilter(-1); break;
+            case GameAction.RT: StepFilter(+1); break;
             // LB/RB switch sections (MainWindow). X: the game's options (#62, #63).
             case GameAction.X when _index <= last && last >= 0:
                 sounds.Play(UiSound.Open);
@@ -149,24 +132,27 @@ public sealed partial class LibraryView : UserControl, IInputView
         Apply(keepSelection: true);
     }
 
-    /// <summary>Left/Right on the filter row: the next filter, shown at once.</summary>
+    /// <summary>LT/RT (#152): the previous or next view pill, shown at once; a bump at either end.</summary>
     private void StepFilter(int step)
     {
-        var i = _filters.ToList().FindIndex(f => f.Filter.Key == _filterKey);
-        var next = i + step;
-        if (next < 0 || next >= _filters.Count) { App.Services.Sounds.Play(UiSound.Bump); return; }
+        if (Pills.Step(step) is not { } next || next >= _filters.Count) { App.Services.Sounds.Play(UiSound.Bump); return; }
+        ShowFilter(next);
+    }
+
+    private void ShowFilter(int index)
+    {
         App.Services.Sounds.Play(UiSound.Page);
-        _filterKey = _filters[next].Filter.Key;
+        _filterKey = _filters[index].Filter.Key;
         Apply(keepSelection: true);
     }
 
-    /// <summary>Exactly one focused element (#18): the selected pill gets the ring and the tile drops to a faint outline.</summary>
-    private void SetFilterFocus(bool on)
+    /// <summary>#152: the pills 24 px under the tabs and the first row of posters 24 px under the pills (164 px at 1080p).</summary>
+    private void PlaceRows()
     {
-        _inFilters = on;
-        SetTileFocus(_index, true);
-        BuildFilters();
-        UpdateHints();
+        PillRow.Margin = new Thickness(PageLayout.Margin, PageLayout.PillsY, PageLayout.Margin, 0);
+        PillRow.Height = PageLayout.PillHeight;
+        Repeater.Margin = new Thickness(PageLayout.Margin, PageLayout.Gap, PageLayout.Margin, 32);
+        if (Scroller.ActualWidth > 0) SizeTiles(Scroller.ActualWidth);
     }
 
     private void Move(int index)
@@ -176,26 +162,8 @@ public sealed partial class LibraryView : UserControl, IInputView
         if (next != _index) Select(next, scroll: true);
     }
 
-    /// <summary>LT/RT: a screenful of rows up or down, keeping the column.</summary>
-    private void Page(int direction)
-    {
-        var step = GridLayout.MinItemHeight + GridLayout.MinRowSpacing;
-        var rows = step > 0 ? Math.Max(1, (int)Math.Floor(Scroller.ViewportHeight / step)) : 2;
-        var target = _index + direction * rows * Columns;
-        if (target < 0) target = _index % Columns;
-        if (target > _shown.Count - 1) target = _shown.Count - 1;
-        App.Services.Sounds.Play(target == _index ? UiSound.Bump : UiSound.Page);
-        if (target != _index) Select(target, scroll: true);
-    }
-
     private void ApplyType()
     {
-        TypeScale.Style(TitleText, TypeScale.TitleToken);
-        TypeScale.Style(MetaText, TypeScale.SecondaryToken);
-        MetaText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
-        TypeScale.Tabular(MetaText);
-        // Line the count up with the title's baseline: the difference between their descents.
-        MetaText.Margin = new Thickness(0, 0, 0, Math.Max(0, Math.Round((TitleText.FontSize - MetaText.FontSize) * 0.22)));
         TypeScale.Style(EmptyText, TypeScale.BodyToken);
         EmptyText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
     }
@@ -218,8 +186,6 @@ public sealed partial class LibraryView : UserControl, IInputView
         // A new filter crossfades the grid in 150 ms (#101).
         if (changed) Motion.Entrance([Repeater], EntranceKind.Fade, TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
         EmptyText.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var installed = _games.Count(g => g.IsInstalled);
-        MetaText.Text = $"{Count(_games.Count)} · {installed} installed";
         BuildFilters();
         BuildSort();
 
@@ -229,7 +195,6 @@ public sealed partial class LibraryView : UserControl, IInputView
         Select(_index, scroll: keep >= 0);
     }
 
-    private static string Count(int n) => n == 1 ? "1 game" : $"{n} games";
 
     private void Select(int index, bool scroll)
     {
@@ -256,9 +221,8 @@ public sealed partial class LibraryView : UserControl, IInputView
     /// <summary>A on a game you own but haven't installed hands off to its store's installer (#27).</summary>
     private void UpdateHints()
     {
-        if (_inFilters) { Hints.SetHints(("◀▶", "Filter"), ("Y", "Sort"), ("B", "Back to games")); return; }
         var install = _index < _shown.Count && !_shown[_index].IsInstalled;
-        // As in the mockup (#63): LT/RT still page, but aren't listed.
+        // As in the mockup (#63): LT/RT (the view pills) show on the pill row, not here.
         Hints.SetHints(("≡", "Menu"), ("X", "Game options"), ("Y", "Sort"), ("B", "Home"), ("A", install ? "Install" : "Play"));
     }
 
@@ -267,7 +231,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         if (Repeater.TryGetElement(index) is GameTile tile) tile.FocusLevel = FocusFor(focused);
     }
 
-    private TileFocus FocusFor(bool mine) => !mine ? TileFocus.None : _covered || _inFilters ? TileFocus.Current : TileFocus.Focused;
+    private TileFocus FocusFor(bool mine) => !mine ? TileFocus.None : _covered ? TileFocus.Current : TileFocus.Focused;
 
     private void Repeater_ElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
     {
@@ -325,105 +289,14 @@ public sealed partial class LibraryView : UserControl, IInputView
         tile.SetDecodeWidth((int)Math.Round(_tileSize * GridFocusScale * (XamlRoot?.RasterizationScale ?? 1)));
     }
 
-    private static readonly Color PillSelected = Color.FromArgb(255, 0xF4, 0xF7, 0xFA);
-    private static readonly Color PillInk = Color.FromArgb(255, 0x0B, 0x0E, 0x13);
-
     /// <summary>
-    /// One pill per filter (#35), as in the mockup: a 48 px rounded rectangle (22 px corners, measured against the mockup; never more than half the
-    /// height, which WinUI draws as an ellipse), 20 px in from each side, 12 px apart. Store pills lead with the
-    /// store's mark in a 26 px rounded square (the official file when packaged, else the same monogram as the tiles). The selected
-    /// pill is white with dark text; teal stays for focus and the primary action. Counts are the label's colour at
-    /// 75 %. X is in the hint bar, not the row.
+    /// The view pills (#152): one per filter with its count, on the shared <see cref="ViewPills"/>. Stores are shown by
+    /// their logo only, never their name (the name is the pill's accessible name).
     /// </summary>
     private void BuildFilters()
     {
-        FilterRow.Children.Clear();
-        foreach (var (filter, count) in _filters)
-        {
-            var active = filter.Key == _filterKey;
-            var ink = active ? PillInk : TypeScale.Primary;
-            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
-            if (filter.Store is { } store)
-            {
-                // Stores are shown by their logo only, never their name (the name is the accessible name).
-                content.Children.Add(StoreSquare(store, active));
-            }
-            else content.Children.Add(PillText(filter.Label, ink, FontWeights.SemiBold));
-            var countText = PillText(count.ToString(), ink, FontWeights.Normal);
-            countText.Opacity = 0.75;
-            content.Children.Add(countText);
-            var key = filter.Key;
-            var height = Math.Round(48 * Math.Max(1, TypeScale.Factor * 0.9));
-            var radius = Math.Min(Math.Round(height * 22 / 48), height / 2);
-            var pill = new Border
-            {
-                Height = height,
-                Padding = new Thickness(20, 0, 20, 0), // + the 1 px border: 21 px, as in the mockup
-                CornerRadius = new CornerRadius(radius),
-                Background = new SolidColorBrush(active ? PillSelected : Color.FromArgb(255, 0x1C, 0x1F, 0x23)),
-                BorderBrush = new SolidColorBrush(active ? PillSelected : Color.FromArgb(255, 0x3C, 0x3F, 0x41)),
-                BorderThickness = new Thickness(1),
-                Child = content,
-            };
-            UIElement item = pill;
-            if (active && _inFilters)
-            {
-                // Focused pill (Up from the grid): the same 3 px ring as a focused tile, just outside the pill.
-                item = new Grid
-                {
-                    Children =
-                    {
-                        pill,
-                        new Border
-                        {
-                            Margin = new Thickness(-5), CornerRadius = new CornerRadius(radius + 5),
-                            BorderThickness = new Thickness(TileGrid.Ring), BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
-                            IsHitTestVisible = false,
-                        },
-                    },
-                };
-            }
-            AutomationProperties.SetName(pill, $"{filter.Label}, {Count(count)}{(active ? ", selected" : "")}");
-            pill.Tapped += (_, _) => { _filterKey = key; Apply(keepSelection: true); };
-            FilterRow.Children.Add(item);
-        }
-    }
-
-    /// <summary>The store's mark in a 26 px rounded square: grey, or dark on the selected (white) pill.</summary>
-    private static Border StoreSquare(StoreId store, bool onLight)
-    {
-        var size = Math.Round(26 * Math.Max(1, TypeScale.Factor * 0.9));
-        // The store's own logo when it's packaged: shown as is, a little larger, with no square behind it.
-        if (StoreIcons.Mark(store) is not null)
-        {
-            var logo = StoreIcons.Logo(store, Math.Round(size * 1.08));
-            return new Border { Child = logo, VerticalAlignment = VerticalAlignment.Center };
-        }
-        var markColor = TypeScale.Primary; // light on both: the square is dark on the white pill, translucent otherwise
-        UIElement mark;
-        if (StoreIcons.Monogram(store) is { } letter)
-            mark = new TextBlock
-            {
-                Text = letter,
-                FontFamily = TypeScale.DisplayFont,
-                FontWeight = FontWeights.Bold,
-                FontSize = Math.Round(size * 0.58),
-                Foreground = new SolidColorBrush(markColor),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 1),
-            };
-        else
-            mark = new FontIcon { Glyph = StoreIcons.FallbackGlyph(store), FontSize = Math.Round(size * 0.55), Foreground = new SolidColorBrush(markColor) };
-        return new Border
-        {
-            Width = size,
-            Height = size,
-            CornerRadius = new CornerRadius(Math.Round(size / 4)),
-            Background = new SolidColorBrush(onLight ? Color.FromArgb(255, 0x14, 0x17, 0x1E) : Color.FromArgb(255, 0x3C, 0x3F, 0x41)),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = mark,
-        };
+        var selected = Math.Max(0, _filters.ToList().FindIndex(f => f.Filter.Key == _filterKey));
+        Pills.SetItems(_filters.Select(f => new ViewPill(f.Filter.Label, f.Count, f.Filter.Store)).ToList(), selected);
     }
 
     private void BuildSort()

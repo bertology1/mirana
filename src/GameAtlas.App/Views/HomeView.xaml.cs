@@ -372,14 +372,15 @@ public sealed partial class HomeView : UserControl, IInputView
     /// 24 px apart at 1080p; the focused tile grows to 1.08 into room left for it. Details start ~46 px below the
     /// tile; the logo box is 640×170 at 1080p. Runs on resize only, never on selection changes.
     /// </summary>
-    /// <summary>Home's left and right content margin for a window width; the top bar lines up with it (#44).</summary>
-    internal static double Inset(double width) => Math.Round(Math.Clamp(width * 0.042, 40, 112));
+    /// <summary>Home's left and right content margin: the shared page margin (#152), so the row lines up with the tabs.</summary>
+    internal static double Inset(double width) => PageLayout.Margin;
 
     private void Layout()
     {
         if (ActualWidth <= 0 || XamlRoot is null) return;
         var vw = XamlRoot.Size.Width;
         var vh = XamlRoot.Size.Height;
+        PageLayout.Update(vh);
         _scale = Math.Clamp(vh / 1080, 0.7, 1.4);
         _tile = Math.Round(Math.Clamp(Math.Min(vh * 0.28, vw * 0.16), 140, 380));
         _left = Inset(vw);
@@ -389,7 +390,9 @@ public sealed partial class HomeView : UserControl, IInputView
         // Room below the row for the tiles' shadows (offset 8 + blur up to 28, #72), so nothing under the row covers them.
         var shadow = Math.Round(32 * _scale);
         CarouselHost.Height = _tile + 2 * grow + shadow;
-        CarouselHost.Margin = new Thickness(0, Math.Round(vh * 0.008), 0, 0);
+        // #152: the tiles start where every page's content starts (164 px from the top at 1080p); the room for the
+        // focus growth and glow sits above that line.
+        CarouselHost.Margin = new Thickness(0, Math.Max(0, PageLayout.ContentY - grow), 0, 0);
         Canvas.SetTop(Track, grow);
         Track.Spacing = Math.Round(32 * _scale); // 32 px at 1080p (#94)
         foreach (var t in _tiles)
