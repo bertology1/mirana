@@ -462,7 +462,7 @@ function Show-CrashRecords {
 }
 function Show-WhyExited {
     Write-Host "Game Atlas processes now: $((Get-Process -Name 'GameAtlas*' -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')"
-    Show-Logs 'crash.txt', 'log.txt'
+    Show-Logs 'crash.txt', 'log.txt', 'exceptions.txt'
     Show-CrashRecords
 }
 $smokeStart = Get-Date
