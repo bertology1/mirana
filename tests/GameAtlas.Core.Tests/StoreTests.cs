@@ -259,4 +259,29 @@ public class LibraryServiceTests
         Assert.False(loaded.IsEnabled(StoreId.Gog));
         Assert.True(loaded.IsEnabled(StoreId.Steam));
     }
+
+    [Fact]
+    public async Task SettingsLoadSeesAnotherWriter()
+    {
+        // Game Atlas and the widget's broker share settings.json: one's save must not bring back the other's old copy.
+        using var t = new TempDir();
+        var file = System.IO.Path.Combine(t.Path, "settings.json");
+        var app = new SettingsStore(file);
+        var broker = new SettingsStore(file);
+        await app.SaveAsync(new GameAtlasSettings());
+        var brokerCopy = await broker.LoadAsync();
+        Assert.False(brokerCopy.InGameControlsAsked);
+
+        await Task.Delay(30);
+        await app.SaveAsync(await app.LoadAsync() with { InGameControlsAsked = true, LsSetupVersion = 1 });
+        var latest = await broker.LoadAsync();
+        Assert.True(latest.InGameControlsAsked);
+        Assert.Equal(1, latest.LsSetupVersion);
+
+        await Task.Delay(30);
+        await broker.SaveAsync(latest with { WidgetTipShown = true });
+        var back = await app.LoadAsync();
+        Assert.True(back.WidgetTipShown);
+        Assert.True(back.InGameControlsAsked);
+    }
 }

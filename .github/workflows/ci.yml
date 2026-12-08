@@ -119,6 +119,11 @@ jobs:
           Write-Host "$($msix.Name): $($sig.Status) by $($sig.SignerCertificate.Subject)"
           if (-not $sig.SignerCertificate) { throw "$($msix.Name) is not signed" }
 
+      # The Lossless Scaling task's script (#123), run for real with a stand-in exe: starts and minimises, then stops.
+      - name: Lossless Scaling task script
+        shell: pwsh
+        run: dotnet test --project tests/GameAtlas.Core.Tests --filter "FullyQualifiedName~LsTaskScriptWindowsTests"
+
       - name: Check no Lossless Scaling files ship (#136)
         shell: pwsh
         run: .\scripts\Check-NoLosslessFiles.ps1
@@ -253,6 +258,11 @@ jobs:
           $upload = Get-ChildItem store -Recurse -Filter *.msixupload | Select-Object -First 1
           if (-not $upload) { throw 'No .msixupload was produced' }
           Write-Host "$($upload.Name) ($([math]::Round($upload.Length / 1MB)) MB)"
+
+      # The Lossless Scaling task's script (#123), run for real with a stand-in exe: starts and minimises, then stops.
+      - name: Lossless Scaling task script
+        shell: pwsh
+        run: dotnet test --project tests/GameAtlas.Core.Tests --filter "FullyQualifiedName~LsTaskScriptWindowsTests"
 
       - name: Check no Lossless Scaling files ship (#136)
         shell: pwsh

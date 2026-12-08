@@ -511,15 +511,22 @@ try {
     Show-CrashRecords
     # Why Windows didn't start it: the app model's own logs.
     foreach ($logName in 'Microsoft-Windows-AppModel-Runtime/Admin', 'Microsoft-Windows-TWinUI/Operational', 'Microsoft-Windows-Immersive-Shell/Operational') {
-        Get-WinEvent -FilterHashtable @{ LogName = $logName; StartTime = $smokeStart } -ErrorAction SilentlyContinue |
-            Where-Object { $_.Message -match 'GameAtlas|Widget' -or $_.LevelDisplayName -in 'Error', 'Warning' } | Select-Object -First 8 |
-            ForEach-Object { Write-Host "[$logName $($_.Id) $($_.LevelDisplayName)] $(($_.Message -split "`n" | Select-Object -First 6) -join ' ')" }
+        # A log this Windows doesn't have throws ("The parameter is incorrect") even with SilentlyContinue: skip it.
+        try {
+            Get-WinEvent -FilterHashtable @{ LogName = $logName; StartTime = $smokeStart } -ErrorAction Stop |
+                Where-Object { $_.Message -match 'GameAtlas|Widget' -or $_.LevelDisplayName -in 'Error', 'Warning' } | Select-Object -First 8 |
+                ForEach-Object { Write-Host "[$logName $($_.Id) $($_.LevelDisplayName)] $(($_.Message -split "`n" | Select-Object -First 6) -join ' ')" }
+        }
+        catch { }
     }
-    if ($widget) { $widget | Stop-Process -ErrorAction SilentlyContinue }
-    $broker | Stop-Process -ErrorAction SilentlyContinue
 }
 catch { Write-Host "::warning::Real start and widget checks: $($_.Exception.Message)" }
-finally { Remove-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -Name SteamPath -ErrorAction SilentlyContinue }
+finally {
+    Remove-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -Name SteamPath -ErrorAction SilentlyContinue
+    # Nothing from these checks may stay running: the demo screenshots below start Game Atlas again.
+    Get-Process -Name 'GameAtlas', 'GameAtlas.App', 'GameAtlas.Widget', 'GameAtlas.Broker' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep 2
+}
 
 # The crash report prompt (#36), with a made-up crash; nothing is sent.
 Start-Sleep 2

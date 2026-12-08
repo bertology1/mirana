@@ -262,6 +262,14 @@ public sealed partial class MainWindow
         ShowLsState();
         try
         {
+            // The task is already registered for this Lossless Scaling (only the record of it was lost): no prompt.
+            await RefreshLsAsync();
+            if (Ls.Status.Install is not null && Ls.Status.TaskOk)
+            {
+                CrashLog.Note("Lossless Scaling", "Setup: the task is already there; no permission prompt");
+                await ChangeSettingsAsync(_settings with { LsSetupVersion = LsTask.SetupVersion });
+                return;
+            }
             switch (await Ls.SetupAsync())
             {
                 case LosslessService.SetupResult.Done:
