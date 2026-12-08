@@ -5,7 +5,7 @@ the same as the installer's last lines ("Installed GameAtlas 0.13.x.0"). If it s
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in 0.13: frame generation On/Off with the Scale hotkey, widget controls, the widget icon
+## New in 0.13: frame generation On/Off with the Scale hotkey, widget controls, the widget icon, film grain
 
 No permission prompt this time. **Restart the device after installing** (Game Bar keeps widget icons until it
 restarts). Don't uninstall: that deletes Game Atlas's settings and library.
@@ -38,6 +38,15 @@ restarts). Don't uninstall: that deletes Game Atlas's settings and library.
 - **Check:** after installing, **restart the device**, then press the Xbox button: Game Atlas's icon in Game Bar's widget
   list is grey. If it's still coloured after a restart, say so: this build's CI log confirms the grey files are in the
   package and its resource index, so the next step is how Game Bar picks the icon.
+
+### 4. Film grain over the backdrop (#205)
+- **Now:** Home's duotone backdrop has a still, fine black-and-white grain (Medium, about 8 %), like a printed poster.
+  It never moves (the art pans under it), never animates, and never covers tiles, logos, text, the top bar or the hint
+  bar. It also hides banding in the duotone gradients.
+- **Check:** on Home, look at the backdrop at arm's length: the grain is visible, and titles and chips stay crisp. Move
+  between games: the grain stays put while the art changes and pans.
+- **Turn it off:** **Settings › Appearance › Film grain** › **Off**: it goes at once, and stays off after a restart. It's
+  greyed with **Backdrop style › Original art**. The old "Duotone + grain" style is now Game duotone with grain on.
 
 ## Earlier: 0.12, a 5-second heads-up, A in the widget, no Game options at start, the grey widget icon
 
