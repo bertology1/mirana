@@ -65,10 +65,12 @@ public sealed partial class MainWindow
                 _services.Sounds.Play(UiSound.Back);
                 GoBack();
                 await ChangeSettingsAsync(_settings with { InGameControlsEnabled = false, InGameControlsAsked = true });
+                MaybeOfferLsSetup(); // frame generation needs it too: once, if never shown
                 break;
             default:
                 _services.Sounds.Play(UiSound.Back);
                 GoBack(); // back where the player was
+                MaybeOfferLsSetup();
                 break;
         }
     }

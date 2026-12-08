@@ -43,7 +43,12 @@ public sealed partial class MainWindow
         Settings.FrameGenPreviewRequested += () => { if (AllGames.FirstOrDefault(g => g.IsInstalled) is { } g) PreviewFrameGen(g); };
         Settings.LsPreviewRequested += d => { _lsDemoState = ((_lsDemoState + Math.Sign(d)) % 5 + 5) % 5; ShowLsState(); };
         Settings.DeveloperMode = File.Exists(Path.Combine(_services.DataDir, "developer"));
-        Ls.Changed += _ => _dispatcher.TryEnqueue(ShowLsState);
+        Ls.Changed += _ => _dispatcher.TryEnqueue(() =>
+        {
+            ShowLsState();
+            try { MaybeOfferLsSetup(); }
+            catch (Exception ex) { CrashLog.Write("Lossless Scaling setup", ex); }
+        });
     }
 
     // ---- State ------------------------------------------------------------------------------------------------------
@@ -200,10 +205,24 @@ public sealed partial class MainWindow
     /// At start and when back from a game: re-queue changes that weren't written, remove profiles of games that left
     /// the library, the one-time cleanup of the old integration's profiles, and start LS if a game uses it.
     /// </summary>
+    /// <summary>
+    /// Lossless Scaling is installed but not set up, and Game Atlas has never shown the setup on its own: show it now,
+    /// once. Never over a game or the in-game controls card (whose Turn on runs the same setup); never again after.
+    /// </summary>
+    private void MaybeOfferLsSetup()
+    {
+        if (IsDemo || !_settingsLoaded || _lsSetupRunning || !LsSetupPrompt.ShouldShow(Ls.Status, _settings.LsSetupPromptShown)) return;
+        if (_launching || _launchedSinceActive || !_windowActive || _current is InGameControlsView) return;
+        if (!_settings.InGameControlsAsked) return; // the card comes first; its answer brings this back
+        CrashLog.Note("Lossless Scaling", "Setup: not set up and never offered; showing it once");
+        _ = RunLsSetupAsync();
+    }
+
     private async Task CatchUpFrameGenAsync()
     {
         if (IsDemo) return;
         await RefreshLsAsync();
+        MaybeOfferLsSetup();
         if (!Ls.Status.CanWrite) return;
         var games = AllGames;
         foreach (var id in _settings.LsPendingGames)
@@ -270,6 +289,8 @@ public sealed partial class MainWindow
                 await ChangeSettingsAsync(_settings with { LsSetupVersion = LsTask.SetupVersion });
                 return;
             }
+            // Shown: Game Atlas never shows it on its own again (MaybeOfferLsSetup).
+            if (!_settings.LsSetupPromptShown) await ChangeSettingsAsync(_settings with { LsSetupPromptShown = true });
             switch (await Ls.SetupAsync())
             {
                 case LosslessService.SetupResult.Done:

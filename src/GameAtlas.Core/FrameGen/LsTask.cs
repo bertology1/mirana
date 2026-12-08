@@ -153,6 +153,14 @@ public static class LsTask
         || !string.Equals(Path.GetFullPath(exe), Path.GetFullPath(installedExe), StringComparison.OrdinalIgnoreCase);
 }
 
+/// <summary>When Game Atlas shows the Lossless Scaling setup on its own: only if LS is installed but not set up, and it has
+/// never shown it before. Otherwise never: the player sets it up from Settings › Frame Generation.</summary>
+public static class LsSetupPrompt
+{
+    public static bool ShouldShow(LsStatus status, bool shownBefore) =>
+        !shownBefore && status.Install is not null && status.Availability == LsAvailability.SetupNeeded;
+}
+
 /// <summary>Where Lossless Scaling stands, as the cards (#129) and the frame generation row (#128) show it.</summary>
 public sealed record LsStatus(LsAvailability Availability, LsInstall? Install, LsReadResult? Read, bool TaskOk)
 {

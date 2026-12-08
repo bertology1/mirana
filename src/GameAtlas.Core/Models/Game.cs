@@ -197,6 +197,9 @@ public sealed record GameAtlasSettings
     public List<string> LsPendingGames { get; set; } = [];
     /// <summary>The LS setup Game Atlas has done (#123): 0 none, 1 the hidden scheduled task and tray settings.</summary>
     public int LsSetupVersion { get; set; }
+    /// <summary>Game Atlas has shown the Lossless Scaling setup (Windows' permission prompt) on its own once: it never
+    /// does again; from then on setup runs only when the player asks (Settings › Frame Generation › Set up).</summary>
+    public bool LsSetupPromptShown { get; set; }
     /// <summary>The old integration's "GameAtlas: …" profiles were removed (#126, once).</summary>
     public bool LsLegacyCleaned { get; set; }
     /// <summary>Hidden developer setting (#124): write LS settings on an untested LS version.</summary>
