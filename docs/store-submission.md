@@ -50,9 +50,17 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.11.0)
+## What's new in this version (0.12.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• A heads-up over the game: "Frame generation starts in 5 seconds".
+• In-game controls: A now switches frame generation on and off, as well as Left and Right.
+• Game options no longer opens by itself when a game starts.
+• Game Atlas's icon in Xbox Game Bar is now grey, like Game Bar's own icons.
+• Every tile in the Home row keeps its shadow, the ones at the screen edges too.
+
+## What's new in 0.11.0
 
 • A new look: the Game Atlas icon is now Ultraviolet purple, on the taskbar, in Start and in the Store.
 • Frame generation starts reliably: once the game is in front, Game Atlas presses Lossless Scaling's own Scale hotkey (whatever it is set to) if scaling hasn't started.

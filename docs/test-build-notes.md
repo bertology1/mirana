@@ -1,11 +1,60 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.11.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed GameAtlas 0.11.x.0"). If it still says 0.10, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.12.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed GameAtlas 0.12.x.0"). If it still says 0.11, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in 0.11: frame generation by hotkey, the game keeps focus, setup offered once, the purple icon
+## New in 0.12: a 5-second heads-up, A in the widget, no Game options at start, the grey widget icon
+
+No permission prompt this time: the Lossless Scaling task didn't change.
+
+### 1. "Frame generation starts in 5 seconds" (#196)
+- **Now:** when frame generation is about to start, a toast over the game says **Frame generation starts in 5
+  seconds**, and Lossless Scaling starts scaling about 5 s later. It never takes focus from the game. It only shows when
+  frame generation will really start (the game is in front, Lossless Scaling is running and not scaling yet), and
+  never for a game with anti-cheat. The time before scaling is the same as in 0.11 (about 7 s after the game comes in
+  front); the toast comes 5 s before the press.
+- **Check at launch:** frame generation **On** for a game; press **A** on it and leave the game in front. About 2 s
+  later the toast appears (at your notification position, Settings › Notifications); about 5 s after that Lossless
+  Scaling scales (its tray window's button reads **Unscale**).
+- **Check after Game Bar:** in the game press the Xbox button, change **Multiplier** in Game Atlas's widget, press
+  **X**, close Game Bar. The toast appears, then it scales again. Game Atlas must be running (it shows the toast for
+  the widget's helper, which has no window).
+- **If it doesn't show:** `log.txt` has "Frame generation · Over the game: …" when it was shown; `broker.log` has
+  "Notice: frame generation in 5 s" for the Game Bar case.
+
+### 2. Widget: A switches Frame generation on and off (#195)
+- **Before:** only Left/Right changed the **Frame generation** row; A did nothing.
+- **Check:** in a game press the Xbox button, open Game Atlas's widget, move to **Frame generation** and press **A**:
+  it switches Off, press **A** again: On. Left/Right still work. On a game with anti-cheat, A still has to be held 1 s
+  to turn it on. `widget.log` has a line "A (…) on framegen" for each press.
+
+### 3. Starting a game: Game options stays shut (#194)
+- **Before:** while a game started, Windows put Game Atlas back in front by itself for a moment (a launcher or splash
+  window closing before the game's window appeared, or Lossless Scaling's window), and Game Atlas took that as you
+  coming back: Game options opened on Now playing.
+- **Now:** coming back only counts once the game has been in front for 5 s. Before that, Game Atlas leaves Game
+  options shut and puts the game's window back in front as soon as it's there. If the game never comes in front, it
+  goes back to normal 90 s after Play.
+- **Check:** press **A** on a game (frame generation on or off). The game opens in front and **Game options doesn't
+  open**. Play for a bit, then come back to Game Atlas (Alt+Tab or **Open Game Atlas** in the widget): Game options opens
+  on Now playing, as before.
+- **Not visible:** `log.txt` has "Now playing · Back in front … before … settled" each time Windows did this, and "Put
+  the game back in front". Send it if Game options still opens.
+
+### 4. Grey widget icon in Game Bar (#177)
+- **Now:** Game Atlas's widget icon in Game Bar is a flat grey controller, like Game Bar's own icons (the Settings
+  gear). No purple or teal in Game Bar. The app's own icon (taskbar, Start) stays purple.
+- **Check:** press the Xbox button and look at Game Bar's widget list (and the compact-mode bar): the Game Atlas icon is
+  grey. Windows can keep the old icon until Game Bar restarts: sign out and in, or restart.
+
+### 5. Home: the tiles at the screen edges have a shadow (#178)
+- **Before:** the last visible tile at the screen edge (and the first, once the row scrolled) had no shadow.
+- **Check:** on Home, move to the last game in the row and back to the first. Every visible tile has the same soft
+  shadow, the edge tiles too, and no hard black strip shows beside them.
+
+## Earlier: 0.11, frame generation by hotkey, the game keeps focus, setup offered once, the purple icon
 
 **Windows asks for permission once more after this update** (the Lossless Scaling task changed again, see 2). Game
 Atlas offers it by itself this one time: accept it. After that it never offers it on its own again.
