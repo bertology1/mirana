@@ -2,10 +2,9 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
-using GameAtlas.Core.FrameGen;
 using GameAtlas.Core.Platform;
 
-namespace GameAtlas.App.Services;
+namespace GameAtlas.Core.FrameGen;
 
 /// <summary>
 /// Lossless Scaling for Game Atlas (#122, #123, #125): finds it, does the one-time elevated setup, starts it hidden
@@ -14,6 +13,11 @@ namespace GameAtlas.App.Services;
 /// </summary>
 public sealed class LosslessService : ILsProcess
 {
+    /// <summary>Where notes go (Game Atlas: its crash log; the broker: its own log). Area, message.</summary>
+    public static Action<string, string>? Note { get; set; }
+    /// <summary>Where failures go. Area, exception.</summary>
+    public static Action<string, Exception>? Error { get; set; }
+
     private readonly string _backupDir;
     private readonly string _localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     private readonly SemaphoreSlim _refresh = new(1, 1);
@@ -45,13 +49,13 @@ public sealed class LosslessService : ILsProcess
                 if (install is null)
                 {
                     if (Status.Install is not null || Status.Availability != LsAvailability.NotInstalled)
-                        CrashLog.Note("Lossless Scaling", $"Not installed (looked in {located} ms)");
+                        Note?.Invoke("Lossless Scaling", $"Not installed (looked in {located} ms)");
                     return LsStatus.NotInstalled;
                 }
                 var read = LsSettingsReader.Read(install.SettingsPath, install.FileVersion, AllowUntested);
                 var taskOk = !LsTask.NeedsRepair(QueryTask(), install.ExePath);
                 var s = LsStatus.Compute(install, read, setupVersion, taskOk, AllowUntested);
-                CrashLog.Note("Lossless Scaling",
+                Note?.Invoke("Lossless Scaling",
                     $"{install.ExePath} · {install.FileVersion} · build {install.SteamBuildId ?? "?"} · located in {located} ms · " +
                     $"settings {read.Gate} · task {(taskOk ? "ok" : "missing or stale")} · {s.Availability}");
                 return s;
@@ -60,7 +64,7 @@ public sealed class LosslessService : ILsProcess
                 _writer = new LsSettingsWriter(i.SettingsPath, _backupDir, () => i.FileVersion, this)
                 {
                     AllowUntested = AllowUntested,
-                    Log = m => CrashLog.Note("LS settings", m),
+                    Log = m => Note?.Invoke("LS settings", m),
                 };
             else _writer = null;
             var changed = status.Availability != Status.Availability || status.Version != Status.Version || status.Corrupt != Status.Corrupt;
@@ -106,7 +110,7 @@ public sealed class LosslessService : ILsProcess
         if (IsRunning()) return;
         var focus = GetForegroundWindow();
         var code = await RunAsync("schtasks.exe", $"/Run /TN \"{LsTask.Name}\"", ct);
-        CrashLog.Note("Lossless Scaling", $"Started through the task (schtasks exit {code})");
+        Note?.Invoke("Lossless Scaling", $"Started through the task (schtasks exit {code})");
         if (code != 0) return;
         _ = Task.Run(() => HideStrayWindowAsync(focus));
     }
@@ -116,7 +120,7 @@ public sealed class LosslessService : ILsProcess
     {
         if (Status.Availability is not (LsAvailability.Ready or LsAvailability.UnsupportedVersion)) return;
         try { await Task.Run(() => StartAsync(CancellationToken.None)); }
-        catch (Exception ex) { CrashLog.Write("Start Lossless Scaling", ex); }
+        catch (Exception ex) { Error?.Invoke("Start Lossless Scaling", ex); }
     }
 
     /// <summary>
@@ -137,9 +141,9 @@ public sealed class LosslessService : ILsProcess
             if (CloseToTrayConfirmed)
             {
                 PostMessage(window, WmClose, 0, 0);
-                CrashLog.Note("Lossless Scaling", "Its window showed; closed it to the tray");
+                Note?.Invoke("Lossless Scaling", "Its window showed; closed it to the tray");
             }
-            else CrashLog.Note("Lossless Scaling", "Its window showed; Close to tray isn't confirmed, so it was left open");
+            else Note?.Invoke("Lossless Scaling", "Its window showed; Close to tray isn't confirmed, so it was left open");
             if (focus != 0 && IsWindow(focus)) SetForegroundWindow(focus);
             return;
         }
@@ -185,10 +189,10 @@ public sealed class LosslessService : ILsProcess
         {
             var code = await RunElevatedAsync("schtasks.exe", $"/Create /TN \"{LsTask.Name}\" /XML \"{xmlPath}\" /F");
             if (code is null) return SetupResult.Declined;
-            if (code != 0) { CrashLog.Note("Lossless Scaling", $"Setup: schtasks exit {code}"); return SetupResult.Failed; }
+            if (code != 0) { Note?.Invoke("Lossless Scaling", $"Setup: schtasks exit {code}"); return SetupResult.Failed; }
         }
         finally { try { File.Delete(xmlPath); } catch (Exception) { } }
-        CrashLog.Note("Lossless Scaling", $"Setup: task {LsTask.Name} registered for {install.ExePath}");
+        Note?.Invoke("Lossless Scaling", $"Setup: task {LsTask.Name} registered for {install.ExePath}");
         await ApplyTraySettingsAsync();
         return SetupResult.Done;
     }
@@ -205,7 +209,7 @@ public sealed class LosslessService : ILsProcess
                 if (root.Element(name) is { } e && e.Value != value) { e.Value = value; changed = true; }
             return changed;
         });
-        CrashLog.Note("Lossless Scaling", $"Tray settings: {result}");
+        Note?.Invoke("Lossless Scaling", $"Tray settings: {result}");
         return result;
     }
 
@@ -216,7 +220,7 @@ public sealed class LosslessService : ILsProcess
             "$s=New-Object -ComObject Schedule.Service;$s.Connect();" +
             "try{$f=$s.GetFolder('\\GameAtlas');foreach($t in @($f.GetTasks(1))){$f.DeleteTask($t.Name,0)};$s.GetFolder('\\').DeleteFolder('GameAtlas',0)}catch{}";
         var code = await RunElevatedAsync("powershell.exe", $"-NoProfile -WindowStyle Hidden -Command \"{script}\"");
-        CrashLog.Note("Lossless Scaling", $"Setup removed (exit {code?.ToString() ?? "declined"})");
+        Note?.Invoke("Lossless Scaling", $"Setup removed (exit {code?.ToString() ?? "declined"})");
         return code == 0;
     }
 

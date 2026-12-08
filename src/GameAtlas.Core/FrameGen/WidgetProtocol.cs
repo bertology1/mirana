@@ -1,0 +1,75 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace GameAtlas.Core.FrameGen;
+
+/// <summary>
+/// What the Game Bar widget and the Atlas Broker say to each other over the App Service (#170). The widget is a thin
+/// renderer: it sends presses and draws the <see cref="WidgetView"/> the broker sends back. This file has no other
+/// Core dependency, so the widget project links it on its own (it is AOT-compiled and doesn't load Core).
+/// </summary>
+public static class WidgetProtocol
+{
+    /// <summary>The widget's in-process App Service; the broker connects to it.</summary>
+    public const string ServiceName = "com.gameatlas.broker";
+
+    public const string OpKey = "op", RowKey = "row", DirKey = "dir", HwndKey = "hwnd", TargetKey = "target",
+        ViewKey = "view", ActionKey = "action";
+
+    // Operations the widget sends.
+    public const string Open = "open", Adjust = "adjust", Press = "press", Hold = "hold", Save = "save", Undo = "undo",
+        RunAction = "action", Hidden = "hidden", Shown = "shown";
+    // Operations the broker sends to the widget.
+    public const string Update = "update", Launch = "launch";
+
+    public static string Serialize(WidgetView view) => JsonSerializer.Serialize(view, WidgetJson.Default.WidgetView);
+    public static WidgetView? Deserialize(string json) => JsonSerializer.Deserialize(json, WidgetJson.Default.WidgetView);
+}
+
+/// <summary>One row as the widget draws it (see <c>WidgetRow</c>); kinds and ids are plain strings on the wire.</summary>
+public sealed record WidgetRowView(
+    string Id,
+    string Kind,
+    string Label,
+    string Value,
+    string Help,
+    bool Dimmed,
+    IReadOnlyList<string>? Choices,
+    bool HoldToTurnOn,
+    bool ReadOnly);
+
+/// <summary>Everything the widget shows: either a state message (#169) or the control list (#168), or both.</summary>
+public sealed record WidgetView
+{
+    public string State { get; init; } = "Controls";
+    public string? MessageTitle { get; init; }
+    public string? MessageText { get; init; }
+    public string? Action { get; init; }
+    public string? ActionLabel { get; init; }
+    public string ActionButton { get; init; } = "A";
+    public bool ShowsControls { get; init; } = true;
+    public bool Progress { get; init; }
+    /// <summary>A store logo id after the action label ("steam"), never the store's name.</summary>
+    public string? ActionStoreLogo { get; init; }
+
+    public string? GameTitle { get; init; }
+    /// <summary>The game's store, as a logo id ("steam", "epic", …): shown as its logo.</summary>
+    public string? GameStore { get; init; }
+    /// <summary>Square art, relative to the package's LocalFolder (the widget shares it with Game Atlas).</summary>
+    public string? ArtPath { get; init; }
+    public string? Status { get; init; }
+    /// <summary>"Saved", "Unsaved" or "NoProfile".</summary>
+    public string? Chip { get; init; }
+    public string? ChipText { get; init; }
+    public string? FirstTimeNote { get; init; }
+    public string? Note { get; init; }
+    public IReadOnlyList<WidgetRowView> Rows { get; init; } = [];
+    public bool HasChanges { get; init; }
+    public bool ReadOnly { get; init; }
+    /// <summary>A console-style toast to show once, e.g. "Profile saved for Ashen Meridian".</summary>
+    public string? Toast { get; init; }
+}
+
+[JsonSerializable(typeof(WidgetView))]
+[JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+public sealed partial class WidgetJson : JsonSerializerContext;

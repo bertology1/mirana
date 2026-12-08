@@ -183,10 +183,7 @@ public sealed record GameAtlasSettings
     public bool BackdropMotion { get; set; } = true;
     /// <summary>The backdrop's colour treatment (#121): Game duotone by default.</summary>
     public Art.BackdropStyle BackdropStyle { get; set; } = Art.BackdropStyle.GameDuotone;
-    /// <summary>
-    /// The Armoury Crate and Library buttons have sent Game Atlas's shortcuts at least once (#120): the hint bar shows
-    /// their glyphs instead of View and Menu.
-    /// </summary>
+    /// <summary>Unused since #164 removed the device maker's button bindings; kept so older settings files still load.</summary>
     public bool HandheldButtonsSetUp { get; set; }
     /// <summary>Each game's real exe (#127), by game id: guessed from the store's files, then learned at launch.</summary>
     public Dictionary<string, FrameGen.ResolvedExe> GameExes { get; set; } = [];
@@ -204,6 +201,12 @@ public sealed record GameAtlasSettings
     public bool LsLegacyCleaned { get; set; }
     /// <summary>Hidden developer setting (#124): write LS settings on an untested LS version.</summary>
     public bool LsAllowUntested { get; set; }
+    /// <summary>In-game controls: the Game Bar widget may change frame generation (#171). Off until the player says yes.</summary>
+    public bool InGameControlsEnabled { get; set; }
+    /// <summary>"Turn on in-game controls?" was shown and answered (#171): never asked again.</summary>
+    public bool InGameControlsAsked { get; set; }
+    /// <summary>The widget's one-time tip about getting it back once closed was dismissed (#169).</summary>
+    public bool WidgetTipShown { get; set; }
     /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
     public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
     /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>

@@ -1,5 +1,6 @@
 using GameAtlas.Core.Art;
 using GameAtlas.Core.Details;
+using GameAtlas.Core.FrameGen;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Platform;
 using GameAtlas.Core.Profile;
@@ -39,6 +40,8 @@ public sealed class AppServices
         Posters = new GameAtlas.Core.ForYou.PosterLookup(sgdb, Path.Combine(DataDir, "for-you-posters.json"));
         Analytics = new AnalyticsService(http, DataDir, Details) { CurrentSettings = () => CurrentSettings };
         Analytics.Platform = () => Device.Value.Gpus.FirstOrDefault()?.DriverVersion;
+        LosslessService.Note = CrashLog.Note;
+        LosslessService.Error = CrashLog.Write;
         Lossless = new LosslessService(DataDir);
     }
 
