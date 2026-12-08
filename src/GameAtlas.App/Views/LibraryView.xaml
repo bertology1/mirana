@@ -11,11 +11,10 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- #152: the view pills (LT/RT) at the shared spot, 24 px under the tabs; the sort (Y) on the right of the
-             same row. No page title: the tab says where you are. -->
+        <!-- #152: the view pills (LT/RT) at the shared spot, 24 px under the tabs. No page title: the tab and the pill
+             say where you are; the sort (Y) is in the hint bar. -->
         <Grid x:Name="PillRow" Margin="64,24,64,0">
             <controls:ViewPills x:Name="Pills" />
-            <StackPanel x:Name="SortPanel" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Center" />
         </Grid>
 
         <!-- #117: the grid starts 24 px under the pills, at 164 px from the top (#152), and fades through an opacity mask (EdgeFade): no solid strip

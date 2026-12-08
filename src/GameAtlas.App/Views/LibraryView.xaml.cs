@@ -48,8 +48,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         // start a layout cycle, which WinUI ends with a fail-fast.
         Scroller.SizeChanged += (_, e) => { var w = e.NewSize.Width; DispatcherQueue.TryEnqueue(() => SizeTiles(w)); };
         ApplyType();
-        TypeScale.Changed += () => { ApplyType(); BuildSort(); };
-        ControllerGlyphs.Changed += BuildSort;
+        TypeScale.Changed += ApplyType;
         UpdateHints();
     }
 
@@ -187,7 +186,6 @@ public sealed partial class LibraryView : UserControl, IInputView
         if (changed) Motion.Entrance([Repeater], EntranceKind.Fade, TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
         EmptyText.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         BuildFilters();
-        BuildSort();
 
         var keep = before.Count == 0 ? -1 : SelectionFollow.IndexAfter(before, beforeIndex, _shown.Select(g => g.Id).ToList());
         _index = Math.Max(0, keep);
@@ -223,7 +221,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         var install = _index < _shown.Count && !_shown[_index].IsInstalled;
         // As in the mockup (#63): LT/RT (the view pills) show on the pill row, not here.
-        Hints.SetHints(("≡", "Menu"), ("X", "Game options"), ("Y", "Sort"), ("B", "Home"), ("A", install ? "Install" : "Play"));
+        Hints.SetHints(("≡", "Menu"), ("X", "Game options"), ("Y", $"Sort: {LibraryGrid.Label(_sort)}"), ("B", "Home"), ("A", install ? "Install" : "Play"));
     }
 
     private void SetTileFocus(int index, bool focused)
@@ -297,52 +295,5 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         var selected = Math.Max(0, _filters.ToList().FindIndex(f => f.Filter.Key == _filterKey));
         Pills.SetItems(_filters.Select(f => new ViewPill(f.Filter.Label, f.Count, f.Filter.Store)).ToList(), selected);
-    }
-
-    private void BuildSort()
-    {
-        SortPanel.Children.Clear();
-        SortPanel.Children.Add(Glyph("Y", Color.FromArgb(255, 0xE8, 0xB9, 0x31)));
-        SortPanel.Children.Add(PillText("Sort:", TypeScale.SecondaryColor, FontWeights.Medium));
-        SortPanel.Children.Add(PillText(LibraryGrid.Label(_sort), TypeScale.Primary, FontWeights.SemiBold));
-    }
-
-    private static TextBlock PillText(string text, Color color, Windows.UI.Text.FontWeight weight)
-    {
-        var t = new TextBlock
-        {
-            Text = text,
-            FontFamily = TypeScale.UiFont,
-            FontSize = TypeScale.Scaled(18),
-            FontWeight = weight,
-            Foreground = new SolidColorBrush(color),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        TypeScale.Tabular(t);
-        return t;
-    }
-
-    private static Border Glyph(string button, Color fill)
-    {
-        var size = Math.Round(30 * Math.Max(1, TypeScale.Factor * 0.9));
-        var ps = ControllerGlyphs.Kind == ControllerKind.PlayStation;
-        return new Border
-        {
-            Width = size,
-            Height = size,
-            CornerRadius = new CornerRadius(size / 2),
-            Background = new SolidColorBrush(ps ? Color.FromArgb(255, 0x1E, 0x23, 0x2C) : fill),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = ControllerGlyphs.Label(button),
-                FontFamily = TypeScale.UiFont,
-                FontSize = Math.Round(size * 0.56),
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(ps ? TypeScale.Primary : Color.FromArgb(255, 0x0B, 0x0E, 0x13)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
     }
 }

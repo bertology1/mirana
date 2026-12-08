@@ -12,7 +12,7 @@ one and keeps your settings.
   **exactly still**: same spot top-left, the inactive ones a lighter grey, the active one white with the teal line.
 - **Library:** the "All games · 126 games" title is gone. Under the tabs there is one row of pills: **LT**, then
   **All 126**, **Installed …**, one pill per store (its **logo**, never its name) with its count, then **RT**. The sort
-  (**Y** Sort: Recently played) is at the right end of the same row.
+  ("Recently played" and so on) now shows in the hint bar: **Y Sort: Recently played**; press **Y** to change it.
   - Press **RT** / **LT**: the next / previous pill turns white and the grid changes. At the first or last pill you hear a
     bump; it doesn't wrap.
   - Press **Up** from the top row of games: you hear a bump and focus stays on the games (the pills are never in the
