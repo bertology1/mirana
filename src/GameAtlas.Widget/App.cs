@@ -182,9 +182,17 @@ public sealed partial class App : Application
     protected override void OnBackgroundActivated(BackgroundActivatedEventArgs args)
     {
         base.OnBackgroundActivated(args);
-        if (args.TaskInstance.TriggerDetails is not AppServiceTriggerDetails details
-            || details.Name != WidgetProtocol.ServiceName)
-            return;
+        var trigger = args.TaskInstance.TriggerDetails;
+        WidgetLog.Write($"Background activation: {trigger?.GetType().FullName ?? "no details"}");
+        if (trigger is not AppServiceTriggerDetails details)
+        {
+            // C#/WinRT may hand the details over as a plain object; ask the object itself for the App Service details.
+            try { details = trigger is WinRT.IWinRTObject o ? AppServiceTriggerDetails.FromAbi(o.NativeObject.ThisPtr) : null!; }
+            catch (Exception ex) { WidgetLog.Write($"Not App Service details: {ex.GetType().Name}: {ex.Message}"); return; }
+            if (details is null) return;
+        }
+        WidgetLog.Write($"App Service: {details.Name}, from {details.CallerPackageFamilyName}");
+        if (details.Name != WidgetProtocol.ServiceName) return;
         _brokerDeferral?.Complete();
         _brokerDeferral = args.TaskInstance.GetDeferral();
         args.TaskInstance.Canceled += (_, _) => Disconnected();
