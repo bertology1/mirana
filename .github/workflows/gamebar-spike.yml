@@ -1,0 +1,49 @@
+name: Game Bar spike
+on:
+  push:
+    branches: [issue-170-gamebar-spike]
+jobs:
+  probe:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: microsoft/setup-msbuild@v2
+      - name: Visual Studio components
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          & $vswhere -all -prerelease -format json -include packages | ConvertFrom-Json | ForEach-Object {
+            Write-Host "== $($_.displayName) $($_.installationVersion) $($_.installationPath)"
+            $_.packages | Where-Object { $_.id -match 'UWP|Universal|NetNative|DotNetNative|WindowsXaml|Workload' } | ForEach-Object { Write-Host "   $($_.id) $($_.version)" }
+          }
+          Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\Platforms\UAP" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "UAP platform: $($_.Name)" }
+          Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft SDKs\UWPNuGetPackages" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "UWP NuGet: $($_.Name)" }
+          Get-ChildItem "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows Kits\10\ExtensionSDKs" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "ExtSDK: $($_.Name)" }
+          Get-ChildItem "$((& $vswhere -latest -property installationPath))\MSBuild\Microsoft\WindowsXaml" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "WindowsXaml: $($_.Name)" }
+  classic:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: microsoft/setup-msbuild@v2
+      - name: Build classic UWP widget (.NET Native)
+        shell: pwsh
+        run: |
+          msbuild spike\WidgetClassic\WidgetClassic.csproj /restore /p:Configuration=Release /p:Platform=x64 /p:UapAppxPackageBuildMode=SideloadOnly /p:AppxBundle=Never /p:GenerateAppxPackageOnBuild=true /v:m
+          Get-ChildItem spike\WidgetClassic -Recurse -Include *.exe,*.dll,*.winmd,*.pri,*.msix,*.appx,AppxManifest.xml | ForEach-Object { Write-Host "$($_.FullName) $($_.Length)" }
+          Get-ChildItem spike\WidgetClassic -Recurse -Filter AppxManifest.xml | Select-Object -First 1 | ForEach-Object { Get-Content $_.FullName }
+  net:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: microsoft/setup-msbuild@v2
+      - name: Publish .NET UWP widget (Native AOT)
+        shell: pwsh
+        run: |
+          dotnet publish spike\WidgetNet\WidgetNet.csproj -c Release -r win-x64 -p:Platform=x64 -v m
+          Get-ChildItem spike\WidgetNet\bin -Recurse | Where-Object { -not $_.PSIsContainer } | ForEach-Object { Write-Host "$($_.FullName) $($_.Length)" }
