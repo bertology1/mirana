@@ -50,7 +50,8 @@ public class LsTaskScriptWindowsTests
         })!;
         var error = await p.StandardError.ReadToEndAsync();
         await p.WaitForExitAsync();
-        Assert.True(string.IsNullOrWhiteSpace(error), error);
+        // PowerShell reports progress ("Preparing modules for first use") on the error stream as CLIXML: only real errors count.
+        Assert.False(error.Contains("S=\"Error\"", StringComparison.Ordinal) || (error.Length > 0 && !error.Contains("CLIXML", StringComparison.Ordinal)), error);
         return p.ExitCode;
     }
 

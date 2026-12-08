@@ -77,6 +77,7 @@ public static class LsTask
     {
         var ls = exePath.Replace("'", "''");
         return string.Join("\n",
+            "$ProgressPreference = 'SilentlyContinue'",
             $"$ls = '{ls}'",
             "$running = Get-Process -Name 'LosslessScaling' -ErrorAction SilentlyContinue",
             "if ($running) { $running | Stop-Process -Force; exit 0 }",
