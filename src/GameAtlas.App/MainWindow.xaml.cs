@@ -485,6 +485,7 @@ public sealed partial class MainWindow : Window
         GameOptions.Open(game);
         Home.SetCovered(true);
         Library.SetCovered(true);
+        HintsBar.SetCovered(true); // #149
     }
 
     private void CloseGameOptions()
@@ -493,6 +494,7 @@ public sealed partial class MainWindow : Window
         _ = FlushFrameGenAsync(); // #125: written when you leave the page
         Home.SetCovered(_drawers.IsOpen);
         Library.SetCovered(_drawers.IsOpen);
+        HintsBar.SetCovered(_drawers.IsOpen); // #149
     }
 
     private async Task ToggleFavouriteAsync(Game game)
