@@ -141,18 +141,48 @@ public sealed partial class InGameControlsView : UserControl, IInputView
         });
         var titles = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(Words("Your game", 20, Text, FontWeights.SemiBold));
-        titles.Children.Add(Words("On · 2x", 15, Teal, FontWeights.Medium));
+        titles.Children.Add(Words("On · 2x", 15, Text2, FontWeights.Medium));
         header.Children.Add(titles);
         stack.Children.Add(header);
-        foreach (var (label, value) in new[] { ("Frame generation", "On"), ("Multiplier", "2x"), ("Flow scale", "100") })
+        var chip = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        chip.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Green), VerticalAlignment = VerticalAlignment.Center });
+        chip.Children.Add(Words("Profile saved", 15, Text, FontWeights.Medium));
+        stack.Children.Add(new Border { Height = 30, Padding = new Thickness(12, 0, 12, 0), CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(Raised), HorizontalAlignment = HorizontalAlignment.Left, Child = chip });
+
+        // Frame generation, focused: ring and toggle.
+        var fg = new Grid { Padding = new Thickness(16, 0, 12, 0), Height = 56, CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(C(0x1A2230)), BorderBrush = new SolidColorBrush(Colors.White), BorderThickness = new Thickness(3) };
+        fg.Children.Add(Words("Frame generation", 16, Text, FontWeights.Medium));
+        var toggle = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Right };
+        toggle.Children.Add(Words("On", 15, Text2, FontWeights.Medium));
+        toggle.Children.Add(new Border
         {
-            var line = new Grid { Padding = new Thickness(14, 0, 14, 0), Height = 44, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Card) };
-            line.Children.Add(Words(label, 15, Text, FontWeights.Medium));
-            var v = Words(value, 15, Text2, FontWeights.Medium);
-            v.HorizontalAlignment = HorizontalAlignment.Right;
-            line.Children.Add(v);
-            stack.Children.Add(line);
-        }
+            Width = 52, Height = 28, CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(Green), VerticalAlignment = VerticalAlignment.Center,
+            Child = new Ellipse { Width = 20, Height = 20, Fill = new SolidColorBrush(Dark), HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(4) },
+        });
+        fg.Children.Add(toggle);
+        stack.Children.Add(fg);
+
+        var multiplier = new Grid { Padding = new Thickness(14, 0, 10, 0), Height = 52, CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(Card) };
+        multiplier.Children.Add(Words("Multiplier", 16, Text, FontWeights.Medium));
+        var pills = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right };
+        foreach (var x in new[] { "2x", "3x", "4x" })
+            pills.Children.Add(new Border
+            {
+                Height = 36, MinWidth = 54, CornerRadius = new CornerRadius(18), VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(x == "2x" ? Text : Raised),
+                Child = new TextBlock { Text = x, FontSize = TypeScale.Scaled(15), FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(x == "2x" ? Dark : Text2), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+            });
+        multiplier.Children.Add(pills);
+        stack.Children.Add(multiplier);
+
+        var save = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Center };
+        save.Children.Add(Words("Save profile", 17, Dark, FontWeights.SemiBold));
+        save.Children.Add(new Border
+        {
+            Width = 26, Height = 26, CornerRadius = new CornerRadius(13), Background = new SolidColorBrush(C(0x3B8EEA)), VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock { Text = "X", FontSize = 14, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Dark), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+        });
+        stack.Children.Add(new Border { Height = 52, CornerRadius = new CornerRadius(26), Background = new SolidColorBrush(Text), Child = save });
         return new Border
         {
             Padding = new Thickness(20), CornerRadius = new CornerRadius(16), Background = new SolidColorBrush(Dark),
