@@ -48,6 +48,7 @@ public sealed partial class WidgetPage : UserControl
     private Ellipse? _holdRing;
     /// <summary>A is down: it presses once per press, whichever of the two key events saw it first.</summary>
     private bool _aDown;
+    private bool _keysHooked;
     private readonly List<(string Id, FrameworkElement Element)> _targets = [];
 
     public WidgetPage(App app)
@@ -79,14 +80,22 @@ public sealed partial class WidgetPage : UserControl
         Loaded += (_, _) =>
         {
             var window = Window.Current.CoreWindow;
+            if (_keysHooked) return; // Loaded can come more than once
+            _keysHooked = true;
             window.KeyDown += OnKeyDown;
             window.KeyUp += OnKeyUp;
+            WidgetLog.Write("Keys: KeyDown and KeyUp hooked");
             // A didn't reach KeyDown on the device (Left/Right did): Game Bar's focus handling can take it first.
-            // Accelerator keys are seen before any of that, so A is taken here too.
-            window.Dispatcher.AcceleratorKeyActivated += OnAcceleratorKey;
-            // A key-up lost while Game Bar closed mustn't leave A stuck down.
-            window.VisibilityChanged += (_, _) => AUp();
-            window.Activated += (_, _) => AUp();
+            // Accelerator keys are seen before any of that, so A is read here too (#195). #203: they're never marked
+            // handled, and a failure here can't stop the keys above.
+            try
+            {
+                window.Dispatcher.AcceleratorKeyActivated += OnAcceleratorKey;
+                // A key-up lost while Game Bar closed mustn't leave A stuck down.
+                window.VisibilityChanged += (_, _) => AUp();
+                WidgetLog.Write("Keys: accelerator keys hooked");
+            }
+            catch (Exception ex) { WidgetLog.Write($"Keys: accelerator keys not hooked: {ex.Message}"); }
         };
     }
 
@@ -523,6 +532,8 @@ public sealed partial class WidgetPage : UserControl
 
     private void OnKeyDown(CoreWindow sender, KeyEventArgs e)
     {
+        // #203: every key (not repeats), so a widget that doesn't respond says whether the key arrived at all.
+        if (!e.KeyStatus.WasKeyDown) WidgetLog.Write($"Key {e.VirtualKey} on {_focusId ?? "nothing"} ({_view?.State ?? "no view"})");
         switch (e.VirtualKey)
         {
             case VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp or VirtualKey.Up:
@@ -553,9 +564,7 @@ public sealed partial class WidgetPage : UserControl
 
     private void OnKeyUp(CoreWindow sender, KeyEventArgs e)
     {
-        if (!IsA(e.VirtualKey)) return;
-        AUp();
-        e.Handled = true;
+        if (IsA(e.VirtualKey)) AUp();
     }
 
     private void OnAcceleratorKey(CoreDispatcher sender, AcceleratorKeyEventArgs e)
@@ -565,11 +574,9 @@ public sealed partial class WidgetPage : UserControl
         {
             case CoreAcceleratorKeyEventType.KeyDown or CoreAcceleratorKeyEventType.SystemKeyDown:
                 if (!e.KeyStatus.WasKeyDown) ADown("accelerator");
-                e.Handled = true;
                 break;
             case CoreAcceleratorKeyEventType.KeyUp or CoreAcceleratorKeyEventType.SystemKeyUp:
                 AUp();
-                e.Handled = true;
                 break;
         }
     }
@@ -595,13 +602,17 @@ public sealed partial class WidgetPage : UserControl
 
     private void Adjust(int direction)
     {
-        if (FocusedRow() is not { ReadOnly: false, HoldToTurnOn: false } row) return;
+        if (FocusedRow() is not { ReadOnly: false, HoldToTurnOn: false } row)
+        {
+            WidgetLog.Write($"Left/Right: nothing to change on {_focusId ?? "nothing"} ({(FocusedRow() is { ReadOnly: true } ? "read-only" : "not a value row")})");
+            return;
+        }
         if (row.Kind is "Choice" or "Stepper" or "Toggle") _ = _app.SendAsync(WidgetProtocol.Adjust, row.Id, direction);
     }
 
     private void Press(WidgetRowView row)
     {
-        if (row.ReadOnly) return;
+        if (row.ReadOnly) { WidgetLog.Write($"A: {row.Id} is read-only"); return; }
         if (row.HoldToTurnOn) { StartHold(); return; }
         if (row.Kind == "Save") { _ = _app.SendAsync(WidgetProtocol.Save); return; }
         _ = _app.SendAsync(WidgetProtocol.Press, row.Id);

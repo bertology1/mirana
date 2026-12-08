@@ -60,10 +60,17 @@ public sealed class BrokerSession(string dataDir)
                 StartScalingByHotkey(restarted);
                 break;
             case WidgetProtocol.Adjust when row is not null && _model?.Adjust(row, dir) == true:
+                Log.Write($"Widget: {row} {(dir > 0 ? "→" : "←")} changed");
                 Changed();
                 break;
+            case WidgetProtocol.Adjust:
+                // #203: say why nothing changed, so a widget that doesn't respond can be told apart from one that isn't heard.
+                Log.Write($"Widget: {row ?? "no row"} {(dir > 0 ? "→" : "←")} changed nothing ({Why()})");
+                break;
             case WidgetProtocol.Press when row is not null && _model is { } m:
-                switch (m.Press(row))
+                var pressed = m.Press(row);
+                Log.Write($"Widget: A on {row}: {pressed}{(pressed == WidgetPress.None ? $" ({Why()})" : "")}");
+                switch (pressed)
                 {
                     case WidgetPress.Changed: Changed(); break;
                     case WidgetPress.Saved: await SaveAsync(); break;
@@ -85,6 +92,8 @@ public sealed class BrokerSession(string dataDir)
         }
         return View();
     }
+
+    private string Why() => _model is null ? "no game" : _model.ReadOnly ? "read-only: untested Lossless Scaling version" : "no change";
 
     /// <summary>
     /// Game Bar closed and the game is back in front: press LS's own Scale hotkey once LS's auto-scale delay has passed,
@@ -151,6 +160,7 @@ public sealed class BrokerSession(string dataDir)
         var saved = _settings.FrameGenByGame.GetValueOrDefault(game.Id);
         var antiCheat = AntiCheat.Uses(saved?.AntiCheat ?? AntiCheatSetting.Auto, AntiCheat.Detect(game.InstallDir));
         var readOnly = _ls.Status.Availability == LsAvailability.UnsupportedVersion;
+        if (readOnly) Log.Write($"Lossless Scaling {_ls.Status.Version} isn't a tested version: only On/Off can change in the widget");
         return new WidgetModel(game.Title, saved is { State: not FrameGenState.FollowLsProfile } ? saved : null, antiCheat, readOnly, RefreshRate());
     }
 
