@@ -59,7 +59,6 @@ public sealed partial class MainWindow : Window
         Shell.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(TypeScale.Primary);
         _input = new InputRouter(_dispatcher);
         InitNowPlaying();
-        InitHandheldButtons();
         ControllerGlyphs.Start(_dispatcher);
         _input.ActionRaised += OnAction;
 
@@ -91,8 +90,7 @@ public sealed partial class MainWindow : Window
         Home.OptionsRequested += OpenGameOptions;
         Home.SelectionChanged += game => { if (ReferenceEquals(_current, Home)) Backdrop.Show(game); };
         Home.ArtworkRequested += game => { ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
-        Home.ProfileRequested += OpenProfileSettings;
-        Home.ProfileFocusChanged += focused => ProfileButton.BorderThickness = new Thickness(focused ? 3 : 0);
+        TopBarFocus.Requested += EnterTopBar;
         Home.SearchRequested += OpenSearch;
         Search.LaunchRequested += Launch;
         Search.OptionsRequested += OpenGameOptions;
@@ -332,7 +330,6 @@ public sealed partial class MainWindow : Window
         if (!active && _launchedSinceActive) Toasts.GameRunning = true;
         else if (active) Toasts.GameRunning = false;
         Backdrop.SetActive(active && !_launching);
-        _handheld?.SetActive(active && !_launching); // #120: only while Game Atlas is in front
         if (active)
         {
             if (_restoreFullScreen)
@@ -407,6 +404,7 @@ public sealed partial class MainWindow : Window
             GameOptions.OnAction(action); // nothing else takes input while it's open (#62)
             return;
         }
+        if (HandleTopBarAction(action)) return;
         if (HandleDrawerAction(action)) return;
         if (HandleSectionAction(action)) return;
         _current.OnAction(action);
@@ -416,6 +414,7 @@ public sealed partial class MainWindow : Window
 
     private void Show(IInputView view)
     {
+        LeaveTopBar(); // #164: a new page starts with its own focus
         foreach (var v in AllViews) v.Visibility = ReferenceEquals(v, view) ? Visibility.Visible : Visibility.Collapsed;
         _current = view;
         if (GameOptions.IsOpen) CloseGameOptions();
@@ -608,7 +607,6 @@ public sealed partial class MainWindow : Window
         Backdrop.Style = s.BackdropStyle;
         Backdrop.MotionEnabled = s.BackdropMotion && !s.ReduceMotion;
         Backdrop.SetVignette(s.Vignette);
-        ControllerGlyphs.SetAllyButtons(s.HandheldButtonsSetUp);
         TypeScale.SetFactor(s.TextScale);
         TypeScale.SetStyle(s.FontStyle);
     }
@@ -884,7 +882,6 @@ public sealed partial class MainWindow : Window
             return;
         }
         _launching = true;
-        _handheld?.SetActive(false); // #120: the Ally's buttons go back to Windows while the game runs
         _services.Analytics.SessionStarted(game); // play session for Analytics (#79, #80)
         CrashReporter.Add("launch", "via " + game.Store.Display());
         _launchedSinceActive = true;

@@ -290,7 +290,7 @@ public sealed partial class AnalyticsView
                     _inChips = false;
                     Render();
                     break;
-                case GameAction.Up: sounds.Play(UiSound.Bump); break;
+                case GameAction.Up: TopBarFocus.Request(); break; // #164
             }
             return;
         }

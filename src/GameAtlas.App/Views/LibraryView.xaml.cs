@@ -105,7 +105,7 @@ public sealed partial class LibraryView : UserControl, IInputView
             case GameAction.Left: Move(_index - 1); break;
             case GameAction.Right: Move(_index + 1); break;
             case GameAction.Up:
-                if (_index - Columns >= 0) Move(_index - Columns); else sounds.Play(UiSound.Bump);
+                if (_index - Columns >= 0) Move(_index - Columns); else TopBarFocus.Request(); // #164
                 break;
             case GameAction.Down: if (_index < last) Move(Math.Min(last, _index + Columns)); else sounds.Play(UiSound.Bump); break;
             case GameAction.LT: StepFilter(-1); break;

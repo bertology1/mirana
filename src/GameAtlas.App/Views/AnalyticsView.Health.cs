@@ -176,6 +176,7 @@ public sealed partial class AnalyticsView
                 App.Services.Sounds.Play(UiSound.Open);
                 _ = OpenMakerAppAsync();
                 break;
+            case GameAction.Up: TopBarFocus.Request(); break; // #164
             default: App.Services.Sounds.Play(UiSound.Bump); break;
         }
     }

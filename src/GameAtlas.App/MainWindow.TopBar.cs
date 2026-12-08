@@ -166,3 +166,80 @@ public sealed partial class MainWindow
         Open(Search);
     }
 }
+
+public sealed partial class MainWindow
+{
+    // #164: the top bar's two buttons, reached with Up from a page's first row. -1: the page has focus.
+    private int _topFocus = -1;
+
+    private void EnterTopBar()
+    {
+        if (!IsSection(_current) || _drawers.IsOpen) { _services.Sounds.Play(UiSound.Bump); return; }
+        _services.Sounds.Play(UiSound.Move);
+        _topFocus = 0;
+        Home.SetCovered(true);
+        Library.SetCovered(true);
+        HintsBar.SetCovered(true);
+        RenderTopBarFocus();
+    }
+
+    private void LeaveTopBar()
+    {
+        if (_topFocus < 0) return;
+        _topFocus = -1;
+        Home.SetCovered(false);
+        Library.SetCovered(false);
+        HintsBar.SetCovered(GameOptions.IsOpen);
+        RenderTopBarFocus();
+    }
+
+    private void RenderTopBarFocus()
+    {
+        SettingsCog.BorderThickness = new Thickness(_topFocus == 0 ? 3 : 0);
+        SettingsCog.Background = new SolidColorBrush(_topFocus == 0
+            ? Windows.UI.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF) : Windows.UI.Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+        ProfileButton.BorderThickness = new Thickness(_topFocus == 1 ? 3 : 0);
+        if (_topFocus < 0) { ShowDrawerHints(); return; }
+        DrawerHints.Visibility = Visibility.Visible;
+        DrawerHints.SetHints(("◀▶", "Move"), ("B", "Back"), ("A", _topFocus == 0 ? "Settings" : "Profile"));
+    }
+
+    /// <summary>Input while the cog or the picture has focus. True when used.</summary>
+    private bool HandleTopBarAction(GameAction action)
+    {
+        if (_topFocus < 0) return false;
+        switch (action)
+        {
+            case GameAction.Left or GameAction.Right:
+                var next = action == GameAction.Left ? 0 : 1;
+                _services.Sounds.Play(next == _topFocus ? UiSound.Bump : UiSound.Move);
+                _topFocus = next;
+                RenderTopBarFocus();
+                return true;
+            case GameAction.A:
+                var cog = _topFocus == 0;
+                _services.Sounds.Play(UiSound.Open);
+                LeaveTopBar();
+                if (cog) Open(Settings); else OpenProfileSettings();
+                return true;
+            case GameAction.B or GameAction.Down:
+                _services.Sounds.Play(UiSound.Move);
+                LeaveTopBar();
+                return true;
+            case GameAction.Up or GameAction.X or GameAction.Y or GameAction.LT or GameAction.RT:
+                _services.Sounds.Play(UiSound.Bump);
+                return true;
+            default:
+                // LB/RB, View and Menu leave the top bar and do what they always do.
+                LeaveTopBar();
+                return false;
+        }
+    }
+
+    private void SettingsCog_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)
+    {
+        _services.Sounds.Play(UiSound.Open);
+        LeaveTopBar();
+        Open(Settings);
+    }
+}

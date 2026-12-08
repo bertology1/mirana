@@ -263,7 +263,6 @@ public sealed partial class MainWindow
     private void EndLaunch()
     {
         _launching = false;
-        _handheld?.SetActive(_windowActive);
         _launchFailed = false;
         _leaving = false;
         _splashRun++;

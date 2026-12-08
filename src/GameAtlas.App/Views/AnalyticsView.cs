@@ -173,6 +173,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
             case Sub.Health: HealthAction(action); break;
             default:
                 if (action == GameAction.A) OpenRecap();
+                else if (action == GameAction.Up) TopBarFocus.Request(); // #164
                 break;
         }
     }

@@ -29,7 +29,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         new("Artwork", "\uEB9F", "Where covers and backgrounds come from.", ["Artwork"]),
         new("Sounds", "\uE767", "Navigation sounds and how loud they are.", ["Sounds"]),
         new("Notifications", "\uEA8F", "Where notifications appear and how they sound.", ["Notifications"]),
-        new("Controller", "\uE7FC", "Buttons on your handheld that open Game Atlas's drawers.", ["Handheld buttons"]),
+        new("Controller", "\uE7FC", "Which buttons do what in Game Atlas.", ["Buttons"]),
         new("Frame Generation", "\uE945", "Smoother motion with Lossless Scaling's frame generation, set per game.", ["Frame Generation"]),
         new("Online services", "\uE774", "The services that supply artwork and game details.", ["Online services"]),
         new("System", "\uE713", "Starting with Windows, crash reports and leaving Game Atlas.", ["System"]),
@@ -225,59 +225,6 @@ public sealed partial class SettingsView : UserControl, IInputView
             .Select(r => r.Section == category.Sections[0] ? r with { Section = null } : r);
 
     private void Rebuild() => ShowCategory(_category, keepFocus: true);
-
-    /// <summary>The last Armoury Crate / Library button press seen here: the test row shows it (#120).</summary>
-    private bool? _lastHandheldButton;
-
-    /// <summary>MainWindow got one of the Ally's shortcuts: show it on the test row.</summary>
-    public void NoteHandheldButton(bool armouryCrate)
-    {
-        _lastHandheldButton = armouryCrate;
-        if (IsLoaded) Rebuild();
-    }
-
-    /// <summary>
-    /// Settings › Controller › Handheld buttons (#120). On a ROG Xbox Ally: the two Armoury Crate SE steps and a test
-    /// row ("Press the Armoury Crate button to test"). Everywhere else: View and Menu open the drawers.
-    /// </summary>
-    private IEnumerable<OptionRow> HandheldRows(GameAtlasSettings s)
-    {
-        string? handheld = null;
-        try { handheld = App.Services.Device.Value.HandheldName; } catch (Exception) { }
-        var ally = Handhelds.IsXboxAlly(handheld) || App.Services.Analytics.Demo is not null; // the demo shows the Ally steps
-        if (!ally)
-        {
-            yield return new OptionRow("buttonsFallback", "View and Menu open the drawers")
-            {
-                Section = "Handheld buttons", Glyph = "\uE7FC",
-                Detail = "View opens the Device drawer and Menu opens Game options, on every controller.",
-            };
-            yield break;
-        }
-        yield return new OptionRow("acStep1", "1. Open Armoury Crate SE › Settings › Shortcuts & Key Binding › Button Actions")
-        {
-            Section = "Handheld buttons", Glyph = "\uE713",
-            Detail = "Keep each button's long press as it is: only the single press changes.",
-        };
-        yield return new OptionRow("acStep2", "2. Set the single presses")
-        {
-            Section = "Handheld buttons", Glyph = "\uE765",
-            Detail = "Armoury Crate button: Ctrl+Alt+F13 (Device drawer) · Library button: Ctrl+Alt+F14 (Game options)",
-        };
-        yield return new OptionRow("acTest", _lastHandheldButton switch
-        {
-            true => "Armoury Crate button works",
-            false => "Library button works",
-            _ => "Press the Armoury Crate button to test",
-        })
-        {
-            Section = "Handheld buttons", Glyph = _lastHandheldButton is null ? "\uE7FC" : "\uE73E",
-            Value = s.HandheldButtonsSetUp ? "Set up" : "Not yet",
-            Detail = _lastHandheldButton is null
-                ? "Game Atlas listens for the buttons only while it's in front. In a game they do what they always did."
-                : "On Home and in the Library it opens the drawer. View and Menu still work too.",
-        };
-    }
 
     private void UpdateFocus()
     {
@@ -661,7 +608,18 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
         foreach (var row in ServiceRows()) yield return row;
 
-        foreach (var row in HandheldRows(s)) yield return row;
+        // #164: Game Atlas binds nothing to the device maker's buttons (Armoury Crate, Legion, MSI): they always do
+        // what the maker's app says. Settings is the cog in the top bar; Game options stays on X.
+        yield return new OptionRow("buttonsSettings", "Settings: the cog in the top bar")
+        {
+            Section = "Buttons", Glyph = "\uE713",
+            Detail = "Press Up from the first row on any page, then A. Left and right move between the cog and your picture.",
+        };
+        yield return new OptionRow("buttonsOptions", "Game options: X on a game")
+        {
+            Section = "Buttons", Glyph = "\uE7FC",
+            Detail = "View opens the Device drawer. Your handheld's own buttons always do what its maker's app says.",
+        };
 
         if (App.Services.Analytics.Demo is not null)
             yield return new OptionRow("previewNow", "Preview: back in the middle of a game")
