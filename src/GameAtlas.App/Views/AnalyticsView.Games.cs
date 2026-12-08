@@ -89,16 +89,11 @@ public sealed partial class AnalyticsView
         _gamesScroller = new ScrollViewer { Content = rows, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Padding = new Thickness(3) };
         EdgeFade.Attach(_gamesScroller); // soft edges instead of hard cuts (#108)
 
-        var body = new Grid { ColumnSpacing = 32 };
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        body.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(460) });
-        body.Children.Add(_gamesScroller);
-        if (shown.ElementAtOrDefault(_gameIndex) is { } focused)
-        {
-            var detail = GameDetail(focused);
-            Grid.SetColumn(detail, 1);
-            body.Children.Add(detail);
-        }
+        // #153: the list spans three columns of the page grid and the focused game's details the fourth.
+        var body = PageGrid(0);
+        body.VerticalAlignment = VerticalAlignment.Stretch;
+        Place(body, _gamesScroller, 0, span: 3);
+        if (shown.ElementAtOrDefault(_gameIndex) is { } focused) Place(body, GameDetail(focused), 3);
 
         var page = new Grid();
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });

@@ -22,19 +22,11 @@ public sealed partial class AnalyticsView
     private UIElement BuildHealth()
     {
         var input = _input!;
-        var page = new Grid { RowSpacing = 28 };
+        // #153: on the page grid: battery health (1 column) and this week (3) on top, drain by game (4) below.
+        var page = PageGrid();
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        var source = Muted("From Windows battery data · no extra drivers installed", 16);
-        source.HorizontalAlignment = HorizontalAlignment.Right;
-        page.Children.Add(source);
-
-        var top = new Grid { ColumnSpacing = 28 };
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-        Grid.SetRow(top, 1);
-        page.Children.Add(top);
+        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         // Battery health
         var bh = new StackPanel { Spacing = 10 };
@@ -75,7 +67,7 @@ public sealed partial class AnalyticsView
             }
         }
         else bh.Children.Add(Muted("No battery here. Your handheld page is for handhelds and laptops."));
-        top.Children.Add(Card(bh));
+        Place(page, Card(bh), 0);
 
         // This week
         var weekStart = input.Now.AddDays(-7);
@@ -119,9 +111,7 @@ public sealed partial class AnalyticsView
                 Background = new SolidColorBrush(Color.FromArgb(255, 0x2A, 0x22, 0x12)), BorderBrush = new SolidColorBrush(Amber), BorderThickness = new Thickness(2),
             });
         }
-        var weekCard = Card(week);
-        Grid.SetColumn(weekCard, 1);
-        top.Children.Add(weekCard);
+        Place(page, Card(week), 1, span: 3);
 
         // Drain by game
         var drains = AnalyticsCalculator.DrainByGame(input);
@@ -143,10 +133,10 @@ public sealed partial class AnalyticsView
             table.Children.Add(TableRow([d.Game.Title, $"{Math.Round(d.PercentPerHour):0}% / h", AnalyticsCalculator.Duration(d.FullCharge), d.Profile ?? "—"]));
         if (drains.Count == 0)
             table.Children.Add(Muted("Play a game on battery for 10 minutes or more from Game Atlas and its drain shows here.", 18));
-        var drainCard = Card(table);
-        Grid.SetRow(drainCard, 2);
+        var drainCard = Place(page, Card(table), 0, 1, span: 4);
         drainCard.VerticalAlignment = VerticalAlignment.Top;
-        page.Children.Add(drainCard);
+        var source = Muted("From Windows battery data · no extra drivers installed", 16);
+        Place(page, source, 0, 2, span: 4);
         return page;
     }
 

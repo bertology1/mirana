@@ -23,7 +23,7 @@ public sealed partial class AnalyticsView
     private UIElement BuildExpeditionEntry()
     {
         var ex = AnalyticsCalculator.Expedition(_input!);
-        var sp = new StackPanel { Spacing = 18, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
+        var sp = new StackPanel { Spacing = 18 };
         var t = Big(ex.Title, 56, Green);
         sp.Children.Add(t);
         sp.Children.Add(Plain(ex.Hours > 0
@@ -33,8 +33,10 @@ public sealed partial class AnalyticsView
         sp.Children.Add(HintChip("A", "Open recap"));
         var card = Card(sp, focused: true, GreenFill, Green);
         card.Inner.Padding = new Thickness(48, 44, 48, 44);
-        card.VerticalAlignment = VerticalAlignment.Top;
-        return card;
+        // #153: on the page grid, three columns wide.
+        var page = PageGrid(0);
+        Place(page, card, 0, span: 3).VerticalAlignment = VerticalAlignment.Top;
+        return page;
     }
 
     private void OpenRecap()

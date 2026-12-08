@@ -180,13 +180,18 @@ public sealed partial class AnalyticsView : UserControl, IInputView
 
     // ------------------------------------------------------------------ Building blocks
 
+    // #153: For You's cards on the page grid: #141A22, a 1 px edge of white at 7 %, 18 px corners, no hard shadow.
+    internal static readonly Color GridCardFill = Color.FromArgb(255, 0x14, 0x1A, 0x22);
+    internal static readonly Color GridCardLine = Color.FromArgb(0x12, 0xFF, 0xFF, 0xFF);
+
     /// <summary>
-    /// A card as the For You mockups draw them (#76): #161A25, a 2 px #2A3142 edge, 6 px corners and a hard shadow
-    /// 6 px down and right. Focused: a 3 px white edge.
+    /// A For You card (#153): #141A22 with a faint 1 px edge, 18 px corners, 24 / 28 px padding at 1080p. Focused: a
+    /// 3 px white ring drawn over the edge, so nothing inside moves.
     /// </summary>
     internal static CardBox Card(UIElement child, bool focused = false, Color? fill = null, Color? line = null, Thickness? padding = null)
     {
-        var card = new CardBox(child, focused, fill ?? CardFill, line ?? CardLine, padding ?? new Thickness(30, 26, 30, 26));
+        var card = new CardBox(child, focused, fill ?? GridCardFill, line ?? GridCardLine,
+            padding ?? new Thickness(Px(28), Px(24), Px(28), Px(24)), grid: true);
         AnimCards.Add(card);
         return card;
     }
@@ -195,8 +200,25 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     {
         public Border Inner { get; }
 
-        public CardBox(UIElement child, bool focused, Color fill, Color line, Thickness padding)
+        /// <param name="grid">#153's flat card (For You); otherwise the older card with a hard shadow (Tuning).</param>
+        public CardBox(UIElement child, bool focused, Color fill, Color line, Thickness padding, bool grid = false)
         {
+            if (grid)
+            {
+                Inner = new Border
+                {
+                    Child = child, Padding = padding, CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(fill),
+                    BorderBrush = new SolidColorBrush(line), BorderThickness = new Thickness(1),
+                };
+                Children.Add(Inner);
+                if (focused)
+                    Children.Add(new Border
+                    {
+                        CornerRadius = new CornerRadius(18), BorderBrush = new SolidColorBrush(Colors.White),
+                        BorderThickness = new Thickness(3), IsHitTestVisible = false,
+                    });
+                return;
+            }
             Margin = new Thickness(0, 0, 6, 6);
             Children.Add(new Border
             {

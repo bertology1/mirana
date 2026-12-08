@@ -5,7 +5,48 @@ the same as the installer's last lines ("Installed GameAtlas 0.9.x.0"). If it st
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in this build: Home details and the hint bar (#148, #149)
+## New in this build: one place for tabs and pills, For You on one grid, softer Home edges (#152, #153, #154)
+
+### A. Tabs and view pills sit in the same place on every page (#152)
+- Press **LB / RB** through Home, Library, Apps and For You. The section tabs (Home · Library · Apps · For You) stay
+  **exactly still**: same spot top-left, the inactive ones a lighter grey, the active one white with the teal line.
+- **Library:** the "All games · 126 games" title is gone. Under the tabs there is one row of pills: **LT**, then
+  **All 126**, **Installed …**, one pill per store (its **logo**, never its name) with its count, then **RT**. The sort
+  (**Y** Sort: Recently played) is at the right end of the same row.
+  - Press **RT** / **LT**: the next / previous pill turns white and the grid changes. At the first or last pill you hear a
+    bump; it doesn't wrap.
+  - Press **Up** from the top row of games: you hear a bump and focus stays on the games (the pills are never in the
+    D-pad's way). **LT/RT no longer page** through the grid; use the D-pad.
+- **For You:** the pills are now the same as the Library's: **LT** Highlights · Your games · Your handheld · Expedition
+  **RT**, white for the selected one (no green pill), and the "LT / RT switch view" text on the right is gone.
+- **Apps:** the "Apps" title and its subtitle are gone; there is no pill row.
+- Compare the **first line of content** on each page (Home's tiles, the Library's posters, the Apps tiles, For You's
+  cards): it starts at the same height on every page, under where the pills are.
+- Settings, the Artwork picker and the drawers are unchanged.
+
+### B. For You lines up on one 4-column grid (#153)
+- Open **For You › Highlights**. The left edge of **You might like** lines up with **Your go-to games** below it, and
+  the left edge of **Coming soon for you** lines up with **How your handheld is doing**. The outer edges line up with
+  the tabs and the pills. Cards are a little rounder and flat (no hard shadow under them).
+- **You might like:** five posters with equal gaps and **no title over the art** (a game without art still shows its
+  title on a colour block). Under each poster is **one line** of reason, cut with "…" if long. Move with **◀ ▶**: the
+  focused poster gets a white ring, grows a little, and its caption turns white.
+- **Coming soon for you:** **three** games, each row the same height, every line single and cut with "…".
+  "Ⓧ Remind me on release" is at the bottom-left of the card.
+- **Bottom cards:** the four cards have the same layout: title, then the big number (or bars, or the unlock) at the
+  same height in each, then one sentence at the same height. No empty band at the bottom of any card.
+- **RT** to **Your games**: the list takes three columns and the game details the fourth, on the same edges.
+  **RT** to **Your handheld**: Battery health takes one column, This week three, Drain by game the full width.
+  **RT** to **Expedition**: the card is three columns wide.
+
+### C. No black strip at the ends of the Home row (#154)
+- On Home, press **◀ ▶** to move along the row until there are games past the right edge: the last visible tile
+  fades out softly. There is **no hard black band** or cut-off shadow beside it.
+- Go to the far right of the row, then back to the left: the same at the left edge. The tiles inside the fade lose
+  their shadow (it fades out over a moment), and get it back when they leave the fade.
+- The same soft edges in the Library and Apps when you scroll: no dark strip at the top or bottom edge.
+
+## Also in 0.9: Home details and the hint bar (#148, #149)
 
 ### A. Home details sit right under the row, with one line of icon chips (#148)
 - On Home, look under the tile row: the game's logo now starts about 40 px under the row (focus glow included), with
