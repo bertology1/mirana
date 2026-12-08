@@ -14,8 +14,8 @@ using Colors = Microsoft.UI.Colors;
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// For You › Highlights (#76): "You might like" (five posters, each with a one-line reason), "Coming soon for you",
-/// and four cards: Your go-to games, Games you've beaten, Latest unlock, How your handheld is doing. Suggestions are
+/// For You › Highlights (#76, #153: on the 4-column page grid): "You might like" (five posters, each with a one-line
+/// reason), "Coming soon for you" (three games), and four cards: Your go-to games, Games you've beaten, Latest unlock, How your handheld is doing. Suggestions are
 /// worked out on the device (<see cref="Recommender"/>). X: Not for me / Remind me; Y: Why this?; A: View in store.
 /// </summary>
 public sealed partial class AnalyticsView
@@ -35,32 +35,55 @@ public sealed partial class AnalyticsView
     private IReadOnlyList<Suggestion> Suggestions => Shelves.Suggestions;
     private IReadOnlyList<Upcoming> Soon => Shelves.Soon;
 
+    // #153: the mockup's colours for captions, notes, dates and the card values.
+    internal static readonly Color Caption = Color.FromArgb(255, 0xAE, 0xB8, 0xC4);
+    internal static readonly Color Note = Color.FromArgb(255, 0x85, 0x92, 0xA1);
+    internal static readonly Color Bright = Color.FromArgb(255, 0xF4, 0xF7, 0xFA);
+    internal static readonly Color DateGold = Color.FromArgb(255, 0xE9, 0xB5, 0x52);
+    internal static readonly Color BarGreen = Color.FromArgb(255, 0x7E, 0xD9, 0x57);
+    internal static readonly Color HandheldBlue = Color.FromArgb(255, 0x5A, 0xB8, 0xFF);
+
+    /// <summary>"Coming soon for you" shows three games (#153).</summary>
+    private int SoonShown => Math.Min(3, Soon.Count);
+
+    /// <summary>
+    /// #153: For You's page grid, the same on every view: four equal columns with 32 px gutters inside the page's
+    /// 64 px margins (424 px columns at 1080p; <see cref="PageLayout"/>), rows 32 px apart, so every card edge lines up
+    /// with the card above or below it.
+    /// </summary>
+    internal static Grid PageGrid(params double[] rows)
+    {
+        var g = new Grid { ColumnSpacing = PageLayout.Gutter, RowSpacing = PageLayout.Gutter, VerticalAlignment = VerticalAlignment.Top };
+        for (var i = 0; i < 4; i++) g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        foreach (var h in rows)
+            g.RowDefinitions.Add(new RowDefinition { Height = h > 0 ? new GridLength(Math.Round(h * PageLayout.Scale)) : new GridLength(1, GridUnitType.Star) });
+        return g;
+    }
+
+    internal static T Place<T>(Grid grid, T element, int column, int row = 0, int span = 1) where T : FrameworkElement
+    {
+        Grid.SetColumn(element, column);
+        Grid.SetRow(element, row);
+        Grid.SetColumnSpan(element, span);
+        grid.Children.Add(element);
+        return element;
+    }
+
+    /// <summary>A length from the 1080p mockup, scaled with the window.</summary>
+    internal static double Px(double v) => Math.Round(v * PageLayout.Scale);
+
+    /// <summary>
+    /// Highlights (#153): top row 520 px: You might like (3 columns) and Coming soon for you (1); bottom row 272 px:
+    /// four 1-column cards with one anatomy (title, main value, one sentence).
+    /// </summary>
     private UIElement BuildHighlights()
     {
         var input = _input!;
-        var page = new Grid { RowSpacing = 24 };
-        page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(488, GridUnitType.Star) });
-        page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(236, GridUnitType.Star) });
-
-        var top = new Grid { ColumnSpacing = 28 };
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(380) });
-        top.Children.Add(BuildShelf());
-        var soon = BuildSoon();
-        Grid.SetColumn(soon, 1);
-        top.Children.Add(soon);
-        page.Children.Add(top);
-
-        var cards = new Grid { ColumnSpacing = 28 };
-        for (var i = 0; i < 4; i++) cards.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        var page = PageGrid(520, 272);
+        Place(page, BuildShelf(), 0, 0, span: 3);
+        Place(page, BuildSoon(), 3, 0);
         FrameworkElement[] list = [GoToCard(input), BeatenCard(), LatestCard(input), HandheldCard(input)];
-        for (var i = 0; i < list.Length; i++)
-        {
-            Grid.SetColumn(list[i], i);
-            cards.Children.Add(list[i]);
-        }
-        Grid.SetRow(cards, 1);
-        page.Children.Add(cards);
+        for (var i = 0; i < list.Length; i++) Place(page, list[i], i, 1);
         return page;
     }
 
@@ -68,15 +91,17 @@ public sealed partial class AnalyticsView
 
     private FrameworkElement BuildShelf()
     {
-        var body = new Grid { RowSpacing = 16 };
+        var body = new Grid();
         body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         var head = new Grid();
-        head.Children.Add(CardTitle("You might like", 30));
-        var sub = Muted("Based on games you've played for 2h+ and beaten", 16);
-        sub.Foreground = new SolidColorBrush(Faint);
+        head.Children.Add(CardTitle("You might like", 26));
+        var sub = Muted("Based on games you've played 2 h+ and beaten", 16);
+        sub.Foreground = new SolidColorBrush(Note);
+        sub.FontWeight = FontWeights.Medium;
         sub.HorizontalAlignment = HorizontalAlignment.Right;
         sub.VerticalAlignment = VerticalAlignment.Bottom;
+        sub.Margin = new Thickness(0, 0, 0, 3);
         sub.TextWrapping = TextWrapping.NoWrap;
         head.Children.Add(sub);
         body.Children.Add(head);
@@ -100,42 +125,46 @@ public sealed partial class AnalyticsView
         }
         else
         {
-            var row = new Grid { ColumnSpacing = 32 };
-            for (var i = 0; i < 5; i++) row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var posters = new List<(Border Art, Border Frame)>();
+            // Five 2:3 posters with equal 24 px gaps (236 × 354 at 1080p), each with a one-line reason 14 px below.
+            var gap = Px(24);
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = gap, VerticalAlignment = VerticalAlignment.Top };
+            var posters = new List<(Border Art, TextBlock Caption)>();
             for (var i = 0; i < Suggestions.Count && i < 5; i++)
             {
-                var (cell, art) = Poster(Suggestions[i], _zone == Zone.Shelf && _shelfIndex == i);
-                Grid.SetColumn(cell, i);
+                var (cell, art, caption) = Poster(Suggestions[i], _zone == Zone.Shelf && _shelfIndex == i);
                 row.Children.Add(cell);
-                posters.Add((art, cell));
+                posters.Add((art, caption));
             }
-            // Posters are 2:3, as big as the card allows (224 × 336 at 1080p).
-            row.SizeChanged += (_, e) =>
+            var area = new Grid { Margin = new Thickness(0, Px(28), 0, 0) };
+            area.Children.Add(row);
+            area.SizeChanged += (_, e) =>
             {
-                var w = (e.NewSize.Width - 4 * 32) / 5;
-                var h = Math.Max(120, Math.Min(w * 1.5, e.NewSize.Height - 64));
-                foreach (var (art, frame) in posters)
+                var captionRoom = Px(14) + Math.Ceiling(TypeScale.Scaled(16) * 1.4);
+                var w = Math.Floor((e.NewSize.Width - 4 * gap) / 5);
+                var h = Math.Max(120, Math.Min(Math.Round(w * 1.5), e.NewSize.Height - captionRoom));
+                w = Math.Round(h / 1.5);
+                foreach (var (art, caption) in posters)
                 {
+                    art.Width = w;
                     art.Height = h;
-                    art.Width = Math.Min(w, h / 1.5);
-                    // The focus ring and the reason line are as wide as the poster, never the whole column.
-                    if (frame.Child is FrameworkElement stack) stack.Width = art.Width;
+                    caption.Width = w;
                 }
             };
-            content = row;
+            content = area;
         }
         Grid.SetRow(content, 1);
         body.Children.Add(content);
-        return Card(body, padding: new Thickness(28, 24, 28, 20));
+        return Card(body);
     }
 
-    private (Border Cell, Border Art) Poster(Suggestion s, bool focused)
+    /// <summary>
+    /// A suggestion (#153): the poster with no title over the art (the art carries it; a generated colour block shows
+    /// the title until the art loads), and one line of reason under it, trimmed with "…". Focused: a 3 px white ring
+    /// and 1.04 scale, and the caption turns white.
+    /// </summary>
+    private (FrameworkElement Cell, Border Art, TextBlock Caption) Poster(Suggestion s, bool focused)
     {
-        var art = new Border
-        {
-            CornerRadius = new CornerRadius(8), Background = Gradient(s.Game.Title), HorizontalAlignment = HorizontalAlignment.Left,
-        };
+        var art = new Border { CornerRadius = new CornerRadius(12), Background = Gradient(s.Game.Title) };
         var layers = new Grid();
         var img = new Image { Stretch = Stretch.UniformToFill };
         layers.Children.Add(img);
@@ -152,28 +181,43 @@ public sealed partial class AnalyticsView
         var title = CardTitle(s.Game.Title, 22);
         title.TextWrapping = TextWrapping.WrapWholeWords;
         title.MaxLines = 2;
-        title.TextTrimming = TextTrimming.CharacterEllipsis;
         shade.Child = title;
         layers.Children.Add(shade);
-        // The handheld-fit badge needs community Tuning results (#97), which don't exist yet: no badge rather than a guess.
+        img.ImageOpened += (_, _) => shade.Visibility = Visibility.Collapsed;
         art.Child = layers;
 
-        var why = Muted(s.Reason, 15);
-        why.Foreground = new SolidColorBrush(Soft);
-        why.MaxLines = 2;
-        why.TextTrimming = TextTrimming.CharacterEllipsis;
-        why.Margin = new Thickness(0, 10, 0, 0);
-        var stack = new StackPanel();
-        stack.Children.Add(art);
-        stack.Children.Add(why);
-        var cell = new Border
+        var frame = new Grid { RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5) };
+        frame.Children.Add(art);
+        if (focused)
         {
-            Child = stack, Padding = new Thickness(6), Margin = new Thickness(-9), CornerRadius = new CornerRadius(12),
-            BorderBrush = new SolidColorBrush(focused ? Colors.White : Colors.Transparent), BorderThickness = new Thickness(3),
-            VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Center,
-        };
+            frame.RenderTransform = new ScaleTransform { ScaleX = 1.04, ScaleY = 1.04 };
+            frame.Children.Add(new Border
+            {
+                Margin = new Thickness(-3), CornerRadius = new CornerRadius(15), BorderThickness = new Thickness(3),
+                BorderBrush = new SolidColorBrush(Bright), IsHitTestVisible = false,
+            });
+        }
+
+        var caption = OneLine(s.Reason, 16, FontWeights.Medium, focused ? Bright : Caption);
+        caption.Margin = new Thickness(0, Px(14), 0, 0);
+        caption.HorizontalAlignment = HorizontalAlignment.Left;
+        var cell = new StackPanel { VerticalAlignment = VerticalAlignment.Top };
+        cell.Children.Add(frame);
+        cell.Children.Add(caption);
         AutomationProperties.SetName(cell, $"{s.Game.Title}. {s.Reason}");
-        return (cell, art);
+        return (cell, art, caption);
+    }
+
+    /// <summary>One line of text, trimmed with "…" (#153: no caption wraps).</summary>
+    internal static TextBlock OneLine(string text, double size, Windows.UI.Text.FontWeight weight, Color color)
+    {
+        var t = Plain(text, size);
+        t.FontWeight = weight;
+        t.Foreground = new SolidColorBrush(color);
+        t.TextWrapping = TextWrapping.NoWrap;
+        t.TextTrimming = TextTrimming.CharacterEllipsis;
+        t.MaxLines = 1;
+        return t;
     }
 
     /// <summary>
@@ -213,183 +257,183 @@ public sealed partial class AnalyticsView
 
     // ------------------------------------------------------------------ Coming soon for you
 
+    /// <summary>
+    /// #153: three equal rows, 104 px tall and 12 px apart, 28 px under the title: a 64 × 96 thumbnail, then the title,
+    /// date and reason, one line each with "…". "Ⓧ Remind me on release" sits at the card's bottom-left.
+    /// </summary>
     private FrameworkElement BuildSoon()
     {
-        var body = new Grid { RowSpacing = 18 };
+        var body = new Grid();
         body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        body.Children.Add(CardTitle("Coming soon for you", 30));
-        var list = new StackPanel { Spacing = 14 };
+        body.Children.Add(CardTitle("Coming soon for you", 26));
+        var list = new StackPanel { Spacing = Px(12), Margin = new Thickness(0, Px(28), 0, 0) };
         if (Soon.Count == 0)
             list.Children.Add(Muted("New games from studios and series you play show up here.", 17));
         var reminders = _input?.Reminders ?? [];
-        for (var i = 0; i < Soon.Count; i++)
+        for (var i = 0; i < SoonShown; i++)
         {
             var u = Soon[i];
             var focused = _zone == Zone.Soon && _soonIndex == i;
-            var row = new Grid { ColumnSpacing = 16 };
+            var row = new Grid { ColumnSpacing = Px(18), Height = Px(104) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            var art = new Border { Width = 64, Height = 96, CornerRadius = new CornerRadius(4), Background = Gradient(u.Game.Title) };
+            var art = new Border
+            {
+                Width = Px(64), Height = Px(96), CornerRadius = new CornerRadius(8), Background = Gradient(u.Game.Title),
+                VerticalAlignment = VerticalAlignment.Center,
+            };
             var soonArt = new Image { Stretch = Stretch.UniformToFill };
             art.Child = soonArt;
             _ = LoadPoster(soonArt, u.Game, 192);
             row.Children.Add(art);
-            var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-            var name = Plain(u.Game.Title, 19, semibold: true);
-            name.MaxLines = 1;
-            name.TextTrimming = TextTrimming.CharacterEllipsis;
-            text.Children.Add(name);
+            var text = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+            text.Children.Add(OneLine(u.Game.Title, 19, FontWeights.Bold, Bright));
             var reminded = reminders.Any(r => r.Id == u.Game.Id);
-            var when = Plain(reminded ? $"{u.When} · reminder on" : u.When, 16);
-            when.Foreground = new SolidColorBrush(Gold);
-            text.Children.Add(when);
-            var why = Muted(u.Reason, 15);
-            why.Foreground = new SolidColorBrush(Soft);
-            why.MaxLines = 2;
-            text.Children.Add(why);
+            text.Children.Add(OneLine(reminded ? $"{u.When} · reminder on" : u.When, 16, FontWeights.SemiBold, DateGold));
+            text.Children.Add(OneLine(u.Reason, 15, FontWeights.Medium, Caption));
             Grid.SetColumn(text, 1);
             row.Children.Add(text);
+            // The ring sits outside the row (negative margin), so focusing a row never moves the others.
             var frame = new Border
             {
-                Child = row, Padding = new Thickness(6), Margin = new Thickness(-9, -6, -9, -6), CornerRadius = new CornerRadius(8),
-                BorderBrush = new SolidColorBrush(focused ? Colors.White : Colors.Transparent), BorderThickness = new Thickness(3),
+                Child = row, Padding = new Thickness(6), Margin = new Thickness(-9), CornerRadius = new CornerRadius(12),
+                BorderBrush = new SolidColorBrush(focused ? Bright : Colors.Transparent), BorderThickness = new Thickness(3),
             };
             AutomationProperties.SetName(frame, $"{u.Game.Title}, {u.When}. {u.Reason}");
             list.Children.Add(frame);
         }
         Grid.SetRow(list, 1);
         body.Children.Add(list);
-        var foot = Muted("X on a game: remind me on release", 16);
-        foot.Foreground = new SolidColorBrush(Faint);
-        Grid.SetRow(foot, 2);
-        body.Children.Add(foot);
-        return Card(body, padding: new Thickness(28, 24, 28, 22));
+        if (Soon.Count > 0)
+        {
+            var glyph = ControllerGlyphs.Kind == ControllerKind.PlayStation ? ControllerGlyphs.Label("X") : "Ⓧ";
+            var foot = OneLine($"{glyph} Remind me on release", 16, FontWeights.Medium, Note);
+            foot.VerticalAlignment = VerticalAlignment.Bottom;
+            Grid.SetRow(foot, 1);
+            body.Children.Add(foot);
+        }
+        return Card(body);
     }
 
     // ------------------------------------------------------------------ The four cards
 
-    private FrameworkElement SmallCard(string title, UIElement content, int index)
+    /// <summary>
+    /// #153: one anatomy for the bottom cards: the title at the top, the main value (big number, bars or unlock) in a
+    /// 72 px band 72 px from the card's top, and one sentence 156 px from the top, all at 1080p.
+    /// </summary>
+    private FrameworkElement SmallCard(string title, FrameworkElement value, string sentence, int index, Color? sentenceColor = null)
     {
-        var body = new StackPanel { Spacing = 12 };
-        body.Children.Add(CardTitle(title, 22));
-        body.Children.Add(content);
-        var card = Card(body, _zone == Zone.Cards && _cardIndex == index, padding: new Thickness(24, 22, 24, 22));
-        AutomationProperties.SetName(card, title);
+        var body = new Grid();
+        var head = CardTitle(title, 22);
+        head.VerticalAlignment = VerticalAlignment.Top;
+        body.Children.Add(head);
+        var band = new Grid { Height = Px(72), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, Px(48), 0, 0) };
+        value.VerticalAlignment = VerticalAlignment.Center;
+        band.Children.Add(value);
+        body.Children.Add(band);
+        var line = Plain(sentence, 16);
+        line.FontWeight = FontWeights.Medium;
+        line.Foreground = new SolidColorBrush(sentenceColor ?? Caption);
+        line.LineHeight = Math.Round(line.FontSize * 1.45);
+        line.MaxLines = 3;
+        line.TextTrimming = TextTrimming.CharacterEllipsis;
+        line.VerticalAlignment = VerticalAlignment.Top;
+        line.Margin = new Thickness(0, Px(132), 0, 0);
+        body.Children.Add(line);
+        var card = Card(body, _zone == Zone.Cards && _cardIndex == index);
+        AutomationProperties.SetName(card, $"{title}. {sentence}");
         return card;
     }
+
+    /// <summary>The big number of a card: 64 px at 1080p.</summary>
+    private static TextBlock CardNumber(string text, Color color) => Big(text, Px(64), color);
 
     private FrameworkElement GoToCard(AnalyticsInput input)
     {
         var most = AnalyticsCalculator.MostPlayed(input);
-        var list = new StackPanel { Spacing = 12 };
-        if (most.Top.Count == 0) list.Children.Add(Muted("Play something from Home and your favourites show up here."));
-        var max = most.Top.Count > 0 ? most.Top.Max(t => t.Hours) : 1;
-        foreach (var (game, hours) in most.Top.Take(3))
+        if (most.Top.Count == 0)
+            return SmallCard("Your go-to games", CardNumber("–", Faint), "Play something from Home and your favourites show up here.", 0);
+        var list = new StackPanel();
+        var max = most.Top.Max(t => t.Hours);
+        var top = most.Top.Take(2).ToList();
+        for (var i = 0; i < top.Count; i++)
         {
-            var item = new StackPanel { Spacing = 5 };
+            var (game, hours) = top[i];
             var line = new Grid();
-            var name = Plain(game.Title, 17);
-            name.TextTrimming = TextTrimming.CharacterEllipsis;
-            name.TextWrapping = TextWrapping.NoWrap;
+            var name = OneLine(game.Title, 16, FontWeights.Medium, Color.FromArgb(255, 0xE3, 0xE8, 0xEE));
             name.Margin = new Thickness(0, 0, 56, 0);
             line.Children.Add(name);
-            var h = Plain(Hours(hours), 17);
-            h.Foreground = new SolidColorBrush(Soft);
+            var h = OneLine(Hours(hours), 16, FontWeights.Medium, Caption);
             h.HorizontalAlignment = HorizontalAlignment.Right;
             line.Children.Add(h);
-            item.Children.Add(line);
-            item.Children.Add(Bar(hours / max, Lime, 6, square: true));
-            list.Children.Add(item);
+            list.Children.Add(line);
+            var bar = Bar(hours / max, BarGreen, 4);
+            bar.Margin = new Thickness(0, 6, 0, i < top.Count - 1 ? 8 : 0);
+            list.Children.Add(bar);
         }
-        return SmallCard("Your go-to games", list, 0);
+        var sentence = most.Top.Count > 2
+            ? $"Then {most.Top[2].Game.Title} · {Hours(most.Top[2].Hours)}"
+            : most.FromSessions ? "Your most played in the last 30 days." : "Your most played lately.";
+        return SmallCard("Your go-to games", list, sentence, 0);
     }
 
     private FrameworkElement BeatenCard()
     {
         var rate = AnalyticsCalculator.BeatRate(_progress);
-        var sp = new StackPanel { Spacing = 10 };
-        sp.Children.Add(Big($"{Math.Round(rate.Rate * 100):0}%", 56, Gold));
         var endings = rate.EndingsFound > 0 ? $", and found {rate.EndingsFound} {(rate.EndingsFound == 1 ? "ending" : "endings")}" : "";
         var line = rate.Started == 0
             ? "Games you finish show up here."
             : $"You've beaten {rate.Beaten} of the {rate.Started} {(rate.Started == 1 ? "game" : "games")} you started{endings}.";
-        var t = Muted(line, 17);
-        t.Foreground = new SolidColorBrush(Soft);
-        sp.Children.Add(t);
-        return SmallCard("Games you've beaten", sp, 1);
+        return SmallCard("Games you've beaten", CardNumber($"{Math.Round(rate.Rate * 100):0}%", DateGold), line, 1);
     }
 
     private FrameworkElement LatestCard(AnalyticsInput input)
     {
         var latest = AnalyticsCalculator.Latest(input);
-        var sp = new StackPanel { Spacing = 14 };
         if (latest is null)
-        {
-            sp.Children.Add(Muted(_problem ?? "Your newest achievement shows here once you've played with Steam signed in.", 17));
-            return SmallCard("Latest unlock", sp, 2);
-        }
+            return SmallCard("Latest unlock", CardNumber("–", Faint),
+                _problem ?? "Your newest achievement shows here once you've played with Steam signed in.", 2);
         var row = new Grid { ColumnSpacing = 16 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var art = Cover(latest.Game, 64, 64, 6);
-        art.BorderBrush = new SolidColorBrush(Gold);
-        art.BorderThickness = new Thickness(3);
+        var art = Cover(latest.Game, Px(64), Px(64), 10);
+        art.BorderBrush = new SolidColorBrush(DateGold);
+        art.BorderThickness = new Thickness(2);
         row.Children.Add(art);
-        var info = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        var name = Plain(latest.Achievement.Name, 18);
-        name.FontWeight = FontWeights.Bold;
-        info.Children.Add(name);
+        var info = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
+        info.Children.Add(OneLine(latest.Achievement.Name, 20, FontWeights.Bold, Bright));
         var p = latest.Progress;
-        var game = Muted(p.EndingsTotal > 0 && p.EndingsFound > 0 ? $"{latest.Game.Title} · ending {p.EndingsFound} of {p.EndingsTotal}" : latest.Game.Title, 15);
-        game.Foreground = new SolidColorBrush(Soft);
-        info.Children.Add(game);
+        info.Children.Add(OneLine(p.EndingsTotal > 0 && p.EndingsFound > 0 ? $"{latest.Game.Title} · ending {p.EndingsFound} of {p.EndingsTotal}" : latest.Game.Title,
+            15, FontWeights.Medium, Caption));
         Grid.SetColumn(info, 1);
         row.Children.Add(info);
-        sp.Children.Add(row);
+        string sentence;
+        Color? color = null;
         if (latest.Achievement.GlobalPercent is { } gp)
         {
-            var rare = Muted(gp < 10 ? $"Rare · only {gp:0.#}% of players have it" : $"{gp:0.#}% of players have it", 15);
-            rare.Foreground = new SolidColorBrush(gp < 10 ? Gold : Soft);
-            sp.Children.Add(rare);
+            sentence = gp < 10 ? $"Rare · only {gp:0.#}% of players have it." : $"{gp:0.#}% of players have it.";
+            if (gp < 10) color = DateGold;
         }
-        else
-        {
-            var when = Muted($"You unlocked it {Ago(input.Now - latest.Achievement.UnlockedAt!.Value)}", 15);
-            when.Foreground = new SolidColorBrush(Soft);
-            sp.Children.Add(when);
-        }
-        return SmallCard("Latest unlock", sp, 2);
+        else sentence = $"You unlocked it {Ago(input.Now - latest.Achievement.UnlockedAt!.Value)}.";
+        return SmallCard("Latest unlock", row, sentence, 2, color);
     }
 
     private FrameworkElement HandheldCard(AnalyticsInput input)
     {
-        var sp = new StackPanel { Spacing = 10 };
-        string line;
-        if (input.Battery is { } b)
-        {
-            var pct = Math.Round(b.Health * 100);
-            sp.Children.Add(Big($"{pct:0}%", 56, Sky));
-            var health = pct >= 85 ? "Battery health is good." : pct >= 70 ? "Battery health is fair." : "Your battery is worn; it holds less charge than it did.";
-            line = AnalyticsCalculator.AverageDrain(input) is { } avg ? $"{health} Games use about {Math.Round(avg):0}% an hour." : health;
-        }
-        else
-        {
-            sp.Children.Add(Big("–", 56, Sky));
-            line = "No battery here. This is for handhelds and laptops.";
-        }
-        var t = Muted(line, 17);
-        t.Foreground = new SolidColorBrush(Soft);
-        sp.Children.Add(t);
-        return SmallCard("How your handheld is doing", sp, 3);
+        if (input.Battery is not { } b)
+            return SmallCard("How your handheld is doing", CardNumber("–", HandheldBlue), "No battery here. This is for handhelds and laptops.", 3);
+        var pct = Math.Round(b.Health * 100);
+        var health = pct >= 85 ? "Battery health is good." : pct >= 70 ? "Battery health is fair." : "Your battery is worn; it holds less charge than it did.";
+        var line = AnalyticsCalculator.AverageDrain(input) is { } avg ? $"{health} Games use about {Math.Round(avg):0}% an hour." : health;
+        return SmallCard("How your handheld is doing", CardNumber($"{pct:0}%", HandheldBlue), line, 3);
     }
 
     private static TextBlock CardTitle(string text, double size)
     {
         var t = TypeScale.Text(text, TypeScale.SectionToken);
         t.FontSize = TypeScale.Scaled(size);
-        t.FontWeight = FontWeights.Medium;
+        t.FontWeight = FontWeights.Bold;
         t.TextWrapping = TextWrapping.NoWrap;
         t.TextTrimming = TextTrimming.CharacterEllipsis;
         return t;
@@ -404,8 +448,8 @@ public sealed partial class AnalyticsView
             case Zone.Shelf when Suggestions.Count > 0:
                 _hints.SetHints(("A", "View in store"), ("X", "Not for me"), ("Y", "Why this?"), ("B", "Back"));
                 break;
-            case Zone.Soon when Soon.Count > 0:
-                var on = (_input?.Reminders ?? []).Any(r => r.Id == Soon[Math.Min(_soonIndex, Soon.Count - 1)].Game.Id);
+            case Zone.Soon when SoonShown > 0:
+                var on = (_input?.Reminders ?? []).Any(r => r.Id == Soon[Math.Min(_soonIndex, SoonShown - 1)].Game.Id);
                 _hints.SetHints(("A", "View in store"), ("X", on ? "Reminder off" : "Remind me"), ("B", "Back"));
                 break;
             case Zone.Cards:
@@ -420,7 +464,7 @@ public sealed partial class AnalyticsView
     private void HighlightsAction(GameAction action)
     {
         var shelf = Math.Min(5, Suggestions.Count);
-        var soon = Soon.Count;
+        var soon = SoonShown;
         bool Move(Zone z, int index)
         {
             App.Services.Sounds.Play(UiSound.Move);
