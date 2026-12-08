@@ -25,7 +25,9 @@ internal static class Json
         if (!File.Exists(path)) return default;
         try
         {
-            await using var s = File.OpenRead(path);
+            // Shared for writing and deleting: a save swapping the file in (here or in another Game Atlas process)
+            // must not be refused because this read has it open.
+            await using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, useAsync: true);
             return await JsonSerializer.DeserializeAsync(s, type, ct);
         }
         catch (JsonException)
@@ -40,8 +42,22 @@ internal static class Json
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // A temp file of its own per write: two saves at once (quick setting changes) must not share one.
         var tmp = $"{path}.{Guid.NewGuid():N}.tmp";
-        await using (var s = File.Create(tmp))
-            await JsonSerializer.SerializeAsync(s, value, type, ct);
-        File.Move(tmp, path, overwrite: true);
+        try
+        {
+            await using (var s = File.Create(tmp))
+                await JsonSerializer.SerializeAsync(s, value, type, ct);
+            // Windows refuses the swap while something holds the file open without sharing it (another program's read,
+            // a virus scan): wait a moment and try again, up to about 2 s.
+            for (var attempt = 1; ; attempt++)
+            {
+                try { File.Move(tmp, path, overwrite: true); return; }
+                catch (Exception ex) when (attempt < 20 && ex is IOException or UnauthorizedAccessException) { await Task.Delay(100, ct); }
+            }
+        }
+        catch
+        {
+            try { File.Delete(tmp); } catch (Exception) { }
+            throw;
+        }
     }
 }

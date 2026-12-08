@@ -11,6 +11,7 @@ public partial class App : Application
 
     public App()
     {
+        CrashLog.StartExceptionLog();
         InitializeComponent();
         // Never vanish silently: log anything unexpected to crash.txt in the app's data folder.
         UnhandledException += (_, e) =>

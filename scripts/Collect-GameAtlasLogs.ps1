@@ -2,7 +2,7 @@
 .SYNOPSIS
   Collects Game Atlas's logs into one zip on the Desktop, to attach to a bug report.
 .DESCRIPTION
-  Copies crash.txt, log.txt, widget.log and broker.log from Game Atlas's data folder, and Windows' records of
+  Copies crash.txt, log.txt, exceptions.txt, widget.log and broker.log from Game Atlas's data folder, and Windows' records of
   Game Atlas, widget or broker crashes from the last 3 days. No settings, library or account data is included.
   Nothing is sent anywhere: the zip stays on your Desktop.
 #>
@@ -13,7 +13,7 @@ $state = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalSt
 $work = Join-Path $env:TEMP "GameAtlas-logs-$(Get-Date -Format yyyyMMdd-HHmmss)"
 New-Item -ItemType Directory -Force $work | Out-Null
 
-foreach ($name in 'crash.txt', 'log.txt', 'widget.log', 'broker.log') {
+foreach ($name in 'crash.txt', 'log.txt', 'exceptions.txt', 'widget.log', 'broker.log') {
     $file = Join-Path $state $name
     if (Test-Path $file) { Copy-Item $file $work } else { Set-Content (Join-Path $work "$name.missing") 'Not there' }
 }

@@ -25,6 +25,39 @@ public static class CrashLog
         catch (Exception) { } // nothing more we can do
     }
 
+    [ThreadStatic] private static bool _inExceptionLog;
+    private static int _exceptionsLogged;
+    private static string? _exceptionLog;
+
+    /// <summary>
+    /// exceptions.txt: every exception as it's thrown (the first 40 of a run), written at once. Some failures end the
+    /// process without reaching any handler (an exception in a dispatcher callback), so crash.txt never sees them;
+    /// this file still names the last one thrown. Started afresh each run.
+    /// </summary>
+    public static void StartExceptionLog()
+    {
+        try
+        {
+            Directory.CreateDirectory(Folder);
+            _exceptionLog = Path.Combine(Folder, "exceptions.txt");
+            File.WriteAllText(_exceptionLog, $"[{DateTimeOffset.Now:u}] Game Atlas {SystemIntegration.Version} started{Environment.NewLine}");
+        }
+        catch (Exception) { return; }
+        AppDomain.CurrentDomain.FirstChanceException += (_, e) =>
+        {
+            if (_inExceptionLog || _exceptionLog is null || Interlocked.Increment(ref _exceptionsLogged) > 40) return;
+            _inExceptionLog = true;
+            try
+            {
+                var stack = new System.Diagnostics.StackTrace(1, false).ToString().Split(Environment.NewLine).Take(14);
+                File.AppendAllText(_exceptionLog,
+                    $"[{DateTimeOffset.Now:HH:mm:ss.fff}] thread {Environment.CurrentManagedThreadId} · {e.Exception.GetType().FullName}: {e.Exception.Message}{Environment.NewLine}{string.Join(Environment.NewLine, stack)}{Environment.NewLine}{Environment.NewLine}");
+            }
+            catch (Exception) { }
+            finally { _inExceptionLog = false; }
+        };
+    }
+
     /// <summary>A one-line note in log.txt (startup focus, controller count), so reports show what happened (#33).</summary>
     public static void Note(string where, string message)
     {

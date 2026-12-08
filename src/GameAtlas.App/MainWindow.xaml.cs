@@ -634,7 +634,10 @@ public sealed partial class MainWindow : Window
         Home.RefreshTiles();
         RefreshSettings();
         if (GameOptions.IsOpen) GameOptions.Refresh(null);
-        await _services.Settings.SaveAsync(next);
+        // A save that fails (the file held by another program) must never close Game Atlas: the change stays in use
+        // and goes to disk with the next save.
+        try { await _services.Settings.SaveAsync(next); }
+        catch (Exception ex) { CrashLog.Write("Saving settings", ex); }
     }
 
     private async Task OnArtworkChangedAsync(Game game)

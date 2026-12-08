@@ -261,6 +261,33 @@ public class LibraryServiceTests
     }
 
     [Fact]
+    public async Task SettingsSaveWaitsOutAReaderAndOverlappingSavesAllLand()
+    {
+        // A save while another program reads settings.json (the broker, a virus scan) used to be refused with "Access
+        // to the path is denied", and that ended Game Atlas. It now waits for the reader; saves and loads take turns.
+        using var t = new TempDir();
+        var file = System.IO.Path.Combine(t.Path, "settings.json");
+        var store = new SettingsStore(file);
+        await store.SaveAsync(new GameAtlasSettings());
+        Task save;
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            save = store.SaveAsync(new GameAtlasSettings { InGameControlsAsked = true });
+            await Task.Delay(300);
+        }
+        await save;
+        Assert.True((await new SettingsStore(file).LoadAsync()).InGameControlsAsked);
+
+        var other = new SettingsStore(file);
+        await Task.WhenAll(Enumerable.Range(1, 20).Select(i => i % 2 == 0
+            ? store.SaveAsync(new GameAtlasSettings { LsSetupVersion = i })
+            : (Task)other.LoadAsync()));
+        Assert.Empty(Directory.GetFiles(t.Path, "*.tmp"));
+        var landed = (await new SettingsStore(file).LoadAsync()).LsSetupVersion;
+        Assert.True(landed is > 0 and <= 20 && landed % 2 == 0, $"one of the saves, whole: {landed}");
+    }
+
+    [Fact]
     public async Task SettingsLoadSeesAnotherWriter()
     {
         // Game Atlas and the widget's broker share settings.json: one's save must not bring back the other's old copy.
