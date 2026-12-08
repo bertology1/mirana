@@ -9,6 +9,7 @@
 param(
     [Parameter(Mandatory)] [string] $Package,
     [Parameter(Mandatory)] [string] $Certificate,
+    [string[]] $Dependencies = @(),
     [string] $Out = 'screenshots'
 )
 
@@ -144,7 +145,7 @@ try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; S
 catch { Write-Host "Display resolution unchanged: $($_.Exception.Message)" }
 
 Import-Certificate -FilePath $Certificate -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-Add-AppxPackage -Path $Package
+if ($Dependencies) { Add-AppxPackage -Path $Package -DependencyPath $Dependencies } else { Add-AppxPackage -Path $Package }
 $pkg = Get-AppxPackage -Name 'mshroom.GameAtlas'
 $aumid = "$($pkg.PackageFamilyName)!App"
 Write-Host "Installed $($pkg.PackageFullName)"

@@ -72,6 +72,14 @@ jobs:
           $manifest.Save((Resolve-Path $path))
           Write-Host "Build version: $($manifest.Package.Identity.Version)"
 
+      # The Game Bar widget (Native AOT) and the Atlas Broker ship inside the same package (#170).
+      - name: Publish the Game Bar widget and broker (x64)
+        shell: pwsh
+        run: |
+          dotnet publish src/GameAtlas.Widget/GameAtlas.Widget.csproj -c Release -r win-x64 -p:Platform=x64 -o src/GameAtlas.App/obj/widget/win-x64
+          dotnet publish src/GameAtlas.Broker/GameAtlas.Broker.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained -o src/GameAtlas.App/obj/broker/win-x64
+          Get-ChildItem src/GameAtlas.App/obj/widget/win-x64, src/GameAtlas.App/obj/broker/win-x64 -Filter GameAtlas.* | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
+
       - name: Build MSIX (x64)
         shell: pwsh
         env:
@@ -88,6 +96,7 @@ jobs:
           /p:AppxPackageDir="$PWD\artifacts\"
           /p:AppxPackageSigningEnabled=true
           /p:PackageCertificateThumbprint=$env:CERT_THUMBPRINT
+          /p:GameBarPrebuilt=true
 
       - name: Check online services are built in
         shell: pwsh
@@ -118,6 +127,11 @@ jobs:
         shell: pwsh
         run: |
           Copy-Item scripts\Install-GameAtlas.ps1 artifacts\
+          # The Game Bar SDK needs the app-container C++ runtime (#170); Install-GameAtlas.ps1 installs it if missing.
+          $vclibs = "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows Kits\10\ExtensionSDKs\Microsoft.VCLibs\14.0\Appx\Retail\x64\Microsoft.VCLibs.x64.14.00.appx"
+          if (-not (Test-Path $vclibs)) { throw "No VCLibs package at $vclibs" }
+          New-Item -ItemType Directory -Force artifacts\Dependencies | Out-Null
+          Copy-Item $vclibs artifacts\Dependencies\
           Copy-Item docs\test-build-notes.md artifacts\WHATS-NEW.md
 
       # Screenshots of the main screens with a demo library, so UI changes can be reviewed without a Windows PC.
@@ -127,7 +141,7 @@ jobs:
         shell: pwsh
         run: |
           $msix = Get-ChildItem artifacts -Recurse -Filter *.msix | Select-Object -First 1
-          ./scripts/Capture-Screenshots.ps1 -Package $msix.FullName -Certificate artifacts\GameAtlas-Test.cer -Out screenshots
+          ./scripts/Capture-Screenshots.ps1 -Package $msix.FullName -Certificate artifacts\GameAtlas-Test.cer -Dependencies (Get-ChildItem artifacts\Dependencies -Filter *.appx).FullName -Out screenshots
 
       - uses: actions/upload-artifact@v5
         if: always() && steps.shots.outcome != 'skipped'
@@ -161,6 +175,7 @@ jobs:
             artifacts/**/*.msix
             artifacts/*.cer
             artifacts/Install-GameAtlas.ps1
+            artifacts/Dependencies/*.appx
             artifacts/WHATS-NEW.md
 
   store:
@@ -204,6 +219,16 @@ jobs:
           $manifest.Save((Resolve-Path $path))
           Write-Host "Build version: $($manifest.Package.Identity.Version)"
 
+      - name: Publish the Game Bar widget and broker (x64 + ARM64)
+        shell: pwsh
+        run: |
+          foreach ($p in @(@{ Rid = 'win-x64'; Platform = 'x64' }, @{ Rid = 'win-arm64'; Platform = 'ARM64' })) {
+            dotnet publish src/GameAtlas.Widget/GameAtlas.Widget.csproj -c Release -r $p.Rid "-p:Platform=$($p.Platform)" -o "src/GameAtlas.App/obj/widget/$($p.Rid)"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            dotnet publish src/GameAtlas.Broker/GameAtlas.Broker.csproj -c Release -r $p.Rid "-p:Platform=$($p.Platform)" --self-contained -o "src/GameAtlas.App/obj/broker/$($p.Rid)"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
       # Unsigned on purpose: the Store signs the package after certification.
       - name: Build .msixupload
         shell: pwsh
@@ -220,6 +245,7 @@ jobs:
           /p:AppxBundle=Always /p:AppxBundlePlatforms="x64|ARM64"
           /p:AppxPackageSigningEnabled=false
           /p:AppxPackageDir="$PWD\store\"
+          /p:GameBarPrebuilt=true
 
       - name: Check the upload package
         shell: pwsh
