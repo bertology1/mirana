@@ -30,6 +30,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         new("Sounds", "\uE767", "Navigation sounds and how loud they are.", ["Sounds"]),
         new("Notifications", "\uEA8F", "Where notifications appear and how they sound.", ["Notifications"]),
         new("Controller", "\uE7FC", "Which buttons do what in Game Atlas.", ["Buttons"]),
+        new("Game improvements", "\uE7F4", "Controls you can use while you play, in Xbox Game Bar.", ["Game improvements"]),
         new("Frame Generation", "\uE945", "Smoother motion with Lossless Scaling's frame generation, set per game.", ["Frame Generation"]),
         new("Online services", "\uE774", "The services that supply artwork and game details.", ["Online services"]),
         new("System", "\uE713", "Starting with Windows, crash reports and leaving Game Atlas.", ["System"]),
@@ -628,6 +629,7 @@ public sealed partial class SettingsView : UserControl, IInputView
                 Detail = "Demo only. Game options as it opens when you come back while a game is still running.",
                 Activate = () => NowPlayingPreviewRequested?.Invoke(),
             };
+        foreach (var row in InGameControlsRows(s)) yield return row;
         foreach (var row in FrameGenRows(s)) yield return row;
 
         yield return new OptionRow("startup", "Start Game Atlas when Windows starts")

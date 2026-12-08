@@ -329,10 +329,21 @@ Send '{LEFT}' 400
 Send '{LEFT}' 1500               # back to Game duotone for the rest of the run
 Send '{ESC}' 800                 # B: back to the categories
 1..5 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to Controller (#120)
-Send '{RIGHT}' 1200              # Handheld buttons: the Armoury Crate SE steps (the demo shows them as on an Ally)
+Send '{RIGHT}' 1200              # Buttons: what each button does in Game Atlas (#164: no handheld button bindings)
 Save-Screen '66-settings-controller'
-Send '^%{F13}' 1500              # Ctrl+Alt+F13, what Armoury Crate SE sends for the Armoury Crate button
-Save-Screen '67-settings-controller-test'
+Send '{ESC}' 800                 # B: back to the categories
+Send '{DOWN}' 250                # down the rail to Game improvements (#171)
+Send '{RIGHT}' 1500              # into the pane: In-game controls, Off
+Save-Screen '85-settings-game-improvements'
+Send '{DOWN}' 300
+Send '{DOWN}' 300                # "Preview: Turn on in-game controls?" (demo only)
+Send '~' 2000                    # A: the card over Settings, Turn on focused
+Save-Screen '86-in-game-controls-ask'
+Send '~' 2000                    # A: Turn on (the demo skips Windows' permission prompt): In-game controls are on
+Save-Screen '87-in-game-controls-on'
+Send '~' 1500                    # A: Got it, back to Settings: In-game controls now On
+1..3 | ForEach-Object { Send '{UP}' 250 }
+Save-Screen '88-settings-in-game-controls-on'
 Send '{ESC}' 800                 # B: back to the categories
 Send '{DOWN}' 250                # down the rail to Frame Generation (#129, #136)
 Send '{RIGHT}' 1500              # into the pane: the demo shows Lossless Scaling as ready
@@ -349,10 +360,6 @@ Save-Screen '76-settings-frame-gen-damaged'
 Send '{RIGHT}' 1000              # back to Ready for the rest of the run
 Send '{ESC}' 800                 # B: back to the categories
 Send '{ESC}' 1000                # B: leave Settings
-Send '^%{F14}' 2500              # Ctrl+Alt+F14 (the Ally's Library button): the game drawer with the game's art (#118, #120)
-Save-Screen '68-game-drawer-art'
-Send '^%{F14}' 1500              # the same button closes it; the hints now show the Armoury Crate and Library buttons
-Save-Screen '69-home-ally-hints'
 Send 'x' 2500                    # X: Game options, with Frame generation under Play (#128)
 Send '{DOWN}' 600                # the Frame generation row: Off
 Save-Screen '77-game-options-frame-gen-off'

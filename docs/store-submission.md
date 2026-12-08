@@ -50,9 +50,16 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.9.0)
+## What's new in this version (0.10.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• In-game controls: Game Atlas is now in Xbox Game Bar. Press the Xbox button while playing to change frame generation with the controller, then save it as that game's profile. Turn it on when asked, or any time in Settings › Game improvements.
+• Each game keeps its own Lossless Scaling profile, loaded when the game starts.
+• A settings cog in the top bar: press up from your games, then A.
+• Handheld buttons are left to your handheld's own app.
+
+## What's new in 0.9.0
 
 • Frame generation: works with Lossless Scaling (sold separately). Game Atlas isn't affiliated with or endorsed by Lossless Scaling's developer. Set it up once and it runs hidden in the background, then turn frame generation on per game from Game options with the controller.
 • Game Atlas learns which program each game runs as, so Now playing finds the game again.
@@ -77,6 +84,9 @@ Game Atlas is a desktop game launcher built with WinUI 3 and the Windows App SDK
 the packaged desktop (Win32) app model, and to read the install records that Steam, Epic Games, GOG and the
 Xbox app keep in the registry and in their own data folders, then launch those games through their store
 clients. Game Atlas reads only game install information, stores everything locally and collects no personal data.
+Since 0.10 the package also contains a Game Bar widget (a UWP app) and its headless helper, Atlas Broker, which
+the widget starts with FullTrustProcessLauncher (windows.fullTrustProcess). The broker needs full trust for the same
+reasons: to find the running game's program and to write the player's own Lossless Scaling settings file.
 
 ## Restricted capability justification (unvirtualizedResources)
 
