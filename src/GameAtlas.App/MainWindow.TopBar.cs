@@ -179,7 +179,7 @@ public sealed partial class MainWindow
         _topFocus = 0;
         Home.SetCovered(true);
         Library.SetCovered(true);
-        HintsBar.SetCovered(true);
+        Controls.HintsBar.SetCovered(true);
         RenderTopBarFocus();
     }
 
@@ -189,7 +189,7 @@ public sealed partial class MainWindow
         _topFocus = -1;
         Home.SetCovered(false);
         Library.SetCovered(false);
-        HintsBar.SetCovered(GameOptions.IsOpen);
+        Controls.HintsBar.SetCovered(GameOptions.IsOpen);
         RenderTopBarFocus();
     }
 
