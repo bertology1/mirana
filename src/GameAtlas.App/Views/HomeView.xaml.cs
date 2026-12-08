@@ -456,14 +456,8 @@ public sealed partial class HomeView : UserControl, IInputView
         var before = x < _left - room - 1;
         var after = x + content > ActualWidth + 1;
         _rowFade?.Invoke(before, after);
-        // #154: tiles inside a faded edge lose their shadow (150 ms), so nothing hard shows beside the faded art.
-        for (var i = 0; i < _tiles.Count; i++)
-        {
-            var shift = i < _index ? 0 : i == _index ? room : 2 * room;
-            var left = x + i * step + shift;
-            var right = left + _tile;
-            _tiles[i].SetShadowHidden(before && left < EdgeFade.Side || after && right > ActualWidth - EdgeFade.Side);
-        }
+        // #178: every tile keeps its shadow, edge tiles too. The edge fade's copy reaches 40 px past each end
+        // (GameTile.ShadowReach, #154 part 1), so no hard strip shows beside a faded tile.
     }
 
     private Action<bool, bool>? _rowFade;
