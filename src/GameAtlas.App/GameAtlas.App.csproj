@@ -118,9 +118,12 @@ internal static class BuildSecrets
     <Error Condition="!Exists('$(WidgetPublishDir)GameAtlas.Widget.exe')" Text="The Game Bar widget didn't publish to $(WidgetPublishDir)" />
     <Error Condition="!Exists('$(BrokerPublishDir)GameAtlas.Broker.exe')" Text="The Atlas Broker didn't publish to $(BrokerPublishDir)" />
     <Error Condition="!Exists('$(_GameBarSdk)lib\uap10.0\Microsoft.Gaming.XboxGameBar.winmd')" Text="The Game Bar SDK isn't in $(_GameBarSdk)" />
+    <!-- No %(…) metadata in these: inside a target it would batch over every Content item. -->
     <ItemGroup>
       <Content Include="$(WidgetPublishDir)GameAtlas.Widget.exe" Link="Widget\GameAtlas.Widget.exe" />
-      <Content Include="$(BrokerPublishDir)GameAtlas.Broker.exe;$(BrokerPublishDir)GameAtlas.Broker.dll;$(BrokerPublishDir)GameAtlas.Broker.runtimeconfig.json" Link="%(Filename)%(Extension)" />
+      <Content Include="$(BrokerPublishDir)GameAtlas.Broker.exe" Link="GameAtlas.Broker.exe" />
+      <Content Include="$(BrokerPublishDir)GameAtlas.Broker.dll" Link="GameAtlas.Broker.dll" />
+      <Content Include="$(BrokerPublishDir)GameAtlas.Broker.runtimeconfig.json" Link="GameAtlas.Broker.runtimeconfig.json" />
       <Content Include="$(_GameBarSdk)runtimes\$(GameBarSdkRid)\native\Microsoft.Gaming.XboxGameBar.dll" Link="Microsoft.Gaming.XboxGameBar.dll" />
       <Content Include="$(_GameBarSdk)lib\uap10.0\Microsoft.Gaming.XboxGameBar.winmd" Link="Microsoft.Gaming.XboxGameBar.winmd" />
       <Content Include="$(_GameBarSdk)private\Microsoft.Gaming.XboxGameBar.Private.winmd" Link="Microsoft.Gaming.XboxGameBar.Private.winmd" />
