@@ -88,6 +88,21 @@ try {
     Write-Host 'Store version removed.'
   }
 
+  # The Game Bar widget needs the app-container C++ runtime (#170). Most PCs have it; install the copy in this
+  # build's Dependencies folder when it's missing, so Add-AppxPackage doesn't stop on a missing dependency.
+  $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
+  $hasVcLibs = Get-AppxPackage -Name 'Microsoft.VCLibs.140.00' -ErrorAction SilentlyContinue |
+    Where-Object { $_.Architecture -match 'X64|Arm64' -and [version]$_.Version -ge [version]'14.0.33519.0' }
+  if (-not $hasVcLibs) {
+    $vclibs = Get-ChildItem -Path $PSScriptRoot -Recurse -Filter 'Microsoft.VCLibs.*.appx' | Select-Object -First 1
+    if ($vclibs) {
+      Write-Host "Installing the C++ runtime the Game Bar widget needs ($($vclibs.Name))..."
+      Add-AppxPackage -Path $vclibs.FullName -ErrorAction Continue
+    } else {
+      Write-Host 'The C++ runtime for the Game Bar widget is missing and not in this folder; Windows may refuse the install.' -ForegroundColor Yellow
+    }
+  }
+
   Write-Host "Installing $($msix.Name)..."
   try {
     try {

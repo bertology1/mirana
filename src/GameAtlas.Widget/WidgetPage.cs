@@ -1,0 +1,598 @@
+using GameAtlas.Core.FrameGen;
+using Windows.Foundation;
+using Windows.System;
+using Windows.UI;
+using Windows.UI.Core;
+using Windows.UI.Text;
+using Windows.UI.Xaml;
+using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Media;
+using Windows.UI.Xaml.Media.Imaging;
+using Windows.UI.Xaml.Shapes;
+
+namespace GameAtlas.Widget;
+
+/// <summary>
+/// The widget's one page (#163, #168, #169), drawn in code from the broker's <see cref="WidgetView"/>: a header (art,
+/// title, store logo, status in teal, profile chip), one flat list of Lossless Scaling rows, the Save button, the
+/// tuning link and a hints bar. A state from #169 replaces the list with a message and one action. B, LB and RB are
+/// left to Game Bar.
+/// </summary>
+public sealed partial class WidgetPage : UserControl
+{
+    // Mockup palette (35e04ccb, boards Main and Unsaved).
+    private static readonly Color Panel = C(0x0B0F14), Row = C(0x141A22), RowFocus = C(0x1A2230), Raised = C(0x1C2330),
+        Text = C(0xF4F7FA), Text2 = C(0xC9D2DC), Text3 = C(0xAEB8C4), Teal = C(0x3DDBC4), Green = C(0x3FBF5A),
+        Amber = C(0xE0A93A), Muted = C(0x8A8F99), Error = C(0xF07167);
+
+    private static readonly FontFamily Inter = new("ms-appx:///Assets/Fonts/Inter.ttf#Inter, Segoe UI");
+    private static readonly FontFamily Outfit = new("ms-appx:///Assets/Fonts/Outfit.ttf#Outfit, Segoe UI");
+
+    /// <summary>How long A is held to turn frame generation on in an anti-cheat game (#135).</summary>
+    private static readonly TimeSpan HoldTime = TimeSpan.FromSeconds(1);
+
+    private readonly App _app;
+    private readonly Grid _root = new() { Background = new SolidColorBrush(Panel) };
+    private readonly StackPanel _body = new() { Spacing = 14 };
+    private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
+    private readonly StackPanel _hints = new() { Orientation = Orientation.Horizontal, Spacing = 20 };
+    private readonly Border _toast = new() { Visibility = Visibility.Collapsed };
+    private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
+    private readonly DispatcherTimer _holdTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
+
+    private WidgetView? _view;
+    private bool _compact;
+    private int _focus;
+    private string? _focusId;
+    private DateTime _holdStart;
+    private Ellipse? _holdRing;
+    private readonly List<(string Id, FrameworkElement Element)> _targets = [];
+
+    public WidgetPage(App app)
+    {
+        _app = app;
+        _scroll.Content = _body;
+        var hintsBar = new Border
+        {
+            BorderBrush = new SolidColorBrush(Raised),
+            BorderThickness = new Thickness(0, 1, 0, 0),
+            Padding = new Thickness(0, 14, 0, 0),
+            Child = _hints,
+        };
+        _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _root.Padding = new Thickness(20, 24, 20, 20);
+        _root.Children.Add(_scroll);
+        Grid.SetRow(hintsBar, 1);
+        _root.Children.Add(hintsBar);
+        _toast.HorizontalAlignment = HorizontalAlignment.Center;
+        _toast.VerticalAlignment = VerticalAlignment.Bottom;
+        _toast.Margin = new Thickness(0, 0, 0, 12);
+        Grid.SetRowSpan(_toast, 2);
+        _root.Children.Add(_toast);
+        Content = _root;
+
+        _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); _toast.Visibility = Visibility.Collapsed; };
+        _holdTimer.Tick += (_, _) => HoldTick();
+        Loaded += (_, _) =>
+        {
+            var window = Window.Current.CoreWindow;
+            window.KeyDown += OnKeyDown;
+            window.KeyUp += OnKeyUp;
+        };
+    }
+
+    /// <summary>Game Bar's compact mode: bigger text and rows (#163: body text 18 px or larger).</summary>
+    public bool Compact
+    {
+        get => _compact;
+        set { _compact = value; Render(); }
+    }
+
+    private double BodySize => _compact ? 18 : 16;
+    private double LabelSize => _compact ? 20 : 17;
+    private double RowHeight => _compact ? 68 : 56;
+
+    public void ShowStarting() => Show(new WidgetView
+    {
+        State = "Starting", MessageTitle = "Starting Game Atlas…", MessageText = "This takes a moment the first time.",
+        ShowsControls = false, Progress = true,
+    });
+
+    public void ShowCouldNotStart() => Show(new WidgetView
+    {
+        State = "CouldNotStart", MessageTitle = "Game Atlas didn't start",
+        MessageText = "The widget couldn't reach Game Atlas's background helper.", ShowsControls = false,
+        Action = "Retry", ActionLabel = "Try again",
+    });
+
+    public void Show(WidgetView view)
+    {
+        var stateChanged = _view?.State != view.State || _view?.GameTitle != view.GameTitle;
+        _view = view;
+        if (stateChanged) { _focusId = null; _focus = 0; }
+        Render();
+        if (!string.IsNullOrEmpty(view.Toast)) ShowToast(view.Toast!);
+    }
+
+    // ---- Drawing ----
+
+    private void Render()
+    {
+        _body.Children.Clear();
+        _targets.Clear();
+        _holdRing = null;
+        if (_view is not { } view) return;
+
+        if (view.GameTitle is not null) _body.Children.Add(Header(view));
+        if (view.MessageTitle is not null) _body.Children.Add(Message(view));
+        if (view.ShowsControls)
+        {
+            _body.Children.Add(new TextBlock
+            {
+                Text = "LOSSLESS SCALING · THIS GAME", FontFamily = Inter, FontSize = 16, FontWeight = FontWeights.SemiBold,
+                CharacterSpacing = 80, Foreground = new SolidColorBrush(Text3), Margin = new Thickness(0, 4, 0, 0),
+            });
+            if (view.FirstTimeNote is { } first) _body.Children.Add(Note(first));
+            foreach (var row in view.Rows) AddTarget(row.Id, RowElement(row));
+        }
+        if (view.Note is { } note) _body.Children.Add(Note(note));
+
+        // Keep focus on the same row across updates; a new state starts at the first target.
+        if (_focusId is not null)
+        {
+            var i = _targets.FindIndex(t => t.Id == _focusId);
+            _focus = i >= 0 ? i : Math.Min(_focus, _targets.Count - 1);
+        }
+        _focus = Math.Clamp(_focus, 0, Math.Max(0, _targets.Count - 1));
+        _focusId = _targets.Count > 0 ? _targets[_focus].Id : null;
+        RenderFocus();
+        RenderHints();
+    }
+
+    private UIElement Header(WidgetView view)
+    {
+        var art = new Border
+        {
+            Width = 72, Height = 72, CornerRadius = new CornerRadius(10),
+            Background = new LinearGradientBrush(new GradientStopCollection
+            {
+                new GradientStop { Color = C(0xB8573A), Offset = 0 }, new GradientStop { Color = C(0x3B2A5C), Offset = 1 },
+            }, 45),
+        };
+        if (view.ArtPath is { } path)
+        {
+            var uri = new Uri("ms-appdata:///local/" + path.Replace('\\', '/').TrimStart('/'));
+            art.Child = new Image { Source = new BitmapImage(uri) { DecodePixelWidth = 144 }, Stretch = Stretch.UniformToFill };
+        }
+
+        var status = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        if (StoreLogo(view.GameStore, 22) is { } logo) status.Children.Add(logo);
+        if (view.Status is { } s)
+        {
+            status.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Center });
+            status.Children.Add(Label(s, BodySize, Teal, FontWeights.Medium));
+        }
+        var titles = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        titles.Children.Add(new TextBlock
+        {
+            Text = view.GameTitle, FontFamily = Outfit, FontSize = _compact ? 26 : 22, FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Text), TextTrimming = TextTrimming.CharacterEllipsis,
+        });
+        titles.Children.Add(status);
+        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16 };
+        top.Children.Add(art);
+        top.Children.Add(titles);
+
+        var header = new StackPanel { Spacing = 14 };
+        header.Children.Add(top);
+        if (view.Chip is { } chip && view.ChipText is { } chipText)
+        {
+            var dot = chip switch { "Saved" => Green, "Unsaved" => Amber, _ => Muted };
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(dot), VerticalAlignment = VerticalAlignment.Center });
+            row.Children.Add(Label(chipText, BodySize, Text, FontWeights.Medium));
+            header.Children.Add(new Border
+            {
+                Height = 34, Padding = new Thickness(14, 0, 14, 0), CornerRadius = new CornerRadius(17),
+                Background = new SolidColorBrush(Raised), HorizontalAlignment = HorizontalAlignment.Left, Child = row,
+            });
+        }
+        return header;
+    }
+
+    /// <summary>A #169 state: title, text, and its one action, which has focus (A, or X for "Try again").</summary>
+    private UIElement Message(WidgetView view)
+    {
+        var panel = new StackPanel { Spacing = 10, Margin = new Thickness(0, view.ShowsControls ? 0 : 24, 0, 0) };
+        if (view.Progress)
+            panel.Children.Add(new ProgressRing { IsActive = true, Width = 40, Height = 40, Foreground = new SolidColorBrush(Teal), HorizontalAlignment = HorizontalAlignment.Left });
+        var error = view.State is "CouldNotSave" or "SettingsDamaged" or "CouldNotStart";
+        panel.Children.Add(new TextBlock
+        {
+            Text = view.MessageTitle, FontFamily = Outfit, FontSize = _compact ? 26 : 22, FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(error ? Error : Text), TextWrapping = TextWrapping.WrapWholeWords,
+        });
+        if (view.MessageText is { } text)
+            panel.Children.Add(new TextBlock
+            {
+                Text = text, FontFamily = Inter, FontSize = BodySize, LineHeight = BodySize * 1.4,
+                Foreground = new SolidColorBrush(Text2), TextWrapping = TextWrapping.WrapWholeWords,
+            });
+        var card = new Border
+        {
+            Padding = new Thickness(view.ShowsControls ? 18 : 0, view.ShowsControls ? 14 : 0, view.ShowsControls ? 18 : 0, view.ShowsControls ? 14 : 0),
+            CornerRadius = new CornerRadius(12),
+            Background = view.ShowsControls ? new SolidColorBrush(Row) : null,
+            Child = panel,
+        };
+        if (view.Action is { } action && view.ActionLabel is { } label)
+        {
+            var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
+            content.Children.Add(Glyph(view.ActionButton));
+            content.Children.Add(Label(label, LabelSize, Panel, FontWeights.SemiBold));
+            if (StoreLogo(view.ActionStoreLogo, 24, dark: true) is { } logo) content.Children.Add(logo);
+            var button = new Border
+            {
+                Height = 60, CornerRadius = new CornerRadius(30), Background = new SolidColorBrush(Text), Child = content,
+                Margin = new Thickness(0, 8, 0, 0),
+            };
+            button.Tapped += (_, _) => RunAction(action);
+            if (view.ActionButton == "A") { panel.Children.Add(button); AddTarget("action:" + action, button, addToBody: false); }
+            else panel.Children.Add(button);
+        }
+        return card;
+    }
+
+    private FrameworkElement RowElement(WidgetRowView row)
+    {
+        var dim = row.Dimmed || row.ReadOnly;
+        switch (row.Kind)
+        {
+            case "Save":
+            {
+                var bright = _view?.HasChanges == true;
+                var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };
+                if (bright) content.Children.Add(Glyph("X"));
+                content.Children.Add(Label(row.Label, LabelSize, bright ? Panel : Text3, FontWeights.SemiBold));
+                var save = new Border
+                {
+                    Height = 60, CornerRadius = new CornerRadius(30), Child = content,
+                    Background = new SolidColorBrush(bright ? Text : Raised), Margin = new Thickness(0, 6, 0, 0),
+                };
+                save.Tapped += (_, _) => _ = _app.SendAsync(WidgetProtocol.Save);
+                return save;
+            }
+            case "Link":
+            {
+                var link = new Grid { Height = 56, Padding = new Thickness(18, 0, 18, 0), Background = new SolidColorBrush(Colors.Transparent), CornerRadius = new CornerRadius(12) };
+                link.Children.Add(Label(row.Label, LabelSize - 1, Text2, FontWeights.Medium));
+                var arrow = Label(row.Value, LabelSize - 1, Text3, FontWeights.Medium);
+                arrow.HorizontalAlignment = HorizontalAlignment.Right;
+                link.Children.Add(arrow);
+                link.Tapped += (_, _) => _ = _app.SendAsync(WidgetProtocol.Press, row.Id);
+                return link;
+            }
+        }
+
+        var line = new Grid { ColumnSpacing = 16 };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var name = Label(row.Label, LabelSize, dim ? Muted : Text, FontWeights.Medium);
+        name.TextTrimming = TextTrimming.CharacterEllipsis;
+        line.Children.Add(name);
+        var value = ValueElement(row, dim);
+        Grid.SetColumn(value, 1);
+        line.Children.Add(value);
+
+        var stack = new StackPanel { Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        stack.Children.Add(line);
+        stack.Tag = row.Help; // shown under the row while it has focus
+        var element = new Border
+        {
+            MinHeight = RowHeight, Padding = new Thickness(18, 10, 18, 10), CornerRadius = new CornerRadius(12),
+            Background = new SolidColorBrush(Row), Child = stack, RenderTransformOrigin = new Point(0.5, 0.5),
+        };
+        element.Tapped += (_, _) => { FocusOn(row.Id); Press(row); };
+        return element;
+    }
+
+    private FrameworkElement ValueElement(WidgetRowView row, bool dim)
+    {
+        switch (row.Kind)
+        {
+            case "Toggle":
+            {
+                var on = row.Value == "On";
+                var panel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
+                if (row.HoldToTurnOn)
+                {
+                    // Anti-cheat game: a ring fills while A is held (#135).
+                    var ring = new Ellipse { Width = 36, Height = 36, StrokeThickness = 4, Stroke = new SolidColorBrush(Teal), StrokeDashArray = Dash(0) };
+                    _holdRing = ring;
+                    panel.Children.Add(Label("Hold", BodySize, Text2, FontWeights.Medium));
+                    panel.Children.Add(new Grid { Children = { new Ellipse { Width = 36, Height = 36, StrokeThickness = 4, Stroke = new SolidColorBrush(Raised) }, Glyph("A"), ring } });
+                    return panel;
+                }
+                panel.Children.Add(Label(row.Value, BodySize, Text2, FontWeights.Medium));
+                var knob = new Ellipse { Width = 28, Height = 28, Fill = new SolidColorBrush(on ? Panel : Text3), HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left, Margin = new Thickness(4) };
+                panel.Children.Add(new Border
+                {
+                    Width = 64, Height = 36, CornerRadius = new CornerRadius(18), Opacity = dim ? 0.5 : 1,
+                    Background = new SolidColorBrush(on ? Green : Raised), Child = knob,
+                });
+                return panel;
+            }
+            case "Choice" when row.Choices is { Count: > 0 } choices:
+            {
+                var pills = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Opacity = dim ? 0.5 : 1 };
+                foreach (var choice in choices)
+                {
+                    var selected = choice == row.Value;
+                    pills.Children.Add(new Border
+                    {
+                        Height = _compact ? 44 : 38, MinWidth = _compact ? 64 : 52, Padding = new Thickness(14, 0, 14, 0),
+                        CornerRadius = new CornerRadius(22), Background = new SolidColorBrush(selected ? Text : Raised),
+                        Child = new TextBlock
+                        {
+                            Text = choice, FontFamily = Inter, FontSize = BodySize, HorizontalAlignment = HorizontalAlignment.Center,
+                            VerticalAlignment = VerticalAlignment.Center, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Medium,
+                            Foreground = new SolidColorBrush(selected ? Panel : Text2),
+                        },
+                    });
+                }
+                return pills;
+            }
+            default:
+            {
+                var stepper = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, VerticalAlignment = VerticalAlignment.Center, Opacity = dim ? 0.5 : 1 };
+                if (!row.ReadOnly) stepper.Children.Add(Label("◀", LabelSize, Text3, FontWeights.SemiBold));
+                stepper.Children.Add(new TextBlock
+                {
+                    Text = row.Value, MinWidth = 48, TextAlignment = TextAlignment.Center, FontFamily = Outfit,
+                    FontSize = _compact ? 26 : 22, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Text),
+                    VerticalAlignment = VerticalAlignment.Center,
+                });
+                if (!row.ReadOnly) stepper.Children.Add(Label("▶", LabelSize, Text3, FontWeights.SemiBold));
+                return stepper;
+            }
+        }
+    }
+
+    private UIElement Note(string text) => new TextBlock
+    {
+        Text = text, FontFamily = Inter, FontSize = BodySize, LineHeight = BodySize * 1.35,
+        Foreground = new SolidColorBrush(Text3), TextWrapping = TextWrapping.WrapWholeWords,
+    };
+
+    private void AddTarget(string id, FrameworkElement element, bool addToBody = true)
+    {
+        _targets.Add((id, element));
+        if (addToBody) _body.Children.Add(element);
+    }
+
+    private void RenderFocus()
+    {
+        for (var i = 0; i < _targets.Count; i++)
+        {
+            var (_, element) = _targets[i];
+            var focused = i == _focus;
+            if (element is Border border)
+            {
+                border.BorderBrush = new SolidColorBrush(focused ? Colors.White : Colors.Transparent);
+                border.BorderThickness = new Thickness(focused ? 3 : 0);
+                if (border.Child is StackPanel { Tag: string help } stack)
+                {
+                    if (stack.Children.Count > 1) stack.Children.RemoveAt(1);
+                    if (focused && !string.IsNullOrEmpty(help))
+                        stack.Children.Add(new TextBlock
+                        {
+                            Text = help, FontFamily = Inter, FontSize = BodySize, LineHeight = BodySize * 1.35,
+                            Foreground = new SolidColorBrush(Text3), TextWrapping = TextWrapping.WrapWholeWords,
+                        });
+                    if (border.Background is SolidColorBrush) border.Background = new SolidColorBrush(focused ? RowFocus : Row);
+                }
+            }
+            else if (element is Grid grid)
+            {
+                grid.BorderBrush = new SolidColorBrush(focused ? Colors.White : Colors.Transparent);
+                grid.BorderThickness = new Thickness(focused ? 3 : 0);
+            }
+            // Focus: 1.04x, a 3 px white ring and a teal glow (Translation + shadow need no composition code).
+            element.RenderTransform = focused ? new ScaleTransform { ScaleX = 1.04, ScaleY = 1.04 } : null;
+            element.RenderTransformOrigin = new Point(0.5, 0.5);
+            element.Shadow = focused ? new ThemeShadow() : null;
+            element.Translation = new System.Numerics.Vector3(0, 0, focused ? 24 : 0);
+            if (focused) element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true });
+        }
+    }
+
+    private void RenderHints()
+    {
+        _hints.Children.Clear();
+        var view = _view;
+        if (view is null) return;
+        var row = FocusedRow();
+        if (view.ShowsControls)
+        {
+            if (row is { HoldToTurnOn: true }) AddHint("A", "Hold to turn on");
+            else if (row is { ReadOnly: false }) AddHint("A", row.Kind is "Toggle" ? "Toggle" : "Select");
+            if (row is { Kind: "Choice" or "Stepper", ReadOnly: false } || row is { Kind: "Toggle", HoldToTurnOn: false, ReadOnly: false })
+                AddHint("◀▶", "Change");
+            if (!view.ReadOnly && view.HasChanges) { AddHint("X", "Save"); AddHint("Y", "Undo changes"); }
+        }
+        else if (view.Action is not null) AddHint(view.ActionButton, view.ActionLabel ?? "Select");
+        if (view.ShowsControls && view.Action is not null && view.ActionButton == "X") AddHint("X", view.ActionLabel ?? "Try again");
+        AddHint("B", "Back");
+    }
+
+    private void AddHint(string button, string label)
+    {
+        var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        item.Children.Add(Glyph(button, small: true));
+        item.Children.Add(Label(label, _compact ? 17 : 15, Text2, FontWeights.Medium));
+        _hints.Children.Add(item);
+    }
+
+    private static FrameworkElement Glyph(string button, bool small = false)
+    {
+        var size = small ? 28 : 32;
+        if (button is "◀▶")
+            return new Border
+            {
+                Height = size, Padding = new Thickness(8, 0, 8, 0), CornerRadius = new CornerRadius(6), Background = new SolidColorBrush(Raised),
+                Child = new TextBlock { Text = "◀▶", FontFamily = Outfit, FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Text), VerticalAlignment = VerticalAlignment.Center },
+            };
+        var fill = button switch { "A" => C(0x5DC21E), "B" => C(0xE5534B), "X" => C(0x3B8EEA), "Y" => C(0xE8B518), _ => Raised };
+        return new Border
+        {
+            Width = size, Height = size, CornerRadius = new CornerRadius(size / 2.0), Background = new SolidColorBrush(fill),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = button, FontFamily = Outfit, FontSize = 15, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Panel),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+    }
+
+    /// <summary>A store's logo (never its name).</summary>
+    private static FrameworkElement? StoreLogo(string? store, double size, bool dark = false)
+    {
+        if (string.IsNullOrWhiteSpace(store)) return null;
+        var image = new Image
+        {
+            Width = size, Height = size, VerticalAlignment = VerticalAlignment.Center,
+            Source = new BitmapImage(new Uri($"ms-appx:///Assets/Stores/{store}.png")) { DecodePixelWidth = (int)(size * 2) },
+        };
+        return dark ? new Border { CornerRadius = new CornerRadius(size / 2), Background = new SolidColorBrush(C(0x17181B)), Padding = new Thickness(3), Child = image } : image;
+    }
+
+    private static TextBlock Label(string text, double size, Color color, FontWeight weight) => new()
+    {
+        Text = text, FontFamily = Inter, FontSize = size, FontWeight = weight, Foreground = new SolidColorBrush(color),
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    private void ShowToast(string text)
+    {
+        var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        content.Children.Add(new TextBlock { Text = "✓", FontSize = BodySize, Foreground = new SolidColorBrush(Green), VerticalAlignment = VerticalAlignment.Center });
+        content.Children.Add(Label(text, BodySize, Text, FontWeights.Medium));
+        _toast.Child = content;
+        _toast.Padding = new Thickness(18, 12, 18, 12);
+        _toast.CornerRadius = new CornerRadius(24);
+        _toast.Background = new SolidColorBrush(C(0x1E2836));
+        _toast.BorderBrush = new SolidColorBrush(C(0x2A3240));
+        _toast.BorderThickness = new Thickness(1);
+        _toast.Visibility = Visibility.Visible;
+        _toastTimer.Stop();
+        _toastTimer.Start();
+    }
+
+    // ---- Input: D-pad, A, X, Y. B, LB and RB stay with Game Bar. ----
+
+    private WidgetRowView? FocusedRow() =>
+        _focusId is { } id ? _view?.Rows.FirstOrDefault(r => r.Id == id) : null;
+
+    private void FocusOn(string id)
+    {
+        var i = _targets.FindIndex(t => t.Id == id);
+        if (i < 0) return;
+        _focus = i;
+        _focusId = id;
+        CancelHold();
+        RenderFocus();
+        RenderHints();
+    }
+
+    private void Move(int delta)
+    {
+        if (_targets.Count == 0) return;
+        var next = Math.Clamp(_focus + delta, 0, _targets.Count - 1);
+        if (next != _focus) FocusOn(_targets[next].Id);
+    }
+
+    private void OnKeyDown(CoreWindow sender, KeyEventArgs e)
+    {
+        switch (e.VirtualKey)
+        {
+            case VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp or VirtualKey.Up:
+                Move(-1); break;
+            case VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown or VirtualKey.Down:
+                Move(1); break;
+            case VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.Left:
+                Adjust(-1); break;
+            case VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight or VirtualKey.Right:
+                Adjust(1); break;
+            case VirtualKey.GamepadA or VirtualKey.Enter or VirtualKey.Space:
+                if (e.KeyStatus.WasKeyDown) break;
+                if (FocusedRow() is { } row) Press(row);
+                else if (_focusId is { } id && id.StartsWith("action:", StringComparison.Ordinal)) RunAction(id["action:".Length..]);
+                break;
+            case VirtualKey.GamepadX or VirtualKey.X:
+                if (e.KeyStatus.WasKeyDown) break;
+                if (_view is { Action: { } a, ActionButton: "X" }) RunAction(a);
+                else if (_view is { ShowsControls: true, ReadOnly: false }) _ = _app.SendAsync(WidgetProtocol.Save);
+                break;
+            case VirtualKey.GamepadY or VirtualKey.Y:
+                if (e.KeyStatus.WasKeyDown) break;
+                if (_view is { ShowsControls: true, HasChanges: true }) _ = _app.SendAsync(WidgetProtocol.Undo);
+                break;
+            default:
+                return;
+        }
+        e.Handled = true;
+    }
+
+    private void OnKeyUp(CoreWindow sender, KeyEventArgs e)
+    {
+        if (e.VirtualKey is VirtualKey.GamepadA or VirtualKey.Enter or VirtualKey.Space) CancelHold();
+    }
+
+    private void Adjust(int direction)
+    {
+        if (FocusedRow() is not { ReadOnly: false, HoldToTurnOn: false } row) return;
+        if (row.Kind is "Choice" or "Stepper" or "Toggle") _ = _app.SendAsync(WidgetProtocol.Adjust, row.Id, direction);
+    }
+
+    private void Press(WidgetRowView row)
+    {
+        if (row.ReadOnly) return;
+        if (row.HoldToTurnOn) { StartHold(); return; }
+        if (row.Kind == "Save") { _ = _app.SendAsync(WidgetProtocol.Save); return; }
+        _ = _app.SendAsync(WidgetProtocol.Press, row.Id);
+    }
+
+    private void RunAction(string action)
+    {
+        if (action == "Retry") { _app.RetryStart(); return; }
+        _ = _app.SendAsync(WidgetProtocol.RunAction, action: action);
+    }
+
+    private void StartHold()
+    {
+        _holdStart = DateTime.UtcNow;
+        _holdTimer.Start();
+    }
+
+    private void CancelHold()
+    {
+        _holdTimer.Stop();
+        if (_holdRing is { } ring) ring.StrokeDashArray = Dash(0);
+    }
+
+    private void HoldTick()
+    {
+        var progress = Math.Min(1, (DateTime.UtcNow - _holdStart) / HoldTime);
+        // The ring's circumference in stroke widths: π × (36 − 4) / 4 ≈ 25.
+        if (_holdRing is { } ring) ring.StrokeDashArray = Dash(25 * progress);
+        if (progress < 1) return;
+        _holdTimer.Stop();
+        _ = _app.SendAsync(WidgetProtocol.Hold, FocusedRow()?.Id);
+    }
+
+    private static DoubleCollection Dash(double length) => new() { length, 100 };
+
+    private static Color C(int rgb) => Color.FromArgb(0xFF, (byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+}
