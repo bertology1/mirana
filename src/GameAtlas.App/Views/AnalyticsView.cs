@@ -21,7 +21,6 @@ namespace GameAtlas.App.Views;
 /// </summary>
 public sealed partial class AnalyticsView : UserControl, IInputView
 {
-    internal static readonly Color CardFill = Color.FromArgb(255, 0x16, 0x1A, 0x25);
     internal static readonly Color CardLine = Color.FromArgb(255, 0x2A, 0x31, 0x42);
     internal static readonly Color Green = Color.FromArgb(255, 0x9B, 0xE0, 0x4A);
     internal static readonly Color Amber = Color.FromArgb(255, 0xF5, 0xB0, 0x41);

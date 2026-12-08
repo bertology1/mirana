@@ -43,6 +43,9 @@ public sealed class ViewPills : StackPanel
         TypeScale.Changed += Render;
     }
 
+    /// <summary>The buttons shown at the ends: LT/RT for a section's views; Tuning's goals use LB/RB.</summary>
+    public (string Previous, string Next) Buttons { get; set; } = ("LT", "RT");
+
     public int Selected => _selected;
     public int Count => _items.Count;
 
@@ -64,9 +67,9 @@ public sealed class ViewPills : StackPanel
     {
         Children.Clear();
         if (_items.Count == 0) return;
-        Children.Add(Glyph("LT", -1));
+        Children.Add(Glyph(Buttons.Previous, -1));
         for (var i = 0; i < _items.Count; i++) Children.Add(Pill(_items[i], i == _selected, i));
-        Children.Add(Glyph("RT", +1));
+        Children.Add(Glyph(Buttons.Next, +1));
     }
 
     private Border Pill(ViewPill item, bool active, int index)
@@ -120,7 +123,7 @@ public sealed class ViewPills : StackPanel
                 VerticalAlignment = VerticalAlignment.Center,
             },
         };
-        AutomationProperties.SetName(glyph, direction < 0 ? "Previous view" : "Next view");
+        AutomationProperties.SetName(glyph, direction < 0 ? "Previous" : "Next");
         glyph.Tapped += (_, e) => { e.Handled = true; if (Step(direction) is { } next) Requested?.Invoke(next); };
         return glyph;
     }
