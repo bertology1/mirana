@@ -43,6 +43,7 @@ public sealed partial class MainWindow
     {
         // #135: once the game has settled in front, check whether it's in exclusive full screen.
         if (_lastLaunched is not { } game) return;
+        if (_hotkeyLaunch != _playStarted) { _hotkeyLaunch = _playStarted; _ = StartScalingByHotkeyAsync(game); }
         await Task.Delay(TimeSpan.FromSeconds(5));
         if (_activeState == false && _launchedSinceActive && ReferenceEquals(_lastLaunched, game)) MaybeBorderlessHint(game);
     }

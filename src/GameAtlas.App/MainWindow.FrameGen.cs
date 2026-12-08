@@ -255,6 +255,45 @@ public sealed partial class MainWindow
         await Task.WhenAny(start, Task.Delay(TimeSpan.FromSeconds(3)));
     }
 
+    /// <summary>The launch the hotkey was last tried for (its start time), so it's pressed once per launch.</summary>
+    private DateTimeOffset _hotkeyLaunch;
+
+    /// <summary>Programs that are never the game: Game Atlas's own, Lossless Scaling, Game Bar, the shell, launchers.</summary>
+    private static readonly HashSet<string> NotTheGame = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "GameAtlas", "GameAtlas.Broker", "GameAtlas.Widget", LsLocator.ProcessName, "GameBar", "GameBarFTServer", "XboxGameBarWidgets",
+        "explorer", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "steam", "steamwebhelper",
+        "EpicGamesLauncher", "GalaxyClient", "XboxPcApp", "ApplicationFrameHost", "conhost", "powershell",
+    };
+
+    /// <summary>
+    /// The game is in front after Play: once LS's auto-scale delay has passed, press LS's own Scale hotkey if it isn't
+    /// scaling yet (LS's auto scale alone didn't start on the device). The hotkey is read from LS's settings each time.
+    /// Never for a game with anti-cheat.
+    /// </summary>
+    private async Task StartScalingByHotkeyAsync(Game game)
+    {
+        if (IsDemo || !FrameGenOf(game).IsOn || AntiCheatIn(game) is not null || Ls.Status.Install is not { } install) return;
+        var wait = TimeSpan.FromSeconds(FrameGenOf(game).AutoScaleDelay + 2);
+        bool IsGame(nint window)
+        {
+            var name = LsHotkey.ProcessName(window);
+            if (name is null || NotTheGame.Contains(name)) return false;
+            return _playingProcess is not { Length: > 0 } playing || name.Equals(playing, StringComparison.OrdinalIgnoreCase);
+        }
+        try
+        {
+            // LS may still be starting (the task starts it at Play): try again a little later, three times at most.
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                var result = await Task.Run(() => LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, attempt == 0 ? wait : TimeSpan.FromSeconds(4)));
+                if (result is not (LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront)) break;
+                if (!ReferenceEquals(_lastLaunched, game) || !GameStillRunning() && _playingProcess is { Length: > 0 }) break;
+            }
+        }
+        catch (Exception ex) { CrashLog.Write("Lossless Scaling hotkey", ex); }
+    }
+
     /// <summary>#127 → #126: a launch taught the exe of a game with frame generation on; written once the game closes.</summary>
     partial void OnGameExeLearned(Game game, ResolvedExe exe)
     {

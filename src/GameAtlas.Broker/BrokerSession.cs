@@ -55,7 +55,9 @@ public sealed class BrokerSession(string dataDir)
             case WidgetProtocol.Hidden:
                 // Back to the game: apply now, so frame generation resumes with the new values (#168: within 2 s).
                 _paused = false;
+                var restarted = _applyPending;
                 if (_applyPending) await ApplyAsync();
+                StartScalingByHotkey(restarted);
                 break;
             case WidgetProtocol.Adjust when row is not null && _model?.Adjust(row, dir) == true:
                 Changed();
@@ -84,8 +86,38 @@ public sealed class BrokerSession(string dataDir)
         return View();
     }
 
+    /// <summary>
+    /// Game Bar closed and the game is back in front: press LS's own Scale hotkey once LS's auto-scale delay has passed,
+    /// if LS isn't scaling yet. The hotkey is read from LS's settings each time (it can be changed in LS at any time).
+    /// Never for a game with anti-cheat.
+    /// </summary>
+    private void StartScalingByHotkey(bool lsRestarted)
+    {
+        if (_game is null || _model is not { } model || !model.Current.IsOn || model.AntiCheat || _ls.Status.Install is not { } install) return;
+        var gamePid = LsHotkey.ProcessId((nint)_gameHwnd);
+        var wait = TimeSpan.FromSeconds(model.Current.AutoScaleDelay + (lsRestarted ? 4 : 2));
+        bool IsGame(nint w) => gamePid != 0
+            ? LsHotkey.ProcessId(w) == gamePid
+            : LsHotkey.ProcessName(w) is { } n && !n.StartsWith("GameAtlas", StringComparison.OrdinalIgnoreCase)
+                && !n.StartsWith("GameBar", StringComparison.OrdinalIgnoreCase) && n != LsLocator.ProcessName && n != "explorer";
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                // LS may still be restarting with the new values: try again a little later, once.
+                var result = await LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, wait);
+                if (result is LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront)
+                    await LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, TimeSpan.FromSeconds(4));
+            }
+            catch (Exception ex) { Log.Write($"Hotkey failed: {ex.Message}"); }
+        });
+    }
+
+    private long _gameHwnd;
+
     private async Task OpenAsync(long hwnd, string? target)
     {
+        _gameHwnd = hwnd;
         _settings = await _store.LoadAsync();
         _ls.AllowUntested = _settings.LsAllowUntested;
         try { await _ls.RefreshAsync(_settings.LsSetupVersion); }
