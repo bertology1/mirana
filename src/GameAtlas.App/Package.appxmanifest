@@ -67,6 +67,8 @@
     <!--
       The Game Atlas widget for Xbox Game Bar (#163, #170): a UWP app in this package, started by Game Bar only (no
       Start menu entry). It hosts the App Service the Atlas Broker connects to, and starts the broker.
+      #177: its own grey icon (Assets\Widget), so it matches Game Bar's own icons; light-theme variants are the
+      altform-lightunplated files.
     -->
     <Application Id="Widget" Executable="Widget\GameAtlas.Widget.exe" EntryPoint="GameAtlas.Widget.App">
       <uap:VisualElements
@@ -74,8 +76,8 @@
         Description="Change frame generation without leaving your game."
         BackgroundColor="transparent"
         AppListEntry="none"
-        Square150x150Logo="Assets\Square150x150Logo.png"
-        Square44x44Logo="Assets\Square44x44Logo.png" />
+        Square150x150Logo="Assets\Widget\Square150x150Logo.png"
+        Square44x44Logo="Assets\Widget\Square44x44Logo.png" />
       <Extensions>
         <uap:Extension Category="windows.protocol">
           <uap:Protocol Name="ms-gamebarwidget" />
