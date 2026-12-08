@@ -31,6 +31,8 @@ public sealed partial class MainWindow
     {
         _playStarted = DateTimeOffset.Now;
         _front.Start(_playStarted);
+        _launchFrameGenOn = FrameGenOf(game).IsOn;
+        _toggleOnResume = null;
         _earlyReturn++;
         GameOptions.NowPlaying = null;
         WatchLaunch(game); // #127: the game's real exe
@@ -115,6 +117,7 @@ public sealed partial class MainWindow
         // #135: once the game has settled in front, check whether it's in exclusive full screen.
         if (_lastLaunched is not { } game) return;
         if (_hotkeyLaunch != _playStarted) { _hotkeyLaunch = _playStarted; _ = StartScalingByHotkeyAsync(game); }
+        else if (_toggleOnResume is not null) _ = ToggleOnResumeAsync(game); // #202
         await Task.Delay(TimeSpan.FromSeconds(5));
         if (_activeState == false && _launchedSinceActive && ReferenceEquals(_lastLaunched, game)) MaybeBorderlessHint(game);
     }

@@ -51,13 +51,15 @@ public sealed class BrokerSession(string dataDir)
                 break;
             case WidgetProtocol.Shown:
                 _paused = true;
+                OpenedWith();
                 break;
             case WidgetProtocol.Hidden:
                 // Back to the game: apply now, so frame generation resumes with the new values (#168: within 2 s).
                 _paused = false;
-                var restarted = _applyPending;
                 if (_applyPending) await ApplyAsync();
-                StartScalingByHotkey(restarted);
+                var restarted = _wroteSinceShown;
+                if (_model?.Current.IsOn == true) StartScalingByHotkey(restarted);
+                else if (_onWhenShown) StopScalingByHotkey(); // #202: Off is the same Scale hotkey, a toggle
                 break;
             case WidgetProtocol.Adjust when row is not null && _model?.Adjust(row, dir) == true:
                 Log.Write($"Widget: {row} {(dir > 0 ? "→" : "←")} changed");
@@ -94,6 +96,43 @@ public sealed class BrokerSession(string dataDir)
     }
 
     private string Why() => _model is null ? "no game" : _model.ReadOnly ? "read-only: untested Lossless Scaling version" : "no change";
+
+    /// <summary>Frame generation was on when Game Bar opened (#202: turning it off presses the Scale hotkey).</summary>
+    private bool _onWhenShown;
+    /// <summary>LS's settings were written (and LS restarted) since Game Bar opened.</summary>
+    private bool _wroteSinceShown;
+    /// <summary>The values LS's profile for this game holds now, as far as the broker knows.</summary>
+    private FrameGenSettings? _lsHas;
+
+    private void OpenedWith()
+    {
+        _onWhenShown = _model?.Current.IsOn == true;
+        _wroteSinceShown = false;
+    }
+
+    /// <summary>
+    /// #202: Game Bar closed with frame generation turned off: once the game is back in front, press LS's Scale hotkey if
+    /// LS is scaling (it's a toggle). Never presses when LS isn't scaling.
+    /// </summary>
+    private void StopScalingByHotkey()
+    {
+        if (_ls.Status.Install is not { } install) return;
+        var gamePid = LsHotkey.ProcessId((nint)_gameHwnd);
+        bool IsGame(nint w) => gamePid != 0
+            ? LsHotkey.ProcessId(w) == gamePid
+            : LsHotkey.ProcessName(w) is { } n && !n.StartsWith("GameAtlas", StringComparison.OrdinalIgnoreCase)
+                && !n.StartsWith("GameBar", StringComparison.OrdinalIgnoreCase) && n != LsLocator.ProcessName && n != "explorer";
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var result = await LsHotkey.StopScalingAsync(install.SettingsPath, IsGame, TimeSpan.FromSeconds(1.5));
+                if (result is LsHotkeyResult.NotInFront)
+                    await LsHotkey.StopScalingAsync(install.SettingsPath, IsGame, TimeSpan.FromSeconds(2));
+            }
+            catch (Exception ex) { Log.Write($"Hotkey (off) failed: {ex.Message}"); }
+        });
+    }
 
     /// <summary>
     /// Game Bar closed and the game is back in front: press LS's own Scale hotkey once LS's auto-scale delay has passed,
@@ -153,6 +192,7 @@ public sealed class BrokerSession(string dataDir)
             _hintDone = false;
             _model = game is null ? null : NewModel(game);
         }
+        OpenedWith();
     }
 
     private WidgetModel NewModel(Game game)
@@ -161,6 +201,8 @@ public sealed class BrokerSession(string dataDir)
         var antiCheat = AntiCheat.Uses(saved?.AntiCheat ?? AntiCheatSetting.Auto, AntiCheat.Detect(game.InstallDir));
         var readOnly = _ls.Status.Availability == LsAvailability.UnsupportedVersion;
         if (readOnly) Log.Write($"Lossless Scaling {_ls.Status.Version} isn't a tested version: only On/Off can change in the widget");
+        // LS's profile holds the saved values (Game Atlas writes them before the game starts); unknown without a profile.
+        _lsHas = saved is { State: not FrameGenState.FollowLsProfile } ? saved : null;
         return new WidgetModel(game.Title, saved is { State: not FrameGenState.FollowLsProfile } ? saved : null, antiCheat, readOnly, RefreshRate());
     }
 
@@ -193,7 +235,14 @@ public sealed class BrokerSession(string dataDir)
     {
         _applyPending = false;
         if (_game is not { } game || _model is not { } model) return;
+        if (WidgetModel.OnlyOnOff(_lsHas, model.Current))
+        {
+            // #202: On/Off alone is LS's Scale hotkey when Game Bar closes: no write, so LS isn't restarted.
+            Log.Write($"{game.Title}: {(model.Current.IsOn ? "On" : "Off")} only, with the Scale hotkey; LS's settings unchanged");
+            return;
+        }
         var result = await WriteAsync(game, model.Current);
+        if (result is LsWriteResult.Applied) { _lsHas = model.Current; _wroteSinceShown = true; }
         _sessionDirty = model.HasChanges && result is LsWriteResult.Applied;
         if (result is LsWriteResult.Applied && model.Current.IsOn) await _ls.EnsureRunningAsync();
     }
