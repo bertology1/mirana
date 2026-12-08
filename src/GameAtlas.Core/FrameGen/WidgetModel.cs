@@ -58,7 +58,10 @@ public sealed class WidgetModel
     public FrameGenSettings? Saved { get; private set; }
     public FrameGenSettings Current { get; private set; }
     public bool AntiCheat { get; }
-    /// <summary>An untested Lossless Scaling version (#169): values shown, nothing changes.</summary>
+    /// <summary>
+    /// An untested Lossless Scaling version (#169): values shown, nothing that needs a write to LS's settings changes.
+    /// Frame generation On/Off still works (#202): it's LS's Scale hotkey, which writes nothing.
+    /// </summary>
     public bool ReadOnly { get; }
     /// <summary>The screen's refresh rate, for the Target fps help line.</summary>
     public int? RefreshHz { get; }
@@ -107,9 +110,9 @@ public sealed class WidgetModel
                 fg.State == FrameGenState.NotRecommended
                     ? new(FrameGenId, WidgetRowKind.Toggle, "Frame generation", "Hold A",
                         "Not recommended. Lossless Scaling may not work with this game’s anti-cheat, and its safety can’t be guaranteed.",
-                        HoldToTurnOn: true, ReadOnly: ReadOnly)
+                        HoldToTurnOn: true)
                     : new(FrameGenId, WidgetRowKind.Toggle, "Frame generation", fg.IsOn ? "On" : "Off",
-                        "Uses Lossless Scaling to add generated frames.", ReadOnly: ReadOnly),
+                        "Uses Lossless Scaling to add generated frames."),
                 new(ModeId, WidgetRowKind.Choice, "Mode", fg.Mode.ToString(),
                     "Fixed multiplies every frame. Adaptive aims for a target frame rate.", off, ["Fixed", "Adaptive"], ReadOnly: ReadOnly),
                 fg.Mode == FrameGenMode.Adaptive
@@ -140,7 +143,7 @@ public sealed class WidgetModel
     /// <summary>◀ (-1) or ▶ (+1) on a row. True when a value changed.</summary>
     public bool Adjust(string rowId, int direction)
     {
-        if (ReadOnly || direction == 0) return false;
+        if (direction == 0 || ReadOnly && rowId != FrameGenId) return false;
         var fg = Current;
         FrameGenSettings? next = rowId switch
         {
@@ -164,7 +167,7 @@ public sealed class WidgetModel
     public WidgetPress Press(string rowId)
     {
         if (rowId == TuningId) return WidgetPress.OpenTuning;
-        if (ReadOnly) return WidgetPress.None;
+        if (ReadOnly && rowId != FrameGenId) return WidgetPress.None;
         var fg = Current;
         switch (rowId)
         {
@@ -189,10 +192,24 @@ public sealed class WidgetModel
         }
     }
 
+    /// <summary>
+    /// #202: true when <paramref name="current"/> differs from what LS's profile holds (<paramref name="lsHas"/>, null when
+    /// unknown) only in On/Off, and LS's Scale hotkey can do it alone: always for Off, and for On only when LS's profile
+    /// already has frame generation (otherwise LS would scale without it, so the profile is written first).
+    /// </summary>
+    public static bool OnlyOnOff(FrameGenSettings? lsHas, FrameGenSettings current)
+    {
+        if (lsHas is null) return false;
+        var a = lsHas.Normalized();
+        var b = current.Normalized();
+        if (a with { State = b.State } != b) return false;
+        return !b.IsOn || a.IsOn;
+    }
+
     /// <summary>A held for 1 s on an anti-cheat game's Frame generation row: on, with the game's other values.</summary>
     public bool ConfirmHold()
     {
-        if (ReadOnly || Current.State != FrameGenState.NotRecommended) return false;
+        if (Current.State != FrameGenState.NotRecommended) return false;
         return Set(Current with { State = FrameGenState.On });
     }
 

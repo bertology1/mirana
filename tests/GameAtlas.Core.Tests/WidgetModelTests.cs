@@ -116,11 +116,12 @@ public class WidgetModelTests
     }
 
     [Fact]
-    public void Read_only_changes_nothing_and_has_no_save_row()
+    public void Read_only_changes_nothing_but_on_off_and_has_no_save_row()
     {
         var m = new WidgetModel("G", OnAt2, false, readOnly: true);
         Assert.False(m.Adjust(WidgetModel.MultiplierId, +1));
-        Assert.Equal(WidgetPress.None, m.Press(WidgetModel.FrameGenId));
+        // #202: On/Off is LS's Scale hotkey, which writes nothing, so it still works.
+        Assert.Equal(WidgetPress.Changed, m.Press(WidgetModel.FrameGenId));
         Assert.DoesNotContain(m.Rows, r => r.Id == "save");
         Assert.Equal(WidgetPress.OpenTuning, m.Press(WidgetModel.TuningId));
     }

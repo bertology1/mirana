@@ -5,7 +5,7 @@ using System.Xml.Linq;
 namespace GameAtlas.Core.FrameGen;
 
 /// <summary>What happened when Game Atlas tried to start scaling with Lossless Scaling's own hotkey.</summary>
-public enum LsHotkeyResult { Started, SentNoChange, AlreadyScaling, NotInFront, NotRunning, NoHotkey, NotWindows }
+public enum LsHotkeyResult { Started, Stopped, SentNoChange, AlreadyScaling, AlreadyOff, NotInFront, NotRunning, NoHotkey, NotWindows }
 
 /// <summary>
 /// Starts Lossless Scaling's scaling (and so its frame generation) by pressing LS's own Scale hotkey, when the game is
@@ -109,7 +109,7 @@ public static class LsHotkey
         string detail;
         if (notice is not null)
         {
-            if (Check(settingsPath, isGame, out detail, out _) is { } notReady)
+            if (Check(settingsPath, isGame, scale: true, out detail, out _) is { } notReady)
             {
                 LosslessService.Note?.Invoke("Lossless Scaling", $"Hotkey: {notReady}{detail}");
                 return notReady;
@@ -117,7 +117,7 @@ public static class LsHotkey
             notice();
             await Task.Delay(lead, ct);
         }
-        var result = Press(settingsPath, isGame, out detail);
+        var result = Press(settingsPath, isGame, scale: true, out detail);
         if (result == LsHotkeyResult.SentNoChange)
         {
             // LS shows its scaling window a moment after the hotkey.
@@ -131,22 +131,55 @@ public static class LsHotkey
         return result;
     }
 
-    private static LsHotkeyResult Press(string settingsPath, Func<nint, bool> isGame, out string detail)
+    /// <summary>
+    /// #202: LS's Scale hotkey is a toggle, so frame generation is turned off the same way it's turned on. After the
+    /// wait, if the game is in front and LS is scaling, presses LS's current hotkey once and checks that scaling ended.
+    /// Never presses when LS isn't scaling (that would start it).
+    /// </summary>
+    public static async Task<LsHotkeyResult> StopScalingAsync(string settingsPath, Func<nint, bool> isGame, TimeSpan wait,
+        CancellationToken ct = default)
     {
-        if (Check(settingsPath, isGame, out detail, out var chord) is { } notReady) return notReady;
+        if (!OperatingSystem.IsWindows()) return LsHotkeyResult.NotWindows;
+        await Task.Delay(wait, ct);
+        var result = Press(settingsPath, isGame, scale: false, out var detail);
+        if (result == LsHotkeyResult.SentNoChange)
+        {
+            for (var i = 0; i < 6 && result == LsHotkeyResult.SentNoChange; i++)
+            {
+                await Task.Delay(500, ct);
+                if (!IsScaling()) result = LsHotkeyResult.Stopped;
+            }
+        }
+        LosslessService.Note?.Invoke("Lossless Scaling", $"Hotkey (off): {result}{detail}");
+        return result;
+    }
+
+    /// <summary>#202: On or Off with the same toggle, whichever is asked for.</summary>
+    public static Task<LsHotkeyResult> SetScalingAsync(bool on, string settingsPath, Func<nint, bool> isGame, TimeSpan wait,
+        Action? notice = null, CancellationToken ct = default) =>
+        on ? StartScalingAsync(settingsPath, isGame, wait, notice, ct) : StopScalingAsync(settingsPath, isGame, wait, ct);
+
+    private static LsHotkeyResult Press(string settingsPath, Func<nint, bool> isGame, bool scale, out string detail)
+    {
+        if (Check(settingsPath, isGame, scale, out detail, out var chord) is { } notReady) return notReady;
         Send(chord!);
         return LsHotkeyResult.SentNoChange;
     }
 
-    /// <summary>Null when the hotkey can be pressed now (the chord is given), else why not.</summary>
-    private static LsHotkeyResult? Check(string settingsPath, Func<nint, bool> isGame, out string detail, out IReadOnlyList<ushort>? chord)
+    /// <summary>
+    /// Null when the hotkey can be pressed now to get to <paramref name="scale"/> (the chord is given), else why not.
+    /// The hotkey toggles, so it's only pressed when LS isn't in that state already.
+    /// </summary>
+    private static LsHotkeyResult? Check(string settingsPath, Func<nint, bool> isGame, bool scale, out string detail, out IReadOnlyList<ushort>? chord)
     {
         detail = "";
         chord = null;
         var front = GetForegroundWindow();
         if (front == 0 || !isGame(front)) { detail = $" (in front: {ProcessName(front) ?? "nothing"})"; return LsHotkeyResult.NotInFront; }
         if (LsPids().Count == 0) return LsHotkeyResult.NotRunning;
-        if (IsScaling()) return LsHotkeyResult.AlreadyScaling;
+        var scaling = IsScaling();
+        if (scale && scaling) return LsHotkeyResult.AlreadyScaling;
+        if (!scale && !scaling) return LsHotkeyResult.AlreadyOff;
         if (ReadChord(settingsPath) is not { } read) { detail = " (Settings.xml has no hotkey Game Atlas can press)"; return LsHotkeyResult.NoHotkey; }
         chord = read;
         detail = $" ({Describe(read)})";

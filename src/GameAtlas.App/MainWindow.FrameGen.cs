@@ -128,6 +128,17 @@ public sealed partial class MainWindow
     private async Task SetFrameGenAsync(Game game, FrameGenSettings next)
     {
         _lsNotes.Remove(game.Id);
+        // #202: the running game's On/Off is LS's Scale hotkey (a toggle), pressed when the game is back in front.
+        if (FrameGenOf(game).IsOn != next.IsOn && _launchedSinceActive && ReferenceEquals(_lastLaunched, game) && GameStillRunning())
+        {
+            if (next.IsOn && !_launchFrameGenOn)
+                ShowToast($"Frame generation turns on the next time you start {game.Title}");
+            else
+            {
+                _toggleOnResume = next.IsOn;
+                CrashLog.Note("Frame generation", $"{game.Title}: {(next.IsOn ? "On" : "Off")} with the Scale hotkey when the game is back in front");
+            }
+        }
         var all = new Dictionary<string, FrameGenSettings>(_settings.FrameGenByGame) { [game.Id] = next };
         await ChangeSettingsAsync(_settings with { FrameGenByGame = all });
         QueueFrameGen(game);
@@ -278,6 +289,29 @@ public sealed partial class MainWindow
                     attempt == 0 ? wait : TimeSpan.FromSeconds(4), () => _dispatcher.TryEnqueue(ShowFrameGenNotice)));
                 if (result is not (LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront)) break;
                 if (!ReferenceEquals(_lastLaunched, game) || !GameStillRunning() && _playingProcess is { Length: > 0 }) break;
+            }
+        }
+        catch (Exception ex) { CrashLog.Write("Lossless Scaling hotkey", ex); }
+    }
+
+    /// <summary>Frame generation was on when the running game launched, so LS's profile for it has frame generation.</summary>
+    private bool _launchFrameGenOn;
+    /// <summary>#202: On or Off asked for in Game options while the game ran; done when the game is back in front.</summary>
+    private bool? _toggleOnResume;
+
+    /// <summary>#202: the game is back in front after Game options changed On/Off: press LS's Scale hotkey (a toggle).</summary>
+    private async Task ToggleOnResumeAsync(Game game)
+    {
+        if (_toggleOnResume is not { } on || Ls.Status.Install is not { } install || IsDemo) return;
+        _toggleOnResume = null;
+        if (on && AntiCheatIn(game) is not null) return;
+        try
+        {
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, IsPlayingWindow,
+                    on ? LsHotkey.NoticeLead : TimeSpan.FromSeconds(1.5), on ? () => _dispatcher.TryEnqueue(ShowFrameGenNotice) : null));
+                if (result is not LsHotkeyResult.NotInFront) break;
             }
         }
         catch (Exception ex) { CrashLog.Write("Lossless Scaling hotkey", ex); }
