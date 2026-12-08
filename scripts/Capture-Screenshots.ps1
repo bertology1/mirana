@@ -158,7 +158,9 @@ $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
 if (-not $process) {
     $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
     if (Test-Path $crash) { Get-Content $crash | Write-Host }
-    throw 'Game Atlas exited before the screenshots'
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', '.NET Runtime'; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
+        Select-Object -First 4 | ForEach-Object { Write-Host "[$($_.ProviderName)] $(($_.Message -split "`n" | Select-Object -First 25) -join "`n")" }
+    throw 'Game Atlas exited before the screenshots''
 }
 [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
 Start-Sleep 1
