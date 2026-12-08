@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Navigation;
 
 namespace GameAtlas.App;
 
@@ -14,6 +15,9 @@ public sealed partial class MainWindow
     private DateTimeOffset _playStarted;
     /// <summary>The running game's program name (no .exe), worked out when it launched.</summary>
     private string? _playingProcess;
+    /// <summary>Whether the game has settled in front since Play (#194: before that, coming back isn't the player's doing).</summary>
+    private readonly GameFrontTracker _front = new();
+    private int _earlyReturn;
 
     private void InitNowPlaying()
     {
@@ -26,8 +30,75 @@ public sealed partial class MainWindow
     private void TrackLaunch(Game game)
     {
         _playStarted = DateTimeOffset.Now;
+        _front.Start(_playStarted);
+        _earlyReturn++;
         GameOptions.NowPlaying = null;
         WatchLaunch(game); // #127: the game's real exe
+    }
+
+    /// <summary>Follows the front after Play (hooked up with the foreground watcher).</summary>
+    private void OnForegroundForFront(nint hwnd)
+    {
+        if (_launchedSinceActive) _front.Foreground(IsPlayingWindow(hwnd), DateTimeOffset.Now);
+    }
+
+    /// <summary>Not the game: Game Atlas itself, Game Bar, launchers, the shell, Lossless Scaling.</summary>
+    private static readonly HashSet<string> NotTheGame = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "GameAtlas", "GameAtlas.Broker", "GameAtlas.Widget", GameAtlas.Core.FrameGen.LsLocator.ProcessName, "GameBar", "GameBarFTServer",
+        "XboxGameBarWidgets", "explorer", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "steam", "steamwebhelper",
+        "EpicGamesLauncher", "EpicWebHelper", "GalaxyClient", "GOG Galaxy Notifications Renderer", "XboxPcApp", "ApplicationFrameHost",
+        "conhost", "powershell", "LockApp", "TextInputHost",
+    };
+
+    /// <summary>Whether a window is the running game's: its program when known, else anything that isn't on the list above.</summary>
+    private bool IsPlayingWindow(nint window)
+    {
+        var name = GameAtlas.Core.FrameGen.LsHotkey.ProcessName(window);
+        if (name is null || NotTheGame.Contains(name)) return false;
+        return _playingProcess is not { Length: > 0 } playing || name.Equals(playing, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// #194: Game Atlas came back in front before the game settled there. Windows does this on its own while a game
+    /// starts (a launcher window closes before the game's appears, or Lossless Scaling's window comes and goes); it isn't
+    /// the player coming back, so Game options stays shut. Once the game's window is there it's put back in front. If
+    /// the game ends, or it's still not in front after <see cref="GameFrontTracker.GiveUpAfter"/>, it's handled as
+    /// coming back.
+    /// </summary>
+    private async void OnEarlyReturn()
+    {
+        var run = ++_earlyReturn;
+        var game = _lastLaunched;
+        CrashLog.Note("Now playing", $"Back in front {(DateTimeOffset.Now - _playStarted).TotalSeconds:0.0} s after Play, before {game?.Title ?? "the game"} settled: Game options stays shut");
+        try
+        {
+            while (true)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(1.5));
+                if (run != _earlyReturn || !_windowActive || !_launchedSinceActive || _launching) return;
+                if (_playingProcess is { Length: > 0 } && !GameStillRunning())
+                {
+                    CrashLog.Note("Now playing", "The game ended while starting");
+                    BackInFront();
+                    return;
+                }
+                var w = PlayingWindow();
+                if (w != IntPtr.Zero && IsWindow(w) && IsWindowVisible(w))
+                {
+                    if (IsIconic(w)) ShowWindow(w, 9 /* SW_RESTORE */);
+                    var ok = SetForegroundWindow(w);
+                    CrashLog.Note("Now playing", ok ? "Put the game back in front" : "Couldn't put the game back in front");
+                    if (ok) return;
+                }
+                if (_front.Settled(DateTimeOffset.Now))
+                {
+                    BackInFront();
+                    return;
+                }
+            }
+        }
+        catch (Exception ex) { CrashLog.Write("Now playing", ex); }
     }
 
     private bool GameStillRunning()
@@ -121,6 +192,7 @@ public sealed partial class MainWindow
 
     [DllImport("user32.dll")] private static extern bool IsWindow(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool IsIconic(IntPtr hwnd);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr hwnd, int cmd);
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr hwnd);
 }
