@@ -23,6 +23,8 @@ one and keeps your settings.
 ### C. Not visible: the page positions are settled (#158)
 - Tabs at 24 px, view pills at 96 px and content at 164 px (1080p) stay the standard; nothing moved in this build.
   The For You mockup board was updated to match.
+- Also not visible: the build's own screenshot run now reaches About this game and Tuning again (it counted one
+  row too few in Game options since the Frame generation row was added).
 
 ## Also in 0.9: one place for tabs and pills, For You on one grid, softer Home edges (#152, #153, #154)
 
