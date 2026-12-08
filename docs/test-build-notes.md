@@ -1,9 +1,34 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.9.x.0**,
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.9.x.0** (the number in the message with the test link),
 the same as the installer's last lines ("Installed GameAtlas 0.9.x.0"). If it still says 0.8, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
+
+## New in this build: Home details and the hint bar (#148, #149)
+
+### A. Home details sit right under the row, with one line of icon chips (#148)
+- On Home, look under the tile row: the game's logo now starts about 40 px under the row (focus glow included), with
+  **no empty band** between the tiles and the logo. The logo is centred in a slightly shorter area than before.
+- Under the logo there is **one row of chips** instead of two text lines: clock **64 h** (time played), arrow **Today**
+  (last played: Today / Yesterday / 3 days ago / Last week / Last month…), controller **Action** (main genre only),
+  calendar **2021** (release year), a coloured **score** badge, then the store's **logo** (never its name).
+- Press **◀ ▶** through a few games: a game you never played has no time or last-played chip, and a game without
+  details from RAWG shows only the store logo. No "—" anywhere.
+- The description is **up to 3 lines** (was 4), a little smaller and softer grey. A store tagline heading in front of it
+  (e.g. "The Unknown Journey Continues…") is gone.
+- Check at least one game with a long title and long description: nothing touches the hint bar (at least ~32 px left).
+- Press **X** on a game › **About this game**: every genre is there, and a new **Tags** line lists the top tags.
+- **Not visible:** with Narrator, each chip reads in full: "64 hours played", "Last played today", "Genre Action",
+  "Released 2021", "Critic score 93", "Steam".
+
+### B. The bottom bar has no box or line (#149)
+- On every page (Home, Library, Apps, For You, Settings), look at the bottom: the button prompts float over the page
+  with **no solid strip and no line** above them; the page just darkens softly towards the bottom.
+- Pick a game with **bright art** on Home: the prompts stay easy to read.
+- In the Library, scroll down: the posters fade out above the prompts instead of running under a strip.
+- Open the **Device drawer (View)**, then close it; open **Game options (X)**, then close it with **B**: while a
+  drawer is open you only see its own prompts (the page's prompts hide under it), and they come back when it closes.
 
 ## New in 0.9: frame generation with Lossless Scaling (#138)
 
