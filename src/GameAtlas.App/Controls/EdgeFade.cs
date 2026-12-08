@@ -18,6 +18,9 @@ namespace GameAtlas.App.Controls;
 /// The mask, as in the mockup: top transparent at the edge, 35 % at 28 px, solid at 88 px; bottom fades over the last
 /// 96 px; 48 px left and right on horizontal rows. An edge fades only while there's more content beyond it, in and
 /// out over 150 ms. Anything brought into view is kept the fade's height + 16 px clear of it.
+/// #154: the copy is captured from a box that reaches <see cref="GameTile.ShadowReach"/> (40 px) past the element on
+/// every side, and drawn back at the same offset, so a tile shadow that crosses the element's edge is captured whole
+/// (a layer cut at the capture border used to show its black source shape as a hard band).
 /// One helper for every scroller: <c>EdgeFade.Attach(scroller)</c>; <c>EdgeFade.AttachRow</c> for a row that
 /// slides without a scroller (the Home row).
 /// </summary>
@@ -38,7 +41,8 @@ public static class EdgeFade
             attached = true;
             try
             {
-                var mask = Mask.Create(scroller, horizontal, horizontal ? Side : top, horizontal ? Side : bottom, overflow: 0);
+                var mask = Mask.Create(scroller, horizontal, horizontal ? Side : top, horizontal ? Side : bottom,
+                    overflowX: GameTile.ShadowReach, overflowY: GameTile.ShadowReach);
                 if (mask is null) return;
                 void Update()
                 {
@@ -68,7 +72,8 @@ public static class EdgeFade
 
     /// <summary>
     /// A row that slides on its own (no scroller): left and right fades that the owner switches with the returned
-    /// action (more before, more after). <paramref name="overflow"/> keeps room above and below for focus glows.
+    /// action (more before, more after). <paramref name="overflow"/> keeps room above and below for focus glows; the
+    /// sides get the shadows' reach (#154).
     /// </summary>
     public static Action<bool, bool> AttachRow(FrameworkElement row, double overflow)
     {
@@ -81,7 +86,7 @@ public static class EdgeFade
             attached = true;
             try
             {
-                mask = Mask.Create(row, horizontal: true, Side, Side, overflow);
+                mask = Mask.Create(row, horizontal: true, Side, Side, overflowX: GameTile.ShadowReach, overflowY: overflow);
                 mask?.Show(wanted.Item1, wanted.Item2);
             }
             catch (Exception ex) { CrashLog.Write("EdgeFade (row)", ex); }
@@ -108,7 +113,7 @@ public static class EdgeFade
             _end = end;
         }
 
-        public static Mask? Create(FrameworkElement source, bool horizontal, double startPx, double endPx, double overflow)
+        public static Mask? Create(FrameworkElement source, bool horizontal, double startPx, double endPx, double overflowX, double overflowY)
         {
             // The element gets a grid of its own (so hiding it hides nothing else) and a sibling above it for the copy.
             if (source.Parent is not Panel parent)
@@ -135,12 +140,16 @@ public static class EdgeFade
             Canvas.SetZIndex(wrapper, Canvas.GetZIndex(source));
             parent.Children.RemoveAt(at);
             var inner = new Grid();
-            // Room for focus glows above and below (the Home row): the copy is taken from a box that reaches past the
-            // element by that much, as a visual surface can't start above its source.
+            // Room for focus glows and tile shadows past the element (#117, #154): the copy is taken from a box that
+            // reaches past the element by that much on each side, as a visual surface can't start outside its source.
             var capture = source;
-            if (overflow > 0)
+            if (overflowX > 0 || overflowY > 0)
             {
-                var box = new Grid { Padding = new Thickness(0, overflow, 0, overflow), Margin = new Thickness(0, -overflow, 0, -overflow) };
+                var box = new Grid
+                {
+                    Padding = new Thickness(overflowX, overflowY, overflowX, overflowY),
+                    Margin = new Thickness(-overflowX, -overflowY, -overflowX, -overflowY),
+                };
                 box.Children.Add(source);
                 inner.Children.Add(box);
                 capture = box;
@@ -200,7 +209,8 @@ public static class EdgeFade
                 sprite.Size = new Vector2(w, h);
                 // Absolute stops along the fading axis, in the sprite's own pixels.
                 var length = horizontal ? w : h;
-                var lead = horizontal || overflow <= 0 ? 0 : (float)overflow;
+                // The fade starts at the element's own edge, not the capture box's.
+                var lead = (float)(horizontal ? overflowX : overflowY);
                 gradient.StartPoint = Vector2.Zero;
                 gradient.EndPoint = horizontal ? new Vector2(length, 0) : new Vector2(0, length);
                 float O(double px) => (float)Math.Clamp(px / length, 0, 1);
