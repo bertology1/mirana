@@ -227,12 +227,12 @@ Save-Screen '11-library'
 Assert-Chrome '11-library' @('Game options', 'Play')
 Send 'x' 2500                    # X: Game options, the right drawer (#62)
 Save-Screen '36-game-options'
-1..5 | ForEach-Object { Send '{DOWN}' 250 }    # Play, Change artwork, Reset, Favourite, Wrong game?, About this game
+1..6 | ForEach-Object { Send '{DOWN}' 250 }    # Play, Frame generation (#128), Change artwork, Reset, Favourite, Wrong game?, About this game
 Send '~' 2500                    # A: About this game, its own page
 Save-Screen '37-about-game'
 Send '{ESC}' 1200                # B: back to the Library, same tile
 Send 'x' 2500                    # Game options again
-1..6 | ForEach-Object { Send '{DOWN}' 250 }    # … About this game, Tuning (#97)
+1..7 | ForEach-Object { Send '{DOWN}' 250 }    # … About this game, Tuning (#97)
 Send '~' 3000                    # A: Tuning, "Find the sweet spot" with the demo frame logs
 Save-Screen '55-tuning'
 Assert-Chrome '55-tuning' @('Show guide', 'Back')

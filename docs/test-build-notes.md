@@ -5,7 +5,28 @@ the same as the installer's last lines ("Installed GameAtlas 0.9.x.0"). If it st
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in this build: one place for tabs and pills, For You on one grid, softer Home edges (#152, #153, #154)
+## New in this build: hours wording and Tuning cards (#158, #159, #160)
+
+### A. Hours are written "8.7 h" everywhere in For You (#159)
+- Open **For You › Highlights** and look at **Your go-to games**: the hours on the bars read **"21 h"** and **"9.9 h"**
+  (with a space), and the sentence under them names the next game: **"Then ELDEN RING · 8.7 h"**.
+- **RT** to **Your games**: rows and the details panel say "112 h played", "30 h played" (with a space).
+- **RT** to **Your handheld**: This week shows "3 h played on battery" and "31 h plugged in at 100%".
+
+### B. Tuning uses the same cards as For You (#160)
+- Press **X** on a game › **Tuning** (Find the sweet spot). The two cards are flat and rounder (no hard shadow down
+  and to the right), with the same dark fill and faint edge as For You's cards.
+- The two cards are the **same width** (was 3 : 2), and the page's edges line up with the 64 px margins used on
+  Home, Library, Apps and For You.
+- Press **Y** (Show guide): the guide card has the same flat style.
+
+### C. Not visible: the page positions are settled (#158)
+- Tabs at 24 px, view pills at 96 px and content at 164 px (1080p) stay the standard; nothing moved in this build.
+  The For You mockup board was updated to match.
+- Also not visible: the build's own screenshot run now reaches About this game and Tuning again (it counted one
+  row too few in Game options since the Frame generation row was added).
+
+## Also in 0.9: one place for tabs and pills, For You on one grid, softer Home edges (#152, #153, #154)
 
 ### A. Tabs and view pills sit in the same place on every page (#152)
 - Press **LB / RB** through Home, Library, Apps and For You. The section tabs (Home · Library · Apps · For You) stay
