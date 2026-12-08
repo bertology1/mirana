@@ -15,3 +15,8 @@
   `WHATS-NEW.md`, so it travels with the build.
 - The first check is always: Device drawer (View button) shows the build's version. If it shows an older one,
   the install didn't take.
+
+## Bug reports
+- When the user reports a bug, note it in `docs/reported-bugs.md` (date, what they saw, the build) and reply that it's
+  noted. Don't investigate or fix it then. Bugs are logged as issues later, when the user asks, and worked on in bulk
+  with the other open items.
