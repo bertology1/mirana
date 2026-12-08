@@ -5,7 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
-| 2026-12-08 | 0.12.449.0 | Change: turning frame generation off (widget or Game options) while LS is scaling should press LS's current Scale hotkey, read fresh each time, the same way it's started; LS's own logic is the hotkey toggle. | Waiting |
+| 2026-12-08 | 0.12.449.0 | Change: the widget's Frame generation On/Off works like LS's Scale hotkey, a toggle: switching it presses LS's current Scale hotkey (read fresh each time), so Off ends LS frame gen and On starts it. Same in Game options while a game runs. | Waiting |
 | 2026-12-08 | 0.12.449.0 | Game Bar widget: none of the controls work; can't turn frame generation off or change anything (after #195's A change). | Waiting |
 | 2026-12-08 | 0.12.449.0 | Game Bar widget icon is still the coloured one, not the grey icon from #177. | Waiting |
 
