@@ -199,6 +199,7 @@ public sealed partial class MainWindow : Window
         _foreground.NeedsTap += () => ShowToast("Tap the screen to start using your controller.");
         InitGameExe();
         InitFrameGen();
+        InitInGameControls();
         Closed += (_, _) =>
         {
             _foreground.Dispose();
@@ -255,6 +256,7 @@ public sealed partial class MainWindow : Window
         ApplyLibrary(await _services.Library.LoadAsync());
         _ = CatchUpFrameGenAsync(); // #122/#123: find LS, retry unwritten changes, start it if a game uses it
         MaybeOfferCrashReport();
+        _ = BackFromWidgetAsync(); // #163: started from the widget's "Open in Game Atlas"
         _ = SyncAsync(announce: false); // refresh in the background on every start
         MaybeCheckForUpdates();
         _ = DueRemindersAsync();
@@ -340,6 +342,7 @@ public sealed partial class MainWindow : Window
             }
             UpdateClock();
             Shell.Focus(FocusState.Programmatic);
+            _ = BackFromWidgetAsync(); // #163: take the widget's saves, and go where it asked
             if (_launchedSinceActive && !_launching && !OnBackFromGame())
             {
                 // The game has ended (if it's still running, Game options opened on Now playing, #112).
@@ -410,12 +413,15 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage, TuningPage];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage, TuningPage, InGameControls];
 
     private void Show(IInputView view)
     {
         LeaveTopBar(); // #164: a new page starts with its own focus
-        foreach (var v in AllViews) v.Visibility = ReferenceEquals(v, view) ? Visibility.Visible : Visibility.Collapsed;
+        // #171: the in-game controls card sits over the page the player was on (dimmed), so that page stays visible.
+        var under = ReferenceEquals(view, InGameControls) ? _current : null;
+        foreach (var v in AllViews)
+            v.Visibility = ReferenceEquals(v, view) || ReferenceEquals(v, under) ? Visibility.Visible : Visibility.Collapsed;
         _current = view;
         if (GameOptions.IsOpen) CloseGameOptions();
         CrashReporter.Add("view", view.GetType().Name.Replace("View", ""));
@@ -432,12 +438,13 @@ public sealed partial class MainWindow : Window
         // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
         // plain background elsewhere.
         Backdrop.Dimmed = view is not HomeView;
-        Backdrop.Show(view switch
-        {
-            HomeView => Home.Selected,
-            ArtPickerView or DetailsMatchView or AboutGameView => _gamePageFor,
-            _ => null,
-        }, immediately: !ReferenceEquals(view, Home));
+        if (under is null)
+            Backdrop.Show(view switch
+            {
+                HomeView => Home.Selected,
+                ArtPickerView or DetailsMatchView or AboutGameView => _gamePageFor,
+                _ => null,
+            }, immediately: !ReferenceEquals(view, Home));
         view.OnShown();
     }
 

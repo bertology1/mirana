@@ -1,11 +1,74 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.9.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed GameAtlas 0.9.x.0"). If it still says 0.8, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.10.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed GameAtlas 0.10.x.0"). If it still says 0.9, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in this build: Tuning goal pills and flat game rows (follow-ups to #160 and #153)
+## New in this build: Game Atlas in Xbox Game Bar, and a settings cog (#163, #164, #168–#171)
+
+Install with `Install-GameAtlas.ps1` as usual. It now also installs a small Microsoft C++ runtime (in this folder's
+**Dependencies**) if the PC doesn't have it; the Game Bar widget needs it.
+
+### A. A settings cog in the top bar; no more handheld-button bindings (#164)
+- On **Home**, press **▲** from the games row: focus moves to the top bar and lands on a round **cog** left of your
+  profile picture (white ring). The hints read **◀▶ Move · B Back · A Settings**.
+- Press **A**: Settings opens. Press **B** to come back. Press **▲** again, then **▶**: the ring moves to your profile
+  picture (hint **A Profile**); **A** opens Settings › Accounts & profile.
+- **B** or **▼** leaves the top bar; you are back on the games where you were. **LB/RB** in the top bar leave it and
+  switch sections as usual. The same works from the **Library** (▲ from the top row of posters), Apps and For You.
+- Tapping the cog with a finger opens Settings too.
+- **Settings › Controller** now just lists what the buttons do in Game Atlas, with **Settings: the cog in the top bar**
+  and **Game options: X on a game**. The Armoury Crate / Library button set-up is gone, and those buttons do whatever
+  your handheld's own app says (not visible unless you had set them up before).
+
+### B. "Turn on in-game controls?" (#171)
+- Shown **once**: on the first start with Lossless Scaling installed (or the first time Game Atlas finds it), over
+  Home. Card: **GAME IMPROVEMENTS · Turn on in-game controls?**, three points (a profile for every game, made for the
+  controller, more to come), a teal notice that Windows will ask permission once, **A Turn on** (focused) and
+  **B Not now**, and a small picture of the widget on the right.
+- **A Turn on**: if Lossless Scaling isn't set up yet, Windows asks for permission once. Then
+  **✓ In-game controls are on** with three steps (start a game · press the Xbox button · pick Game Atlas). **A Got it**
+  takes you back where you were.
+- **B Not now**: the card closes and isn't shown again.
+- Already answered on an earlier build? It won't show. Use **Settings › Game improvements** (C), or the demo previews
+  there.
+
+### C. Settings › Game improvements (#171)
+- **Settings** (the cog) › **Game improvements** (new, above Frame Generation): **In-game controls On/Off**. **A**
+  switches it. Turning it on runs the Lossless Scaling setup if it's needed (one Windows prompt), then a toast says
+  where to find it. **Where to find it** explains how to get the widget back if you closed it in Game Bar.
+
+### D. The Game Atlas widget in Game Bar (#163, #168, #169, #170)
+The widget installs with Game Atlas (same package). It needs **Lossless Scaling** for its controls.
+1. Start a game (windowed or borderless full screen), then press the **Xbox button** (or **Win+G**).
+2. Game Atlas should be **near the top of Game Bar's widget list** and open once by itself after the first install.
+   If it doesn't, open **Widget menu** and pick **Game Atlas**.
+3. While it starts, it says **Starting Game Atlas…** for a moment (it starts a hidden helper, Atlas Broker).
+4. With controls on, you see the **game's art, title, store logo**, a teal status (**On · 2x · paused while Game Bar
+   is open**), and a chip: **Profile saved** (green), **Unsaved changes** (amber) or **No profile yet**.
+5. **▲▼** move through **Frame generation · Mode · Multiplier (or Target fps) · Flow scale · Performance mode**, then
+   **Save profile** and **Open full tuning in Game Atlas**. The focused row has a white ring, a slight zoom and its help
+   text underneath.
+6. **◀▶** change the focused value; **A** toggles On/Off. After a change the chip turns amber and **Save profile**
+   turns white with an **X**. **X** saves it for this game (toast **Profile saved for …**), **Y** undoes back to the
+   saved profile. Go back to the game: Lossless Scaling restarts with the new values (it takes a few seconds before it
+   starts scaling again).
+7. Close the game without saving: the next launch uses the saved profile again.
+8. A game with anti-cheat: Frame generation says **Hold A**; a ring fills while you hold **A** for a second.
+9. **B** closes Game Bar as usual; **LB/RB** do what Game Bar does.
+10. Messages instead of controls: **In-game controls are off** (Settings › Game improvements off; **A Open Game
+    Atlas**), **Get it on** + Steam logo (Lossless Scaling not installed), **Set up in Game Atlas** (setup not done),
+    **No game running**, and on the first open a short tip with **A Got it**.
+11. **Open full tuning in Game Atlas** (or **A** on a message's Open action) leaves the game and opens Game Atlas on
+    the right page (the game's Tuning page, Settings › Frame Generation, or the game's frame generation panel).
+- **Not visible:** the widget's saves are written to Game Atlas's settings by Atlas Broker; when you come back to
+  Game Atlas it picks them up, so Game options shows the same values. The broker logs to **broker.log** in Game
+  Atlas's data folder and closes 30 s after the widget does.
+- **Not testable in the build's screenshots:** Game Bar can't run on the build server, so there are no pictures of the
+  widget itself; please send a photo if something looks wrong.
+
+## Also in 0.9: Tuning goal pills and flat game rows (follow-ups to #160 and #153)
 
 ### A. Tuning's goals use the same pills as the Library and For You
 - Press **X** on a game › **Tuning**. The goal row reads **Goal**, then **LB**, **Longest battery · Balanced · Best
