@@ -12,6 +12,7 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        Resources.MergedDictionaries.Insert(0, new Microsoft.UI.Xaml.Controls.XamlControlsResources());
         // Never vanish silently: log anything unexpected to crash.txt in the app's data folder.
         UnhandledException += (_, e) =>
         {

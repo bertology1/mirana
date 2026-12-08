@@ -11,8 +11,9 @@ one and keeps your settings.
   Lossless Scaling, it could do both at once at start. Start Game Atlas from the Start menu (not a game): it should stay
   open. If Lossless Scaling is installed, the "Turn on in-game controls?" card appears once over Home; press **B**: it
   closes and Game Atlas keeps running.
-- **The widget starts.** It closed the moment Windows started it (it began on the wrong kind of thread), so Game Bar
-  showed "something's not playing nice". It also opens now even if it can't read Game Bar's start-up message. Press the **Xbox
+- **The widget starts.** It closed the moment Windows started it, so Game Bar showed "something's not playing nice".
+  Two causes, both fixed: it began on the wrong kind of thread, and Windows loaded Game Atlas's own look for it, which
+  it can't read. Game Atlas itself should look exactly as before (not visible). It also opens now even if it can't read Game Bar's start-up message. Press the **Xbox
   button**, pick **Game Atlas** in the widget list: you should see the widget's own screen ("Starting Game Atlas…",
   then your game or "No game running"), not Game Bar's "something's not playing nice". If you still see that message,
   see the next point.

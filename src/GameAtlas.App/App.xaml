@@ -6,9 +6,9 @@
     RequestedTheme="Dark">
     <Application.Resources>
         <ResourceDictionary>
-            <ResourceDictionary.MergedDictionaries>
-                <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
-            </ResourceDictionary.MergedDictionaries>
+            <!-- XamlControlsResources is added in App.xaml.cs, not here: the Game Bar widget (#170) shares this package,
+                 and Windows' own XAML loads this file for it too, where that WinUI type doesn't exist and the widget
+                 closes. Keep this file to colours, brushes and fonts. -->
             <Color x:Key="GameAtlasBg">#FF101218</Color>
             <Color x:Key="GameAtlasSurface">#FF181B23</Color>
             <Color x:Key="GameAtlasPanel">#FF1F232D</Color>
