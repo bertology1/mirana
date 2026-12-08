@@ -88,15 +88,36 @@ public static class LsHotkey
         };
     }
 
+    /// <summary>How long before the press the player is told frame generation is coming (#196).</summary>
+    public static readonly TimeSpan NoticeLead = TimeSpan.FromSeconds(5);
+
+    /// <summary>What the player is told, <see cref="NoticeLead"/> before the press.</summary>
+    public const string NoticeText = "Frame generation starts in 5 seconds";
+
     /// <summary>
     /// Waits, then presses LS's current hotkey once if the game is in front, LS is running and it isn't scaling yet.
-    /// <paramref name="isGame"/> says whether the window in front is the game's.
+    /// <paramref name="isGame"/> says whether the window in front is the game's. With <paramref name="notice"/> (#196),
+    /// the same checks are made <see cref="NoticeLead"/> before the press (the wait stays the same in all), and only if
+    /// they pass is the player told and the hotkey pressed when the lead is over.
     /// </summary>
-    public static async Task<LsHotkeyResult> StartScalingAsync(string settingsPath, Func<nint, bool> isGame, TimeSpan wait, CancellationToken ct = default)
+    public static async Task<LsHotkeyResult> StartScalingAsync(string settingsPath, Func<nint, bool> isGame, TimeSpan wait,
+        Action? notice = null, CancellationToken ct = default)
     {
         if (!OperatingSystem.IsWindows()) return LsHotkeyResult.NotWindows;
-        await Task.Delay(wait, ct);
-        var result = Press(settingsPath, isGame, out var detail);
+        var lead = notice is null ? TimeSpan.Zero : NoticeLead;
+        await Task.Delay(wait > lead ? wait - lead : TimeSpan.Zero, ct);
+        string detail;
+        if (notice is not null)
+        {
+            if (Check(settingsPath, isGame, out detail, out _) is { } notReady)
+            {
+                LosslessService.Note?.Invoke("Lossless Scaling", $"Hotkey: {notReady}{detail}");
+                return notReady;
+            }
+            notice();
+            await Task.Delay(lead, ct);
+        }
+        var result = Press(settingsPath, isGame, out detail);
         if (result == LsHotkeyResult.SentNoChange)
         {
             // LS shows its scaling window a moment after the hotkey.
@@ -112,15 +133,24 @@ public static class LsHotkey
 
     private static LsHotkeyResult Press(string settingsPath, Func<nint, bool> isGame, out string detail)
     {
+        if (Check(settingsPath, isGame, out detail, out var chord) is { } notReady) return notReady;
+        Send(chord!);
+        return LsHotkeyResult.SentNoChange;
+    }
+
+    /// <summary>Null when the hotkey can be pressed now (the chord is given), else why not.</summary>
+    private static LsHotkeyResult? Check(string settingsPath, Func<nint, bool> isGame, out string detail, out IReadOnlyList<ushort>? chord)
+    {
         detail = "";
+        chord = null;
         var front = GetForegroundWindow();
         if (front == 0 || !isGame(front)) { detail = $" (in front: {ProcessName(front) ?? "nothing"})"; return LsHotkeyResult.NotInFront; }
         if (LsPids().Count == 0) return LsHotkeyResult.NotRunning;
         if (IsScaling()) return LsHotkeyResult.AlreadyScaling;
-        if (ReadChord(settingsPath) is not { } chord) { detail = " (Settings.xml has no hotkey Game Atlas can press)"; return LsHotkeyResult.NoHotkey; }
-        detail = $" ({Describe(chord)})";
-        Send(chord);
-        return LsHotkeyResult.SentNoChange;
+        if (ReadChord(settingsPath) is not { } read) { detail = " (Settings.xml has no hotkey Game Atlas can press)"; return LsHotkeyResult.NoHotkey; }
+        chord = read;
+        detail = $" ({Describe(read)})";
+        return null;
     }
 
     /// <summary>
