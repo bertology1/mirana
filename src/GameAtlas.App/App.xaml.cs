@@ -50,6 +50,13 @@ public partial class App : Application
 
         try
         {
+            // WinUI's control styles, added here rather than in App.xaml: Windows' own XAML also reads App.xaml when it
+            // starts the Game Bar widget in this package (#170), and that type doesn't exist there.
+            Resources.MergedDictionaries.Add(new Microsoft.UI.Xaml.Controls.XamlControlsResources());
+        }
+        catch (Exception ex) { CrashLog.Write("Control styles", ex); }
+        try
+        {
             _window = new MainWindow();
             _window.Activate();
         }
