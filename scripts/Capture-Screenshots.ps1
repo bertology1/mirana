@@ -460,6 +460,11 @@ function Show-CrashRecords {
         Where-Object { $_.Message -match 'GameAtlas' } | Select-Object -First 6 |
         ForEach-Object { Write-Host "::warning::Windows recorded a crash ($($_.ProviderName)):"; Write-Host ($_.Message -split "`n" | Select-Object -First 20 | Out-String) }
 }
+function Show-WhyExited {
+    Write-Host "Game Atlas processes now: $((Get-Process -Name 'GameAtlas*' -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')"
+    Show-Logs 'crash.txt', 'log.txt'
+    Show-CrashRecords
+}
 $smokeStart = Get-Date
 try {
     Get-ChildItem $state -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
@@ -541,7 +546,7 @@ if ($process) {
     Save-Screen '21-crash-report-view'
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 }
-else { Write-Warning 'Game Atlas exited before the crash report screenshots' }
+else { Write-Warning 'Game Atlas exited before the crash report screenshots'; Show-WhyExited }
 
 # The library sync progress on the hint bar (#64), frozen part-way with --demo-sync.
 Start-Sleep 2
@@ -556,7 +561,7 @@ if ($process) {
     Save-Screen '42-sync-progress-library'
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 }
-else { Write-Warning 'Game Atlas exited before the sync progress screenshots' }
+else { Write-Warning 'Game Atlas exited before the sync progress screenshots'; Show-WhyExited }
 
 # The same screens at 150 % display scaling, as on most handhelds (#34): smaller tiles, owned games in the Library.
 $scale = [Dpi]::Set(150)
