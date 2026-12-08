@@ -108,7 +108,7 @@ public sealed partial class HintsBar : UserControl
         LeftText.FontSize = TypeScale.Scaled(16);
         Bar.MinHeight = Math.Round(64 * Math.Max(1, TypeScale.Factor * 0.9));
         Hints.Children.Clear();
-        foreach (var (button, label) in _hints.Select(ControllerGlyphs.ForDevice))
+        foreach (var (button, label) in _hints)
         {
             var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             item.Children.Add(Glyph(button));

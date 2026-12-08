@@ -18,7 +18,7 @@
             <controls:Backdrop x:Name="Backdrop" Grid.RowSpan="2" />
 
             <!-- Top bar (#20). Left: the sections, LB Home · Library · Apps · Analytics RB, with a teal underline that glides between them.
-                 Right: Wi-Fi, battery, clock and the profile picture. The version is in the Device drawer. -->
+                 Right: the settings cog (#164), Wi-Fi, battery, clock and the profile picture. The version is in the Device drawer. -->
             <Grid x:Name="TopBar" Padding="64,24,64,0" Canvas.ZIndex="2" Height="72">
                 <TextBlock x:Name="VersionText" Visibility="Collapsed" />
                 <Grid x:Name="Tabs" HorizontalAlignment="Left" VerticalAlignment="Center">
@@ -41,6 +41,12 @@
                     </Canvas>
                 </Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="26">
+                    <!-- Settings (#164): a 44 px round cog before the status icons. Up from a page's first row, then A. -->
+                    <Border x:Name="SettingsCog" Width="44" Height="44" CornerRadius="22" Background="#33FFFFFF"
+                            BorderBrush="White" BorderThickness="0" Tapped="SettingsCog_Tapped"
+                            AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings">
+                        <FontIcon Glyph="&#xE713;" FontSize="20" Foreground="#FFF4F7FA" />
+                    </Border>
                     <Ellipse x:Name="UpdateDot" Width="10" Height="10" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"
                              Visibility="Collapsed" ToolTipService.ToolTip="Updates available (View › Updates)" />
                     <FontIcon x:Name="NetworkIcon" FontSize="22" Foreground="#FFF4F7FA" Visibility="Collapsed" />

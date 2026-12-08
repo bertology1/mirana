@@ -490,6 +490,7 @@ public sealed partial class AnalyticsView
             _ => false,
         };
         if (moved) return;
+        if (action == GameAction.Up) { TopBarFocus.Request(); return; } // #164: nothing above, so the top bar
         if (action is GameAction.Left or GameAction.Right or GameAction.Up or GameAction.Down) { App.Services.Sounds.Play(UiSound.Bump); return; }
 
         if (_zone == Zone.Shelf && _shelfIndex < shelf)

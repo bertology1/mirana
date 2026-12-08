@@ -242,9 +242,11 @@ Send 'y' 1500                    # Y: the guide (where to set the power limit an
 Save-Screen '57-tuning-guide'
 Send '{ESC}' 800                 # B: closes the guide
 Send '{ESC}' 1200                # B: back to the Library, same tile
-Send '{UP}' 1200                 # Up from the top row: the filter pills (#63)
-Save-Screen '38-library-filters'
-Send '{ESC}' 800
+Send '{UP}' 1200                 # Up from the top row: the settings cog in the top bar (#164)
+Save-Screen '38-library-settings-cog'
+Send '{RIGHT}' 800               # Right: the profile picture
+Save-Screen '38b-library-profile-focus'
+Send '{ESC}' 800                 # B: back to the same tile
 Send 'q' 1500                    # LB: back to Home
 Send 'x' 2500                    # X on Home: the same drawer
 Save-Screen '39-home-game-options'

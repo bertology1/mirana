@@ -375,7 +375,8 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         {
             case GameAction.Left: Move(_index % Columns == 0 ? 0 : -1); break;
             case GameAction.Right: Move(_index % Columns == Columns - 1 || _index + 1 >= count ? 0 : 1); break;
-            case GameAction.Up: Move(_index >= Columns ? -Columns : 0); break;
+            case GameAction.Up when _index < Columns: TopBarFocus.Request(); break; // #164
+            case GameAction.Up: Move(-Columns); break;
             case GameAction.Down: Move(_index + Columns < count ? Columns : _index / Columns < (count - 1) / Columns ? count - 1 - _index : 0); break;
             case GameAction.A: App.Services.Sounds.Play(UiSound.Confirm); Activate(); break;
             case GameAction.X when _index < _apps.Count: OpenOptions(_apps[_index]); break;

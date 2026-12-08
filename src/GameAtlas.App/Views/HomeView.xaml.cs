@@ -29,7 +29,7 @@ public enum HomeAction { Play, Options }
 /// </summary>
 public sealed partial class HomeView : UserControl, IInputView
 {
-    private enum Zone { Profile, Row, Actions }
+    private enum Zone { Row, Actions }
 
     private const int RecentCount = 16;
     /// <summary>The focused tile's scale (#94): the grid's 1.04, down from 1.08.</summary>
@@ -70,8 +70,6 @@ public sealed partial class HomeView : UserControl, IInputView
     /// <summary>The highlighted game changed (null when there are no games).</summary>
     public event Action<Game?>? SelectionChanged;
     /// <summary>The profile picture in the top bar gained (true) or lost focus.</summary>
-    public event Action<bool>? ProfileFocusChanged;
-    public event Action? ProfileRequested;
 
     public HomeView()
     {
@@ -277,15 +275,6 @@ public sealed partial class HomeView : UserControl, IInputView
 
         switch (_zone)
         {
-            case Zone.Profile:
-                switch (action)
-                {
-                    case GameAction.A: sounds.Play(UiSound.Open); ProfileRequested?.Invoke(); break;
-                    case GameAction.Down or GameAction.B: sounds.Play(UiSound.Move); SetZone(Zone.Row); break;
-                    default: sounds.Play(UiSound.Bump); break;
-                }
-                break;
-
             case Zone.Row:
                 switch (action)
                 {
@@ -293,7 +282,7 @@ public sealed partial class HomeView : UserControl, IInputView
                     case GameAction.Right: Move(1); break;
                     case GameAction.Down when _actions.Count > 0: sounds.Play(UiSound.Move); SetZone(Zone.Actions); break;
                     case GameAction.Down: sounds.Play(UiSound.Bump); break;
-                    case GameAction.Up: sounds.Play(UiSound.Move); SetZone(Zone.Profile); break;
+                    case GameAction.Up: TopBarFocus.Request(); break; // #164: the cog and the picture
                     case GameAction.A when Selected is { } game: Motion.PressFeedback(_tiles[_index]); LaunchRequested?.Invoke(game); break;
                     case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
                     case GameAction.B:
@@ -328,7 +317,6 @@ public sealed partial class HomeView : UserControl, IInputView
     {
         _zone = zone;
         if (zone == Zone.Actions) _actionIndex = Math.Clamp(_actionIndex, 0, Math.Max(0, _actions.Count - 1));
-        ProfileFocusChanged?.Invoke(zone == Zone.Profile);
         UpdateFocus();
     }
 
@@ -352,7 +340,7 @@ public sealed partial class HomeView : UserControl, IInputView
         {
             App.Services.Sounds.Play(UiSound.Move);
             if (index == _index && _zone == Zone.Row) LaunchRequested?.Invoke(game);
-            else { _index = index; _zone = Zone.Row; ProfileFocusChanged?.Invoke(false); UpdateSelection(); }
+            else { _index = index; _zone = Zone.Row; UpdateSelection(); }
         };
         _tiles.Add(tile);
         Track.Children.Add(tile);
@@ -798,16 +786,15 @@ public sealed partial class HomeView : UserControl, IInputView
         catch (Exception ex) { CrashLog.Write("Details stagger", ex); }
     }
 
-    /// <summary>#19: ⧉ Device · ≡ Menu · Y Search · X Game options · A Play.</summary>
+    /// <summary>#19, #164: ≡ Menu · Y Search · X Game options · A Play.</summary>
     private void UpdateHints()
     {
-        if (_games.Count == 0) { Hints.SetHints(("⧉", "Device"), ("☰", "Menu")); return; }
+        if (_games.Count == 0) { Hints.SetHints(("☰", "Menu")); return; }
         switch (_zone)
         {
-            case Zone.Profile: Hints.SetHints(("B", "Back"), ("A", "Profile")); break;
-            case Zone.Actions: Hints.SetHints(("⧉", "Device"), ("☰", "Menu"), ("Y", "Search"), ("B", "Back"), ("A", "Select")); break;
+            case Zone.Actions: Hints.SetHints(("☰", "Menu"), ("Y", "Search"), ("B", "Back"), ("A", "Select")); break;
             // Not-installed games: A installs (#95).
-            default: Hints.SetHints(("⧉", "Device"), ("☰", "Menu"), ("Y", "Search"), ("X", "Game options"),
+            default: Hints.SetHints(("☰", "Menu"), ("Y", "Search"), ("X", "Game options"),
                 ("A", Selected is { IsInstalled: false } ? "Install" : "Play")); break;
         }
     }
