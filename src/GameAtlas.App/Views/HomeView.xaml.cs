@@ -189,19 +189,16 @@ public sealed partial class HomeView : UserControl, IInputView
         TitleText.FontSize = Math.Round(TitleFallback * _scale);
         TitleText.LineHeight = Math.Round(TitleText.FontSize * 1.05);
         TypeScale.Style(DescriptionText, TypeScale.BodyToken);
-        DescriptionText.FontSize = TypeScale.Scaled(22); // up to four lines at 22 px (#95)
-        DescriptionText.LineHeight = Math.Round(DescriptionText.FontSize * 1.4);
-        DescriptionText.Foreground = new SolidColorBrush(TypeScale.Primary);
-        InfoLine.FontFamily = TypeScale.UiFont;
-        InfoLine.FontSize = TypeScale.Scaled(20); // tags: 20 px (#95)
-        InfoLine.FontWeight = new Windows.UI.Text.FontWeight { Weight = 500 };
-        InfoLine.Foreground = new SolidColorBrush(InfoColor);
+        DescriptionText.FontSize = TypeScale.Scaled(21); // up to three lines at 21 px, line height 1.5 (#148)
+        DescriptionText.LineHeight = Math.Round(DescriptionText.FontSize * 1.5);
+        DescriptionText.Foreground = new SolidColorBrush(DescriptionColor);
         TypeScale.Style(EmptyText, TypeScale.BodyToken);
         EmptyText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
     }
 
-    private static readonly Color StatsColor = Color.FromArgb(255, 0xE3, 0xE8, 0xEE);
-    private static readonly Color InfoColor = Color.FromArgb(255, 0xAE, 0xB8, 0xC4);
+    private static readonly Color ChipText = Color.FromArgb(255, 0xE3, 0xE8, 0xEE);
+    private static readonly Color ChipIcon = Color.FromArgb(255, 0xC9, 0xD2, 0xDC);
+    private static readonly Color DescriptionColor = Color.FromArgb(255, 0xC9, 0xD2, 0xDC);
 
     /// <summary>
     /// Centres the scrim ellipse on the whole details panel, padded so it fades out well beyond the text with no
@@ -401,18 +398,20 @@ public sealed partial class HomeView : UserControl, IInputView
             t.SetDecodeWidth((int)Math.Round(_tile * FocusScale));
         }
 
-        _topGap = Math.Max(8, Math.Round(46 * _scale) - grow - shadow);
-        _bottomGap = Math.Round(32 * _scale); // anchored ~32 px above the hint bar (#95)
+        // #148: the details sit ~40 px under the row, measured from the focus ring and glow (the row's host also
+        // holds the tiles' shadow room below that), and keep at least 32 px above the hint bar.
+        _topGap = Math.Max(0, Math.Round(40 * _scale) - shadow);
+        _bottomGap = Math.Round(32 * _scale);
         AnchorDetails();
-        DetailsPanel.Spacing = Math.Round(Math.Clamp(vh * 0.017, 10, 24));
-        // #95: a 210 px logo area (was 170) and logos about 15 % larger.
-        _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(736 * _scale, vw * 0.48)), Math.Round(210 * _scale));
+        DetailsPanel.Spacing = Math.Round(22 * _scale);
+        // #148: a 180 px logo area, the logo centred in it vertically.
+        _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(736 * _scale, vw * 0.48)), Math.Round(180 * _scale));
         LogoHost.MinHeight = _logoBox.Height;
         PlaceLogo();
         TitleText.FontSize = Math.Round(TitleFallback * _scale);
         TitleText.LineHeight = Math.Round(TitleText.FontSize * 1.05);
         TitleText.MaxWidth = Math.Round(vw * 0.6);
-        DescriptionText.MaxWidth = Math.Min(840 * Math.Max(1, TypeScale.Factor * 0.9), vw - 2 * _left);
+        DescriptionText.MaxWidth = Math.Min(820 * Math.Max(1, TypeScale.Factor * 0.9), vw - 2 * _left);
         Position();
         PlaceScrim();
     }
@@ -420,17 +419,21 @@ public sealed partial class HomeView : UserControl, IInputView
     private double _topGap = 26, _bottomGap = 64;
 
     /// <summary>
-    /// The details sit at the bottom, a little above the hint bar, so the room between them and the row is a stage for
-    /// the hero art that grows on taller screens (#40). With less than 24 px left between the row (its focus growth
-    /// included) and the details, they go back under the row instead.
+    /// #148 (replaces #40/#95's bottom anchoring): the details sit at the top, right under the row, so there's no
+    /// empty band between the tiles and the logo. If a long description would come within 32 px of the hint bar, it
+    /// gets fewer lines (three at most, one at least) rather than overlap it.
     /// </summary>
     private void AnchorDetails()
     {
         if (DetailsPanel.Parent is not Grid root || root.RowDefinitions.Count < 2) return;
-        var room = root.RowDefinitions[1].ActualHeight;
-        var fits = room > 0 && DetailsPanel.ActualHeight > 0 && room - DetailsPanel.ActualHeight - _bottomGap >= 24;
-        DetailsPanel.VerticalAlignment = fits ? VerticalAlignment.Bottom : VerticalAlignment.Top;
-        DetailsPanel.Margin = fits ? new Thickness(_left, 0, _left, _bottomGap) : new Thickness(_left, _topGap, _left, 0);
+        DetailsPanel.VerticalAlignment = VerticalAlignment.Top;
+        DetailsPanel.Margin = new Thickness(_left, _topGap, _left, 0);
+        var room = root.RowDefinitions[1].ActualHeight - _topGap - _bottomGap;
+        if (room <= 0 || DetailsPanel.ActualHeight <= 0 || DescriptionText.LineHeight <= 0) return;
+        var others = DetailsPanel.ActualHeight - DescriptionBlock.ActualHeight;
+        var lines = (int)Math.Floor((room - others) / DescriptionText.LineHeight);
+        var max = Math.Clamp(lines, 1, 3);
+        if (DescriptionText.MaxLines != max) DescriptionText.MaxLines = max;
     }
 
     /// <summary>
@@ -517,98 +520,107 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     private void RenderDescription() =>
-        DescriptionText.Text = _details?.Description is { Length: > 0 } d ? d.Trim() : "";
+        DescriptionText.Text = HomeFacts.Description(_details?.Description, title: Selected?.Title);
 
     /// <summary>
-    /// Line 1 (Inter 20/500): ⏱ 64 h played · Played today · Steam · [93 Critic score].
-    /// Line 2 (Inter 18/500): Action · Roguelike · 2021 — only once the details are known.
+    /// #148: one row of icon chips: time played, last played, main genre, release year, the critic score and the
+    /// store's logo (never its name). A missing value hides its chip; extra genres and tags are in About this game.
+    /// Each chip has a full name for Narrator.
     /// </summary>
     private void RenderFacts()
     {
-        StatsLine.Children.Clear();
-        InfoLine.Text = "";
+        FactsBlock.Children.Clear();
         if (Selected is not { } game) return;
         var details = _detailsFor == game.Id ? _details : null;
 
-        var parts = new List<UIElement>();
-        if (game.PlaytimeMinutes is int minutes and > 0)
-            parts.Add(Fact(minutes >= 60 ? $"{minutes / 60} h played" : $"{minutes} min played", ""));
-        if (game.LastPlayed is { } last) parts.Add(Fact(LastPlayedText(last)));
-        parts.Add(StoreIcons.Logo(game.Store, TypeScale.Scaled(26)));
-        if (details?.Metacritic is { } score) parts.Add(CriticScore(score));
-        for (var i = 0; i < parts.Count; i++)
+        if (HomeFacts.Playtime(game.PlaytimeMinutes) is { } played)
+            FactsBlock.Children.Add(Chip(ClockGlyph, played, HomeFacts.PlaytimeName(game.PlaytimeMinutes)!));
+        if (game.LastPlayed is { } last)
         {
-            if (i > 0) StatsLine.Children.Add(Dot());
-            StatsLine.Children.Add(parts[i]);
+            var ago = HomeFacts.PlayedAgo(last, DateTime.Now);
+            FactsBlock.Children.Add(Chip(HistoryGlyph, ago, $"Last played {ago.ToLowerInvariant()}"));
         }
-
-        var info = new List<string>();
-        if (details is not null)
-        {
-            info.AddRange(details.Genres.Take(2));
-            if (details.ReleaseYear is { } year) info.Add(year.ToString());
-        }
-        InfoLine.Text = string.Join("  ·  ", info);
-        InfoLine.Visibility = info.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (details?.Genres.FirstOrDefault() is { Length: > 0 } genre)
+            FactsBlock.Children.Add(Chip(GameGlyph, genre, $"Genre {genre}"));
+        if (details?.ReleaseYear is { } year)
+            FactsBlock.Children.Add(Chip(CalendarGlyph, year.ToString(), $"Released {year}"));
+        if (details?.Metacritic is { } score) FactsBlock.Children.Add(CriticScore(score));
+        var logo = StoreIcons.Logo(game.Store, Math.Round(30 * _scale));
+        logo.VerticalAlignment = VerticalAlignment.Center;
+        logo.Margin = new Thickness(4, 0, 0, 0);
+        FactsBlock.Children.Add(logo);
     }
 
-    private static TextBlock StatsText(string text)
+    // Segoe Fluent Icons / MDL2 line icons, 20 px (#148).
+    private const string ClockGlyph = "\uE121", HistoryGlyph = "\uE81C", GameGlyph = "\uE7FC", CalendarGlyph = "\uE787";
+
+    /// <summary>A chip: 40 px tall, 20 px text, 14 px side padding, white 8 % fill with a 1 px inner outline (#148).</summary>
+    private FrameworkElement Chip(string glyph, string text, string name)
     {
-        var t = new TextBlock
+        var height = Math.Round(40 * _scale);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Math.Round(8 * _scale), VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(new FontIcon
+        {
+            Glyph = glyph,
+            FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+            FontSize = Math.Round(20 * _scale),
+            Foreground = new SolidColorBrush(ChipIcon),
+            VerticalAlignment = VerticalAlignment.Center,
+        });
+        var label = new TextBlock
         {
             Text = text,
             FontFamily = TypeScale.UiFont,
-            FontSize = TypeScale.Scaled(22), // the meta line: 22 px (#95)
-            FontWeight = new Windows.UI.Text.FontWeight { Weight = 500 },
-            Foreground = new SolidColorBrush(StatsColor),
+            FontSize = TypeScale.Scaled(20),
+            FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(ChipText),
             VerticalAlignment = VerticalAlignment.Center,
+            TextLineBounds = TextLineBounds.Tight,
         };
-        TypeScale.Tabular(t);
-        return t;
+        TypeScale.Tabular(label);
+        row.Children.Add(label);
+        var chip = new Border
+        {
+            Height = height,
+            Padding = new Thickness(Math.Round(14 * _scale), 0, Math.Round(14 * _scale), 0),
+            CornerRadius = new CornerRadius(height / 2),
+            Background = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF)),
+            BorderThickness = new Thickness(1),
+            BackgroundSizing = BackgroundSizing.InnerBorderEdge,
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = row,
+        };
+        AutomationProperties.SetName(chip, name);
+        return chip;
     }
 
-    private static UIElement Fact(string text, string? glyph = null)
+    /// <summary>The critic score as a 40 px badge in its colour band, named in words for Narrator so it never relies on colour.</summary>
+    private FrameworkElement CriticScore(int score)
     {
-        if (glyph is null) return StatsText(text);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        row.Children.Add(new FontIcon { Glyph = glyph, FontSize = TypeScale.Scaled(20), Foreground = new SolidColorBrush(StatsColor), VerticalAlignment = VerticalAlignment.Center });
-        row.Children.Add(StatsText(text));
-        return row;
-    }
-
-    private static TextBlock Dot()
-    {
-        var t = StatsText("·");
-        t.Foreground = new SolidColorBrush(InfoColor);
-        return t;
-    }
-
-    /// <summary>The Metacritic score in its colour band, labelled in words so it never relies on colour.</summary>
-    private static UIElement CriticScore(int score)
-    {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        var size = Math.Round(40 * _scale);
         var badge = new Border
         {
-            MinWidth = Math.Round(TypeScale.Scaled(20) * 1.6),
-            Padding = new Thickness(6, 1, 6, 2),
-            CornerRadius = new CornerRadius(6),
+            MinWidth = size,
+            Height = size,
+            Padding = new Thickness(Math.Round(8 * _scale), 0, Math.Round(8 * _scale), 0),
+            CornerRadius = new CornerRadius(Math.Round(10 * _scale)),
             Background = new SolidColorBrush(MetacriticColor(score)),
             VerticalAlignment = VerticalAlignment.Center,
             Child = new TextBlock
             {
                 Text = score.ToString(),
                 FontFamily = TypeScale.UiFont,
-                FontSize = TypeScale.Scaled(18),
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 0x0B, 0x0E, 0x13)),
+                FontSize = TypeScale.Scaled(20),
+                FontWeight = FontWeights.ExtraBold,
+                Foreground = new SolidColorBrush(Color.FromArgb(255, 0x06, 0x21, 0x0F)),
                 HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
             },
         };
-        row.Children.Add(badge);
-        row.Children.Add(StatsText("Critic score"));
-        AutomationProperties.SetName(row, $"Critic score {score} out of 100, from Metacritic");
-        ToolTipService.SetToolTip(row, "Metacritic score");
-        return row;
+        AutomationProperties.SetName(badge, $"Critic score {score}");
+        ToolTipService.SetToolTip(badge, "Metacritic score");
+        return badge;
     }
 
     internal static string LastPlayedText(DateTimeOffset when)

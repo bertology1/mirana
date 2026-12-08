@@ -100,6 +100,8 @@ public sealed partial class AboutGameView : UserControl, IInputView
         if (d is not null)
         {
             if (d.Genres.Count > 0) Fact("Genres", string.Join(", ", d.Genres));
+            // #148: Home shows the main genre only; every genre and the top tags are here.
+            if (d.Tags.Count > 0) Fact("Tags", string.Join(", ", d.Tags.Take(8)));
             if (d.Released is { } r) Fact("Release", r);
             if (d.Developers.Count > 0) Fact("Developer", string.Join(", ", d.Developers));
             if (d.Publishers.Count > 0) Fact("Publisher", string.Join(", ", d.Publishers));
