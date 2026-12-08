@@ -32,8 +32,8 @@ public sealed partial class AnalyticsView : UserControl, IInputView
 
     private enum Sub { Highlights, Games, Health, Expedition }
 
-    private readonly StackPanel _pills = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
-    private readonly TextBlock _switchHint = TypeScale.Text("LT / RT switch view", TypeScale.SecondaryToken);
+    /// <summary>#152: the shared view pills (LT/RT glyphs at both ends), 24 px under the tabs.</summary>
+    private readonly ViewPills _pills = new();
     private readonly Grid _content = new();
     private readonly HintsBar _hints = new() { HidesWhenCovered = true };
     private readonly Grid _recap = new() { Visibility = Visibility.Collapsed };
@@ -53,19 +53,15 @@ public sealed partial class AnalyticsView : UserControl, IInputView
 
     public AnalyticsView()
     {
-        _switchHint.Foreground = new SolidColorBrush(TypeScale.OverlineColor);
-        _switchHint.HorizontalAlignment = HorizontalAlignment.Right;
-        _switchHint.VerticalAlignment = VerticalAlignment.Center;
-        var top = new Grid { Margin = new Thickness(96, 8, 96, 24) };
-        top.Children.Add(_pills);
-        top.Children.Add(_switchHint);
+        _pills.Requested += i => SwitchTo((Sub)i);
 
         var page = new Grid();
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        page.Children.Add(top);
-        _content.Margin = new Thickness(96, 0, 96, 16);
+        page.Children.Add(_pills);
+        PlaceRows();
+        PageLayout.Changed += () => { PlaceRows(); Render(); };
         Grid.SetRow(_content, 1);
         page.Children.Add(_content);
         Grid.SetRow(_hints, 2);
@@ -79,11 +75,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         Content = root;
         _share.Closed += () => ShowHints();
         _share.Toast += t => Toast?.Invoke(t);
-        TypeScale.Changed += () =>
-        {
-            TypeScale.Style(_switchHint, TypeScale.SecondaryToken);
-            Render();
-        };
+        TypeScale.Changed += Render;
     }
 
     public void SetData(AnalyticsInput input, string? problem)
@@ -121,26 +113,14 @@ public sealed partial class AnalyticsView : UserControl, IInputView
 
     private string ExpeditionName => $"Expedition {(_input?.Now ?? DateTimeOffset.Now).Year}";
 
-    private void RenderPills()
+    private void RenderPills() =>
+        _pills.SetItems([new("Highlights"), new("Your games"), new("Your handheld"), new(ExpeditionName)], (int)_sub);
+
+    /// <summary>#152: pills at 96 px and content at 164 px from the window's top (1080p), inside the shared 64 px margins.</summary>
+    private void PlaceRows()
     {
-        _pills.Children.Clear();
-        string[] names = ["Highlights", "Your games", "Your handheld", ExpeditionName];
-        for (var i = 0; i < names.Length; i++)
-        {
-            var on = i == (int)_sub;
-            var t = TypeScale.Text(names[i], TypeScale.HintToken);
-            t.FontWeight = on ? FontWeights.Bold : FontWeights.Normal;
-            t.Foreground = new SolidColorBrush(on ? Color.FromArgb(255, 0x10, 0x13, 0x1C) : Soft);
-            var pill = new Border
-            {
-                Child = t, Padding = new Thickness(20, 9, 20, 10), CornerRadius = new CornerRadius(6),
-                Background = new SolidColorBrush(on ? Lime : Color.FromArgb(255, 0x1A, 0x1F, 0x2B)),
-            };
-            var index = i;
-            pill.Tapped += (_, _) => SwitchTo((Sub)index);
-            AutomationProperties.SetName(pill, on ? $"{names[i]}, selected" : names[i]);
-            _pills.Children.Add(pill);
-        }
+        _pills.Margin = new Thickness(PageLayout.Margin, PageLayout.PillsY, PageLayout.Margin, 0);
+        _content.Margin = new Thickness(PageLayout.Margin, PageLayout.Gap, PageLayout.Margin, 16);
     }
 
     private void SwitchTo(Sub sub)
@@ -175,8 +155,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         if (WhyAction(action)) return;
         if (action is GameAction.LT or GameAction.RT)
         {
-            var next = (int)_sub + (action == GameAction.RT ? 1 : -1);
-            if (next < 0 || next > (int)Sub.Expedition) { App.Services.Sounds.Play(UiSound.Bump); return; }
+            if (_pills.Step(action == GameAction.RT ? 1 : -1) is not { } next) { App.Services.Sounds.Play(UiSound.Bump); return; }
             SwitchTo((Sub)next);
             return;
         }

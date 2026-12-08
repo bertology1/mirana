@@ -18,7 +18,7 @@ namespace GameAtlas.App.Views;
 
 /// <summary>
 /// Apps (#73, #74, #96): programs that aren't games, on the Library's grid (#93): 224 × 224 square tiles, 40 px
-/// between columns and 48 between rows, 7 columns, 56 px margins. Each tile shows the app's own icon centred on a plate,
+/// between columns and 48 between rows, 7 columns, the shared 64 px margins (#152). Each tile shows the app's own icon centred on a plate,
 /// on a colour sampled from it; the name sits below, with the store's logo before it for store apps. The last tile, Add app, opens a list of the apps in the Start menu.
 /// A opens the focused app, X its options (Open, Move to Games, Remove from Apps), B goes Home.
 /// </summary>
@@ -71,15 +71,6 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
 
     public AppsView()
     {
-        var title = TypeScale.Text("Apps", TypeScale.TitleToken);
-        var subtitle = TypeScale.Text("Programs that aren't games. Open them without leaving Game Atlas.", TypeScale.SecondaryToken);
-        subtitle.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
-        subtitle.VerticalAlignment = VerticalAlignment.Bottom;
-        subtitle.Margin = new Thickness(0, 0, 0, 5);
-        var header = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(Margin56, 6, Margin56, 0) };
-        header.Children.Add(title);
-        header.Children.Add(subtitle);
-
         _scroller = new ScrollViewer
         {
             Content = _grid,
@@ -88,17 +79,15 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         };
         EdgeFade.Attach(_scroller); // soft edges instead of hard cuts (#108)
         // Room inside the scroller for the focus ring, scale and shadow (#61, #72).
-        _grid.Margin = new Thickness(Margin56, 24, Margin56, 40);
+        // #152: no page title and no pill row; the first row starts where every page's content starts (164 px at 1080p).
+        _grid.Margin = new Thickness(PageLayout.Margin, PageLayout.ContentY, PageLayout.Margin, 40);
         _grid.HorizontalAlignment = HorizontalAlignment.Left;
 
         var page = new Grid();
-        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        page.Children.Add(header);
-        Grid.SetRow(_scroller, 1);
         page.Children.Add(_scroller);
-        Grid.SetRow(_hints, 2);
+        Grid.SetRow(_hints, 1);
         page.Children.Add(_hints);
 
         (_options, _optionsPanel) = BuildOptions();
@@ -129,14 +118,14 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
     private void Layout()
     {
         if (ActualWidth <= 0 || XamlRoot is null) return;
-        var width = Math.Max(400, ActualWidth - 2 * Margin56);
+        _grid.Margin = new Thickness(PageLayout.Margin, PageLayout.ContentY, PageLayout.Margin, 40);
+        var width = Math.Max(400, ActualWidth - 2 * PageLayout.Margin);
         (_cell, _gap) = TileGrid.Fit(width, Columns, XamlRoot.RasterizationScale);
         Build();
         Select(_index);
     }
 
     /// <summary>Side margins of the grid at 1080p, as in the Library (#93).</summary>
-    private const double Margin56 = 56;
 
     /// <summary>A grid cell: the tile, the glow behind it, and its name below (#96).</summary>
     private sealed record Cell(FrameworkElement Root, Grid Lift, Border Tile, CardGlow? Glow, TextBlock Name);
