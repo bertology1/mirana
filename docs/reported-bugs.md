@@ -5,4 +5,5 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-08 | 0.10.385.0 | The "Turn on in-game controls?" (Game improvements) card shows every time. It should show once and never again. | Noted |
 | 2026-12-08 | 0.10.358.0 | Game Atlas crashed, and the Game Bar widget showed "something's not playing nice". | Widget fixed in 0.10.385.0 (thread model, App.xaml). The app crash wasn't reproduced on the build server; needs the device's logs (`Collect-GameAtlasLogs.ps1`). |
