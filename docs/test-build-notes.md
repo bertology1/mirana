@@ -5,6 +5,21 @@ the same as the installer's last lines ("Installed GameAtlas 0.10.x.0"). If it s
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
+## Fixes in this build: the app closing, and the widget's "something's not playing nice"
+
+- **Game Atlas no longer reads the widget's saves before its own settings have loaded.** Before, on a PC with
+  Lossless Scaling, it could do both at once at start. Start Game Atlas from the Start menu (not a game): it should stay
+  open. If Lossless Scaling is installed, the "Turn on in-game controls?" card appears once over Home; press **B**: it
+  closes and Game Atlas keeps running.
+- **The widget opens even if it can't read Game Bar's start-up message.** Before, it could stay blank. Press the **Xbox
+  button**, pick **Game Atlas** in the widget list: you should see the widget's own screen ("Starting Game Atlas…",
+  then your game or "No game running"), not Game Bar's "something's not playing nice". If you still see that message,
+  see the next point.
+- **The widget now keeps a log** (not visible). If Game Atlas or the widget still fails, run
+  `Collect-GameAtlasLogs.ps1` from this folder (right-click › Run with PowerShell). It saves **GameAtlas-logs.zip** on
+  your Desktop: Game Atlas's crash.txt and log.txt, widget.log, broker.log and Windows' crash records for Game Atlas.
+  No settings or account data. Send that zip with your report.
+
 ## New in this build: Game Atlas in Xbox Game Bar, and a settings cog (#163, #164, #168–#171)
 
 Install with `Install-GameAtlas.ps1` as usual. It now also installs a small Microsoft C++ runtime (in this folder's

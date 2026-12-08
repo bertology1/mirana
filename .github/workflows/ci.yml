@@ -126,7 +126,7 @@ jobs:
       - name: Add install script
         shell: pwsh
         run: |
-          Copy-Item scripts\Install-GameAtlas.ps1 artifacts\
+          Copy-Item scripts\Install-GameAtlas.ps1, scripts\Collect-GameAtlasLogs.ps1 artifacts\
           # The Game Bar SDK needs the app-container C++ runtime (#170); Install-GameAtlas.ps1 installs it if missing.
           $vclibs = "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows Kits\10\ExtensionSDKs\Microsoft.VCLibs\14.0\Appx\Retail\x64\Microsoft.VCLibs.x64.14.00.appx"
           if (-not (Test-Path $vclibs)) { throw "No VCLibs package at $vclibs" }
