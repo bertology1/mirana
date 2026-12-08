@@ -160,7 +160,7 @@ if (-not $process) {
     if (Test-Path $crash) { Get-Content $crash | Write-Host }
     Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', '.NET Runtime'; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
         Select-Object -First 4 | ForEach-Object { Write-Host "[$($_.ProviderName)] $(($_.Message -split "`n" | Select-Object -First 25) -join "`n")" }
-    throw 'Game Atlas exited before the screenshots''
+    throw 'Game Atlas exited before the screenshots'
 }
 [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
 Start-Sleep 1
