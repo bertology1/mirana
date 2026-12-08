@@ -5,7 +5,7 @@ the same as the installer's last lines ("Installed GameAtlas 0.10.x.0"). If it s
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New fixes in this build: things that came back every time, and frame generation in game
+## New fixes in this build: things that came back every time, frame generation in game, and Game Atlas closing
 
 ### 1. "Turn on in-game controls?" shows once
 - **Before:** the card came back at every start. Game Atlas and the widget's background helper each kept their own
@@ -35,6 +35,18 @@ one and keeps your settings.
 - **Check in game with the widget:** press the Xbox button, change **Multiplier** in Game Atlas's widget, press **X**,
   close Game Bar. Lossless Scaling restarts with the new value: no window over the game, the game keeps focus, and it
   scales again after the delay.
+
+### 4. Game Atlas no longer closes when saving a setting fails
+- **Before:** when Windows refused a save of Game Atlas's settings (another program, such as the widget's helper or a
+  virus scan, had the file open), Game Atlas closed on the spot, with no crash report. The build server reproduced it:
+  Game Atlas closed a few seconds after it started.
+- **Now:** a save waits for the file (up to about 2 s) and tries again; saves and reads take turns; and a save that
+  still fails is written to crash.txt while Game Atlas keeps running. Not visible.
+- **Check:** start Game Atlas a few times in a row, and change a setting (for example **Settings › Sounds**) each
+  time: it stays open. Open the widget in a game, press **X** to save a profile, then pick **Open Game Atlas** in the widget:
+  Game Atlas stays open.
+- **New log for reports (not visible):** `exceptions.txt` names each error as it happens, even when Game Atlas closes
+  before it can write a crash report. `Collect-GameAtlasLogs.ps1` includes it.
 
 ## Earlier fixes in this build: the app closing, and the widget's "something's not playing nice"
 

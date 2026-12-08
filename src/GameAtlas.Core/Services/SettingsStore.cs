@@ -5,18 +5,38 @@ namespace GameAtlas.Core.Services;
 /// <summary>
 /// settings.json. Game Atlas and the widget's broker (#170) both write it, so a load reads the file again whenever
 /// it changed on disk since this store last read or wrote it: a stale copy saved back would undo the other's changes
-/// (the in-game controls answer and the Lossless Scaling setup were lost that way).
+/// (the in-game controls answer and the Lossless Scaling setup were lost that way). Loads and saves take turns, and a
+/// read that the file's sharing refuses keeps the copy already loaded.
 /// </summary>
 public sealed class SettingsStore(string file)
 {
     private GameAtlasSettings? _value;
     private DateTime _stamp;
+    private readonly SemaphoreSlim _gate = new(1, 1);
 
     public async Task<GameAtlasSettings> LoadAsync()
     {
+        await _gate.WaitAsync();
+        try { return await ReadAsync(); }
+        finally { _gate.Release(); }
+    }
+
+    private async Task<GameAtlasSettings> ReadAsync()
+    {
         if (_value is not null && Stamp() == _stamp) return _value;
-        _stamp = Stamp();
-        var saved = await Json.ReadAsync(file, GameAtlasJson.Default.GameAtlasSettings);
+        var stamp = Stamp();
+        GameAtlasSettings? saved = null;
+        for (var attempt = 1; ; attempt++)
+        {
+            try { saved = await Json.ReadAsync(file, GameAtlasJson.Default.GameAtlasSettings); break; }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (_value is not null) return _value; // read again next time
+                if (attempt >= 20) throw;
+                await Task.Delay(100);
+            }
+        }
+        _stamp = stamp;
         if (saved is null) return _value = new GameAtlasSettings();
         // Stores added after the file was written default to on.
         var stores = new GameAtlasSettings().EnabledStores;
@@ -33,8 +53,13 @@ public sealed class SettingsStore(string file)
     public async Task SaveAsync(GameAtlasSettings settings)
     {
         _value = settings;
-        await Json.WriteAsync(file, settings, GameAtlasJson.Default.GameAtlasSettings);
-        _stamp = Stamp();
+        await _gate.WaitAsync();
+        try
+        {
+            await Json.WriteAsync(file, settings, GameAtlasJson.Default.GameAtlasSettings);
+            _stamp = Stamp();
+        }
+        finally { _gate.Release(); }
     }
 
     private DateTime Stamp()
