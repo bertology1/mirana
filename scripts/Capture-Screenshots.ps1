@@ -158,6 +158,8 @@ $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
 if (-not $process) {
     $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
     if (Test-Path $crash) { Get-Content $crash | Write-Host }
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', '.NET Runtime'; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
+        Select-Object -First 4 | ForEach-Object { Write-Host "[$($_.ProviderName)] $(($_.Message -split "`n" | Select-Object -First 25) -join "`n")" }
     throw 'Game Atlas exited before the screenshots'
 }
 [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
@@ -441,6 +443,83 @@ $crashFile = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\Loc
 if (Test-Path $crashFile) { Write-Host '--- crash.txt ---'; Get-Content $crashFile -Tail 40 | Write-Host }
 
 Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+
+# ---- Real start and the widget (#163, #170) -------------------------------------------------------------------------
+# Everything above runs the demo library. These start Game Atlas for real, with a stand-in Lossless Scaling "install"
+# (a Steam library with LS's manifest and a placeholder exe), then the widget app on its own, and report whether each
+# stays running, with the logs and any Windows crash records. Reported as warnings, never thrown.
+$state = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState"
+function Show-Logs([string[]] $names) {
+    foreach ($n in $names) {
+        $f = Join-Path $state $n
+        if (Test-Path $f) { Write-Host "--- $n ---"; Get-Content $f -Tail 40 | Write-Host }
+    }
+}
+function Show-CrashRecords {
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', '.NET Runtime', 'Windows Error Reporting'; StartTime = $smokeStart } -ErrorAction SilentlyContinue |
+        Where-Object { $_.Message -match 'GameAtlas' } | Select-Object -First 6 |
+        ForEach-Object { Write-Host "::warning::Windows recorded a crash ($($_.ProviderName)):"; Write-Host ($_.Message -split "`n" | Select-Object -First 20 | Out-String) }
+}
+$smokeStart = Get-Date
+try {
+    Get-ChildItem $state -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    $steam = Join-Path $env:RUNNER_TEMP 'StandInSteam'
+    $ls = Join-Path $steam 'steamapps\common\Lossless Scaling'
+    New-Item -ItemType Directory -Force $ls | Out-Null
+    Copy-Item "$env:WINDIR\System32\where.exe" (Join-Path $ls 'LosslessScaling.exe')
+    Set-Content (Join-Path $steam 'steamapps\appmanifest_993090.acf') "`"AppState`"`n{`n`t`"appid`"`t`t`"993090`"`n`t`"installdir`"`t`t`"Lossless Scaling`"`n`t`"buildid`"`t`t`"1`"`n}"
+    New-Item -Path 'HKCU:\Software\Valve\Steam' -Force | Out-Null
+    Set-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -Name SteamPath -Value $steam
+
+    $appPid = [GaActivator]::Start($aumid, '')
+    Write-Host "Started Game Atlas for real (pid $appPid), with a stand-in Lossless Scaling"
+    Start-Sleep 40
+    $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+    if ($process) {
+        Write-Host 'Real start: Game Atlas is still running after 40 s'
+        [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+        Start-Sleep 1
+        Save-Screen '90-real-start'
+        Send '{ESC}' 1500        # B: Not now, if the in-game controls card is up
+        Save-Screen '91-real-start-not-now'
+        Send '`' 2500           # View: the Device drawer, with the version
+        Save-Screen '92-real-start-device'
+        Send '{ESC}' 1000
+        if (-not (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) { Write-Host '::warning::Real start: Game Atlas exited after Not now' }
+    }
+    else { Write-Host '::warning::Real start: Game Atlas exited within 40 s' }
+    Show-Logs 'crash.txt', 'log.txt'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+    Start-Sleep 2
+
+    $widgetPid = 0
+    try {
+        $widgetPid = [GaActivator]::Start("$($pkg.PackageFamilyName)!Widget", '')
+        Write-Host "Started the widget on its own (pid $widgetPid)"
+    }
+    catch { Write-Host "::warning::Widget: Windows couldn't start it: $($_.Exception.Message)" }
+    Start-Sleep 25
+    $widget = if ($widgetPid) { Get-Process -Id $widgetPid -ErrorAction SilentlyContinue } else { Get-Process -Name 'GameAtlas.Widget' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    if ($widget) {
+        Write-Host 'Widget: still running after 25 s'
+        Save-Screen '93-widget-standalone'
+    }
+    else { Write-Host '::warning::Widget: exited within 25 s' }
+    $broker = Get-Process -Name 'GameAtlas.Broker' -ErrorAction SilentlyContinue
+    Write-Host "Broker: $(if ($broker) { "running (pid $($broker.Id -join ', '))" } else { 'not running' })"
+    Show-Logs 'widget.log', 'broker.log'
+    Show-CrashRecords
+    # Why Windows didn't start it: the app model's own logs.
+    foreach ($logName in 'Microsoft-Windows-AppModel-Runtime/Admin', 'Microsoft-Windows-TWinUI/Operational', 'Microsoft-Windows-Immersive-Shell/Operational') {
+        Get-WinEvent -FilterHashtable @{ LogName = $logName; StartTime = $smokeStart } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'GameAtlas|Widget' -or $_.LevelDisplayName -in 'Error', 'Warning' } | Select-Object -First 8 |
+            ForEach-Object { Write-Host "[$logName $($_.Id) $($_.LevelDisplayName)] $(($_.Message -split "`n" | Select-Object -First 6) -join ' ')" }
+    }
+    if ($widget) { $widget | Stop-Process -ErrorAction SilentlyContinue }
+    $broker | Stop-Process -ErrorAction SilentlyContinue
+}
+catch { Write-Host "::warning::Real start and widget checks: $($_.Exception.Message)" }
+finally { Remove-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -Name SteamPath -ErrorAction SilentlyContinue }
 
 # The crash report prompt (#36), with a made-up crash; nothing is sent.
 Start-Sleep 2
