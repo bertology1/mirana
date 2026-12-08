@@ -46,6 +46,8 @@ public sealed partial class WidgetPage : UserControl
     private string? _focusId;
     private DateTime _holdStart;
     private Ellipse? _holdRing;
+    /// <summary>A is down: it presses once per press, whichever of the two key events saw it first.</summary>
+    private bool _aDown;
     private readonly List<(string Id, FrameworkElement Element)> _targets = [];
 
     public WidgetPage(App app)
@@ -79,6 +81,12 @@ public sealed partial class WidgetPage : UserControl
             var window = Window.Current.CoreWindow;
             window.KeyDown += OnKeyDown;
             window.KeyUp += OnKeyUp;
+            // A didn't reach KeyDown on the device (Left/Right did): Game Bar's focus handling can take it first.
+            // Accelerator keys are seen before any of that, so A is taken here too.
+            window.Dispatcher.AcceleratorKeyActivated += OnAcceleratorKey;
+            // A key-up lost while Game Bar closed mustn't leave A stuck down.
+            window.VisibilityChanged += (_, _) => AUp();
+            window.Activated += (_, _) => AUp();
         };
     }
 
@@ -526,9 +534,7 @@ public sealed partial class WidgetPage : UserControl
             case VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight or VirtualKey.Right:
                 Adjust(1); break;
             case VirtualKey.GamepadA or VirtualKey.Enter or VirtualKey.Space:
-                if (e.KeyStatus.WasKeyDown) break;
-                if (FocusedRow() is { } row) Press(row);
-                else if (_focusId is { } id && id.StartsWith("action:", StringComparison.Ordinal)) RunAction(id["action:".Length..]);
+                if (!e.KeyStatus.WasKeyDown) ADown("KeyDown");
                 break;
             case VirtualKey.GamepadX or VirtualKey.X:
                 if (e.KeyStatus.WasKeyDown) break;
@@ -547,7 +553,44 @@ public sealed partial class WidgetPage : UserControl
 
     private void OnKeyUp(CoreWindow sender, KeyEventArgs e)
     {
-        if (e.VirtualKey is VirtualKey.GamepadA or VirtualKey.Enter or VirtualKey.Space) CancelHold();
+        if (!IsA(e.VirtualKey)) return;
+        AUp();
+        e.Handled = true;
+    }
+
+    private void OnAcceleratorKey(CoreDispatcher sender, AcceleratorKeyEventArgs e)
+    {
+        if (!IsA(e.VirtualKey)) return;
+        switch (e.EventType)
+        {
+            case CoreAcceleratorKeyEventType.KeyDown or CoreAcceleratorKeyEventType.SystemKeyDown:
+                if (!e.KeyStatus.WasKeyDown) ADown("accelerator");
+                e.Handled = true;
+                break;
+            case CoreAcceleratorKeyEventType.KeyUp or CoreAcceleratorKeyEventType.SystemKeyUp:
+                AUp();
+                e.Handled = true;
+                break;
+        }
+    }
+
+    private static bool IsA(VirtualKey key) => key is VirtualKey.GamepadA or VirtualKey.Enter or VirtualKey.Space;
+
+    /// <summary>A pressed: the focused row's action (Frame generation's on/off toggles), once per press.</summary>
+    private void ADown(string seenBy)
+    {
+        if (_aDown) return;
+        _aDown = true;
+        var row = FocusedRow();
+        WidgetLog.Write($"A ({seenBy}) on {row?.Id ?? _focusId ?? "nothing"}");
+        if (row is not null) Press(row);
+        else if (_focusId is { } id && id.StartsWith("action:", StringComparison.Ordinal)) RunAction(id["action:".Length..]);
+    }
+
+    private void AUp()
+    {
+        _aDown = false;
+        CancelHold();
     }
 
     private void Adjust(int direction)
