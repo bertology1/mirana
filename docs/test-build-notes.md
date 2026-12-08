@@ -1,11 +1,54 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.10.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed GameAtlas 0.10.x.0"). If it still says 0.9, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.11.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed GameAtlas 0.11.x.0"). If it still says 0.10, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New fixes in this build: things that came back every time, frame generation in game, and Game Atlas closing
+## New in 0.11: frame generation by hotkey, the game keeps focus, setup offered once, the purple icon
+
+**Windows asks for permission once more after this update** (the Lossless Scaling task changed again, see 2). Game
+Atlas offers it by itself this one time: accept it. After that it never offers it on its own again.
+
+### 1. Frame generation starts with Lossless Scaling's own hotkey
+- **Before:** Lossless Scaling's auto scale didn't start, so its button stayed on **Scale**.
+- **Now:** once the game is in front and Lossless Scaling's auto-scale delay has passed (about 5 s, plus 2), Game Atlas
+  presses Lossless Scaling's **Scale hotkey** if it isn't scaling yet. It reads the hotkey from Lossless Scaling's
+  settings every time, so a hotkey you change in Lossless Scaling is used from the next press. It never presses it
+  when scaling is already on (the hotkey would turn it off), and never for a game with anti-cheat.
+- **Check at launch:** frame generation **On** for a game; press **A** on it. Leave the game in front. About 7 s later
+  Lossless Scaling starts scaling: open it from the tray and the button reads **Unscale**.
+- **Check after Game Bar:** in the game press the Xbox button, change **Multiplier** in Game Atlas's widget, press
+  **X**, close Game Bar. A few seconds later Lossless Scaling scales again.
+- **Check a changed hotkey:** in Lossless Scaling › Settings change **Scale hotkey** (for example to Ctrl + Alt + D),
+  close the game and start it again from Game Atlas: it still starts scaling.
+- **If it doesn't:** `log.txt` has a line "Lossless Scaling · Hotkey: …" saying what happened (Started, AlreadyScaling,
+  NotInFront with the program that was in front, NotRunning, NoHotkey). Send `Collect-GameAtlasLogs.ps1`'s zip.
+
+### 2. Starting a game: no Game options, the game keeps focus
+- **Before:** Lossless Scaling is started at Play, while Game Atlas is still in front. The task remembered that window
+  and, when Lossless Scaling's window appeared a few seconds later, gave the front back to it: Game Atlas came back
+  over the game and opened Game options on Now playing.
+- **Now:** the task gives the front back only if Lossless Scaling took it, and to the last window that had it (the game).
+- **Check:** close Lossless Scaling if it's running. Press **A** on a game with frame generation on. The game opens and
+  stays in front, the controller works in it, and **Game options doesn't open**. Come back with **Open Game Atlas** in the
+  widget (or Alt+Tab): Game options opens on Now playing then, as it should.
+
+### 3. Lossless Scaling setup: offered once, by itself
+- If Lossless Scaling is installed but not set up, and Game Atlas has never offered the setup before, it offers it when
+  Game Atlas starts (after the in-game controls question, if that shows). Windows asks for permission.
+- After that, never again on its own, whether you accepted or not: set it up from **Settings › Frame Generation ›
+  Set up**.
+- **Check:** after installing this build, start Game Atlas: Windows' permission prompt appears once (accept it). Close
+  and start Game Atlas again: no prompt.
+
+### 4. The new icon: Ultraviolet (#179)
+- The Game Atlas icon is purple now; the dotted route and compass needle inside it stay teal. Inside the app, teal
+  stays the accent.
+- **Check:** the taskbar, the Start menu, Settings › Apps and the start-up splash show the purple icon. Windows may
+  show the old one until Explorer refreshes its icon cache (sign out and in, or restart).
+
+## Earlier in this build: things that came back every time, frame generation in game, and Game Atlas closing
 
 ### 1. "Turn on in-game controls?" shows once
 - **Before:** the card came back at every start. Game Atlas and the widget's background helper each kept their own

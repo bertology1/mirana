@@ -43,7 +43,12 @@ public sealed partial class MainWindow
         Settings.FrameGenPreviewRequested += () => { if (AllGames.FirstOrDefault(g => g.IsInstalled) is { } g) PreviewFrameGen(g); };
         Settings.LsPreviewRequested += d => { _lsDemoState = ((_lsDemoState + Math.Sign(d)) % 5 + 5) % 5; ShowLsState(); };
         Settings.DeveloperMode = File.Exists(Path.Combine(_services.DataDir, "developer"));
-        Ls.Changed += _ => _dispatcher.TryEnqueue(ShowLsState);
+        Ls.Changed += _ => _dispatcher.TryEnqueue(() =>
+        {
+            ShowLsState();
+            try { MaybeOfferLsSetup(); }
+            catch (Exception ex) { CrashLog.Write("Lossless Scaling setup", ex); }
+        });
     }
 
     // ---- State ------------------------------------------------------------------------------------------------------
@@ -200,10 +205,24 @@ public sealed partial class MainWindow
     /// At start and when back from a game: re-queue changes that weren't written, remove profiles of games that left
     /// the library, the one-time cleanup of the old integration's profiles, and start LS if a game uses it.
     /// </summary>
+    /// <summary>
+    /// Lossless Scaling is installed but not set up, and Game Atlas has never shown the setup on its own: show it now,
+    /// once. Never over a game or the in-game controls card (whose Turn on runs the same setup); never again after.
+    /// </summary>
+    private void MaybeOfferLsSetup()
+    {
+        if (IsDemo || !_settingsLoaded || _lsSetupRunning || !LsSetupPrompt.ShouldShow(Ls.Status, _settings.LsSetupPromptShown)) return;
+        if (_launching || _launchedSinceActive || !_windowActive || _current is InGameControlsView) return;
+        if (!_settings.InGameControlsAsked) return; // the card comes first; its answer brings this back
+        CrashLog.Note("Lossless Scaling", "Setup: not set up and never offered; showing it once");
+        _ = RunLsSetupAsync();
+    }
+
     private async Task CatchUpFrameGenAsync()
     {
         if (IsDemo) return;
         await RefreshLsAsync();
+        MaybeOfferLsSetup();
         if (!Ls.Status.CanWrite) return;
         var games = AllGames;
         foreach (var id in _settings.LsPendingGames)
@@ -234,6 +253,45 @@ public sealed partial class MainWindow
         if (!_lsBatch.IsEmpty) await FlushFrameGenAsync();
         var start = Ls.EnsureRunningAsync();
         await Task.WhenAny(start, Task.Delay(TimeSpan.FromSeconds(3)));
+    }
+
+    /// <summary>The launch the hotkey was last tried for (its start time), so it's pressed once per launch.</summary>
+    private DateTimeOffset _hotkeyLaunch;
+
+    /// <summary>Programs that are never the game: Game Atlas's own, Lossless Scaling, Game Bar, the shell, launchers.</summary>
+    private static readonly HashSet<string> NotTheGame = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "GameAtlas", "GameAtlas.Broker", "GameAtlas.Widget", LsLocator.ProcessName, "GameBar", "GameBarFTServer", "XboxGameBarWidgets",
+        "explorer", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "steam", "steamwebhelper",
+        "EpicGamesLauncher", "GalaxyClient", "XboxPcApp", "ApplicationFrameHost", "conhost", "powershell",
+    };
+
+    /// <summary>
+    /// The game is in front after Play: once LS's auto-scale delay has passed, press LS's own Scale hotkey if it isn't
+    /// scaling yet (LS's auto scale alone didn't start on the device). The hotkey is read from LS's settings each time.
+    /// Never for a game with anti-cheat.
+    /// </summary>
+    private async Task StartScalingByHotkeyAsync(Game game)
+    {
+        if (IsDemo || !FrameGenOf(game).IsOn || AntiCheatIn(game) is not null || Ls.Status.Install is not { } install) return;
+        var wait = TimeSpan.FromSeconds(FrameGenOf(game).AutoScaleDelay + 2);
+        bool IsGame(nint window)
+        {
+            var name = LsHotkey.ProcessName(window);
+            if (name is null || NotTheGame.Contains(name)) return false;
+            return _playingProcess is not { Length: > 0 } playing || name.Equals(playing, StringComparison.OrdinalIgnoreCase);
+        }
+        try
+        {
+            // LS may still be starting (the task starts it at Play): try again a little later, three times at most.
+            for (var attempt = 0; attempt < 3; attempt++)
+            {
+                var result = await Task.Run(() => LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, attempt == 0 ? wait : TimeSpan.FromSeconds(4)));
+                if (result is not (LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront)) break;
+                if (!ReferenceEquals(_lastLaunched, game) || !GameStillRunning() && _playingProcess is { Length: > 0 }) break;
+            }
+        }
+        catch (Exception ex) { CrashLog.Write("Lossless Scaling hotkey", ex); }
     }
 
     /// <summary>#127 → #126: a launch taught the exe of a game with frame generation on; written once the game closes.</summary>
@@ -270,6 +328,8 @@ public sealed partial class MainWindow
                 await ChangeSettingsAsync(_settings with { LsSetupVersion = LsTask.SetupVersion });
                 return;
             }
+            // Shown: Game Atlas never shows it on its own again (MaybeOfferLsSetup).
+            if (!_settings.LsSetupPromptShown) await ChangeSettingsAsync(_settings with { LsSetupPromptShown = true });
             switch (await Ls.SetupAsync())
             {
                 case LosslessService.SetupResult.Done:

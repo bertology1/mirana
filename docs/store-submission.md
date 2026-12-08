@@ -50,9 +50,17 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.10.0)
+## What's new in this version (0.11.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• A new look: the Game Atlas icon is now Ultraviolet purple, on the taskbar, in Start and in the Store.
+• Frame generation starts reliably: once the game is in front, Game Atlas presses Lossless Scaling's own Scale hotkey (whatever it is set to) if scaling hasn't started.
+• The game keeps focus when it starts: Lossless Scaling starts hidden, and Game options no longer opens over Game Atlas.
+• Lossless Scaling setup is offered once on its own; after that, it's in Settings › Frame Generation.
+• Fixes: Game Atlas no longer closes when Windows briefly locks its settings file; the in-game controls question and the permission prompt no longer come back.
+
+## What's new in 0.10.0
 
 • In-game controls: Game Atlas is now in Xbox Game Bar. Press the Xbox button while playing to change frame generation with the controller, then save it as that game's profile. Turn it on when asked, or any time in Settings › Game improvements.
 • Each game keeps its own Lossless Scaling profile, loaded when the game starts.

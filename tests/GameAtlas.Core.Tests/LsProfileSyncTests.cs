@@ -275,7 +275,8 @@ public class LsTaskTests
         Assert.Contains($"$ls = '{Exe}'", script);
         Assert.Contains("Stop-Process -Force", script);
         Assert.Contains("ShowWindowAsync($h, 6)", script);
-        Assert.Contains("SetForegroundWindow($before)", script);
+        Assert.Contains("SetForegroundWindow($last)", script);
+        Assert.DoesNotContain("$before", script);
         Assert.Equal(Exe, LsTask.ExeOf(xml));
         Assert.True(LsTask.IsCurrent(xml));
         Assert.Equal(@"\GameAtlas\LosslessScaling", (string?)doc.Descendants(ns + "URI").Single());
@@ -298,6 +299,9 @@ public class LsTaskTests
         var setup1 = $"<Task xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\"><Actions><Exec><Command>\"{Exe}\"</Command></Exec></Actions></Task>";
         Assert.Equal(Exe, LsTask.ExeOf(setup1));
         Assert.True(LsTask.NeedsRepair(setup1, Exe));
+        // Setup 2 handed the front back to the window in front at Play (Game Atlas): no version, set up again (once).
+        var setup2 = LsTask.Xml(Exe, null).Replace($"<Version>{LsTask.SetupVersion}.0</Version>", "");
+        Assert.True(LsTask.NeedsRepair(setup2, Exe));
     }
 
     private static LsInstall Install(string version) => new(Exe, Version.Parse(version), "1", @"C:\x\Settings.xml", true);

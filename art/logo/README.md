@@ -5,7 +5,8 @@
 - `game-atlas-mono.svg`: one colour, white, for the lock screen badge.
 - `store-listing-*.png`, `social-1280x640.png`, `lockup-1200x400.png`: Microsoft Store listing and repo images.
 
-Colours: body `#3DDBC4`, screen and controls `#0B0F14`, X `#F4F7FA`, splash background `#101218`.
+Colours: body Ultraviolet `#7A5CFF` (#179; Atlas teal `#3DDBC4` until then), screen and controls `#0B0F14`, X `#F4F7FA`,
+dotted route and compass needle Atlas teal `#3DDBC4`, splash background `#101218`. Teal stays the accent inside the app.
 Wordmark: "Game Atlas" in Outfit 800, tight tracking.
 
 The app's icons in `src/GameAtlas.App/Assets` are rendered from these files at every size the package and the
