@@ -14,12 +14,22 @@ public sealed partial class MainWindow
 {
     private bool _inGameControlsAskedThisRun;
 
+    /// <summary>
+    /// Set once StartAsync has read the settings file. Before that, the window can already be active (the foreground
+    /// watcher), and taking the widget's values then would mix them into the empty defaults.
+    /// </summary>
+    private bool _settingsLoaded;
+
     private void InitInGameControls()
     {
         InGameControls.Decided += choice => _ = InGameControlsDecidedAsync(choice);
         Settings.InGameControlsToggled += on => _ = SetInGameControlsAsync(on);
         Settings.InGameControlsPreviewRequested += on => { if (on) { InGameControls.ShowOn(); } else { InGameControls.ShowAsk(); } Open(InGameControls); };
-        Ls.Changed += _ => _dispatcher.TryEnqueue(MaybeAskInGameControls);
+        Ls.Changed += _ => _dispatcher.TryEnqueue(() =>
+        {
+            try { MaybeAskInGameControls(); }
+            catch (Exception ex) { CrashLog.Write("In-game controls", ex); }
+        });
     }
 
     /// <summary>
@@ -28,7 +38,7 @@ public sealed partial class MainWindow
     /// </summary>
     private void MaybeAskInGameControls()
     {
-        if (IsDemo || _inGameControlsAskedThisRun || _settings.InGameControlsAsked) return;
+        if (IsDemo || !_settingsLoaded || _inGameControlsAskedThisRun || _settings.InGameControlsAsked) return;
         if (Ls.Status.Install is null || _launching || _launchedSinceActive || !_windowActive) return;
         if (_current is not (HomeView or LibraryView) || GameOptions.IsOpen || _drawers.IsOpen) return;
         _inGameControlsAskedThisRun = true;
@@ -77,7 +87,7 @@ public sealed partial class MainWindow
     /// </summary>
     private async Task BackFromWidgetAsync()
     {
-        if (IsDemo) return;
+        if (IsDemo || !_settingsLoaded) return;
         try
         {
             var disk = await _services.Settings.LoadAsync();
@@ -97,8 +107,12 @@ public sealed partial class MainWindow
             }
         }
         catch (Exception ex) { CrashLog.Write("Widget settings", ex); }
-        OpenWidgetRequest();
-        MaybeAskInGameControls();
+        try
+        {
+            OpenWidgetRequest();
+            MaybeAskInGameControls();
+        }
+        catch (Exception ex) { CrashLog.Write("Back from the widget", ex); }
     }
 
     private static bool SameProfiles(IReadOnlyDictionary<string, FrameGenSettings> a, IReadOnlyDictionary<string, FrameGenSettings> b) =>

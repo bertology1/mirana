@@ -236,6 +236,7 @@ public sealed partial class MainWindow : Window
         Shell.Focus(FocusState.Programmatic);
         _foreground.TakeForeground(); // #33: at sign-in Windows may not hand over the foreground on the first try
         _settings = await _services.Settings.LoadAsync();
+        _settingsLoaded = true;
         if (!_settings.AppsSeeded)
         {
             // Apps starts with the Microsoft Store in it, marked "Added for you" (#74). Once: removing it sticks.

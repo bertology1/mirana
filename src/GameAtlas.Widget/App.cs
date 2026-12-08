@@ -15,7 +15,41 @@ namespace GameAtlas.Widget;
 public static class Program
 {
     [STAThread]
-    public static void Main() => Application.Start(_ => new App());
+    public static void Main()
+    {
+        WidgetLog.Write($"Started, process {Environment.ProcessId}");
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => WidgetLog.Write($"Process: {e.ExceptionObject}");
+        TaskScheduler.UnobservedTaskException += (_, e) => { WidgetLog.Write($"Task: {e.Exception}"); e.SetObserved(); };
+        try
+        {
+            WinRT.ComWrappersSupport.InitializeComWrappers();
+            Application.Start(_ => new App());
+        }
+        catch (Exception ex) { WidgetLog.Write($"Stopped by {ex}"); throw; }
+    }
+}
+
+/// <summary>
+/// widget.log, next to Game Atlas's crash.txt and the broker's broker.log (one package, one LocalState), so a widget
+/// that Game Bar reports as "not playing nice" says why. Kept under 256 KB.
+/// </summary>
+internal static class WidgetLog
+{
+    private static readonly Lock Gate = new();
+
+    public static void Write(string message)
+    {
+        try
+        {
+            lock (Gate)
+            {
+                var file = Path.Combine(Windows.Storage.ApplicationData.Current.LocalFolder.Path, "widget.log");
+                if (File.Exists(file) && new FileInfo(file).Length > 256 * 1024) File.Delete(file);
+                File.AppendAllText(file, $"[{DateTimeOffset.Now:u}] {message}{Environment.NewLine}");
+            }
+        }
+        catch (Exception) { }
+    }
 }
 
 /// <summary>
@@ -35,28 +69,90 @@ public sealed partial class App : Application
     public App()
     {
         RequestedTheme = ApplicationTheme.Dark;
-        UnhandledException += (_, e) => e.Handled = true;
+        UnhandledException += (_, e) => { WidgetLog.Write($"UI: {e.Exception}"); e.Handled = true; };
     }
 
     protected override void OnActivated(IActivatedEventArgs args)
     {
-        if (args.Kind != ActivationKind.Protocol || args is not XboxGameBarWidgetActivatedEventArgs w || !w.IsLaunchActivation)
-            return;
+        var uri = (args as IProtocolActivatedEventArgs)?.Uri;
+        WidgetLog.Write($"Activated: {args.Kind}, {uri?.Scheme ?? "no uri"}");
+        try
+        {
+            if (args.Kind == ActivationKind.Protocol && uri?.Scheme == "ms-gamebarwidget" && WidgetArgs(args) is { } w)
+            {
+                WidgetLog.Write($"Game Bar activation, first: {w.IsLaunchActivation}");
+                if (w.IsLaunchActivation && _widget is null) StartInGameBar(w);
+                return;
+            }
+        }
+        catch (Exception ex) { WidgetLog.Write($"Game Bar activation failed: {ex}"); }
+        // Not Game Bar (or its activation couldn't be read): show the widget in its own window, so it never sits
+        // there with nothing on screen, and the log says why.
+        if (_page is null) StartStandalone();
+    }
+
+    /// <summary>Opened from its tile or by the build's checks: the same widget, in its own window, without Game Bar.</summary>
+    protected override void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        WidgetLog.Write("Launched outside Game Bar");
+        if (_page is null) StartStandalone();
+        else Window.Current.Activate();
+    }
+
+    /// <summary>
+    /// The SDK's activation args. C#/WinRT may hand them over wrapped as the system's protocol args, where a plain cast
+    /// fails, so this also asks the object itself for the SDK's interface.
+    /// </summary>
+    private static XboxGameBarWidgetActivatedEventArgs? WidgetArgs(IActivatedEventArgs args)
+    {
+        if (args is XboxGameBarWidgetActivatedEventArgs direct) return direct;
+        WidgetLog.Write($"Activation args are {args.GetType().FullName}; reading them as Game Bar's");
+        try
+        {
+            if (args is WinRT.IWinRTObject o) return XboxGameBarWidgetActivatedEventArgs.FromAbi(o.NativeObject.ThisPtr);
+        }
+        catch (Exception ex) { WidgetLog.Write($"Not Game Bar's args: {ex.GetType().Name}: {ex.Message}"); }
+        return null;
+    }
+
+    private Frame CreatePage()
+    {
         _dispatcher = Window.Current.Dispatcher;
         _page = new WidgetPage(this);
         var frame = new Frame { Content = _page };
         Window.Current.Content = frame;
-        _widget = new XboxGameBarWidget(w, Window.Current.CoreWindow, frame);
-        _widget.CompactModeEnabledChanged += (_, _) => RunOnUi(() => _page.Compact = _widget.CompactModeEnabled);
-        _widget.VisibleChanged += (_, _) => _ = SendAsync(_widget.Visible ? WidgetProtocol.Shown : WidgetProtocol.Hidden);
-        _page.Compact = _widget.CompactModeEnabled;
+        return frame;
+    }
+
+    private void StartInGameBar(XboxGameBarWidgetActivatedEventArgs w)
+    {
+        var frame = CreatePage();
+        var page = _page!;
         try
         {
-            _tracker = new XboxGameBarAppTargetTracker(_widget);
-            _tracker.TargetChanged += (_, _) => _ = SendAsync(WidgetProtocol.Open);
+            var widget = new XboxGameBarWidget(w, Window.Current.CoreWindow, frame);
+            _widget = widget;
+            widget.CompactModeEnabledChanged += (_, _) => RunOnUi(() => page.Compact = widget.CompactModeEnabled);
+            widget.VisibleChanged += (_, _) => _ = SendAsync(widget.Visible ? WidgetProtocol.Shown : WidgetProtocol.Hidden);
+            page.Compact = widget.CompactModeEnabled;
+            try
+            {
+                _tracker = new XboxGameBarAppTargetTracker(widget);
+                _tracker.TargetChanged += (_, _) => _ = SendAsync(WidgetProtocol.Open);
+            }
+            catch (Exception ex) { _tracker = null; WidgetLog.Write($"No game tracking: {ex.GetType().Name}: {ex.Message}"); }
         }
-        catch (Exception) { _tracker = null; }
+        catch (Exception ex) { WidgetLog.Write($"Game Bar widget failed: {ex}"); }
         Window.Current.Activate();
+        WidgetLog.Write("Window shown in Game Bar");
+        _ = StartBrokerAsync();
+    }
+
+    private void StartStandalone()
+    {
+        CreatePage();
+        Window.Current.Activate();
+        WidgetLog.Write("Window shown on its own");
         _ = StartBrokerAsync();
     }
 
@@ -65,11 +161,18 @@ public sealed partial class App : Application
     {
         _page?.ShowStarting();
         _launchedAt = DateTime.UtcNow;
-        try { await FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync(); }
-        catch (Exception) { }
+        try
+        {
+            await FullTrustProcessLauncher.LaunchFullTrustProcessForCurrentAppAsync();
+            WidgetLog.Write("Broker started");
+        }
+        catch (Exception ex) { WidgetLog.Write($"Broker didn't start: {ex.GetType().Name}: {ex.Message}"); }
         await Task.Delay(TimeSpan.FromSeconds(10));
         if (_broker is null && DateTime.UtcNow - _launchedAt >= TimeSpan.FromSeconds(9.5))
+        {
+            WidgetLog.Write("Broker didn't connect within 10 s");
             RunOnUi(() => _page?.ShowCouldNotStart());
+        }
     }
 
     public void RetryStart() => _ = StartBrokerAsync();
@@ -86,11 +189,13 @@ public sealed partial class App : Application
         _broker = details.AppServiceConnection;
         _broker.RequestReceived += OnBrokerMessage;
         _broker.ServiceClosed += (_, _) => Disconnected();
+        WidgetLog.Write("Broker connected");
         _ = SendAsync(WidgetProtocol.Open);
     }
 
     private void Disconnected()
     {
+        if (_broker is not null) WidgetLog.Write("Broker disconnected");
         _broker = null;
         _brokerDeferral?.Complete();
         _brokerDeferral = null;
@@ -132,8 +237,9 @@ public sealed partial class App : Application
                 && response.Message.TryGetValue(WidgetProtocol.ViewKey, out var v) && v is string json
                 && WidgetProtocol.Deserialize(json) is { } view)
                 RunOnUi(() => _page?.Show(view));
+            else WidgetLog.Write($"{op}: broker answered {response.Status}");
         }
-        catch (Exception) { }
+        catch (Exception ex) { WidgetLog.Write($"{op} failed: {ex.GetType().Name}: {ex.Message}"); }
     }
 
     private (long Hwnd, string? Name)? TargetOf()
