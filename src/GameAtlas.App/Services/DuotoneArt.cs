@@ -67,29 +67,14 @@ public static class DuotoneArt
     }
 
     /// <summary>
-    /// The still film grain for "Duotone + grain": white specks whose alpha is the noise, made once at the screen's
-    /// size and shown at 16 % over the art. It never moves or animates.
+    /// The still film grain (#205), at the screen's size in its own pixels: <see cref="FilmGrain"/>'s tile repeated,
+    /// about 2 px per sample at 1080p. Made once per screen size; it never moves or animates.
     /// </summary>
     public static WriteableBitmap Grain(int width, int height)
     {
         var bitmap = new WriteableBitmap(width, height);
         var pixels = new byte[width * height * 4];
-        var random = new Random(3);
-        // Two octaves: fine noise plus a softer one at half resolution, as fractalNoise at a high base frequency.
-        var coarse = new byte[(width / 2 + 1) * (height / 2 + 1)];
-        random.NextBytes(coarse);
-        var fine = new byte[width * height];
-        random.NextBytes(fine);
-        for (var y = 0; y < height; y++)
-        {
-            for (var x = 0; x < width; x++)
-            {
-                var a = (byte)((fine[y * width + x] * 2 + coarse[(y / 2) * (width / 2 + 1) + x / 2]) / 3);
-                var i = (y * width + x) * 4;
-                pixels[i] = pixels[i + 1] = pixels[i + 2] = a; // premultiplied white
-                pixels[i + 3] = a;
-            }
-        }
+        FilmGrain.Fill(pixels, width, height, FilmGrain.TexelPixels(height));
         using (var stream = bitmap.PixelBuffer.AsStream()) stream.Write(pixels);
         bitmap.Invalidate();
         return bitmap;

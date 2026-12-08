@@ -183,6 +183,8 @@ public sealed record GameAtlasSettings
     public bool BackdropMotion { get; set; } = true;
     /// <summary>The backdrop's colour treatment (#121): Game duotone by default.</summary>
     public Art.BackdropStyle BackdropStyle { get; set; } = Art.BackdropStyle.GameDuotone;
+    /// <summary>Film grain over the duotone backdrop (#205): on by default.</summary>
+    public bool BackdropGrain { get; set; } = true;
     /// <summary>Unused since #164 removed the device maker's button bindings; kept so older settings files still load.</summary>
     public bool HandheldButtonsSetUp { get; set; }
     /// <summary>Each game's real exe (#127), by game id: guessed from the store's files, then learned at launch.</summary>

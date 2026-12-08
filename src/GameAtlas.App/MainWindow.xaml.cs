@@ -623,6 +623,7 @@ public sealed partial class MainWindow : Window
         Motion.Reduced = s.ReduceMotion;
         Backdrop.Mode = s.Backdrop;
         Backdrop.Style = s.BackdropStyle;
+        Backdrop.GrainEnabled = s.BackdropGrain; // #205
         Backdrop.MotionEnabled = s.BackdropMotion && !s.ReduceMotion;
         Backdrop.SetVignette(s.Vignette);
         TypeScale.SetFactor(s.TextScale);
