@@ -146,21 +146,40 @@ public sealed partial class Backdrop : UserControl
     }
 
     private bool _grainBuilt;
+    private bool _grainSetting = true;
 
-    /// <summary>The still grain shows only with "Duotone + grain", over art (not the store colour).</summary>
+    /// <summary>Settings › Appearance › Film grain (#205): on by default with the duotone styles.</summary>
+    public bool GrainEnabled
+    {
+        get => _grainSetting;
+        set
+        {
+            if (_grainSetting == value) return;
+            _grainSetting = value;
+            UpdateGrain();
+        }
+    }
+
+    /// <summary>
+    /// #205: the still grain shows over the art (not the store colour) with the duotone styles while the setting is on.
+    /// It sits in the art's grid but outside the movers, so the pan never moves it, and below every scrim, so tiles,
+    /// text and bars stay clean. It fades with the art.
+    /// </summary>
     private void UpdateGrain()
     {
-        var on = _style == BackdropStyle.DuotoneGrain && (LayerA.Opacity > 0 || LayerB.Opacity > 0);
+        var on = FilmGrain.ShowsOn(_style, _grainSetting) && (LayerA.Opacity > 0 || LayerB.Opacity > 0);
         if (on && (!_grainBuilt || Grain.Source is null) && ActualWidth > 0)
         {
             try
             {
-                Grain.Source = DuotoneArt.Grain((int)Math.Ceiling(ActualWidth), (int)Math.Ceiling(ActualHeight));
+                // The screen's own pixels, so each speck is about 2 px at 1080p and stays sharp at any scale.
+                var scale = XamlRoot?.RasterizationScale ?? 1.0;
+                Grain.Source = DuotoneArt.Grain((int)Math.Ceiling(ActualWidth * scale), (int)Math.Ceiling(ActualHeight * scale));
                 _grainBuilt = true;
             }
             catch (Exception ex) { CrashLog.Write("Backdrop grain", ex); }
         }
-        Grain.Opacity = on ? 0.16 : 0;
+        Grain.Opacity = on ? FilmGrain.LayerOpacity : 0;
     }
 
     /// <summary>The "Backdrop motion" setting.</summary>

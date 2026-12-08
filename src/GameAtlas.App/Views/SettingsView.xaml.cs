@@ -328,6 +328,9 @@ public sealed partial class SettingsView : UserControl, IInputView
 
     private static string OnOff(bool on) => on ? "On" : "Off";
 
+    /// <summary>#205: "Duotone + grain" from older settings becomes Game duotone once grain is its own setting.</summary>
+    private static BackdropStyle Plain(BackdropStyle style) => style == BackdropStyle.DuotoneGrain ? BackdropStyle.GameDuotone : style;
+
     private static readonly GameAtlas.Core.Notifications.ToastPosition[] Positions =
     [
         GameAtlas.Core.Notifications.ToastPosition.BottomLeft, GameAtlas.Core.Notifications.ToastPosition.BottomCentre,
@@ -425,8 +428,9 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
 
         // #121: the backdrop's colour treatment.
-        BackdropStyle[] styles = [BackdropStyle.GameDuotone, BackdropStyle.AtlasDuotone, BackdropStyle.DuotoneGrain, BackdropStyle.Original];
-        string[] styleNames = ["Game duotone", "Atlas duotone", "Duotone + grain", "Original art"];
+        // #205: grain is its own setting below, so "Duotone + grain" (older settings) shows as Game duotone.
+        BackdropStyle[] styles = [BackdropStyle.GameDuotone, BackdropStyle.AtlasDuotone, BackdropStyle.Original];
+        string[] styleNames = ["Game duotone", "Atlas duotone", "Original art"];
         var styleIndex = Math.Max(0, Array.IndexOf(styles, s.BackdropStyle));
         yield return new OptionRow("backdropStyle", "Backdrop style")
         {
@@ -434,7 +438,6 @@ public sealed partial class SettingsView : UserControl, IInputView
             Detail = s.BackdropStyle switch
             {
                 BackdropStyle.AtlasDuotone => "Every game in ink and Atlas teal. Calm and the same everywhere.",
-                BackdropStyle.DuotoneGrain => "Game duotone with a still, fine film grain, like a printed poster.",
                 BackdropStyle.Original => "The artwork in full colour behind the dark scrim.",
                 _ => "Two colours from each game's own art: its darkest shade and its most vivid colour. Text always sits on the dark tone.",
             },
@@ -443,6 +446,19 @@ public sealed partial class SettingsView : UserControl, IInputView
             Enabled = s.Backdrop != BackdropMode.Off,
             Adjust = d => Change(s with { BackdropStyle = styles[(styleIndex + Math.Sign(d) + styles.Length) % styles.Length] }),
             Activate = () => Change(s with { BackdropStyle = styles[(styleIndex + 1) % styles.Length] }),
+        };
+        // #205: still film grain over the duotone backdrop, on by default.
+        var grainOn = FilmGrain.ShowsOn(s.BackdropStyle, s.BackdropGrain);
+        yield return new OptionRow("backdropGrain", "Film grain")
+        {
+            Section = "Appearance",
+            Detail = s.BackdropStyle == BackdropStyle.Original
+                ? "Only with the duotone styles."
+                : "A still, fine grain over the backdrop, like a printed poster. Never over tiles or text.",
+            Value = OnOff(grainOn),
+            Enabled = s.Backdrop != BackdropMode.Off && s.BackdropStyle != BackdropStyle.Original,
+            Activate = () => Change(s with { BackdropGrain = !grainOn, BackdropStyle = Plain(s.BackdropStyle) }),
+            Adjust = _ => Change(s with { BackdropGrain = !grainOn, BackdropStyle = Plain(s.BackdropStyle) }),
         };
 
         // Accessibility (#17, #25)
