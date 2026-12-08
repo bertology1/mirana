@@ -5,7 +5,21 @@ the same as the installer's last lines ("Installed GameAtlas 0.9.x.0"). If it st
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in this build: hours wording and Tuning cards (#158, #159, #160)
+## New in this build: Tuning goal pills and flat game rows (follow-ups to #160 and #153)
+
+### A. Tuning's goals use the same pills as the Library and For You
+- Press **X** on a game › **Tuning**. The goal row reads **Goal**, then **LB**, **Longest battery · Balanced · Best
+  performance**, then **RB**. The chosen goal is a white pill with dark text, the others dark grey (no lime pill).
+  The "LB / RB change goal" text on the right is gone.
+- Press **RB** / **LB**: the next / previous goal turns white and the chart and setup change. At either end you hear a
+  bump; it doesn't wrap. Tapping a pill (or the LB / RB glyph) does the same.
+
+### B. Your games rows are flat, like the cards
+- **For You › RT › Your games**: each game row has the cards' dark fill, a faint edge and rounder corners.
+- Move with **▲ ▼**: the focused row gets a white ring and a lighter fill, and **nothing inside it shifts** (before,
+  the text moved a few pixels when the ring appeared).
+
+## Also in 0.9: hours wording and Tuning cards (#158, #159, #160)
 
 ### A. Hours are written "8.7 h" everywhere in For You (#159)
 - Open **For You › Highlights** and look at **Your go-to games**: the hours on the bars read **"21 h"** and **"9.9 h"**

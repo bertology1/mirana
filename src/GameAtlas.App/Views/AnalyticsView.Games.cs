@@ -108,7 +108,11 @@ public sealed partial class AnalyticsView
 
     private Game? GameFor(string id) => _input?.Games.FirstOrDefault(g => g.Id == id);
 
-    private Border GameRow(GameProgress p, bool focused)
+    /// <summary>
+    /// One game (#77). Flat like the For You cards (#153): #141A22, a faint 1 px edge, 14 px corners. Focused: a
+    /// slightly lighter fill and a 3 px white ring drawn over the edge, so the row's content never moves.
+    /// </summary>
+    private FrameworkElement GameRow(GameProgress p, bool focused)
     {
         var grid = new Grid { ColumnSpacing = 24 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -163,12 +167,19 @@ public sealed partial class AnalyticsView
         Grid.SetColumn(completion, 3);
         grid.Children.Add(completion);
 
-        var row = new Border
+        var row = new Grid();
+        row.Children.Add(new Border
         {
-            Child = grid, Padding = new Thickness(18, 14, 22, 14), CornerRadius = new CornerRadius(8),
-            Background = new SolidColorBrush(focused ? Color.FromArgb(255, 0x1B, 0x26, 0x33) : CardFill),
-            BorderBrush = new SolidColorBrush(Colors.White), BorderThickness = new Thickness(focused ? 3 : 0),
-        };
+            Child = grid, Padding = new Thickness(18, 14, 22, 14), CornerRadius = new CornerRadius(14),
+            Background = new SolidColorBrush(focused ? Color.FromArgb(255, 0x1B, 0x26, 0x33) : GridCardFill),
+            BorderBrush = new SolidColorBrush(GridCardLine), BorderThickness = new Thickness(1),
+        });
+        if (focused)
+            row.Children.Add(new Border
+            {
+                CornerRadius = new CornerRadius(14), BorderBrush = new SolidColorBrush(Colors.White),
+                BorderThickness = new Thickness(3), IsHitTestVisible = false,
+            });
         AutomationProperties.SetName(row, $"{p.Title}, {p.Status.Display()}, {text}");
         return row;
     }

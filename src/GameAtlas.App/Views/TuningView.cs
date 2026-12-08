@@ -28,12 +28,12 @@ public sealed partial class TuningView : UserControl, IInputView
     private static readonly Color Sky = Color.FromArgb(255, 0x5E, 0xC8, 0xFF);
     private static readonly Color Soft = Color.FromArgb(255, 0xC4, 0xCA, 0xD6);
     private static readonly Color Dim = Color.FromArgb(255, 0x9A, 0xA3, 0xB2);
-    private static readonly Color PillOff = Color.FromArgb(255, 0x1A, 0x1F, 0x2B);
 
     private readonly Border _art = new() { Width = 48, Height = 72, CornerRadius = new CornerRadius(4) };
     private readonly TextBlock _crumb = Text("", 17, Dim);
     private readonly TextBlock _device = Text("", 18, Soft);
-    private readonly StackPanel _pills = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
+    /// <summary>The goals on the shared pills (#152): white for the chosen one, LB/RB glyphs at the ends.</summary>
+    private readonly ViewPills _pills = new() { Buttons = ("LB", "RB") };
     /// <summary>#160: the cards sit on the page grid (four columns, 32 px gutters at 1080p), two columns each.</summary>
     private readonly Grid _cards = AnalyticsView.PageGrid(0);
     private readonly Grid _overlay = new() { Visibility = Visibility.Collapsed };
@@ -85,11 +85,9 @@ public sealed partial class TuningView : UserControl, IInputView
         goals.Children.Add(goalLabel);
         goals.Children.Add(_pills);
         AutomationProperties.SetName(_pills, "Goal");
+        _pills.VerticalAlignment = VerticalAlignment.Center;
+        _pills.Requested += i => { App.Services.Sounds.Play(UiSound.Move); _goal = (TuningGoal)i; Render(); };
         goalRow.Children.Add(goals);
-        var change = Text("LB / RB change goal", 19, Dim);
-        change.HorizontalAlignment = HorizontalAlignment.Right;
-        change.VerticalAlignment = VerticalAlignment.Center;
-        goalRow.Children.Add(change);
 
         _cards.VerticalAlignment = VerticalAlignment.Stretch;
         // #160: the shared 64 px page margins (#152), scaled with the window.
@@ -189,26 +187,9 @@ public sealed partial class TuningView : UserControl, IInputView
         UpdateHints();
     }
 
-    private void RenderPills()
-    {
-        _pills.Children.Clear();
-        string[] names = ["Longest battery", "Balanced", "Best performance"];
-        for (var i = 0; i < names.Length; i++)
-        {
-            var on = i == (int)_goal;
-            var t = Text(names[i], 19, on ? Page : Soft);
-            t.FontWeight = on ? FontWeights.Bold : FontWeights.Medium;
-            var pill = new Border
-            {
-                Child = t, Padding = new Thickness(22, 10, 22, 10), CornerRadius = new CornerRadius(6),
-                Background = new SolidColorBrush(on ? Lime : PillOff),
-            };
-            var goal = (TuningGoal)i;
-            pill.Tapped += (_, _) => { _goal = goal; Render(); };
-            AutomationProperties.SetName(pill, on ? $"{names[i]}, selected" : names[i]);
-            _pills.Children.Add(pill);
-        }
-    }
+    private static readonly string[] GoalNames = ["Longest battery", "Balanced", "Best performance"];
+
+    private void RenderPills() => _pills.SetItems(GoalNames.Select(n => new ViewPill(n)).ToList(), (int)_goal);
 
     // ------------------------------------------------------------------ Frame rate by power limit
 
