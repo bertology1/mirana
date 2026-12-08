@@ -15,13 +15,20 @@ namespace GameAtlas.Core.FrameGen;
 /// to the tray as soon as it shows, and gives the foreground back to the window that had it (the game). When LS is
 /// running, it stops it (for a settings write, #125).
 /// </para>
+/// <para>
+/// Setup 3: the foreground goes back to the last window in front before LS's window appeared, not to the one in front
+/// when the script started. LS is started at Play, while Game Atlas is still in front; setup 2 then handed the front
+/// back to Game Atlas after the game had started, so the game lost focus and Game options opened on Now playing. Now
+/// only when LS took the front does the script hand it back. The task's RegistrationInfo carries the setup version.
+/// </para>
 /// </summary>
 public static class LsTask
 {
     public const string Folder = @"\GameAtlas";
     public const string Name = @"\GameAtlas\LosslessScaling";
-    /// <summary>The setup Game Atlas stores in its settings once done (LsSetupVersion). 2: the start-and-hide script.</summary>
-    public const int SetupVersion = 2;
+    /// <summary>The setup Game Atlas stores in its settings once done (LsSetupVersion). 2: the start-and-hide script.
+    /// 3: the script hands the front back to the last window that had it, and only when LS took it.</summary>
+    public const int SetupVersion = 3;
 
     private static readonly XNamespace Ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
 
@@ -37,6 +44,7 @@ public static class LsTask
             <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
               <RegistrationInfo>
                 <Author>Game Atlas</Author>
+                <Version>{SetupVersion}.0</Version>
                 <Description>Starts Lossless Scaling minimised for Game Atlas (or stops it), without a permission prompt each time. Remove it from Game Atlas › Settings › Frame Generation.</Description>
                 <Documentation>{SecurityElement.Escape(exePath)}</Documentation>
                 <URI>{Name}</URI>
@@ -71,7 +79,7 @@ public static class LsTask
 
     /// <summary>
     /// The task's script: stop LS if it runs; otherwise start it, minimise its window to the tray (MinimizeToTray is on
-    /// after setup) and give the foreground back to whatever had it. Up to 20 s for the window.
+    /// after setup) and, if LS took the front, give it back to the last window that had it. Up to 20 s for the window.
     /// </summary>
     public static string Script(string exePath)
     {
@@ -81,11 +89,14 @@ public static class LsTask
             $"$ls = '{ls}'",
             "$running = Get-Process -Name 'LosslessScaling' -ErrorAction SilentlyContinue",
             "if ($running) { $running | Stop-Process -Force; exit 0 }",
-            "Add-Type -Namespace GameAtlas -Name Win -MemberDefinition '[DllImport(\"user32.dll\")] public static extern System.IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(System.IntPtr h, int cmd); [DllImport(\"user32.dll\")] public static extern bool IsIconic(System.IntPtr h);'",
-            "$before = [GameAtlas.Win]::GetForegroundWindow()",
+            "Add-Type -Namespace GameAtlas -Name Win -MemberDefinition '[DllImport(\"user32.dll\")] public static extern System.IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(System.IntPtr h, int cmd); [DllImport(\"user32.dll\")] public static extern bool IsIconic(System.IntPtr h); [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint p);'",
+            // The last window in front that isn't LS: by the time LS's window shows, usually the game.
+            "$last = [GameAtlas.Win]::GetForegroundWindow()",
             "$p = Start-Process -FilePath $ls -WorkingDirectory (Split-Path $ls) -WindowStyle Minimized -PassThru",
             "for ($i = 0; $i -lt 80; $i++) {",
             "  Start-Sleep -Milliseconds 250",
+            "  $fg = [GameAtlas.Win]::GetForegroundWindow(); [uint32]$fp = 0; [void][GameAtlas.Win]::GetWindowThreadProcessId($fg, [ref]$fp)",
+            "  if ($fg -ne [IntPtr]::Zero -and $fp -ne $p.Id) { $last = $fg }",
             "  $p.Refresh()",
             "  if ($p.HasExited) { break }",
             "  $h = $p.MainWindowHandle",
@@ -93,7 +104,9 @@ public static class LsTask
             "    Start-Sleep -Milliseconds 400",
             "    if (-not [GameAtlas.Win]::IsIconic($h)) { [void][GameAtlas.Win]::ShowWindowAsync($h, 6) }",
             "    Start-Sleep -Milliseconds 300",
-            "    if ($before -ne [IntPtr]::Zero -and $before -ne $h) { [void][GameAtlas.Win]::SetForegroundWindow($before) }",
+            // Only if LS took the front: give it back. Otherwise leave whatever is in front (the game) alone.
+            "    $fg = [GameAtlas.Win]::GetForegroundWindow(); [uint32]$fp = 0; [void][GameAtlas.Win]::GetWindowThreadProcessId($fg, [ref]$fp)",
+            "    if (($fg -eq [IntPtr]::Zero -or $fp -eq $p.Id) -and $last -ne [IntPtr]::Zero) { [void][GameAtlas.Win]::SetForegroundWindow($last) }",
             "    break",
             "  }",
             "}");
@@ -116,14 +129,17 @@ public static class LsTask
         catch (System.Xml.XmlException) { return null; }
     }
 
-    /// <summary>A setup-2 task: it runs the start-and-hide script, not LS directly.</summary>
+    /// <summary>A task of the current setup: it runs the start-and-hide script (not LS directly), and its version is
+    /// this setup's (setup 2 had none).</summary>
     public static bool IsCurrent(string queryXml)
     {
         try
         {
             var doc = XDocument.Parse(queryXml.TrimStart('\uFEFF'));
             var command = (string?)doc.Root?.Element(Ns + "Actions")?.Element(Ns + "Exec")?.Element(Ns + "Command");
-            return command?.Trim().Trim('"').EndsWith("conhost.exe", StringComparison.OrdinalIgnoreCase) == true;
+            var version = (string?)doc.Root?.Element(Ns + "RegistrationInfo")?.Element(Ns + "Version");
+            return command?.Trim().Trim('"').EndsWith("conhost.exe", StringComparison.OrdinalIgnoreCase) == true
+                && Version.TryParse(version, out var v) && v.Major >= SetupVersion;
         }
         catch (System.Xml.XmlException) { return false; }
     }
