@@ -48,6 +48,6 @@
         <TextBlock x:Name="EmptyText" Grid.Row="2" Text="No games here." HorizontalAlignment="Center"
                    VerticalAlignment="Center" Visibility="Collapsed" />
 
-        <controls:HintsBar x:Name="Hints" Grid.Row="3" />
+        <controls:HintsBar x:Name="Hints" Grid.Row="3" HidesWhenCovered="True" />
     </Grid>
 </UserControl>

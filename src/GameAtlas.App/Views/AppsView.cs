@@ -31,7 +31,7 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
 
     private readonly Grid _grid = new();
     private readonly ScrollViewer _scroller;
-    private readonly HintsBar _hints = new();
+    private readonly HintsBar _hints = new() { HidesWhenCovered = true };
     private readonly List<Border> _tiles = [];
     private IReadOnlyList<AppEntry> _apps = [];
     private int _index;

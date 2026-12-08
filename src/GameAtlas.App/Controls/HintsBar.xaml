@@ -3,14 +3,27 @@
     x:Class="GameAtlas.App.Controls.HintsBar"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- #19: 64 px, solid dark, a hairline on top; status on the left, button hints on the right. -->
-    <Grid x:Name="Bar" MinHeight="64" Padding="40,0" Background="#FF0B0E13"
-          BorderBrush="#26FFFFFF" BorderThickness="0,1,0,0">
+    <!-- #149: no fill and no top line. The prompts stay readable over any art through a soft scrim on the page:
+         transparent at ~120 px above the bottom, ~66 % black by the bar's top edge and ~80 % at the bottom, so even
+         white art behind the prompts keeps them above 4.5:1. The scrim runs 56 px above the bar (a negative margin),
+         never takes input, and has no edge. -->
+    <Grid x:Name="Root">
+        <Rectangle x:Name="Scrim" Margin="0,-56,0,0" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#00000000" Offset="0" />
+                    <GradientStop Color="#38000000" Offset="0.22" />
+                    <GradientStop Color="#A8000000" Offset="0.47" />
+                    <GradientStop Color="#CC000000" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+    <Grid x:Name="Bar" MinHeight="64" Padding="40,0" Background="Transparent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
-        <TextBlock x:Name="LeftText" VerticalAlignment="Center" Foreground="#FF9AA6B5" FontSize="16" FontWeight="Medium" />
+        <TextBlock x:Name="LeftText" VerticalAlignment="Center" Foreground="#FFC9D2DC" FontSize="16" FontWeight="Medium" />
         <!-- Library sync (#64): "Syncing library · artwork for <game>", "3 of 10" and a thin teal bar, on the left. -->
         <StackPanel x:Name="SyncPanel" HorizontalAlignment="Left" VerticalAlignment="Center" Width="620" Spacing="8"
                     Margin="0,0,32,0" Visibility="Collapsed">
@@ -33,5 +46,6 @@
                  StretchDirection="DownOnly" Stretch="Uniform">
             <StackPanel x:Name="Hints" Orientation="Horizontal" Spacing="28" />
         </Viewbox>
+    </Grid>
     </Grid>
 </UserControl>

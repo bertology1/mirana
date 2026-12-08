@@ -30,9 +30,36 @@ public sealed partial class HintsBar : UserControl
         SyncChanged?.Invoke();
     }
 
+    private static bool _covered;
+    private static event Action? CoveredChanged;
+
+    /// <summary>
+    /// #149: the bar has no fill, so while a drawer or Game options (each with its own hints) is open over a section,
+    /// the section's prompts would show through under them. Sections' bars set <see cref="HidesWhenCovered"/>; while
+    /// <see cref="SetCovered"/> is on, their prompts fade out and only the soft scrim stays.
+    /// </summary>
+    public static void SetCovered(bool covered)
+    {
+        if (_covered == covered) return;
+        _covered = covered;
+        CoveredChanged?.Invoke();
+    }
+
+    /// <summary>A section's own bar: its prompts hide while a drawer's hints are shown over it (#149).</summary>
+    public bool HidesWhenCovered { get; set; }
+
+    private void ApplyCovered()
+    {
+        var hide = HidesWhenCovered && _covered;
+        Bar.Opacity = hide ? 0 : 1;
+        AutomationProperties.SetAccessibilityView(Bar, hide ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content);
+    }
+
     public HintsBar()
     {
         InitializeComponent();
+        Loaded += (_, _) => { CoveredChanged -= ApplyCovered; CoveredChanged += ApplyCovered; ApplyCovered(); };
+        Unloaded += (_, _) => CoveredChanged -= ApplyCovered;
         LeftText.FontFamily = TypeScale.UiFont;
         TypeScale.Tabular(LeftText);
         ControllerGlyphs.Changed += Render;

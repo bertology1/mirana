@@ -104,6 +104,7 @@ public sealed partial class MainWindow
         if (open == DrawerSide.None) _drawerGame = null;
         Home.SetCovered(open != DrawerSide.None);
         Library.SetCovered(open != DrawerSide.None);
+        HintsBar.SetCovered(open != DrawerSide.None || GameOptions.IsOpen); // #149
         ShowDrawerHints();
     }
 

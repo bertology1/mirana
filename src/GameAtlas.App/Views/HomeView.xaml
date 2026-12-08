@@ -55,6 +55,6 @@
             <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="16" Margin="0,6,0,0" Visibility="Collapsed" />
         </StackPanel>
 
-        <controls:HintsBar x:Name="Hints" Grid.Row="2" />
+        <controls:HintsBar x:Name="Hints" Grid.Row="2" HidesWhenCovered="True" />
     </Grid>
 </UserControl>

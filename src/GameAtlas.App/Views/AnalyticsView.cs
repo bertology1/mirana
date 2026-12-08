@@ -35,7 +35,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     private readonly StackPanel _pills = new() { Orientation = Orientation.Horizontal, Spacing = 12 };
     private readonly TextBlock _switchHint = TypeScale.Text("LT / RT switch view", TypeScale.SecondaryToken);
     private readonly Grid _content = new();
-    private readonly HintsBar _hints = new();
+    private readonly HintsBar _hints = new() { HidesWhenCovered = true };
     private readonly Grid _recap = new() { Visibility = Visibility.Collapsed };
     private readonly ShareSheet _share = new() { Visibility = Visibility.Collapsed };
     private Sub _sub;
