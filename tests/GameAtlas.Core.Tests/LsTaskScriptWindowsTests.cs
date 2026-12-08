@@ -20,11 +20,17 @@ public class LsTaskScriptWindowsTests
         var exe = Path.Combine(dir.FullName, "LosslessScaling.exe");
         // Character Map: a classic one-window program on every Windows edition (Notepad may be a Store app now).
         File.Copy(Path.Combine(Environment.SystemDirectory, "charmap.exe"), exe);
+        // Out of System32 it also needs its language resources beside it, or it exits at once.
+        foreach (var mui in Directory.EnumerateFiles(Environment.SystemDirectory, "charmap.exe.mui", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 1, IgnoreInaccessible = true }))
+        {
+            var culture = Directory.CreateDirectory(Path.Combine(dir.FullName, Path.GetFileName(Path.GetDirectoryName(mui)!)));
+            File.Copy(mui, Path.Combine(culture.FullName, "LosslessScaling.exe.mui"), overwrite: true);
+        }
         try
         {
             Assert.Equal(0, await RunScriptAsync(exe));
             var started = Process.GetProcessesByName(LsLocator.ProcessName);
-            Assert.NotEmpty(started);
+            Assert.True(started.Length > 0, "the stand-in wasn't running after the script (it may have exited at start)");
             var window = nint.Zero;
             foreach (var p in started) { p.Refresh(); if (p.MainWindowHandle != nint.Zero) window = p.MainWindowHandle; }
             Assert.NotEqual(nint.Zero, window);
