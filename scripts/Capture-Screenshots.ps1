@@ -490,10 +490,14 @@ try {
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
     Start-Sleep 2
 
-    $widgetPid = [GaActivator]::Start("$($pkg.PackageFamilyName)!Widget", '')
-    Write-Host "Started the widget on its own (pid $widgetPid)"
+    $widgetPid = 0
+    try {
+        $widgetPid = [GaActivator]::Start("$($pkg.PackageFamilyName)!Widget", '')
+        Write-Host "Started the widget on its own (pid $widgetPid)"
+    }
+    catch { Write-Host "::warning::Widget: Windows couldn't start it: $($_.Exception.Message)" }
     Start-Sleep 25
-    $widget = Get-Process -Id $widgetPid -ErrorAction SilentlyContinue
+    $widget = if ($widgetPid) { Get-Process -Id $widgetPid -ErrorAction SilentlyContinue } else { Get-Process -Name 'GameAtlas.Widget' -ErrorAction SilentlyContinue | Select-Object -First 1 }
     if ($widget) {
         Write-Host 'Widget: still running after 25 s'
         Save-Screen '93-widget-standalone'
@@ -503,7 +507,13 @@ try {
     Write-Host "Broker: $(if ($broker) { "running (pid $($broker.Id -join ', '))" } else { 'not running' })"
     Show-Logs 'widget.log', 'broker.log'
     Show-CrashRecords
-    Stop-Process -Id $widgetPid -ErrorAction SilentlyContinue
+    # Why Windows didn't start it: the app model's own logs.
+    foreach ($logName in 'Microsoft-Windows-AppModel-Runtime/Admin', 'Microsoft-Windows-TWinUI/Operational', 'Microsoft-Windows-Immersive-Shell/Operational') {
+        Get-WinEvent -FilterHashtable @{ LogName = $logName; StartTime = $smokeStart } -ErrorAction SilentlyContinue |
+            Where-Object { $_.Message -match 'GameAtlas|Widget' -or $_.LevelDisplayName -in 'Error', 'Warning' } | Select-Object -First 8 |
+            ForEach-Object { Write-Host "[$logName $($_.Id) $($_.LevelDisplayName)] $(($_.Message -split "`n" | Select-Object -First 6) -join ' ')" }
+    }
+    if ($widget) { $widget | Stop-Process -ErrorAction SilentlyContinue }
     $broker | Stop-Process -ErrorAction SilentlyContinue
 }
 catch { Write-Host "::warning::Real start and widget checks: $($_.Exception.Message)" }
