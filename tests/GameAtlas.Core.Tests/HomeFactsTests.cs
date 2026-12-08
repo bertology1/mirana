@@ -58,10 +58,10 @@ public class HomeFactsTests
     }
 
     [Theory]
-    [InlineData("Explore a vast world.\nThen fight.")] // a sentence first: kept
-    [InlineData("A short heading…")] // nothing after it: kept
-    [InlineData("Is this the end?\nNo.")]
-    public void Description_keeps_prose(string text) => Assert.Equal(text, HomeFacts.Description(text));
+    [InlineData("Explore a vast world.\n\nThen fight.", "Explore a vast world. Then fight.")] // a sentence first: kept
+    [InlineData("A short heading…", "A short heading…")] // nothing after it: kept
+    [InlineData("Is this the end?\nNo.", "Is this the end? No.")]
+    public void Description_keeps_prose_as_one_paragraph(string text, string expected) => Assert.Equal(expected, HomeFacts.Description(text));
 
     [Fact]
     public void Description_of_nothing_is_empty() => Assert.Equal("", HomeFacts.Description(null));
