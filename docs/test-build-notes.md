@@ -17,6 +17,8 @@ one and keeps your settings.
   button**, pick **Game Atlas** in the widget list: you should see the widget's own screen ("Starting Game Atlas…",
   then your game or "No game running"), not Game Bar's "something's not playing nice". If you still see that message,
   see the next point.
+- **Try again in the widget reconnects.** If the widget says "Game Atlas didn't start", press **A** (Try again): within
+  a few seconds it should show your game, or "No game running" when you're not in one.
 - **The widget now keeps a log** (not visible). If Game Atlas or the widget still fails, run
   `Collect-GameAtlasLogs.ps1` from this folder (right-click › Run with PowerShell). It saves **GameAtlas-logs.zip** on
   your Desktop: Game Atlas's crash.txt and log.txt, widget.log, broker.log and Windows' crash records for Game Atlas.

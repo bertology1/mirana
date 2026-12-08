@@ -26,7 +26,18 @@ public sealed class BrokerHost(BrokerSession session, EventWaitHandle connectSig
         {
             // Wake on a reconnect request, or every 2 s to check the game and the idle timer.
             var signalled = await Task.Run(() => connectSignal.WaitOne(TimeSpan.FromSeconds(2)));
-            if (signalled && _connection is null) await ConnectAsync();
+            if (signalled)
+            {
+                // The widget started the broker again: it has no connection, even if this side still thinks it has
+                // (Try again in the widget, or a widget that never received the first one). Connect afresh.
+                if (_connection is { } old)
+                {
+                    Log.Write("Widget asked again: reconnecting");
+                    _connection = null;
+                    try { old.Dispose(); } catch (Exception) { }
+                }
+                await ConnectAsync();
+            }
             await session.TickAsync();
             if (_connection is null && DateTime.UtcNow - _lostAt > IdleExit && !session.KeepAlive)
             {
