@@ -43,6 +43,7 @@ public sealed partial class MainWindow
         Settings.FrameGenPreviewRequested += () => { if (AllGames.FirstOrDefault(g => g.IsInstalled) is { } g) PreviewFrameGen(g); };
         Settings.LsPreviewRequested += d => { _lsDemoState = ((_lsDemoState + Math.Sign(d)) % 5 + 5) % 5; ShowLsState(); };
         Settings.DeveloperMode = File.Exists(Path.Combine(_services.DataDir, "developer"));
+        WatchOverlayNotices(); // #196
         Ls.Changed += _ => _dispatcher.TryEnqueue(() =>
         {
             ShowLsState();
@@ -273,12 +274,61 @@ public sealed partial class MainWindow
             // LS may still be starting (the task starts it at Play): try again a little later, three times at most.
             for (var attempt = 0; attempt < 3; attempt++)
             {
-                var result = await Task.Run(() => LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, attempt == 0 ? wait : TimeSpan.FromSeconds(4)));
+                var result = await Task.Run(() => LsHotkey.StartScalingAsync(install.SettingsPath, IsGame,
+                    attempt == 0 ? wait : TimeSpan.FromSeconds(4), () => _dispatcher.TryEnqueue(ShowFrameGenNotice)));
                 if (result is not (LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront)) break;
                 if (!ReferenceEquals(_lastLaunched, game) || !GameStillRunning() && _playingProcess is { Length: > 0 }) break;
             }
         }
         catch (Exception ex) { CrashLog.Write("Lossless Scaling hotkey", ex); }
+    }
+
+    /// <summary>#196: over the game, 5 s before the hotkey is pressed. A toast that never takes focus.</summary>
+    private void ShowFrameGenNotice() => ShowOverGame(LsHotkey.NoticeText);
+
+    private void ShowOverGame(string message)
+    {
+        try
+        {
+            CrashLog.Note("Frame generation", $"Over the game: {message}");
+            (_overlay ??= new()).Show(message, GameAtlas.Core.Notifications.ToastKind.Info, _settings.NotificationPosition, TimeSpan.FromSeconds(4));
+        }
+        catch (Exception ex) { CrashLog.Write("Overlay toast", ex); }
+    }
+
+    private FileSystemWatcher? _noticeWatcher;
+    private DateTimeOffset _lastNotice;
+
+    /// <summary>
+    /// #196: the background helper (no window of its own) leaves overlay-notice.json when Game Bar closes and frame
+    /// generation is about to start; Game Atlas shows it over the game.
+    /// </summary>
+    private void WatchOverlayNotices()
+    {
+        if (IsDemo) return;
+        try
+        {
+            var watcher = new FileSystemWatcher(_services.DataDir, OverlayNotice.FileName)
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.CreationTime,
+            };
+            void Changed(object? _, FileSystemEventArgs __) => _dispatcher.TryEnqueue(ShowOverlayNotice);
+            watcher.Changed += Changed;
+            watcher.Created += Changed;
+            watcher.Renamed += (_, _) => _dispatcher.TryEnqueue(ShowOverlayNotice);
+            watcher.EnableRaisingEvents = true;
+            _noticeWatcher = watcher;
+            Closed += (_, _) => watcher.Dispose();
+        }
+        catch (Exception ex) { CrashLog.Write("Overlay notices", ex); }
+    }
+
+    private void ShowOverlayNotice()
+    {
+        if (OverlayNotice.ReadFresh(Path.Combine(_services.DataDir, OverlayNotice.FileName), DateTimeOffset.Now) is not { } note) return;
+        if (note.At <= _lastNotice) return; // the watcher reports one write more than once
+        _lastNotice = note.At;
+        ShowOverGame(note.Message);
     }
 
     /// <summary>#127 → #126: a launch taught the exe of a game with frame generation on; written once the game closes.</summary>

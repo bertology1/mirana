@@ -100,14 +100,20 @@ public sealed class BrokerSession(string dataDir)
             ? LsHotkey.ProcessId(w) == gamePid
             : LsHotkey.ProcessName(w) is { } n && !n.StartsWith("GameAtlas", StringComparison.OrdinalIgnoreCase)
                 && !n.StartsWith("GameBar", StringComparison.OrdinalIgnoreCase) && n != LsLocator.ProcessName && n != "explorer";
+        // #196: the player is told 5 s before the press. The helper has no window: Game Atlas shows the note.
+        void Notice()
+        {
+            try { OverlayNotice.Write(dataDir, LsHotkey.NoticeText, DateTimeOffset.Now); Log.Write("Notice: frame generation in 5 s"); }
+            catch (Exception ex) { Log.Write($"Notice failed: {ex.Message}"); }
+        }
         _ = Task.Run(async () =>
         {
             try
             {
                 // LS may still be restarting with the new values: try again a little later, once.
-                var result = await LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, wait);
+                var result = await LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, wait, Notice);
                 if (result is LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront)
-                    await LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, TimeSpan.FromSeconds(4));
+                    await LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, TimeSpan.FromSeconds(4), Notice);
             }
             catch (Exception ex) { Log.Write($"Hotkey failed: {ex.Message}"); }
         });
