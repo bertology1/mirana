@@ -1,6 +1,7 @@
 using GameAtlas.App.Controls;
 using GameAtlas.Core.Activity;
 using GameAtlas.Core.Diagnostics;
+using GameAtlas.Core.Models;
 using GameAtlas.Core.Platform;
 using GameAtlas.Core.Stores;
 using Microsoft.UI.Dispatching;
@@ -99,6 +100,93 @@ public sealed partial class MainWindow
         finally { _activityPolling = false; }
     }
 
-    /// <summary>Uninstalls handed to a store that are still running (#238); true while any is.</summary>
-    private bool PollUninstalls() => false;
+    // ---- #238: Manage › Uninstall and Check for updates ----
+
+    /// <summary>Uninstalls handed to a store and not finished yet, with when they started.</summary>
+    private readonly Dictionary<string, (Game Game, DateTimeOffset Started)> _uninstalling = [];
+    private readonly Dictionary<string, long?> _installSizes = [];
+
+    private void InitManage()
+    {
+        GameOptions.InstallSizeOf = game => _installSizes.GetValueOrDefault(game.Id);
+        GameOptions.UninstallRequested += game => _ = UninstallAsync(game);
+        GameOptions.StoreUpdatesRequested += game =>
+        {
+            var plan = GameManage.Updates(game);
+            CloseGameOptions();
+            _ = OpenStoreAsync(plan.Uri, plan.Toast);
+        };
+    }
+
+    /// <summary>Measures the game's folder once, in the background, for "Frees 38.4 GB".</summary>
+    private void MeasureInstallSize(Game game)
+    {
+        if (IsDemo || !game.IsInstalled || _installSizes.ContainsKey(game.Id)) return;
+        _installSizes[game.Id] = null;
+        _ = Task.Run(() =>
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+            return GameManage.FolderSize(game.InstallDir, cts.Token);
+        }).ContinueWith(t => _dispatcher.TryEnqueue(() =>
+        {
+            _installSizes[game.Id] = t.IsCompletedSuccessfully ? t.Result : null;
+            if (GameOptions.IsOpen && GameOptions.Game?.Id == game.Id) GameOptions.Refresh(null);
+        }));
+    }
+
+    /// <summary>Asks first (focus on Cancel), then hands the uninstall to the store; never deletes files itself.</summary>
+    private async Task UninstallAsync(Game game)
+    {
+        var bytes = _installSizes.GetValueOrDefault(game.Id);
+        if (!await ConfirmAsync($"Uninstall {game.Title}?", GameManage.ConfirmText(game, bytes), "Uninstall")) return;
+        var plan = GameManage.Uninstall(game);
+        CloseGameOptions();
+        CrashLog.Note("Uninstall", $"{game.Title}: handed to {game.Store}");
+        if (!await OpenStoreAsync(plan.Uri, plan.Toast)) return;
+        _uninstalling[game.Id] = (game, DateTimeOffset.Now);
+        HintsBar.SetActivity($"uninstall:{game.Id}", new ActivityItem($"uninstall:{game.Id}", ActivityKind.Uninstall,
+            $"Uninstalling {game.Title}", "Waiting for the store", null, game.Id));
+        StartActivityPolling();
+    }
+
+    /// <summary>Opens a store link, then a toast says where to finish.</summary>
+    private async Task<bool> OpenStoreAsync(string uri, string toast)
+    {
+        try
+        {
+            if (!await Windows.System.Launcher.LaunchUriAsync(new Uri(uri))) { ShowToast("The store didn't open. Is it installed?"); return false; }
+            ShowToast(toast);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write("Open store", ex);
+            ShowToast("The store didn't open. Is it installed?");
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Uninstalls still running; true while any is. One is done when the game's folder is gone: its tile becomes not
+    /// installed (a quiet sync), artwork and play time stay. Given up on after 15 minutes (the player cancelled in the
+    /// store).
+    /// </summary>
+    private bool PollUninstalls()
+    {
+        foreach (var (id, (game, started)) in _uninstalling.ToList())
+        {
+            var gone = GameManage.IsGone(game);
+            if (!gone && DateTimeOffset.Now - started < TimeSpan.FromMinutes(15)) continue;
+            _uninstalling.Remove(id);
+            _installSizes.Remove(id);
+            HintsBar.SetActivity($"uninstall:{id}", null);
+            if (gone)
+            {
+                CrashLog.Note("Uninstall", $"{game.Title}: removed");
+                ShowToast($"{game.Title} was uninstalled");
+                if (!_syncing) _ = SyncAsync(announce: false);
+            }
+        }
+        return _uninstalling.Count > 0;
+    }
 }
