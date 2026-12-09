@@ -23,10 +23,10 @@ public static class DuotoneArt
     /// <param name="grain">Bake the film grain in (#210), so it pans and zooms with the art. Not on a blurred poster.</param>
     /// <param name="view">The backdrop's size in view pixels and the screen's scale, to size the grain's specks.</param>
     public static async Task<Result?> LoadAsync(Game game, int width, BackdropStyle style, bool grain = false,
-        (double Width, double Height, double Scale) view = default)
+        (double Width, double Height, double Scale) view = default, bool softFocus = false)
     {
         var atlas = style == BackdropStyle.AtlasDuotone;
-        var key = $"{game.Id}|{game.Art.Hero}|{game.Art.Cover}|{atlas}|{width}|{grain}";
+        var key = $"{game.Id}|{game.Art.Hero}|{game.Art.Cover}|{atlas}|{width}|{grain}|{softFocus}";
         if (Cache.TryGetValue(key, out var cached)) return cached;
 
         var blurred = false;
@@ -45,11 +45,15 @@ public static class DuotoneArt
                 : Duotone.PairFor(art.Pixels, art.Width, art.Height);
             Duotone.Apply(art.Pixels, dark, light);
             var measured = Readability.MeanLuminance(art.Pixels, art.Width, art.Height, 0, 0.4, 0.55, 0.92);
+            var scale = view.Scale > 0 ? view.Scale : 1;
+            var fill = view.Width > 0 && view.Height > 0 ? Math.Max(view.Width / art.Width, view.Height / art.Height) : 1;
+            // #225: soft focus, about 3 px on the screen at 1080p, before the grain so the grain stays crisp.
+            // A poster that's already blurred (no hero art) isn't blurred again.
+            if (softFocus && !blurred)
+                SoftFocus.Blur(art.Pixels, art.Width, art.Height, SoftFocus.RadiusForArt((int)Math.Round(view.Height * scale), fill * scale));
             if (grain && !blurred)
             {
                 // Each speck about 2 px on the screen at 1080p: the art is laid out filling the view (PlaceLayer).
-                var scale = view.Scale > 0 ? view.Scale : 1;
-                var fill = view.Width > 0 && view.Height > 0 ? Math.Max(view.Width / art.Width, view.Height / art.Height) : 1;
                 var texel = FilmGrain.TexelForArt((int)Math.Round(view.Height * scale), fill * scale);
                 FilmGrain.Bake(art.Pixels, art.Width, art.Height, texel);
             }

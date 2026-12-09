@@ -148,9 +148,24 @@ public sealed partial class Backdrop : UserControl
     /// Settings › Appearance › Film grain (#205): on by default with the duotone styles. The grain is baked into the
     /// duotone (#210), so changing it re-shows the current game; both versions stay cached.
     /// </summary>
+    /// <summary>#225: the art lightly blurred, baked into the cached duotone; the focus band is lighter with it.</summary>
+    public bool SoftFocus
+    {
+        get => _softFocus;
+        set
+        {
+            if (_softFocus == value) return;
+            _softFocus = value;
+            UpdateFocusBand();
+            if (_shownKey is not null && _style != BackdropStyle.Original) { _shownKey = null; _ = LoadAsync(_lastGame); }
+        }
+    }
+
+    private bool _softFocus;
+
     /// <summary>#224: the focus band shows on Home only (pages full of text have PageDim instead).</summary>
     private void UpdateFocusBand() =>
-        FocusBand.Opacity = _dimmed ? 0 : 1;
+        FocusBand.Opacity = _dimmed ? 0 : GameAtlas.Core.Art.SoftFocus.BandOpacity(_softFocus);
 
     public bool GrainEnabled
     {
@@ -310,7 +325,7 @@ public sealed partial class Backdrop : UserControl
             // #121: the duotone, made once per game and kept; any failure falls back to the original art.
             DuotoneArt.Result? duo = null;
             var view = (ActualWidth, ActualHeight, XamlRoot?.RasterizationScale ?? 1.0);
-            try { duo = await DuotoneArt.LoadAsync(game, width, _style, FilmGrain.ShowsOn(_style, _grainSetting), view); }
+            try { duo = await DuotoneArt.LoadAsync(game, width, _style, FilmGrain.ShowsOn(_style, _grainSetting), view, _softFocus); }
             catch (Exception ex) { CrashLog.Write("Backdrop duotone", ex); }
             if (duo is not null) { image = duo.Image; blurred = duo.Blurred; duoLuminance = duo.Luminance; }
         }
