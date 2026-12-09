@@ -216,8 +216,10 @@ public sealed record GameAtlasSettings
     public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
     /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>
     public double TextScale { get; set; } = 1.0;
-    /// <summary>Font style (#82). Atlas (Outfit + Inter) is the default.</summary>
+    /// <summary>Font style (#82, #221). Atlas (Outfit + Inter) is the default.</summary>
     public FontStyleId FontStyle { get; set; } = FontStyleId.Atlas;
+    /// <summary>Accessibility › Easy-read text (#221): Atkinson Hyperlegible Next for all text, over any font style.</summary>
+    public bool EasyReadText { get; set; }
     /// <summary>Turns off fades, slides, scaling and the backdrop's Ken Burns (#25). Windows' own setting also applies.</summary>
     public bool ReduceMotion { get; set; }
     public Profile.ProfileSettings Profile { get; set; } = new();

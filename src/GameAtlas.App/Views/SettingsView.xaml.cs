@@ -421,7 +421,9 @@ public sealed partial class SettingsView : UserControl, IInputView
         yield return new OptionRow("fontStyle", "Font style")
         {
             Section = "Appearance",
-            Detail = "Atlas, or a pixel or retro font for titles and numbers.",
+            Detail = s.EasyReadText
+                ? "Easy-read text is on (Accessibility), so all text uses Atkinson Hyperlegible Next."
+                : "Atlas, or a retro pixel font: Famicom or Bitcount.",
             Value = FontStyles.Get(s.FontStyle).Name,
             Opens = true,
             Activate = () => FontStyleRequested?.Invoke(),
@@ -471,6 +473,15 @@ public sealed partial class SettingsView : UserControl, IInputView
             Value = $"{Math.Round(sizes[sizeIndex] * 100)}%",
             Adjust = d => Change(s with { TextScale = sizes[Math.Clamp(sizeIndex + Math.Sign(d), 0, 2)] }),
             Activate = () => Change(s with { TextScale = sizes[(sizeIndex + 1) % 3] }),
+        };
+        // #221: replaces the "Clear" font style; overrides whichever style is chosen.
+        yield return new OptionRow("easyRead", "Easy-read text")
+        {
+            Section = "Accessibility",
+            Detail = "All text in Atkinson Hyperlegible Next, a font made for low vision, whatever the font style.",
+            Value = OnOff(s.EasyReadText),
+            Activate = () => Change(s with { EasyReadText = !s.EasyReadText }),
+            Adjust = _ => Change(s with { EasyReadText = !s.EasyReadText }),
         };
         yield return new OptionRow("reduceMotion", "Reduce motion")
         {
@@ -703,6 +714,14 @@ public sealed partial class SettingsView : UserControl, IInputView
         {
             Section = "About",
             Detail = "Covers, backgrounds, logos and icons for games without their own come from SteamGridDB.",
+        };
+        // #221: every bundled font is OFL; its licence file ships beside it (Assets\Fonts).
+        yield return new OptionRow("licences", "Licences")
+        {
+            Section = "About",
+            Detail = $"Fonts under the SIL Open Font License 1.1: {string.Join(", ", FontStyles.Licensed.Select(f => f.Name))}. "
+                + "Each font's licence file is installed with Game Atlas.",
+            Activate = () => Open("https://openfontlicense.org"),
         };
         yield return new OptionRow("trademarks", "Trademarks")
         {

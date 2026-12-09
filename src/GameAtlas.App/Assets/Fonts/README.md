@@ -1,20 +1,25 @@
 # Fonts
 
-| File | Font | Source | Licence |
-|---|---|---|---|
-| `Outfit.ttf` | Outfit (variable, wght 100–900) | npm `@fontsource-variable/outfit` 5.3.0, `outfit-latin-wght-normal.woff2` | SIL OFL 1.1 (`Outfit-OFL.txt`) |
-| `Inter.ttf` | Inter (variable, wght 100–900) | npm `@fontsource-variable/inter` 5.3.0, `inter-latin-wght-normal.woff2` | SIL OFL 1.1 (`Inter-OFL.txt`) |
-| `PixelifySans.ttf` | Pixelify Sans (variable) | github.com/google/fonts `ofl/pixelifysans` | SIL OFL 1.1 (`PixelifySans-OFL.txt`) |
-| `Rubik.ttf` | Rubik (variable) | github.com/google/fonts `ofl/rubik` | SIL OFL 1.1 (`Rubik-OFL.txt`) |
-| `PressStart2P.ttf` | Press Start 2P | github.com/google/fonts `ofl/pressstart2p` | SIL OFL 1.1 (`PressStart2P-OFL.txt`) |
-| `AtkinsonHyperlegibleNext.ttf` | Atkinson Hyperlegible Next (variable) | github.com/google/fonts `ofl/atkinsonhyperlegiblenext` | SIL OFL 1.1 (`AtkinsonHyperlegibleNext-OFL.txt`) |
-| `VT323.ttf` | VT323 | github.com/google/fonts `ofl/vt323` | SIL OFL 1.1 (`VT323-OFL.txt`) |
-| `ChakraPetch-Regular.ttf`, `ChakraPetch-SemiBold.ttf` | Chakra Petch | github.com/google/fonts `ofl/chakrapetch` | SIL OFL 1.1 (`ChakraPetch-OFL.txt`) |
+All SIL Open Font License 1.1; each ships with its licence file, and Settings › About › Licences lists them (#221).
 
-The second group is for Settings › Appearance › Font style (#82), used unchanged. Pixel grids, measured from the
-outlines (font pixels per em): Press Start 2P 8, VT323 12.5, Pixelify Sans about 11. They're only drawn at sizes where
-that grid lands on whole screen pixels (`FontStyles.SnapSize`).
+| File | Font | Used for | Source | Licence |
+|---|---|---|---|---|
+| `Outfit.ttf` | Outfit (variable, wght 100–900) | Atlas titles | npm `@fontsource-variable/outfit` 5.3.0, `outfit-latin-wght-normal.woff2` | `Outfit-OFL.txt` |
+| `Inter.ttf` | Inter (variable, wght 100–900) | Atlas text | npm `@fontsource-variable/inter` 5.3.0, `inter-latin-wght-normal.woff2` | `Inter-OFL.txt` |
+| `DotGothic16.ttf` | DotGothic16 Regular | Famicom style | github.com/google/fonts `ofl/dotgothic16/DotGothic16-Regular.ttf` | `DotGothic16-OFL.txt` |
+| `BitcountPropSingle.ttf` | Bitcount Prop Single, weight 500 | Bitcount style | github.com/google/fonts `ofl/bitcountpropsingle` (variable font) | `BitcountPropSingle-OFL.txt` |
+| `AtkinsonHyperlegibleNext.ttf` | Atkinson Hyperlegible Next (variable) | Accessibility › Easy-read text | github.com/google/fonts `ofl/atkinsonhyperlegiblenext` | `AtkinsonHyperlegibleNext-OFL.txt` |
 
-Outfit and Inter were converted from WOFF2 to TrueType with fontTools (lossless), with the family name set to plain "Outfit" / "Inter" so
-XAML can reference `ms-appx:///Assets/Fonts/Outfit.ttf#Outfit`. Latin subset; other scripts fall back to Segoe UI
-Variable. Bundled in the package, so they work offline.
+Pixel grids, measured from the outlines (font pixels per em): DotGothic16 16 (62.5 of 1000 units), Bitcount 20 (dots
+50 units apart). They're only drawn at sizes where that grid lands on whole screen pixels (`FontStyles.SnapSize`).
+
+Bitcount Prop Single is the Google Fonts variable font fixed with fontTools' instancer at wght 500 (CRSV 0.5, ELSH 0,
+ELXP 0, slnt 0, the defaults) and named plain "Bitcount Prop Single" Regular, so it reads well at arm's length and
+XAML can reference `ms-appx:///Assets/Fonts/BitcountPropSingle.ttf#Bitcount Prop Single`.
+
+Outfit and Inter were converted from WOFF2 to TrueType with fontTools (lossless), with the family name set to plain
+"Outfit" / "Inter". Latin subset; other scripts fall back to Segoe UI Variable. Bundled in the package, so they work
+offline.
+
+#221 removed Pixel Modern (Pixelify Sans + Rubik), Arcade (Press Start 2P) and CRT Terminal (VT323 + Chakra Petch)
+and their files. No fan recreations of any game company's fonts are shipped.

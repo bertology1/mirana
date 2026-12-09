@@ -20,12 +20,12 @@ public sealed record TypeToken(string Name, bool Display, double Size, ushort We
 /// </summary>
 public static class TypeScale
 {
-    /// <summary>The font style (#82). Atlas: Outfit + Inter.</summary>
+    /// <summary>The font style drawn (#82, #221): Atlas (Outfit + Inter), Famicom, Bitcount, or Easy-read text over any of them.</summary>
     public static FontStyleInfo Current { get; private set; } = FontStyles.Get(FontStyleId.Atlas);
 
     /// <summary>
-    /// Display font for text that sets its own size (panel titles, tile fallbacks). Never a pixel font: those are drawn
-    /// only through the tokens and <see cref="Number"/>, which snap them to their pixel grid (#82).
+    /// Display font for text that sets its own size (panel titles, tile fallbacks). In the pixel styles (#221) every font
+    /// is a pixel font, so sizes from <see cref="Size"/> and <see cref="Scaled"/> are snapped to its grid.
     /// </summary>
     public static FontFamily DisplayFont { get; private set; } = Family("Outfit.ttf", "Outfit", "Segoe UI Variable Display");
     public static FontFamily UiFont { get; private set; } = Family("Inter.ttf", "Inter", "Segoe UI Variable Text");
@@ -38,16 +38,20 @@ public static class TypeScale
     private static FontFamily Family(string file, string family, string fallback) =>
         new($"ms-appx:///Assets/Fonts/{file}#{family}, {fallback}, Segoe UI");
 
-    public static void SetStyle(FontStyleId id)
+    public static void SetStyle(FontStyleId id, bool easyRead = false)
     {
-        var style = FontStyles.Get(id);
+        var style = FontStyles.Effective(id, easyRead);
         if (style == Current) return;
         Current = style;
         UiFont = Family(style.UiFile, style.UiFamily, "Segoe UI Variable Text");
         TitleFont = Family(style.DisplayFile, style.DisplayFamily, "Segoe UI Variable Display");
-        DisplayFont = style.IsPixel ? UiFont : TitleFont;
+        DisplayFont = TitleFont;
         Changed?.Invoke();
     }
+
+    /// <summary>A size in the current style: on its pixel grid for Famicom and Bitcount (#221), else as given.</summary>
+    public static double Fit(double size) =>
+        Current.IsPixel ? FontStyles.SnapSize(size, Current.PixelGrid, RasterScale) : size;
 
     public static void SetRasterScale(double scale)
     {
@@ -63,7 +67,7 @@ public static class TypeScale
     public static TextBlock Number(TextBlock t, double size, ushort weight = 700)
     {
         t.FontFamily = TitleFont;
-        t.FontSize = Current.IsPixel ? FontStyles.SnapSize(size * Factor, Current.PixelGrid, RasterScale) : Math.Round(size * Factor);
+        t.FontSize = Fit(Math.Round(size * Factor));
         t.FontWeight = new Windows.UI.Text.FontWeight { Weight = Current.SingleWeight ? (ushort)400 : weight };
         t.CharacterSpacing = 0;
         return t;
@@ -100,11 +104,13 @@ public static class TypeScale
     public static double Secondary => Size(SecondaryToken);
     public static double Overline => Size(OverlineToken);
 
-    /// <summary>A size from the scale, times the Text size setting. Never below 15 px except the overline (14).</summary>
-    public static double Size(TypeToken t) => Math.Round(t.Size * Factor);
+    /// <summary>A size from the scale, times the Text size setting, on the pixel grid in a pixel style. Never below
+    /// 15 px except the overline (14).</summary>
+    public static double Size(TypeToken t) => Fit(Math.Round(t.Size * Factor));
 
-    /// <summary>Any other size (e.g. 18 for a secondary line), times the Text size setting, at least 15 px.</summary>
-    public static double Scaled(double size) => Math.Round(Math.Max(15, size) * Factor);
+    /// <summary>Any other size (e.g. 18 for a secondary line), times the Text size setting, at least 15 px; on the
+    /// pixel grid in a pixel style.</summary>
+    public static double Scaled(double size) => Fit(Math.Round(Math.Max(15, size) * Factor));
 
     // Colour tokens (contrast on the panel surface #10161E): primary 16.9:1, secondary 11.9:1, overline 7.4:1, disabled 5.7:1.
     public static readonly Color Primary = Color.FromArgb(255, 0xF4, 0xF7, 0xFA);
@@ -115,33 +121,18 @@ public static class TypeScale
     /// <summary>Styles a TextBlock with a token.</summary>
     public static TextBlock Style(TextBlock t, TypeToken token)
     {
-        var size = Size(token);
-        // Arcade's pixel font only from 24 px up; smaller display text uses the paired font (#82).
-        var pixelTitle = token.Display && Current.IsPixel && size >= Current.MinDisplaySize;
-        t.FontFamily = !token.Display ? UiFont : pixelTitle ? TitleFont : DisplayFont;
-        t.FontSize = pixelTitle ? FontStyles.SnapSize(size, Current.PixelGrid, RasterScale) : size;
-        t.FontWeight = new Windows.UI.Text.FontWeight { Weight = pixelTitle && Current.SingleWeight ? (ushort)400 : token.Weight };
-        t.CharacterSpacing = pixelTitle ? 0 : token.Tracking;
+        var pixel = Current.IsPixel;
+        t.FontFamily = token.Display ? DisplayFont : UiFont;
+        t.FontSize = Size(token); // on the pixel grid in Famicom and Bitcount (#221)
+        // A single-weight font is never made synthetically bold; pixel fonts aren't tracked.
+        t.FontWeight = new Windows.UI.Text.FontWeight { Weight = Current.SingleWeight ? (ushort)400 : token.Weight };
+        t.CharacterSpacing = pixel ? 0 : token.Tracking;
         if (token == BodyToken) t.LineHeight = Math.Round(t.FontSize * 1.55);
         if (token.Upper && t.Text is { } s) t.Text = s.ToUpperInvariant();
-        else if (token.Display) Capitals(t, pixelTitle && Current.UpperTitles);
+        // #221: titles trim with "…" rather than run past their space.
+        if (token.Display && t.TextWrapping == TextWrapping.NoWrap) t.TextTrimming = TextTrimming.CharacterEllipsis;
         if (token == OverlineToken) t.Foreground = new SolidColorBrush(OverlineColor);
         return t;
-    }
-
-    // The text a title had before it was set in capitals, and what it was changed to: if the text has changed since,
-    // the new text is the original.
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<TextBlock, Tuple<string, string>> Originals = new();
-
-    /// <summary>Arcade and CRT Terminal set titles in capitals (#82); other styles get the text back as written.</summary>
-    private static void Capitals(TextBlock t, bool upper)
-    {
-        var text = t.Text ?? "";
-        var original = Originals.TryGetValue(t, out var pair) && pair.Item2 == text ? pair.Item1 : text;
-        var shown = upper ? original.ToUpperInvariant() : original;
-        if (shown != text) t.Text = shown;
-        if (upper) Originals.AddOrUpdate(t, Tuple.Create(original, shown));
-        else Originals.Remove(t);
     }
 
     /// <summary>A new TextBlock in a token's style.</summary>
