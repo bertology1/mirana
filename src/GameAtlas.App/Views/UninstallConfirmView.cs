@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Services;
+using GameAtlas.Core.Models;
 using GameAtlas.Core.Stores;
 using Windows.UI;
 
