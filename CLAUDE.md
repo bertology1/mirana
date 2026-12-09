@@ -15,6 +15,8 @@
   `WHATS-NEW.md`, so it travels with the build.
 - The first check is always: Device drawer (View button) shows the build's version. If it shows an older one,
   the install didn't take.
+- Give two links from the same CI run: the test build (GameAtlas-test-x64) and the release package for the
+  Microsoft Store (GameAtlas-store-upload, the .msixupload). If the test passes, that same build is the one released.
 
 ## Bug reports
 - When the user reports a bug, note it in `docs/reported-bugs.md` (date, what they saw, the build) and reply that it's
