@@ -41,12 +41,18 @@ public enum WidgetPress { None, Changed, NeedsHold, Saved, OpenTuning }
 public sealed class WidgetModel
 {
     public const string FrameGenId = "framegen", ModeId = "mode", MultiplierId = "multiplier", TargetId = "target",
-        FlowId = "flow", PerformanceId = "performance", SaveId = "save", TuningId = "tuning";
+        FlowId = "flow", PerformanceId = "performance", SaveId = "save", TuningId = "tuning",
+        // #258: LS's upscaling fields.
+        ScalingId = "scaling", SharpnessId = "sharpness", ScalingPerformanceId = "scaleperf", ScalingModeId = "scalemode",
+        ScalingFitId = "scalefit";
 
-    public WidgetModel(string gameTitle, FrameGenSettings? saved, bool antiCheat, bool readOnly = false, int? refreshHz = null)
+    public WidgetModel(string gameTitle, FrameGenSettings? saved, bool antiCheat, bool readOnly = false, int? refreshHz = null,
+        LsScalingChoices? scaling = null, LsScalingValues? lsScaling = null)
     {
+        Scaling = scaling ?? LsScalingChoices.Known;
+        LsScalingNow = lsScaling;
         GameTitle = gameTitle;
-        Saved = saved?.Normalized();
+        Saved = saved is null ? null : LsScaling.Fill(saved, lsScaling).Normalized();
         AntiCheat = antiCheat;
         ReadOnly = readOnly;
         RefreshHz = refreshHz;
@@ -63,11 +69,15 @@ public sealed class WidgetModel
     /// Frame generation On/Off still works (#202): it's LS's Scale hotkey, which writes nothing.
     /// </summary>
     public bool ReadOnly { get; }
+    /// <summary>#258: what each upscaling field offers (known spellings plus those already in the player's Settings.xml).</summary>
+    public LsScalingChoices Scaling { get; }
+    /// <summary>#258: the upscaling values LS has for this game now (its Atlas profile, else LS's default profile).</summary>
+    public LsScalingValues? LsScalingNow { get; }
     /// <summary>The screen's refresh rate, for the Target fps help line.</summary>
     public int? RefreshHz { get; }
 
     /// <summary>What Undo returns to: the saved profile, else the defaults for this game.</summary>
-    public FrameGenSettings Baseline => Saved ?? FrameGenSettings.DefaultFor(AntiCheat);
+    public FrameGenSettings Baseline => Saved ?? LsScaling.Fill(FrameGenSettings.DefaultFor(AntiCheat), LsScalingNow).Normalized();
 
     public bool HasChanges => !Same(Current, Baseline);
 
@@ -125,6 +135,7 @@ public sealed class WidgetModel
                 new(PerformanceId, WidgetRowKind.Toggle, "Performance mode", fg.PerformanceMode ? "On" : "Off",
                     "A lighter frame generation model: faster, slightly softer.", off, ReadOnly: ReadOnly),
             };
+            rows.AddRange(ScalingRows(fg, off));
             if (!ReadOnly)
                 rows.Add(HasChanges
                     ? new(SaveId, WidgetRowKind.Save, "Save profile", "X", $"Keeps these settings for {GameTitle}.")
@@ -135,6 +146,44 @@ public sealed class WidgetModel
             return rows;
         }
     }
+
+    /// <summary>#258: LS's Scaling panel: Type, then Sharpness and Performance where the type has them, Mode, Aspect ratio.</summary>
+    private IEnumerable<WidgetRow> ScalingRows(FrameGenSettings fg, bool off)
+    {
+        var type = fg.ScalingType ?? LsScaling.Off;
+        yield return new(ScalingId, WidgetRowKind.Choice, "Scaling type", LsScaling.Label(type),
+            "Upscales the game while Lossless Scaling runs. LS1 is Lossless Scaling's own; Off keeps the game's resolution.",
+            off, With(Scaling.Types, type).Select(LsScaling.Label).ToList(), ReadOnly: ReadOnly);
+        if (LsScaling.HasSharpness(type))
+            yield return new(SharpnessId, WidgetRowKind.Stepper, "Sharpness", (fg.Sharpness ?? DefaultSharpness(type)).ToString(),
+                "Higher is crisper; too high can look grainy.", off, ReadOnly: ReadOnly);
+        if (LsScaling.HasPerformance(type))
+            yield return new(ScalingPerformanceId, WidgetRowKind.Toggle, "Scaling performance", fg.ScalingPerformance == true ? "On" : "Off",
+                "A lighter LS1: faster, slightly softer.", off, ReadOnly: ReadOnly);
+        if (type == LsScaling.Off) yield break;
+        var mode = fg.ScalingMode ?? Scaling.Modes[0];
+        yield return new(ScalingModeId, WidgetRowKind.Choice, "Scaling mode", LsScaling.Label(mode),
+            "Auto picks the scale from the game's window and the screen.", off,
+            With(Scaling.Modes, mode).Select(LsScaling.Label).ToList(), ReadOnly: ReadOnly || With(Scaling.Modes, mode).Count < 2);
+        var fit = fg.ScalingFit ?? Scaling.Fits[0];
+        yield return new(ScalingFitId, WidgetRowKind.Choice, "Aspect ratio", LsScaling.Label(fit),
+            "How the picture fills the screen.", off,
+            With(Scaling.Fits, fit).Select(LsScaling.Label).ToList(), ReadOnly: ReadOnly || With(Scaling.Fits, fit).Count < 2);
+    }
+
+    private static int DefaultSharpness(string type) => LsScaling.DefaultSharpness(type);
+
+    private static IReadOnlyList<string> With(IReadOnlyList<string> choices, string value) => LsScaling.With(choices, value);
+
+    private FrameGenSettings? ScalingChange(FrameGenSettings fg, string rowId, int direction, bool wrap) => rowId switch
+    {
+        ScalingId => LsScaling.Change(fg, LsScalingField.Type, direction, wrap, Scaling),
+        SharpnessId => LsScaling.Change(fg, LsScalingField.Sharpness, direction, wrap, Scaling),
+        ScalingPerformanceId => LsScaling.Change(fg, LsScalingField.Performance, direction, wrap, Scaling),
+        ScalingModeId => LsScaling.Change(fg, LsScalingField.Mode, direction, wrap, Scaling),
+        ScalingFitId => LsScaling.Change(fg, LsScalingField.Fit, direction, wrap, Scaling),
+        _ => null,
+    };
 
     private string TargetHelp => RefreshHz is { } hz && hz >= 100
         ? $"Pick a target that matches your screen: 60 or {Math.Min(120, hz)} on this device."
@@ -158,7 +207,7 @@ public sealed class WidgetModel
                     FrameGenSettings.FlowScaleMin, FrameGenSettings.FlowScaleMax),
             },
             PerformanceId => fg with { PerformanceMode = direction > 0 },
-            _ => null,
+            _ => ScalingChange(fg, rowId, direction, wrap: false),
         };
         return Set(next);
     }
@@ -187,6 +236,9 @@ public sealed class WidgetModel
                 return Set(fg with { PerformanceMode = !fg.PerformanceMode }) ? WidgetPress.Changed : WidgetPress.None;
             case SaveId:
                 return HasChanges ? WidgetPress.Saved : WidgetPress.None;
+            case ScalingId or SharpnessId or ScalingPerformanceId or ScalingModeId or ScalingFitId:
+                // A cycles a choice (and Sharpness steps up, back to 1 after 10), as the Multiplier row does.
+                return Set(ScalingChange(fg, rowId, +1, wrap: true)) ? WidgetPress.Changed : WidgetPress.None;
             default:
                 return WidgetPress.None;
         }
@@ -258,5 +310,7 @@ public sealed class WidgetModel
     /// <summary>The values the widget shows (state and tuning); the anti-cheat choice and LS profile key aren't compared.</summary>
     private static bool Same(FrameGenSettings a, FrameGenSettings b) =>
         a.State == b.State && a.Mode == b.Mode && a.Multiplier == b.Multiplier && a.AdaptiveTargetFps == b.AdaptiveTargetFps
-        && a.FlowScale == b.FlowScale && a.PerformanceMode == b.PerformanceMode;
+        && a.FlowScale == b.FlowScale && a.PerformanceMode == b.PerformanceMode
+        && a.ScalingType == b.ScalingType && a.Sharpness == b.Sharpness && a.ScalingPerformance == b.ScalingPerformance
+        && a.ScalingMode == b.ScalingMode && a.ScalingFit == b.ScalingFit;
 }

@@ -219,8 +219,12 @@ public sealed class BrokerSession(string dataDir)
         var readOnly = _ls.Status.Availability == LsAvailability.UnsupportedVersion;
         if (readOnly) Log.Write($"Lossless Scaling {_ls.Status.Version} isn't a tested version: only On/Off can change in the widget");
         // LS's profile holds the saved values (Game Atlas writes them before the game starts); unknown without a profile.
-        _lsHas = saved is { State: not FrameGenState.FollowLsProfile } ? saved : null;
-        return new WidgetModel(game.Title, saved is { State: not FrameGenState.FollowLsProfile } ? saved : null, antiCheat, readOnly, RefreshRate());
+        // #258: the upscaling fields show what LS has for the game: its Atlas profile, else LS's default profile.
+        var snapshot = _ls.Status.Read?.Settings;
+        var lsScaling = LsScaling.ForGame(snapshot, game.Id);
+        _lsHas = saved is { State: not FrameGenState.FollowLsProfile } ? LsScaling.Fill(saved, lsScaling).Normalized() : null;
+        return new WidgetModel(game.Title, saved is { State: not FrameGenState.FollowLsProfile } ? saved : null, antiCheat, readOnly, RefreshRate(),
+            LsScaling.ChoicesFrom(snapshot), lsScaling);
     }
 
     private void Changed()

@@ -23,10 +23,10 @@ public class WidgetModelTests
     public void Rows_come_in_the_mockup_order_and_dim_below_frame_generation_when_off()
     {
         var m = new WidgetModel("Tidewright", null, false);
-        Assert.Equal(["framegen", "mode", "multiplier", "flow", "performance", "save", "tuning"], m.Rows.Select(r => r.Id));
-        Assert.All(m.Rows.Skip(1).Take(4), r => Assert.True(r.Dimmed));
+        Assert.Equal(["framegen", "mode", "multiplier", "flow", "performance", "scaling", "save", "tuning"], m.Rows.Select(r => r.Id));
+        Assert.All(m.Rows.Skip(1).Take(5), r => Assert.True(r.Dimmed));
         Assert.False(m.Rows[0].Dimmed);
-        Assert.Equal("Profile saved ✓", m.Rows[5].Label);
+        Assert.Equal("Profile saved ✓", m.Rows[6].Label);
     }
 
     [Fact]

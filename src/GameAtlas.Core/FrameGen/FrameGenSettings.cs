@@ -49,6 +49,19 @@ public sealed record FrameGenSettings
     public string? LsProfileKey { get; init; }
     public AntiCheatSetting AntiCheat { get; init; } = AntiCheatSetting.Auto;
 
+    // #258: LS's upscaling fields (its Scaling panel). Null: whatever the game's LS profile has (a new one copies LS's
+    // default profile); Game Atlas writes a field only once the player sets it. They apply while LS scales the game.
+    /// <summary>LS's ScalingType: Off, LS1, FSR, or another type LS already wrote (<see cref="LsScaling"/>).</summary>
+    public string? ScalingType { get; init; }
+    /// <summary>The type's sharpness, 1–10 (LS1Sharpness for LS1, Sharpness for FSR).</summary>
+    public int? Sharpness { get; init; }
+    /// <summary>LS1's Performance switch (LS1Type PERFORMANCE, else BALANCED).</summary>
+    public bool? ScalingPerformance { get; init; }
+    /// <summary>LS's ScalingMode (Auto…).</summary>
+    public string? ScalingMode { get; init; }
+    /// <summary>LS's ScalingFitMode (AspectRatio…).</summary>
+    public string? ScalingFit { get; init; }
+
     public static FrameGenSettings Defaults { get; } = new();
 
     /// <summary>A game seen for the first time: Off, or Not recommended when it uses anti-cheat (#135).</summary>
@@ -87,7 +100,13 @@ public sealed record FrameGenSettings
         AdaptiveTargetFps = TargetFpsChoices.Contains(AdaptiveTargetFps) ? AdaptiveTargetFps : 60,
         FlowScale = Math.Clamp((int)Math.Round(FlowScale / (double)FlowScaleStep) * FlowScaleStep, FlowScaleMin, FlowScaleMax),
         AutoScaleDelay = Math.Clamp(AutoScaleDelay, DelayMin, DelayMax),
+        Sharpness = Sharpness is { } sh ? Math.Clamp(sh, LsScaling.SharpnessMin, LsScaling.SharpnessMax) : null,
     };
+
+    /// <summary>The Scaling row's value: "LS1 · sharpness 3", "Off".</summary>
+    public string ScalingSummary => (ScalingType ?? LsScaling.Off) is var t && t == LsScaling.Off
+        ? "Off"
+        : LsScaling.HasSharpness(t) && Sharpness is { } sh ? $"{LsScaling.Label(t)} · sharpness {sh}" : LsScaling.Label(t);
 
     /// <summary>The Game Detail row's value (#128).</summary>
     public string Summary => State switch
