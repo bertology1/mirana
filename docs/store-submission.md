@@ -10,6 +10,9 @@ The package display name is **GameAtlas**, matching the reserved product name us
   then tests it as a game.
 - **Privacy policy URL:** https://github.com/bertology1/mirana/blob/claude/friendly-faraday-1f9y9d/PRIVACY.md
 - **Support contact:** https://github.com/bertology1/mirana/issues
+- **Additional license terms** (Store listing › Additional information, #261): the Beta Terms,
+  https://github.com/bertology1/mirana/blob/claude/friendly-faraday-1f9y9d/BETA-TERMS.md. Players agree to them once in
+  the app; the same text is in `BETA-TERMS.md` and in `BetaTerms.Sections` (a test keeps them the same).
 - **System requirements:** Gamepad (recommended), Keyboard.
 
 ## Store listing (English)
@@ -50,9 +53,75 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.10.0)
+## What's new in this version (0.20.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Uninstall Xbox, Game Pass, Steam and GOG games right in Game Atlas, with the controller: hold A to confirm.
+• Fixed: uninstalling an Xbox game no longer opens Game Atlas's own page in Windows Settings.
+• Settings › System can send a test crash report, so you can check crash reports reach us.
+
+## What's new in 0.19.0
+
+• A short welcome on first launch explains the beta, and you agree to the Beta Terms and Privacy Policy once.
+
+## What's new in 0.18.0
+
+• The Game Bar widget is as wide as Game Bar's own widgets.
+• Set Lossless Scaling's upscaling for each game (type, sharpness, performance) from the Game Bar widget or Game options.
+
+## What's new in 0.17.0
+
+• Frame generation starts sooner: about a second after the game is in front, instead of five or more.
+• Games that share a common exe name (game.exe, launcher.exe…) each get their own Lossless Scaling profile.
+• On a Lossless Scaling version Game Atlas hasn't been tested with yet, a short guide helps you set up auto scale in Lossless Scaling yourself, and Game Atlas shows when it's ready.
+
+## What's new in 0.16.0
+
+• A new Ultraviolet accent that matches the icon.
+• Bitcount is the default font style for new installs, and the Home backdrop's soft focus is on by default.
+• See what your stores are doing: installs, updates and uninstalls in progress show at the bottom of the screen and on the game's tile.
+• Uninstall a game from Game options; its store removes it.
+• The Game Bar widget is as wide as Windows' own widgets, and the controller moves through it row by row.
+• Fixes: the font style stays after a restart; the Settings categories scroll; no Lossless Scaling window over the game when frame generation is turned on in Game Bar.
+
+## What's new in 0.15.0
+
+• Font styles and Easy-read text now change every screen at once, and stay after a restart.
+• Home: the top of the backdrop is gently darkened behind the games, so tiles and text stand out while the art stays bright.
+• Soft focus: an optional slight blur of the Home backdrop (Settings › Appearance › Soft focus).
+
+## What's new in 0.14.0
+
+• The Game Bar widget now looks like Windows' own widgets, and with no game running it lists your recent games: pick one to start it.
+• Two retro font styles: Famicom and Bitcount (Settings › Appearance › Font style).
+• Easy-read text: all text in Atkinson Hyperlegible Next, whatever the font style (Settings › Appearance › Accessibility).
+• Game Atlas's Game Bar icon is white, like Game Bar's own icons.
+
+## What's new in 0.13.0
+
+• Frame generation on and off in Game Bar works like Lossless Scaling's own Scale hotkey: quick, without restarting Lossless Scaling.
+• Turning frame generation off from Game options during a game takes effect when you go back to it.
+• Fine film grain in the backdrop that moves with the picture, like a printed poster (Settings › Appearance › Film grain).
+• Fixes: the in-game controls respond again; Game Atlas's Game Bar icon is grey; the in-game controls question is asked only once and the setting stays as you set it; the Game Bar widget hears every controller press and uses Windows' text sizes.
+
+## What's new in 0.12.0
+
+• A heads-up over the game: "Frame generation starts in 5 seconds".
+• In-game controls: A now switches frame generation on and off, as well as Left and Right.
+• Game options no longer opens by itself when a game starts.
+• Game Atlas's icon in Xbox Game Bar is now grey, like Game Bar's own icons.
+• Every tile in the Home row keeps its shadow, the ones at the screen edges too.
+
+## What's new in 0.11.0
+
+• A new look: the Game Atlas icon is now Ultraviolet purple, on the taskbar, in Start and in the Store.
+• Frame generation starts reliably: once the game is in front, Game Atlas presses Lossless Scaling's own Scale hotkey (whatever it is set to) if scaling hasn't started.
+• The game keeps focus when it starts: Lossless Scaling starts hidden, and Game options no longer opens over Game Atlas.
+• Lossless Scaling setup is offered once on its own; after that, it's in Settings › Frame Generation.
+• Fixes: Game Atlas no longer closes when Windows briefly locks its settings file; the in-game controls question and the permission prompt no longer come back.
+
+## What's new in 0.10.0
 
 • In-game controls: Game Atlas is now in Xbox Game Bar. Press the Xbox button while playing to change frame generation with the controller, then save it as that game's profile. Turn it on when asked, or any time in Settings › Game improvements.
 • Each game keeps its own Lossless Scaling profile, loaded when the game starts.
@@ -74,6 +143,8 @@ Partner Center truncates long justifications, so paste this short version (about
 runFullTrust: Game Atlas is a WinUI 3 desktop game launcher. It needs full trust to read the install records of Steam, Epic, GOG and the Xbox app, and to launch games through those stores. It collects no personal data.
 
 unvirtualizedResources: Game Atlas can set up Lossless Scaling (sold separately) per game. That app keeps its profiles in %LocalAppData%\Lossless Scaling\Settings.xml, so Game Atlas must edit that one file in place. Only that folder is unvirtualized; the file is backed up first.
+
+packageQuery, packageManagement: the player can uninstall an Xbox / Microsoft Store game from Game Atlas with the controller. Game Atlas finds that game's package and removes it for the current user only, after the player holds A to confirm. It never touches other packages.
 ```
 
 Longer explanations, for certification questions:
@@ -95,6 +166,16 @@ Scaling keeps its per-game profiles in %LocalAppData%\Lossless Scaling\Settings.
 file in place rather than to the package's virtualized copy of AppData. The manifest excludes only that one folder
 from file system write virtualization. Game Atlas backs the file up before its first change and only edits profiles
 it created. Nothing else is written outside the package's own data folder.
+
+## Restricted capability justification (packageQuery, packageManagement)
+
+Game Atlas is a controller-first launcher for handheld PCs. Since 0.20 the player can uninstall an installed Xbox /
+Microsoft Store game from the game's options (Manage › Uninstall), without the touch screen. packageQuery lets
+Game Atlas find the game's own package (by its package family name, or the package installed in the game's folder),
+and packageManagement lets it call PackageManager.RemovePackageAsync for that one package, for the current user only.
+It runs only after the player opens Uninstall on that game and holds A on a confirm dialog (a single press does
+nothing). Game Atlas never removes its own package, a framework or any package that isn't the chosen game, and it
+never installs, moves or changes packages.
 
 ## Notes for certification
 

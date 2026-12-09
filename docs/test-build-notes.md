@@ -1,260 +1,94 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.10.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed GameAtlas 0.10.x.0"). If it still says 0.9, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.20.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed GameAtlas 0.20.x.0"). If it still says 0.19, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in this build: Game Atlas in Xbox Game Bar, and a settings cog (#163, #164, #168–#171)
+**Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
+Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
 
-Install with `Install-GameAtlas.ps1` as usual. It now also installs a small Microsoft C++ runtime (in this folder's
-**Dependencies**) if the PC doesn't have it; the Game Bar widget needs it.
+## New in 0.20: uninstall inside Game Atlas, with hold A to confirm, and a crash reports test
 
-### A. A settings cog in the top bar; no more handheld-button bindings (#164)
-- On **Home**, press **▲** from the games row: focus moves to the top bar and lands on a round **cog** left of your
-  profile picture (white ring). The hints read **◀▶ Move · B Back · A Settings**.
-- Press **A**: Settings opens. Press **B** to come back. Press **▲** again, then **▶**: the ring moves to your profile
-  picture (hint **A Profile**); **A** opens Settings › Accounts & profile.
-- **B** or **▼** leaves the top bar; you are back on the games where you were. **LB/RB** in the top bar leave it and
-  switch sections as usual. The same works from the **Library** (▲ from the top row of posters), Apps and For You.
-- Tapping the cog with a finger opens Settings too.
-- **Settings › Controller** now just lists what the buttons do in Game Atlas, with **Settings: the cog in the top bar**
-  and **Game options: X on a game**. The Armoury Crate / Library button set-up is gone, and those buttons do whatever
-  your handheld's own app says (not visible unless you had set them up before).
+Don't uninstall Game Atlas itself: that deletes its settings and library. Use a small game you can download again
+for the uninstall checks.
 
-### B. "Turn on in-game controls?" (#171)
-- Shown **once**: on the first start with Lossless Scaling installed (or the first time Game Atlas finds it), over
-  Home. Card: **GAME IMPROVEMENTS · Turn on in-game controls?**, three points (a profile for every game, made for the
-  controller, more to come), a teal notice that Windows will ask permission once, **A Turn on** (focused) and
-  **B Not now**, and a small picture of the widget on the right.
-- **A Turn on**: if Lossless Scaling isn't set up yet, Windows asks for permission once. Then
-  **✓ In-game controls are on** with three steps (start a game · press the Xbox button · pick Game Atlas). **A Got it**
-  takes you back where you were.
-- **B Not now**: the card closes and isn't shown again.
-- Already answered on an earlier build? It won't show. Use **Settings › Game improvements** (C), or the demo previews
-  there.
+### 1. The uninstall dialog: hold A (#267)
+- **Check:** on an installed game press **X** (Game options) › Manage › **Uninstall**. A dialog opens over the
+  screen: the store's **logo** beside **"Uninstall <Game>?"** (no store name anywhere), **"Frees …"** with the size,
+  and "Saves in the cloud stay. Saves stored only in the game's folder will be deleted."
+- **Check focus:** the white ring starts on **Cancel**. **A** on Cancel closes it; **B** closes it from anywhere.
+- **Check the hold:** **Right** to **Uninstall** (red). Press **A** once and let go: the button starts to fill and
+  empties again; nothing happens. **Hold A** for about a second: the fill reaches the end and the uninstall starts.
+  Moving **Left** while holding stops it.
+- **Check after:** the bottom bar shows **"Uninstalling <Game>…"** with progress, then a toast with the store's logo
+  says "<Game> was uninstalled". The tile becomes not installed and leaves Home's installed shelves; its artwork and
+  play time stay in the Library.
+- **Not visible:** log.txt lists what was removed ("Uninstall: <Game>: removed N files (… GB) …"). Game Atlas only
+  deletes inside the store's own library folder; a folder outside it, a drive root, your user folder, Program Files,
+  Windows or Game Atlas's own folders, or anything reached through a link, is refused and nothing is deleted.
 
-### C. Settings › Game improvements (#171)
-- **Settings** (the cog) › **Game improvements** (new, above Frame Generation): **In-game controls On/Off**. **A**
-  switches it. Turning it on runs the Lossless Scaling setup if it's needed (one Windows prompt), then a toast says
-  where to find it. **Where to find it** explains how to get the widget back if you closed it in Game Bar.
+### 2. Xbox / Game Pass games uninstall without Windows Settings (#264, fix #263)
+- **Before (0.19):** Uninstall on an Xbox game opened Windows Settings on **Game Atlas's own page**, where Uninstall
+  would have removed Game Atlas.
+- **Check:** Uninstall on a Game Pass game, hold A. No Settings page and no store window open; the bottom bar shows
+  the progress and the game is removed. Windows' Installed apps no longer lists it.
+- **Check the safety:** if Game Atlas can't find the game's own package, it says "Couldn't find this game in Windows'
+  apps" and opens nothing. It never opens Game Atlas's own page.
+- **If Windows refuses** (the game is running, or a policy): the reason shows, then "Uninstall <Game> in the store?"
+  › **Open the store** opens the game's own page in Windows Settings (never Game Atlas's).
 
-### D. The Game Atlas widget in Game Bar (#163, #168, #169, #170)
-The widget installs with Game Atlas (same package). It needs **Lossless Scaling** for its controls.
-1. Start a game (windowed or borderless full screen), then press the **Xbox button** (or **Win+G**).
-2. Game Atlas should be **near the top of Game Bar's widget list** and open once by itself after the first install.
-   If it doesn't, open **Widget menu** and pick **Game Atlas**.
-3. While it starts, it says **Starting Game Atlas…** for a moment (it starts a hidden helper, Atlas Broker).
-4. With controls on, you see the **game's art, title, store logo**, a teal status (**On · 2x · paused while Game Bar
-   is open**), and a chip: **Profile saved** (green), **Unsaved changes** (amber) or **No profile yet**.
-5. **▲▼** move through **Frame generation · Mode · Multiplier (or Target fps) · Flow scale · Performance mode**, then
-   **Save profile** and **Open full tuning in Game Atlas**. The focused row has a white ring, a slight zoom and its help
-   text underneath.
-6. **◀▶** change the focused value; **A** toggles On/Off. After a change the chip turns amber and **Save profile**
-   turns white with an **X**. **X** saves it for this game (toast **Profile saved for …**), **Y** undoes back to the
-   saved profile. Go back to the game: Lossless Scaling restarts with the new values (it takes a few seconds before it
-   starts scaling again).
-7. Close the game without saving: the next launch uses the saved profile again.
-8. A game with anti-cheat: Frame generation says **Hold A**; a ring fills while you hold **A** for a second.
-9. **B** closes Game Bar as usual; **LB/RB** do what Game Bar does.
-10. Messages instead of controls: **In-game controls are off** (Settings › Game improvements off; **A Open Game
-    Atlas**), **Get it on** + Steam logo (Lossless Scaling not installed), **Set up in Game Atlas** (setup not done),
-    **No game running**, and on the first open a short tip with **A Got it**.
-11. **Open full tuning in Game Atlas** (or **A** on a message's Open action) leaves the game and opens Game Atlas on
-    the right page (the game's Tuning page, Settings › Frame Generation, or the game's frame generation panel).
-- **Not visible:** the widget's saves are written to Game Atlas's settings by Atlas Broker; when you come back to
-  Game Atlas it picks them up, so Game options shows the same values. The broker logs to **broker.log** in Game
-  Atlas's data folder and closes 30 s after the widget does.
-- **Not testable in the build's screenshots:** Game Bar can't run on the build server, so there are no pictures of the
-  widget itself; please send a photo if something looks wrong.
+### 3. Steam games uninstall without Steam's touch-only dialog (#265)
+- **Check with Steam closed:** fully exit Steam (tray icon › Exit). Uninstall a Steam game, hold A. The files go,
+  the tile shows not installed. Open Steam: the game shows as **not installed**, with no "verify files" or repair
+  prompt (please check this one in particular).
+- **Check with Steam open:** the dialog has three buttons: **Cancel**, **Close the store and uninstall** (hold A)
+  and **Use the store's dialog**. Hold A on the middle one: the bottom bar says "Closing the store", Steam exits,
+  then the game is removed. Everything with the controller only.
+- **Use the store's dialog:** **A** opens Steam's own uninstall dialog, as in 0.19.
+- **Not visible:** the game's workshop content (steamapps\workshop\content\<id>) goes too.
 
-## Also in 0.9: Tuning goal pills and flat game rows (follow-ups to #160 and #153)
+### 4. GOG games uninstall with their own uninstaller (#266)
+- **Check:** Uninstall a GOG game, hold A. No installer window shows (Windows may ask for permission if the game is
+  in Program Files). The bottom bar says "The game's uninstaller is running"; when it's done the tile shows not
+  installed and a toast says so.
+- **Check the fallback:** a GOG game without an uninstaller in its folder opens GOG Galaxy's page for the game with a
+  toast "This game has no uninstaller: finish in the store".
 
-### A. Tuning's goals use the same pills as the Library and For You
-- Press **X** on a game › **Tuning**. The goal row reads **Goal**, then **LB**, **Longest battery · Balanced · Best
-  performance**, then **RB**. The chosen goal is a white pill with dark text, the others dark grey (no lime pill).
-  The "LB / RB change goal" text on the right is gone.
-- Press **RB** / **LB**: the next / previous goal turns white and the chart and setup change. At either end you hear a
-  bump; it doesn't wrap. Tapping a pill (or the LB / RB glyph) does the same.
+### 5. Test crash reports from Settings
+- **Check:** Settings (top-bar cog) › System › **Test crash reports** › **A** (Send). The row says what happened:
+  "Sentry accepted the test report (event …)" or why it couldn't be sent (no connection, the key refused, rate
+  limit).
+  A toast says the same. The report is marked as a test (level info, tag test=yes) and holds no personal data.
+- **Check the test crash:** **Close with a test crash** › **A**, then **A** again within 5 seconds: Game Atlas closes.
+  Open it again: the usual crash report prompt offers to send it (with crash reports on, it's sent as a real crash
+  from the "UI" area, message "Test crash from Settings › System (not a real problem)").
+- **In this build these rows are greyed out:** the build has no crash reports address yet (the SENTRY_DSN secret
+  isn't set in GitHub), so nothing can be sent. Once it's added, the next build turns them on.
+- **Not visible:** CI now sends one test event to Sentry on each build and prints whether it was accepted.
 
-### B. Your games rows are flat, like the cards
-- **For You › RT › Your games**: each game row has the cards' dark fill, a faint edge and rounder corners.
-- Move with **▲ ▼**: the focused row gets a white ring and a lighter fill, and **nothing inside it shifts** (before,
-  the text moved a few pixels when the ring appeared).
+## Earlier in 0.19: the Beta Terms, agreed once on first launch
 
-## Also in 0.9: hours wording and Tuning cards (#158, #159, #160)
+No permission prompt. Don't uninstall Game Atlas: that deletes its settings and library.
 
-### A. Hours are written "8.7 h" everywhere in For You (#159)
-- Open **For You › Highlights** and look at **Your go-to games**: the hours on the bars read **"21 h"** and **"9.9 h"**
-  (with a space), and the sentence under them names the next game: **"Then ELDEN RING · 8.7 h"**.
-- **RT** to **Your games**: rows and the details panel say "112 h played", "30 h played" (with a space).
-- **RT** to **Your handheld**: This week shows "3 h played on battery" and "31 h plugged in at 100%".
+#### 1. Welcome to the Game Atlas beta (#261)
+- **Check:** open Game Atlas after installing. Before Home, a full screen says **"Welcome to the Game Atlas beta"**,
+  with four cards (It's still in beta, Works with your other apps, Their rules still apply, You're in control of
+  your data), each with a large faint icon in its corner. You see it once because you haven't agreed yet; a new
+  install sees it the same way.
+- **Check the box comes first:** the white ring is on **"I agree to the Beta Terms and Privacy Policy"**, unticked.
+  **Let's go** is grey. **Right** doesn't reach it.
+- **Check A:** **A** ticks the box (purple, ✓) and moves the ring to **Let's go**, now purple. **Left**, **A**
+  unticks it and Let's go is grey again.
+- **Check Y:** **Y** opens the full Beta Terms. **Down/Up** scroll, **LB/RB** a page at a time. A QR code on the right
+  opens the terms on your phone (scan it with the camera). **B** comes back with the ring on the box.
+- **Check B:** **B** on the screen closes Game Atlas without agreeing. Open it again: the screen is back.
+- **Check Let's go:** tick the box, **A** on Let's go: Home opens. Nothing else (Game options, drawers, Settings)
+  opens before that, and the in-game controls card or a crash report prompt only shows after it.
+- **Check it stays agreed:** close and reopen Game Atlas, restart the device, sleep and wake it: the screen never
+  shows again. It won't show after the next update either.
+- **Touch:** tapping the box, Let's go, Y Read the terms and B Quit works; tapping **Beta Terms** or **Privacy
+  Policy** opens them in the browser (without ticking the box).
+- **Not visible:** settings.json now has TermsAcceptedVersion "beta-1.0", the time you agreed (UTC) and the Game
+  Atlas version; log.txt notes "Terms: Agreed to beta-1.0".
 
-### B. Tuning uses the same cards as For You (#160)
-- Press **X** on a game › **Tuning** (Find the sweet spot). The two cards are flat and rounder (no hard shadow down
-  and to the right), with the same dark fill and faint edge as For You's cards.
-- The two cards are the **same width** (was 3 : 2), and the page's edges line up with the 64 px margins used on
-  Home, Library, Apps and For You.
-- Press **Y** (Show guide): the guide card has the same flat style.
-
-### C. Not visible: the page positions are settled (#158)
-- Tabs at 24 px, view pills at 96 px and content at 164 px (1080p) stay the standard; nothing moved in this build.
-  The For You mockup board was updated to match.
-- Also not visible: the build's own screenshot run now reaches About this game and Tuning again (it counted one
-  row too few in Game options since the Frame generation row was added).
-
-## Also in 0.9: one place for tabs and pills, For You on one grid, softer Home edges (#152, #153, #154)
-
-### A. Tabs and view pills sit in the same place on every page (#152)
-- Press **LB / RB** through Home, Library, Apps and For You. The section tabs (Home · Library · Apps · For You) stay
-  **exactly still**: same spot top-left, the inactive ones a lighter grey, the active one white with the teal line.
-- **Library:** the "All games · 126 games" title is gone. Under the tabs there is one row of pills: **LT**, then
-  **All 126**, **Installed …**, one pill per store (its **logo**, never its name) with its count, then **RT**. The sort
-  ("Recently played" and so on) now shows in the hint bar: **Y Sort: Recently played**; press **Y** to change it.
-  - Press **RT** / **LT**: the next / previous pill turns white and the grid changes. At the first or last pill you hear a
-    bump; it doesn't wrap.
-  - Press **Up** from the top row of games: you hear a bump and focus stays on the games (the pills are never in the
-    D-pad's way). **LT/RT no longer page** through the grid; use the D-pad.
-- **For You:** the pills are now the same as the Library's: **LT** Highlights · Your games · Your handheld · Expedition
-  **RT**, white for the selected one (no green pill), and the "LT / RT switch view" text on the right is gone.
-- **Apps:** the "Apps" title and its subtitle are gone; there is no pill row.
-- Compare the **first line of content** on each page (Home's tiles, the Library's posters, the Apps tiles, For You's
-  cards): it starts at the same height on every page, under where the pills are.
-- Settings, the Artwork picker and the drawers are unchanged.
-
-### B. For You lines up on one 4-column grid (#153)
-- Open **For You › Highlights**. The left edge of **You might like** lines up with **Your go-to games** below it, and
-  the left edge of **Coming soon for you** lines up with **How your handheld is doing**. The outer edges line up with
-  the tabs and the pills. Cards are a little rounder and flat (no hard shadow under them).
-- **You might like:** five posters with equal gaps and **no title over the art** (a game without art still shows its
-  title on a colour block). Under each poster is **one line** of reason, cut with "…" if long. Move with **◀ ▶**: the
-  focused poster gets a white ring, grows a little, and its caption turns white.
-- **Coming soon for you:** **three** games, each row the same height, every line single and cut with "…".
-  "Ⓧ Remind me on release" is at the bottom-left of the card.
-- **Bottom cards:** the four cards have the same layout: title, then the big number (or bars, or the unlock) at the
-  same height in each, then one sentence at the same height. No empty band at the bottom of any card.
-- **RT** to **Your games**: the list takes three columns and the game details the fourth, on the same edges.
-  **RT** to **Your handheld**: Battery health takes one column, This week three, Drain by game the full width.
-  **RT** to **Expedition**: the card is three columns wide.
-
-### C. No black strip at the ends of the Home row (#154)
-- On Home, press **◀ ▶** to move along the row until there are games past the right edge: the last visible tile
-  fades out softly. There is **no hard black band** or cut-off shadow beside it.
-- Go to the far right of the row, then back to the left: the same at the left edge. The tiles inside the fade lose
-  their shadow (it fades out over a moment), and get it back when they leave the fade.
-- The same soft edges in the Library and Apps when you scroll: no dark strip at the top or bottom edge.
-
-## Also in 0.9: Home details and the hint bar (#148, #149)
-
-### A. Home details sit right under the row, with one line of icon chips (#148)
-- On Home, look under the tile row: the game's logo now starts about 40 px under the row (focus glow included), with
-  **no empty band** between the tiles and the logo. The logo is centred in a slightly shorter area than before.
-- Under the logo there is **one row of chips** instead of two text lines: clock **64 h** (time played), arrow **Today**
-  (last played: Today / Yesterday / 3 days ago / Last week / Last month…), controller **Action** (main genre only),
-  calendar **2021** (release year), a coloured **score** badge, then the store's **logo** (never its name).
-- Press **◀ ▶** through a few games: a game you never played has no time or last-played chip, and a game without
-  details from RAWG shows only the store logo. No "—" anywhere.
-- The description is **up to 3 lines** (was 4), a little smaller and softer grey. A store tagline heading in front of it
-  (e.g. "The Unknown Journey Continues…") is gone.
-- Check at least one game with a long title and long description: nothing touches the hint bar (at least ~32 px left).
-- Press **X** on a game › **About this game**: every genre is there, and a new **Tags** line lists the top tags.
-- **Not visible:** with Narrator, each chip reads in full: "64 hours played", "Last played today", "Genre Action",
-  "Released 2021", "Critic score 93", "Steam".
-
-### B. The bottom bar has no box or line (#149)
-- On every page (Home, Library, Apps, For You, Settings), look at the bottom: the button prompts float over the page
-  with **no solid strip and no line** above them; the page just darkens softly towards the bottom.
-- Pick a game with **bright art** on Home: the prompts stay easy to read.
-- In the Library, scroll down: the posters fade out above the prompts instead of running under a strip.
-- Open the **Device drawer (View)**, then close it; open **Game options (X)**, then close it with **B**: while a
-  drawer is open you only see its own prompts (the page's prompts hide under it), and they come back when it closes.
-
-## New in 0.9: frame generation with Lossless Scaling (#138)
-
-Works with Lossless Scaling (sold separately). Game Atlas isn't affiliated with or endorsed by Lossless Scaling's
-developer. The old Lossless Scaling pages are gone; this replaces them.
-
-### 1. Settings › Frame Generation shows where Lossless Scaling stands (#122, #129, #136)
-- Open Settings (View › Game Atlas Settings), go **down the rail to Frame Generation** (after Controller), press
-  **Right**. You see one card, depending on your PC:
-  - **Lossless Scaling not installed:** "Frame generation uses Lossless Scaling, sold separately on [Steam logo]". The
-    store is shown by its **logo, never the word**. **A** opens its page in Steam (or the web page if Steam can't).
-  - **Installed, not set up yet:** "Set up Lossless Scaling so it runs hidden in the background. Windows will ask for
-    permission once." (see 2).
-  - **Set up:** "Lossless Scaling 3.2.2.0 is ready".
-  - **A Lossless Scaling version Game Atlas hasn't been tested with:** "…hasn't been tested with this Lossless
-    Scaling version (x.y.z.w) yet. Your settings are shown read-only." **Y** (or A) opens Updates.
-  - **A damaged settings file:** "Lossless Scaling's settings file is damaged. Restore the copy from <date>?"
-- The last row says: "Works with Lossless Scaling (sold separately). Game Atlas isn't affiliated with or endorsed by
-  Lossless Scaling's developer."
-- Leaving and coming back to this page (or to Game Atlas) checks again: install LS, come back, and the card changes.
-- **Not visible:** where LS was found, its version and Steam build are written to `crash.txt` (lines starting
-  `Lossless Scaling`).
-
-### 2. One-time setup, then LS runs hidden (#123)
-- On the setup card press **A**. Windows asks for permission **once** (a UAC prompt). Say Yes: a toast says
-  "Lossless Scaling is set up. It runs hidden in the background." The card changes to **ready**.
-- Say No instead: "Setup needs Windows' permission. Try again when you're ready." Nothing changed.
-- After setup, Lossless Scaling's own settings have **Minimise to tray** and **Close to tray** on and **Start with
-  Windows** off.
-- With frame generation on for a game (see 3), start it from Game Atlas: Lossless Scaling starts **in the tray**:
-  **no LS window, no permission prompt, the game keeps focus**. If an LS window does flash up, it closes itself
-  within about a second and the game gets focus back. Please tell me if you ever see it.
-- **Settings › Frame Generation › Remove the Lossless Scaling setup** (shown once set up) deletes the hidden start task
-  (Windows asks for permission). Do this before uninstalling Game Atlas, or run `Install-GameAtlas.ps1 -Uninstall`,
-  which removes both.
-- **Not visible:** the task is `\GameAtlas\LosslessScaling` in Task Scheduler. If LS moves to another Steam library,
-  the card goes back to "Set up" so it can be fixed.
-
-### 3. Frame generation per game, from Game options (#128, #126)
-- On Home press **X** on a game: under **Play** there's a **Frame generation** row (once LS is set up), showing
-  **Off**, **On · 2x**, **On · Adaptive 60**, **Your LS profile** or **Not recommended**.
-- With that row focused, **X** turns it on or off at once (Off ↔ On · 2x).
-- **A** opens the panel (the header says FRAME GENERATION with a back arrow). Rows:
-  Frame generation (on/off) · Mode (**Fixed / Adaptive**) · **Multiplier** 2x/3x/4x (Fixed) or **Target fps**
-  40/45/48/60/72/90/120 (Adaptive) · **Flow scale** 25–100 % in steps of 5 · **Performance mode** · **Start delay**
-  0–15 seconds · **Game exe** · **This game uses anti-cheat** · **Reset to defaults**.
-  The hints say **A Select · ◀▶ Change · Y Reset · B Back**. Values stop at the ends (no wrap-around).
-  While it's off, the tuning rows are greyed with "Turn on frame generation first".
-- **Y** resets to Fixed 2x, flow scale 100 %, Performance mode on, 5 second delay (On/Off stays).
-- **B** goes back to Game options, focused on Frame generation; B again closes it. Nothing is ever stuck.
-- Your change is kept at once. It's **written to Lossless Scaling when you leave the panel or close Game options**
-  (a spinner shows on the row while writing), never while a game is running. If writing fails, the row says
-  "Couldn't update Lossless Scaling. Your change is saved and will retry."
-- If Game Atlas doesn't know the game's program yet, the row says **Applies from the next launch** (see 4).
-- Then play the game: Lossless Scaling's frame counter should show the multiplier you picked. In Lossless Scaling's
-  own window you'll see a profile **GameAtlas · <Game>** set to that game's exe; your own profiles are untouched.
-- If you already had your own LS profile for that game's exe, Game Atlas uses it instead: the row says **Your LS
-  profile** and the panel shows its values read-only ("Using your Lossless Scaling profile '<name>'").
-- **Not visible:** before every change Game Atlas keeps a copy of LS's settings (the last 10) and checks the file
-  after writing, restoring the copy if anything is off. Profiles named `GameAtlas: …` from the old integration are
-  removed once. Games removed from your library lose their profile.
-
-### 4. Game Atlas learns each game's program (#127)
-- In the panel, **Game exe** shows e.g. "Game exe: dota2.exe" with "Seen at the last launch", "Guessed from the
-  game's files", or "Worked out the next time you play".
-- Start a game from Game Atlas and play for a few seconds; come back and open the panel: it now says **Seen at the
-  last launch** with the right program (launchers, overlays and crash reporters are skipped).
-- **A** on Game exe lists the programs in the game's folder; pick one ("Chosen by you", never replaced), or
-  **Work it out at the next launch**. B goes back.
-- **Fix:** coming back mid-game (Now playing) now finds the running game again, so **Resume game** and **Close game**
-  work (they did nothing since the old integration was removed).
-
-### 5. Anti-cheat games (#135)
-- A game with anti-cheat in its folder (Easy Anti-Cheat, BattlEye, Vanguard, XIGNCODE3, nProtect, mhyprot) shows
-  **Not recommended** with "Lossless Scaling may not work with this game's anti-cheat, and its safety can't be
-  guaranteed. Hold A to turn it on anyway."
-- **Hold A for 1 second**: a ring fills on the row; let go early and nothing changes. Once full, it turns on and the
-  panel opens.
-- In the panel, **This game uses anti-cheat: Auto / Yes / No** overrides the detection ("Auto: found BattlEye").
-- If a game with frame generation on runs in **exclusive full screen**, a toast over the game says "Set the game to
-  Borderless or Windowed for frame generation." for 4 seconds, without taking focus, at most once per session.
-
-### Not in this build (waiting for tests on the device)
-- Changing frame generation **mid-game** from a quick menu (#132, #133, #134), the elevated helper (#131) and the
-  experimental direct backend (#137). `docs/ls-test-matrix.md` lists what to try on the handheld first.
-
-## Still in from 0.8
-- Duotone backdrops (Settings › Appearance › Backdrop style), Game options with the game's art, soft scroll edges,
-  Game options always for the focused game, and the ROG Xbox Ally's Armoury Crate and Library buttons (Settings ›
-  Controller).
