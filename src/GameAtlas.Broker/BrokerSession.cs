@@ -355,6 +355,10 @@ public sealed class BrokerSession(string dataDir)
         var userProfile = fg?.State == FrameGenState.FollowLsProfile && status.Read?.Settings is { } snapshot
             ? LsProfileSync.Followed(snapshot, fg, filter)?.Title ?? fg.LsProfileKey
             : null;
+        // #253: on an untested LS version, whether the player's hand-made profile is there (read-only).
+        var (manual, manualProfile) = status.Availability == LsAvailability.UnsupportedVersion
+            ? LsManualSetup.Check(status.Read?.Settings, filter)
+            : (LsManualState.NotSetUp, null);
         var facts = new WidgetFacts(
             BrokerStarting: _starting,
             GameRunning: _game is not null,
@@ -366,7 +370,10 @@ public sealed class BrokerSession(string dataDir)
             ExeKnown: _exe is not null,
             SaveFailed: _saveFailed,
             BorderlessHintDue: false,
-            FirstRun: !_settings.WidgetTipShown && _settings.InGameControlsEnabled);
+            FirstRun: !_settings.WidgetTipShown && _settings.InGameControlsEnabled,
+            Manual: manual,
+            Filter: filter,
+            ManualProfile: manualProfile?.Title);
         var message = WidgetStates.Resolve(facts);
         var widgetGame = _game is null ? null : new WidgetGame(_game.Id, _game.Title, WidgetViews.StoreLogo(_game.Store.ToString()), ArtPath(_game));
         var toast = _toast;

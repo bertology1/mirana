@@ -5,7 +5,7 @@ using GameAtlas.Core.Services;
 
 namespace GameAtlas.Core.Tests;
 
-/// <summary>#251 faster scaling, #252 full-path filters for generic exe names.</summary>
+/// <summary>#251 faster scaling, #252 full-path filters for generic exe names, #253 manual setup on an untested LS.</summary>
 public class LsQuickStartTests
 {
     private static XDocument Doc() => XDocument.Parse(LsSettingsReaderTests.FixtureText(), LoadOptions.PreserveWhitespace);
@@ -135,5 +135,53 @@ public class LsQuickStartTests
         var r = LsProfileSync.Sync(doc, new FrameGenTarget("x:1", "Mine", @"C:\Games\Mine\MyGame.exe", On), out var changed);
         Assert.False(changed);
         Assert.Equal(FrameGenSyncOutcome.Conflict, r.Outcome);
+    }
+
+    // ---- #253 ----
+
+    [Fact]
+    public void The_manual_check_reads_the_players_profile_and_never_writes()
+    {
+        var doc = Doc();
+        var before = doc.ToString();
+        var snapshot = LsSettingsReader.Snapshot(doc);
+        Assert.Equal(LsManualState.AutoOff, LsManualSetup.Check(snapshot, "mygame.exe").State);
+        Assert.Equal(LsManualState.NotSetUp, LsManualSetup.Check(snapshot, "other.exe").State);
+        Assert.Equal(LsManualState.ExeUnknown, LsManualSetup.Check(snapshot, null).State);
+        Assert.Equal(LsManualState.Unreadable, LsManualSetup.Check(null, "mygame.exe").State);
+        Assert.Equal(before, doc.ToString());
+
+        var mine = doc.Root!.Element("GameProfiles")!.Elements("Profile").Single(p => (string?)p.Element("Title") == "My own profile");
+        mine.Element("AutoScale")!.Value = "true";
+        var (state, profile) = LsManualSetup.Check(LsSettingsReader.Snapshot(doc), @"C:\Games\Mine\MyGame.exe");
+        Assert.Equal(LsManualState.Done, state);
+        Assert.Equal("Lossless Scaling: Auto ✓ (profile 'My own profile')", LsManualSetup.Summary(state, profile));
+        Assert.Equal("Auto ✓", LsManualSetup.Value(state));
+    }
+
+    [Fact]
+    public void The_steps_name_the_exact_filter_and_the_values()
+    {
+        var steps = LsManualSetup.Steps(@"D:\Games\Indie\Game.exe", On with { Multiplier = 3 });
+        Assert.Contains(steps, s => s.Contains(@"D:\Games\Indie\Game.exe") && s.Contains("full path"));
+        Assert.Contains(steps, s => s.Contains("Auto scale"));
+        Assert.Contains(steps, s => s.Contains("3x"));
+        Assert.Contains(LsManualSetup.Steps("hades.exe", On), s => s.Contains("exe name: hades.exe"));
+    }
+
+    [Fact]
+    public void The_widget_card_on_an_untested_version_points_to_the_steps_or_shows_auto()
+    {
+        var facts = new WidgetFacts(false, true, true, LsAvailability.UnsupportedVersion, false, "3.3.0.0", null, true,
+            Manual: LsManualState.NotSetUp, Filter: "hades.exe");
+        var m = WidgetStates.Resolve(facts);
+        Assert.Equal(WidgetState.UnsupportedVersion, m.State);
+        Assert.Contains("hades.exe", m.Text);
+        Assert.Equal(WidgetAction.OpenGameAtlas, m.Action);
+        Assert.True(m.ShowsControls);
+
+        var done = WidgetStates.Resolve(facts with { Manual = LsManualState.Done, ManualProfile = "Hades" });
+        Assert.Equal("Lossless Scaling: Auto ✓", done.Title);
+        Assert.Equal(WidgetAction.None, done.Action);
     }
 }

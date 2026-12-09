@@ -15,7 +15,8 @@ public sealed record FrameGenInfo(
     LsProfile? Followed,
     string? Note,
     bool Busy,
-    DateTime? RestoreFrom);
+    DateTime? RestoreFrom,
+    string? Filter = null);
 
 /// <summary>
 /// The Frame generation row under Play and its sub-panel (#128); the availability cards in their place (#129); and the
@@ -23,7 +24,7 @@ public sealed record FrameGenInfo(
 /// </summary>
 public sealed partial class GameOptionsView
 {
-    private enum Page { Main, FrameGen, ExePick }
+    private enum Page { Main, FrameGen, ExePick, ManualSetup }
 
     public const string AntiCheatWarning = "Lossless Scaling may not work with this game's anti-cheat, and its safety can't be guaranteed.";
     private static readonly TimeSpan HoldFor = TimeSpan.FromSeconds(1);
@@ -42,6 +43,8 @@ public sealed partial class GameOptionsView
     public event Action? FrameGenDone;
     public event Action? LsSetupRequested;
     public event Action? LsRestoreRequested;
+    /// <summary>#253: open Lossless Scaling so the player can set the profile up by hand.</summary>
+    public event Action? LsOpenRequested;
     /// <summary>Y on an untested LS version: check for a Game Atlas update.</summary>
     public event Action? UpdateCheckRequested;
     /// <summary>A chosen exe, or null to work it out again at the next launch.</summary>
@@ -85,6 +88,7 @@ public sealed partial class GameOptionsView
     {
         Page.FrameGen => "Frame generation",
         Page.ExePick => "Game exe",
+        Page.ManualSetup => "Set up auto scale",
         _ => "",
     };
 
@@ -146,6 +150,53 @@ public sealed partial class GameOptionsView
             Secondary = readOnly || notRecommended || fg.State == FrameGenState.FollowLsProfile ? null : () =>
                 Change(game, fg with { State = fg.IsOn ? FrameGenState.Off : FrameGenState.On }),
         };
+        if (readOnly)
+        {
+            // #253: an untested LS version: Game Atlas writes nothing, but the player can set auto scale up in LS by hand.
+            var (state, profile) = LsManualSetup.Check(status.Read?.Settings, info.Filter);
+            yield return new OptionRow("lsManual", "Set up auto scale in Lossless Scaling")
+            {
+                Glyph = state == LsManualState.Done ? "\uE73E" : "\uE90F",
+                Value = LsManualSetup.Value(state),
+                Detail = LsManualSetup.Summary(state, profile),
+                Opens = true,
+                Activate = () => ShowPage(Page.ManualSetup, resetFocus: true),
+            };
+        }
+    }
+
+    // ---- Set up by hand (#253) ----------------------------------------------------------------------------------------
+
+    private List<OptionRow> ManualSetupRows(Game game)
+    {
+        var rows = new List<OptionRow>();
+        if (Info(game) is not { } info) return rows;
+        var (state, profile) = LsManualSetup.Check(info.Status.Read?.Settings, info.Filter);
+        rows.Add(new OptionRow("manualState", "Lossless Scaling")
+        {
+            Glyph = state == LsManualState.Done ? "\uE73E" : "\uE946",
+            Value = LsManualSetup.Value(state),
+            Detail = LsManualSetup.Summary(state, profile) + ". Game Atlas only reads LS's settings on this version; it never changes them.",
+        });
+        if (info.Filter is { } filter)
+        {
+            var steps = LsManualSetup.Steps(filter, info.Settings);
+            for (var i = 0; i < steps.Count; i++)
+                rows.Add(new OptionRow($"step{i}", $"{i + 1}.  {steps[i]}") { Section = i == 0 ? "Steps" : null, Activate = () => { } });
+            rows.Add(new OptionRow("openLs", "Open Lossless Scaling")
+            {
+                Glyph = "\uE8A7", Activate = () => LsOpenRequested?.Invoke(),
+                Detail = "Then come back to Game Atlas: the check above updates by itself",
+            });
+        }
+        else
+        {
+            rows.Add(new OptionRow("exeFirst", "Start the game once from Game Atlas")
+            {
+                Glyph = "\uE768", Detail = "Game Atlas then knows the exe to put in LS's application filter",
+            });
+        }
+        return rows;
     }
 
     // ---- Hold A (#128, #135) -----------------------------------------------------------------------------------------

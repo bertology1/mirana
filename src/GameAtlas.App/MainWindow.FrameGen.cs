@@ -34,6 +34,7 @@ public sealed partial class MainWindow
         GameOptions.FrameGenDone += () => _ = FlushFrameGenAsync();
         GameOptions.LsSetupRequested += () => _ = RunLsSetupAsync();
         GameOptions.LsRestoreRequested += () => _ = OfferLsRestoreAsync();
+        GameOptions.LsOpenRequested += OpenLosslessScaling;
         GameOptions.UpdateCheckRequested += () => { CloseGameOptions(); Open(Updates); };
         GameOptions.GameExeChosen += (game, path) => _ = ChooseGameExeAsync(game, path);
         Settings.LsStoreRequested += OpenLsStorePage;
@@ -122,7 +123,8 @@ public sealed partial class MainWindow
         var note = _lsNotes.GetValueOrDefault(game.Id);
         if (note is null && fg.IsOn && exe is null) note = NextLaunch;
         if (note is null && _settings.LsPendingGames.Contains(game.Id) && !IsDemo) note = WriteFailed;
-        return new FrameGenInfo(status, fg, exe, AntiCheatIn(game), followed, note, _lsBusy || _lsSetupRunning, status.Corrupt ? LsRestoreFrom() : null);
+        return new FrameGenInfo(status, fg, exe, AntiCheatIn(game), followed, note, _lsBusy || _lsSetupRunning, status.Corrupt ? LsRestoreFrom() : null,
+            IsDemo && filter is null ? "Hollow Knight.exe" : filter);
     }
 
     // ---- Changes and writes (#125, #126) ----------------------------------------------------------------------------
@@ -387,6 +389,23 @@ public sealed partial class MainWindow
                 && theirs.Name.Equals(exe.Name, StringComparison.OrdinalIgnoreCase)
                 && (FrameGenOf(other).IsOn || _settings.LsProfileTitles.ContainsKey(other.Id)))
                 QueueFrameGen(other);
+    }
+
+    /// <summary>#253: Lossless Scaling's own window, for setting a profile up by hand on an untested version.</summary>
+    private void OpenLosslessScaling()
+    {
+        if (IsDemo) { ShowToast("Demo: opens Lossless Scaling"); return; }
+        if (Ls.Status.Install is not { } install || !File.Exists(install.ExePath)) { ShowToast("Lossless Scaling wasn't found"); return; }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(install.ExePath) { UseShellExecute = true, WorkingDirectory = install.InstallDir });
+            CrashLog.Note("Lossless Scaling", "Opened for setting up auto scale by hand (#253)");
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write("Lossless Scaling", ex);
+            ShowToast("Lossless Scaling couldn't be opened");
+        }
     }
 
     private async Task ChooseGameExeAsync(Game game, string? path)

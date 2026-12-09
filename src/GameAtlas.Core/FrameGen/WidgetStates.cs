@@ -52,7 +52,10 @@ public sealed record WidgetFacts(
     bool ExeKnown,
     bool SaveFailed = false,
     bool BorderlessHintDue = false,
-    bool FirstRun = false);
+    bool FirstRun = false,
+    LsManualState? Manual = null,
+    string? Filter = null,
+    string? ManualProfile = null);
 
 /// <summary>Picks the one state the widget shows (#169), most important first.</summary>
 public static class WidgetStates
@@ -85,9 +88,19 @@ public static class WidgetStates
             return new(WidgetState.NoGame, "No game running", "Start a game to use frame generation.",
                 WidgetAction.OpenGameAtlas, OpenLabel);
         if (f.Availability == LsAvailability.UnsupportedVersion)
+        {
+            var untested = $"Game Atlas hasn’t been tested with Lossless Scaling {f.LsVersion ?? "this version"} yet.";
+            // #253: the player can set auto scale up in LS by hand; Game Atlas only reads the result.
+            if (f.Manual == LsManualState.Done)
+                return new(WidgetState.UnsupportedVersion, "Lossless Scaling: Auto ✓",
+                    $"{untested} Your profile “{f.ManualProfile}” scales this game; change it in Lossless Scaling.", ShowsControls: true);
+            if (f.Filter is { } filter)
+                return new(WidgetState.UnsupportedVersion, "Set up auto scale in Lossless Scaling",
+                    $"{untested} In Lossless Scaling, add a profile with the application filter {filter} and turn on Auto scale. The steps are in Game Atlas › Game options.",
+                    WidgetAction.OpenGameAtlas, "See the steps", ShowsControls: true);
             return new(WidgetState.UnsupportedVersion, "Unsupported version",
-                $"Game Atlas hasn’t been tested with Lossless Scaling {f.LsVersion ?? "this version"} yet. Your settings are shown read-only.",
-                ShowsControls: true);
+                $"{untested} Your settings are shown read-only.", ShowsControls: true);
+        }
         if (f.UserProfileName is { } name)
             return new(WidgetState.UserProfile, "Your Lossless Scaling profile",
                 $"Using your Lossless Scaling profile “{name}”. Change it in Lossless Scaling, or let Game Atlas take over.",
