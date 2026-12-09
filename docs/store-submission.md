@@ -50,9 +50,18 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.15.0)
+## What's new in this version (0.16.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• A new Ultraviolet accent that matches the icon.
+• Bitcount is the default font style for new installs, and the Home backdrop's soft focus is on by default.
+• See what your stores are doing: installs, updates and uninstalls in progress show at the bottom of the screen and on the game's tile.
+• Uninstall a game from Game options; its store removes it.
+• The Game Bar widget is as wide as Windows' own widgets, and the controller moves through it row by row.
+• Fixes: the font style stays after a restart; the Settings categories scroll; no Lossless Scaling window over the game when frame generation is turned on in Game Bar.
+
+## What's new in 0.15.0
 
 • Font styles and Easy-read text now change every screen at once, and stay after a restart.
 • Home: the top of the backdrop is gently darkened behind the games, so tiles and text stand out while the art stays bright.
