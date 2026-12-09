@@ -27,7 +27,6 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
     private const int Columns = 7;
     private static readonly Color Panel = Color.FromArgb(255, 0x10, 0x15, 0x1C);
     private static readonly Color FocusFill = Color.FromArgb(255, 0x1B, 0x26, 0x33);
-    private static readonly Color Teal = Color.FromArgb(255, 0x5E, 0xE6, 0xD0);
 
     private readonly Grid _grid = new();
     private readonly ScrollViewer _scroller;
@@ -599,9 +598,9 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         if (added)
         {
             var sp = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
-            sp.Children.Add(new FontIcon { Glyph = "", FontSize = 14, Foreground = new SolidColorBrush(Teal) });
+            sp.Children.Add(new FontIcon { Glyph = "", FontSize = 14, Foreground = new SolidColorBrush(Accent.Line) });
             var t = TypeScale.Text("Added", TypeScale.SecondaryToken);
-            t.Foreground = new SolidColorBrush(Teal);
+            t.Foreground = new SolidColorBrush(Accent.Line);
             sp.Children.Add(t);
             right = sp;
         }

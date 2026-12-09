@@ -12,7 +12,7 @@ using Windows.UI;
 namespace GameAtlas.App;
 
 /// <summary>
-/// The top bar (#20): sections on the left (LB Home · Library RB) with a 3 px teal underline that glides to the active
+/// The top bar (#20): sections on the left (LB Home · Library RB) with a 3 px Ultraviolet underline that glides to the active
 /// one, and Wi-Fi, battery, clock and avatar on the right in tabular figures. Section switches slide the new screen
 /// in by 40 px over 220 ms (#25).
 /// </summary>

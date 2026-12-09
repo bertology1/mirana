@@ -26,7 +26,7 @@ public enum TileShape { Square, Poster }
 public sealed partial class GameTile : UserControl
 {
     /// <summary>Glow when the art has no clear colour: the app accent.</summary>
-    private static readonly Color DefaultGlow = Color.FromArgb(255, 0x5E, 0xE6, 0xD0);
+    private static readonly Color DefaultGlow = Accent.Fill; // #232
 
     private Game? _game;
     private TileFocus _focus;

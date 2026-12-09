@@ -655,7 +655,7 @@ public sealed partial class HomeView : UserControl, IInputView
         var size = Math.Round(30 * Math.Max(1, TypeScale.Factor * 0.9));
         var ps = ControllerGlyphs.Kind == ControllerKind.PlayStation;
         var (fill, ink) = onAccent
-            ? (Color.FromArgb(255, 0x0B, 0x0E, 0x13), Color.FromArgb(255, 0x5E, 0xE6, 0xD0))
+            ? (Color.FromArgb(255, 0x0B, 0x0E, 0x13), Accent.Line)
             : ps ? (Color.FromArgb(255, 0x1E, 0x23, 0x2C), Color.FromArgb(255, 0xE9, 0x9B, 0xD6))
             : (Color.FromArgb(255, 0x3A, 0x8D, 0xDE), Color.FromArgb(255, 0x0B, 0x0E, 0x13));
         return new Border

@@ -306,7 +306,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         }
     }
 
-    /// <summary>The chosen category on a lighter fill with a teal icon; a white ring too while the rail has focus.</summary>
+    /// <summary>The chosen category on a lighter fill with an Ultraviolet icon; a white ring too while the rail has focus.</summary>
     private void UpdateRail()
     {
         for (var i = 0; i < _railItems.Count; i++)
@@ -317,8 +317,8 @@ public sealed partial class SettingsView : UserControl, IInputView
             item.BorderThickness = new Thickness(on && !_inPane ? 3 : 0);
             var row = (Grid)item.Child;
             var box = (Border)row.Children[0];
-            box.Background = new SolidColorBrush(on ? Color.FromArgb(0x2E, 0x3D, 0xDB, 0xC4) : Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
-            ((FontIcon)box.Child).Foreground = new SolidColorBrush(on ? Teal : TypeScale.SecondaryColor);
+            box.Background = new SolidColorBrush(on ? Accent.FillAt(0x2E) : Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
+            ((FontIcon)box.Child).Foreground = new SolidColorBrush(on ? Accent.Line : TypeScale.SecondaryColor);
             var label = (TextBlock)row.Children[1];
             label.Foreground = new SolidColorBrush(on ? TypeScale.Primary : TypeScale.SecondaryColor);
             label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Medium;

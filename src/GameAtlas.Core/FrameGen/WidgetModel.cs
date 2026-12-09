@@ -7,7 +7,7 @@ public enum WidgetChip
     Saved,
     /// <summary>Amber: changed since the last save (or since the defaults, for a game with no profile).</summary>
     Unsaved,
-    /// <summary>Teal: no profile yet, default settings.</summary>
+    /// <summary>Ultraviolet: no profile yet, default settings.</summary>
     NoProfile,
 }
 

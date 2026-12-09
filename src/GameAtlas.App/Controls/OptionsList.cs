@@ -43,7 +43,7 @@ public sealed record OptionRow(string Key, string Label)
     /// <summary>A segmented choice (power mode, #24): the options, and which is chosen (with a check mark and fill).</summary>
     public IReadOnlyList<string>? Choices { get; init; }
     public int ChoiceIndex { get; init; }
-    /// <summary>Differs from the default: a teal dot and "Modified"; Y puts it back (#23).</summary>
+    /// <summary>Differs from the default: an Ultraviolet dot and "Modified"; Y puts it back (#23).</summary>
     public bool Modified { get; init; }
     public Action? Reset { get; init; }
     /// <summary>0–1: a ring that fills while A is held (#128: turning on frame generation for a Not recommended game).</summary>
@@ -62,7 +62,6 @@ public sealed record OptionRow(string Key, string Label)
 /// </summary>
 public sealed partial class OptionsList : UserControl
 {
-    private static readonly Color Teal = Color.FromArgb(255, 0x5E, 0xE6, 0xD0);
     private static readonly Color Amber = Color.FromArgb(255, 0xE8, 0xB9, 0x31);
 
     private readonly ScrollViewer _scroller;
@@ -320,8 +319,8 @@ public sealed partial class OptionsList : UserControl
         if (row.Modified)
         {
             var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            mark.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Center });
-            mark.Children.Add(Ui("Modified", 15, 600, Teal));
+            mark.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Accent.Line), VerticalAlignment = VerticalAlignment.Center });
+            mark.Children.Add(Ui("Modified", 15, 600, Accent.Line));
             text.Children.Add(mark);
         }
         if (row.Detail is not null) text.Children.Add(Ui(row.Detail, 16, 400, TypeScale.SecondaryColor));
@@ -408,7 +407,7 @@ public sealed partial class OptionsList : UserControl
                 Value = row.HoldProgress ?? 0,
                 Width = TypeScale.Scaled(28),
                 Height = TypeScale.Scaled(28),
-                Foreground = new SolidColorBrush(Teal),
+                Foreground = new SolidColorBrush(Accent.Fill),
                 Background = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Right,
@@ -450,7 +449,7 @@ public sealed partial class OptionsList : UserControl
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             CornerRadius = new CornerRadius(3),
-            Background = new SolidColorBrush(enabled ? Teal : TypeScale.Disabled),
+            Background = new SolidColorBrush(enabled ? Accent.Fill : TypeScale.Disabled),
         };
         bar.SizeChanged += (_, e) => fill.Width = Math.Clamp(fraction, 0, 1) * e.NewSize.Width;
         bar.Children.Add(fill);
@@ -465,8 +464,8 @@ public sealed partial class OptionsList : UserControl
         {
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var on = i == chosen;
-            // The fill and dark text mark the chosen one; no check mark, so "Performance" fits in a narrow drawer.
-            var t = Ui(choices[i], 14, 600, on ? Color.FromArgb(255, 0x0B, 0x0E, 0x13) : TypeScale.SecondaryColor);
+            // The fill and white text mark the chosen one; no check mark, so "Performance" fits in a narrow drawer.
+            var t = Ui(choices[i], 14, 600, on ? Microsoft.UI.Colors.White : TypeScale.SecondaryColor); // white on the fill accent (#232)
             t.TextWrapping = TextWrapping.NoWrap;
             t.TextTrimming = TextTrimming.CharacterEllipsis;
             t.HorizontalAlignment = HorizontalAlignment.Center;
@@ -475,7 +474,7 @@ public sealed partial class OptionsList : UserControl
             {
                 Padding = new Thickness(2, 8, 2, 9),
                 CornerRadius = new CornerRadius(8),
-                Background = new SolidColorBrush(on ? Teal : Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
+                Background = new SolidColorBrush(on ? Accent.Fill : Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
                 Child = content,
             };
             Grid.SetColumn(cell, i);

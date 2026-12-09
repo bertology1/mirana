@@ -25,7 +25,7 @@ public sealed class CardGlow
     private ShapeVisual? _visual;
     private LayerVisual? _layer;
     private bool _lifted;
-    private Color _color = Color.FromArgb(255, 0x5E, 0xE6, 0xD0);
+    private Color _color = Services.Accent.Fill; // #232
 
     public CardGlow(FrameworkElement host, float radius)
     {

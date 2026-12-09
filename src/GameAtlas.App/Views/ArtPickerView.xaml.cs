@@ -42,7 +42,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
 
     private static readonly Color Ink = Color.FromArgb(255, 0xF4, 0xF7, 0xFA);
     private static readonly Color Dark = Color.FromArgb(255, 0x0B, 0x0F, 0x14);
-    private static readonly Color Teal = Color.FromArgb(255, 0x3D, 0xDB, 0xC4);
+    private static readonly Color Violet = Accent.Line; // #232: Ultraviolet line accent
     private const string CheckerAsset = "ms-appx:///Assets/Checker.png";
 
     private enum Zone { Grid, Chips }
@@ -657,7 +657,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
                 Padding = new Thickness(14, 0, 14, 0),
                 CornerRadius = new CornerRadius(19),
                 Background = new SolidColorBrush(selected ? Ink : Color.FromArgb(255, 0x1C, 0x1F, 0x23)),
-                BorderBrush = new SolidColorBrush(focused ? Teal : selected ? Ink : Color.FromArgb(255, 0x3C, 0x3F, 0x41)),
+                BorderBrush = new SolidColorBrush(focused ? Violet : selected ? Ink : Color.FromArgb(255, 0x3C, 0x3F, 0x41)),
                 BorderThickness = new Thickness(focused ? 3 : 1),
                 Child = new TextBlock
                 {
