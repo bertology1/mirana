@@ -5,6 +5,7 @@ using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.FrameGen;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Stores;
 
 namespace GameAtlas.App.Views;
 
@@ -37,6 +38,11 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public event Action<Game>? ResumeRequested;
     /// <summary>Now playing (#112): close the running game.</summary>
     public event Action<Game>? CloseGameRequested;
+    /// <summary>#238: Manage › Uninstall and Check for updates, handed to the game's store.</summary>
+    public event Action<Game>? UninstallRequested;
+    public event Action<Game>? StoreUpdatesRequested;
+    /// <summary>#238: the size of an installed game's folder, once measured (null until then).</summary>
+    public Func<Game, long?>? InstallSizeOf { get; set; }
 
     /// <summary>The game still running when you came back mid-game, and how long it's been running.</summary>
     public (string GameId, TimeSpan Played)? NowPlaying { get; set; }
@@ -252,6 +258,20 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         {
             Glyph = "\uE71D", Detail = "For programs that aren't games", Activate = () => MoveToAppsRequested?.Invoke(game),
         });
+        if (game.IsInstalled)
+        {
+            // #238: the store does these; the store is shown by its logo.
+            rows.Add(new OptionRow("storeUpdates", "Check for updates")
+            {
+                Section = "Manage", Glyph = "\uE895", Detail = "The store updates the game",
+                Activate = () => StoreUpdatesRequested?.Invoke(game),
+            });
+            rows.Add(new OptionRow("uninstall", "Uninstall")
+            {
+                Section = "Manage", Store = game.Store, Detail = GameManage.RowDetail(game, InstallSizeOf?.Invoke(game)),
+                Activate = () => UninstallRequested?.Invoke(game),
+            });
+        }
         List.SetRows(rows, resetFocus);
     }
 }

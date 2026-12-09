@@ -140,6 +140,7 @@ public sealed partial class MainWindow : Window
 
         // Game options (#62): the drawer closes before anything it opens, and B puts focus back on the same tile.
         GameOptions.BackRequested += CloseGameOptions;
+        InitManage(); // #238
         GameOptions.LaunchRequested += game => { CloseGameOptions(); Launch(game); };
         GameOptions.ArtworkRequested += game => { CloseGameOptions(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
         GameOptions.ResetArtworkRequested += game => _ = ResetArtworkAsync(game);
@@ -537,6 +538,7 @@ public sealed partial class MainWindow : Window
     private void OpenGameOptions(Game game)
     {
         CloseDrawers();
+        MeasureInstallSize(game); // #238: "Frees 38.4 GB"
         GameOptions.Open(game);
         Home.SetCovered(true);
         Library.SetCovered(true);
