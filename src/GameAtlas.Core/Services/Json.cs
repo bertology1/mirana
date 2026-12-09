@@ -45,7 +45,12 @@ internal static class Json
         try
         {
             await using (var s = File.Create(tmp))
+            {
                 await JsonSerializer.SerializeAsync(s, value, type, ct);
+                // #235: on disk before the swap, so a restart soon after can't leave an empty file in its place (an
+                // empty settings.json loads as the defaults: the font style and every other choice lost).
+                s.Flush(flushToDisk: true);
+            }
             // Windows refuses the swap while something holds the file open without sharing it (another program's read,
             // a virus scan): wait a moment and try again, up to about 2 s.
             for (var attempt = 1; ; attempt++)
