@@ -201,6 +201,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         var hidden = settings.HiddenFromHome.Contains(game.Id);
         if (_page == Page.FrameGen) { List.SetRows(FrameGenPanelRows(game), resetFocus); return; }
         if (_page == Page.ExePick) { List.SetRows(ExePickRows(game), resetFocus); return; }
+        if (_page == Page.ManualSetup) { List.SetRows(ManualSetupRows(game), resetFocus); return; }
         if (NowPlaying is { } now && now.GameId == game.Id)
         {
             // Now playing (#112): the running game's own rows first.
