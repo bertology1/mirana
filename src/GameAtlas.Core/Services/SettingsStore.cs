@@ -53,7 +53,7 @@ public sealed class SettingsStore(string file)
         // Stores added after the file was written default to on.
         var stores = new GameAtlasSettings().EnabledStores;
         foreach (var (store, on) in saved.EnabledStores) stores[store] = on;
-        return _value = saved with
+        return _value = FontStyles.Migrate(saved) with
         {
             EnabledStores = stores,
             Sounds = saved.Sounds ?? new(),

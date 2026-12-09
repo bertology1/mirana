@@ -129,7 +129,9 @@ public sealed partial class MainWindow : Window
         {
             _ = ChangeSettingsAsync(_settings with { FontStyle = id });
             FontStylePage.SetApplied(id);
-            ShowToast($"Font style: {FontStyles.Get(id).Name}");
+            ShowToast(_settings.EasyReadText
+                ? $"Font style: {FontStyles.Get(id).Name}. Easy-read text is on, so you'll see it when that's off."
+                : $"Font style: {FontStyles.Get(id).Name}");
         };
         Settings.TestNotificationsRequested += ShowTestToasts;
         Settings.WindowHandle = _hwnd;
@@ -628,7 +630,7 @@ public sealed partial class MainWindow : Window
         Backdrop.MotionEnabled = s.BackdropMotion && !s.ReduceMotion;
         Backdrop.SetVignette(s.Vignette);
         TypeScale.SetFactor(s.TextScale);
-        TypeScale.SetStyle(s.FontStyle);
+        TypeScale.SetStyle(s.FontStyle, s.EasyReadText);
     }
 
     private GameLibrary? _demoLibrary;

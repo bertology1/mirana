@@ -1,7 +1,10 @@
 namespace GameAtlas.Core.Models;
 
-/// <summary>Settings › Appearance › Font style (#82).</summary>
-public enum FontStyleId { Atlas, PixelModern, Arcade, CrtTerminal, Clear }
+/// <summary>
+/// Settings › Appearance › Font style (#82, #221). Stored as a number: 1–4 were Pixel Modern, Arcade, CRT Terminal and
+/// Clear, which #221 removed (<see cref="FontStyles.Migrate"/>), so the new styles take new numbers.
+/// </summary>
+public enum FontStyleId { Atlas = 0, Famicom = 5, Bitcount = 6 }
 
 /// <summary>
 /// One font style: a display font for titles and numbers, and a UI font for everything you read. A pixel font has a
@@ -16,35 +19,57 @@ public sealed record FontStyleInfo(
     string UiFile,
     string UiFamily,
     double PixelGrid,
-    double MinDisplaySize,
     bool SingleWeight,
     string Note)
 {
     public bool IsPixel => PixelGrid > 0;
-    /// <summary>Titles in this style are set in capitals (Arcade, CRT Terminal; #82).</summary>
-    public bool UpperTitles => Id is FontStyleId.Arcade or FontStyleId.CrtTerminal;
 }
 
 public static class FontStyles
 {
-    public static IReadOnlyList<FontStyleInfo> All { get; } =
+    /// <summary>The OFL fonts the app ships (#221: Settings › About › Licences).</summary>
+    public static IReadOnlyList<(string Name, string LicenceFile)> Licensed { get; } =
     [
-        new(FontStyleId.Atlas, "Atlas", "Outfit.ttf", "Outfit", "Inter.ttf", "Inter", 0, 0, false,
-            "Outfit + Inter. The app's standard look, clean at every size."),
-        // Pixelify Sans steps are ~91 of 1000 units: 11 font pixels to the em.
-        new(FontStyleId.PixelModern, "Pixel Modern", "PixelifySans.ttf", "Pixelify Sans", "Rubik.ttf", "Rubik", 11, 0, false,
-            "Pixelify Sans + Rubik. Has several weights, so it stays readable in small titles."),
-        // Press Start 2P is drawn on an 8 × 8 grid (125 of 1000 units).
-        new(FontStyleId.Arcade, "Arcade", "PressStart2P.ttf", "Press Start 2P", "AtkinsonHyperlegibleNext.ttf", "Atkinson Hyperlegible Next", 8, 24, true,
-            "Press Start 2P + Atkinson Hyperlegible Next. Loudest look; titles only at 24 px and up."),
-        // VT323 steps are 80 of 1000 units: 12.5 font pixels to the em.
-        new(FontStyleId.CrtTerminal, "CRT Terminal", "VT323.ttf", "VT323", "ChakraPetch-Regular.ttf", "Chakra Petch", 12.5, 0, true,
-            "VT323 + Chakra Petch. Tall and narrow; numbers need large sizes."),
-        new(FontStyleId.Clear, "Clear", "AtkinsonHyperlegibleNext.ttf", "Atkinson Hyperlegible Next", "AtkinsonHyperlegibleNext.ttf", "Atkinson Hyperlegible Next", 0, 0, false,
-            "Atkinson Hyperlegible Next only. No pixel font, for easiest reading."),
+        ("Outfit", "Outfit-OFL.txt"),
+        ("Inter", "Inter-OFL.txt"),
+        ("DotGothic16", "DotGothic16-OFL.txt"),
+        ("Bitcount Prop Single", "BitcountPropSingle-OFL.txt"),
+        ("Atkinson Hyperlegible Next", "AtkinsonHyperlegibleNext-OFL.txt"),
     ];
 
+    public static IReadOnlyList<FontStyleInfo> All { get; } =
+    [
+        new(FontStyleId.Atlas, "Atlas", "Outfit.ttf", "Outfit", "Inter.ttf", "Inter", 0, false,
+            "Outfit + Inter. The app's standard look, clean at every size."),
+        // DotGothic16 is drawn on a 16 × 16 grid (62.5 of 1000 units).
+        new(FontStyleId.Famicom, "Famicom", "DotGothic16.ttf", "DotGothic16", "DotGothic16.ttf", "DotGothic16", 16, true,
+            "DotGothic16 for everything. A Japanese 16-bit RPG menu, with Japanese characters too."),
+        // Bitcount's dots are 50 of 1000 units apart: 20 to the em, so 20 px body text is one dot per pixel. The file is
+        // the variable font fixed at weight 500, for reading at arm's length.
+        new(FontStyleId.Bitcount, "Bitcount", "BitcountPropSingle.ttf", "Bitcount Prop Single", "BitcountPropSingle.ttf", "Bitcount Prop Single", 20, true,
+            "Bitcount Prop Single for everything. Dot-matrix display; text at 20 px."),
+    ];
+
+    /// <summary>Accessibility › Easy-read text (#221): Atkinson Hyperlegible Next for all text, whatever the style.</summary>
+    public static FontStyleInfo EasyRead { get; } = new(FontStyleId.Atlas, "Easy-read text", "AtkinsonHyperlegibleNext.ttf",
+        "Atkinson Hyperlegible Next", "AtkinsonHyperlegibleNext.ttf", "Atkinson Hyperlegible Next", 0, false,
+        "Atkinson Hyperlegible Next for all text.");
+
     public static FontStyleInfo Get(FontStyleId id) => All.FirstOrDefault(s => s.Id == id) ?? All[0];
+
+    /// <summary>What the app draws: Easy-read text overrides any style.</summary>
+    public static FontStyleInfo Effective(FontStyleId id, bool easyRead) => easyRead ? EasyRead : Get(id);
+
+    /// <summary>
+    /// Settings saved before #221: "Clear" (4) becomes Atlas with Easy-read text on; Pixel Modern, Arcade and CRT
+    /// Terminal (1–3) become Atlas.
+    /// </summary>
+    public static GameAtlasSettings Migrate(GameAtlasSettings s) => (int)s.FontStyle switch
+    {
+        4 => s with { FontStyle = FontStyleId.Atlas, EasyReadText = true },
+        _ when !Enum.IsDefined(s.FontStyle) => s with { FontStyle = FontStyleId.Atlas },
+        _ => s,
+    };
 
     /// <summary>
     /// The nearest size (in logical px) at which a pixel font's pixels are whole screen pixels: size × scale is a whole
