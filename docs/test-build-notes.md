@@ -1,11 +1,54 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.13.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed GameAtlas 0.13.x.0"). If it still says 0.12, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.14.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed GameAtlas 0.14.x.0"). If it still says 0.13, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in 0.13: frame generation On/Off with the Scale hotkey, widget controls, the widget icon, film grain, in-game controls that stay as set, controller input and smaller text in the widget
+## New in 0.14: the Game Bar widget looks like Microsoft's own, "Jump back in", new font styles and Easy-read text
+
+No permission prompt. **Restart the device after installing** (Game Bar keeps widget icons until it restarts).
+Don't uninstall: that deletes Game Atlas's settings and library.
+
+### 1. Game Bar widget matches Microsoft's built-in widgets (#220)
+- **Before:** the widget painted its own near-black panel, the "Open Game Atlas" button ran past the right edge, and
+  it had its own A/B hint bar.
+- **Check the look:** with a game running, press the Xbox button and open Game Atlas's widget next to Microsoft's
+  Home or Performance widget. The panel colour is Game Bar's own grey (no darker box inside it), there is 24 px of
+  space on every side, no hint bar at the bottom, and buttons (Save) are grey with rounded corners. Move with the
+  D-pad: the focused row has a plain white outline and doesn't grow or glow. Nothing is cut off at either edge.
+- **Check the icon:** in Game Bar's widget menu and the top bar, Game Atlas's icon is white like the others.
+- **Not changed:** the "Game Atlas" title strip at the top of the widget is drawn by Game Bar itself, so it stays.
+
+### 2. "Jump back in" when no game is running (#220)
+- **Check:** with no game running, press the Xbox button and open Game Atlas's widget. Under "No game running" and
+  **Open Game Atlas ↗** you see **JUMP BACK IN** and your 3 most recently played installed games, each with its art,
+  title and frame generation ("Frame gen on · 2×" in teal, "Frame gen off", "Your LS profile" or "Not set up").
+- Press **Down** to move onto a game and **A**: Game Atlas comes forward and starts it (splash, then the game), the
+  same as its Play button. **B** still closes the widget.
+- **Not visible:** `widget.log` has "Play <game id>", `broker.log` "Widget: play <title>".
+
+### 3. Font styles: Atlas, Famicom and Bitcount (#221)
+- **Check:** Settings (cog) › Appearance › **Font style**. Three cards: **Atlas** (default), **Famicom** (Japanese
+  16-bit RPG look, the title also shows ステージクリア) and **Bitcount** (dot-matrix). Left/Right, then **A** to apply:
+  every screen changes at once (Home, Library, Apps, For You, drawers, Settings) with no restart.
+- In Famicom and Bitcount all text is the pixel font and looks crisp, not blurry. Check Settings › Appearance ›
+  Text size (under Accessibility) at 100 %, 125 % and 150 %: still crisp; long game titles end with "…" rather than running over.
+- Pixel Modern, Arcade and CRT Terminal are gone. If you had one of them, you're on Atlas now.
+
+### 4. Easy-read text (#221)
+- **Check:** Settings › Appearance › Accessibility › **Easy-read text** › On. All text changes to Atkinson
+  Hyperlegible Next, whichever font style is chosen (try it with Bitcount). Restart Game Atlas: it's still on.
+- If you had the old "Clear" style, Easy-read text is already on.
+
+### 5. Licences (#221)
+- **Check:** Settings › About › **Licences** lists Outfit, Inter, DotGothic16, Bitcount Prop Single and Atkinson
+  Hyperlegible Next under the SIL Open Font License 1.1. **A** opens the licence's website.
+- **Not visible:** each font's licence file is installed beside it in the app's Assets\Fonts folder.
+
+## Earlier in 0.13
+
+### 0.13: frame generation On/Off with the Scale hotkey, widget controls, the widget icon, film grain, in-game controls that stay as set, controller input and smaller text in the widget
 
 No permission prompt this time. **Restart the device after installing** (Game Bar keeps widget icons until it
 restarts). Don't uninstall: that deletes Game Atlas's settings and library.

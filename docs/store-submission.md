@@ -50,9 +50,16 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.13.0)
+## What's new in this version (0.14.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• The Game Bar widget now looks like Windows' own widgets, and with no game running it lists your recent games: pick one to start it.
+• Two retro font styles: Famicom and Bitcount (Settings › Appearance › Font style).
+• Easy-read text: all text in Atkinson Hyperlegible Next, whatever the font style (Settings › Appearance › Accessibility).
+• Game Atlas's Game Bar icon is white, like Game Bar's own icons.
+
+## What's new in 0.13.0
 
 • Frame generation on and off in Game Bar works like Lossless Scaling's own Scale hotkey: quick, without restarting Lossless Scaling.
 • Turning frame generation off from Game options during a game takes effect when you go back to it.
