@@ -67,7 +67,7 @@ public sealed partial class MainWindow
         {
             case InGameControlsChoice.TurnOn:
                 _services.Sounds.Play(UiSound.Confirm);
-                await ChangeSettingsAsync(_settings with { InGameControlsEnabled = true, InGameControlsAsked = true });
+                await SaveInGameControlsAsync(true, "the card");
                 if (IsDemo) { InGameControls.ShowOn(); return; }
                 // One Windows permission prompt, so Lossless Scaling can run hidden (#123).
                 if (_settings.LsSetupVersion < LsTask.SetupVersion) await RunLsSetupAsync();
@@ -77,7 +77,7 @@ public sealed partial class MainWindow
             case InGameControlsChoice.NotNow:
                 _services.Sounds.Play(UiSound.Back);
                 GoBack();
-                await ChangeSettingsAsync(_settings with { InGameControlsEnabled = false, InGameControlsAsked = true });
+                await SaveInGameControlsAsync(false, "the card");
                 MaybeOfferLsSetup(); // frame generation needs it too: once, if never shown
                 break;
             default:
@@ -88,11 +88,38 @@ public sealed partial class MainWindow
         }
     }
 
+    /// <summary>
+    /// #214: the one place In-game controls changes. Kept in settings.json and, as the player's choice, beside the
+    /// once-only marker, so a settings file that loses it gets it back at the next start (<see cref="RestoreInGameControls"/>).
+    /// </summary>
+    private async Task SaveInGameControlsAsync(bool on, string from)
+    {
+        OnceMarker.Set(_services.DataDir, OnceMarker.InGameControls, DateTimeOffset.Now); // answered: never asked again
+        OnceMarker.SetChoice(_services.DataDir, OnceMarker.InGameControls, on);
+        CrashLog.Note("In-game controls", $"{(on ? "On" : "Off")} (from {from})");
+        await ChangeSettingsAsync(_settings with { InGameControlsEnabled = on, InGameControlsAsked = true });
+    }
+
+    /// <summary>At start: notes In-game controls as loaded, and puts the player's choice back if the settings file lost it.</summary>
+    private void RestoreInGameControls()
+    {
+        if (IsDemo) return;
+        var choice = OnceMarker.Choice(_services.DataDir, OnceMarker.InGameControls);
+        CrashLog.Note("In-game controls", $"Loaded: {(_settings.InGameControlsEnabled ? "On" : "Off")}{(choice is { } c ? $" (last choice: {(c ? "On" : "Off")})" : "")}");
+        if (choice is null && _settings.InGameControlsAsked) // answered on a build that didn't keep the choice: keep it now
+            OnceMarker.SetChoice(_services.DataDir, OnceMarker.InGameControls, _settings.InGameControlsEnabled);
+        if (choice is { } chosen && chosen != _settings.InGameControlsEnabled)
+        {
+            CrashLog.Note("In-game controls", $"The settings file had lost the choice; back to {(chosen ? "On" : "Off")}");
+            _settings = _settings with { InGameControlsEnabled = chosen, InGameControlsAsked = true };
+            _ = _services.Settings.SaveAsync(_settings).ContinueWith(t => CrashLog.Write("Saving settings", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
+        }
+    }
+
     /// <summary>Settings › Game improvements › In-game controls. Turning it on runs the setup if it's needed.</summary>
     private async Task SetInGameControlsAsync(bool on)
     {
-        OnceMarker.Set(_services.DataDir, OnceMarker.InGameControls, DateTimeOffset.Now); // decided in Settings: never asked
-        await ChangeSettingsAsync(_settings with { InGameControlsEnabled = on, InGameControlsAsked = true });
+        await SaveInGameControlsAsync(on, "Settings");
         if (on && !IsDemo && Ls.Status.Install is not null && _settings.LsSetupVersion < LsTask.SetupVersion) await RunLsSetupAsync();
         ShowToast(on ? "In-game controls are on. Press the Xbox button in a game, then pick Game Atlas." : "In-game controls are off");
     }
@@ -109,15 +136,13 @@ public sealed partial class MainWindow
         try
         {
             var disk = await _services.Settings.LoadAsync();
-            if (!SameProfiles(disk.FrameGenByGame, _settings.FrameGenByGame) || disk.WidgetTipShown != _settings.WidgetTipShown
-                || disk.InGameControlsEnabled != _settings.InGameControlsEnabled)
+            // Only what the widget's helper changes. In-game controls is Game Atlas's own: never taken from the file (#214).
+            if (!SameProfiles(disk.FrameGenByGame, _settings.FrameGenByGame) || disk.WidgetTipShown != _settings.WidgetTipShown)
             {
                 _settings = _settings with
                 {
                     FrameGenByGame = disk.FrameGenByGame,
-                    WidgetTipShown = disk.WidgetTipShown,
-                    InGameControlsEnabled = disk.InGameControlsEnabled,
-                    InGameControlsAsked = disk.InGameControlsAsked || _settings.InGameControlsAsked,
+                    WidgetTipShown = disk.WidgetTipShown || _settings.WidgetTipShown,
                 };
                 _services.CurrentSettings = _settings;
                 RefreshSettings();

@@ -79,6 +79,43 @@ public sealed class SettingsStore(string file)
         finally { _gate.Release(); }
     }
 
+    /// <summary>
+    /// #214: reads the file afresh (never a copy held in memory), applies <paramref name="change"/> and saves, all
+    /// while holding the store, so only the fields the change touches can differ from what's on disk. For a process
+    /// that changes a few fields of a file another process owns (the broker). If the file is there but can't be read
+    /// (busy or unreadable), nothing is saved and this throws: saving over it would undo the other process's changes.
+    /// </summary>
+    public async Task<GameAtlasSettings> UpdateAsync(Func<GameAtlasSettings, GameAtlasSettings> change)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            GameAtlasSettings current;
+            if (!File.Exists(file)) current = new GameAtlasSettings();
+            else
+            {
+                GameAtlasSettings? read = null;
+                for (var attempt = 1; ; attempt++)
+                {
+                    try { read = await Json.ReadAsync(file, GameAtlasJson.Default.GameAtlasSettings); break; }
+                    catch (Exception ex) when (attempt < 20 && ex is IOException or UnauthorizedAccessException) { await Task.Delay(100); }
+                }
+                current = read ?? throw new InvalidDataException("settings.json couldn't be read; not saving over it");
+            }
+            var next = change(current);
+            await Json.WriteAsync(file, next, GameAtlasJson.Default.GameAtlasSettings);
+            _value = next;
+            _stamp = Stamp();
+            return next;
+        }
+        catch (Exception ex)
+        {
+            Log?.Invoke($"settings.json couldn't be updated: {ex.GetType().Name}: {ex.Message}");
+            throw;
+        }
+        finally { _gate.Release(); }
+    }
+
     private DateTime Stamp()
     {
         try { return File.Exists(file) ? File.GetLastWriteTimeUtc(file) : DateTime.MinValue; }
