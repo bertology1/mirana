@@ -63,24 +63,6 @@ public sealed partial class SettingsView : UserControl, IInputView
     public event Action? NowPlayingPreviewRequested;
     /// <summary>Settings › Notifications › Show test notifications (#110).</summary>
     public event Action? TestNotificationsRequested;
-    /// <summary>Settings › System › Test crash reports: send a test report to Sentry now.</summary>
-    public event Action? TestCrashReportRequested;
-    /// <summary>Settings › System › Close with a test crash (A twice): the whole crash report path, at the next start.</summary>
-    public event Action? TestCrashRequested;
-
-    /// <summary>The result of the last test report, shown under the row until Settings closes.</summary>
-    private string? _crashTestResult;
-    private bool _crashTestSending;
-    private DateTimeOffset _testCrashArmedUntil;
-
-    /// <summary>MainWindow tells the row what Sentry did with the test report.</summary>
-    public void ShowCrashTestResult(string result)
-    {
-        _crashTestSending = false;
-        _crashTestResult = result;
-        Rebuild();
-    }
-
     /// <summary>Window handle, needed to show Store update prompts and the file picker.</summary>
     public nint WindowHandle { get; set; }
 
@@ -739,42 +721,6 @@ public sealed partial class SettingsView : UserControl, IInputView
             Enabled = canReport,
             Adjust = d => Change(s with { CrashReports = crashModes[Math.Clamp(Array.IndexOf(crashModes, s.CrashReports) + Math.Sign(d), 0, 2)] }),
             Activate = () => Change(s with { CrashReports = crashModes[(Array.IndexOf(crashModes, s.CrashReports) + 1) % 3] }),
-        };
-        // Testing crash reports (Sentry): a test report now, or a real crash whose report comes at the next start.
-        yield return new OptionRow("crashTest", "Test crash reports")
-        {
-            Section = "System",
-            Detail = !canReport ? "This build has no crash report address (SENTRY_DSN), so nothing can be sent."
-                : _crashTestSending ? "Sending a test report…"
-                : _crashTestResult ?? $"Sends a test report to Sentry now ({CrashReporter.Dsn!.Endpoint.Host}), marked as a test. Nothing personal is in it.",
-            Value = !canReport ? null : _crashTestSending ? "Sending…" : "Send",
-            Enabled = canReport,
-            Activate = () =>
-            {
-                if (_crashTestSending) return;
-                _crashTestSending = true;
-                _crashTestResult = null;
-                Rebuild();
-                TestCrashReportRequested?.Invoke();
-            },
-        };
-        var armed = DateTimeOffset.UtcNow < _testCrashArmedUntil;
-        yield return new OptionRow("crashTestClose", "Close with a test crash")
-        {
-            Section = "System",
-            Detail = !canReport ? "Needs crash reports in this build."
-                : armed ? "Press A again to close Game Atlas now. Open it again: it offers the crash report."
-                : s.CrashReports == GameAtlas.Core.Diagnostics.CrashReportMode.Never
-                    ? "Crash reports are set to Never, so the next start won't offer one. Set them to Ask first."
-                    : "Closes Game Atlas the way a crash does. The next time it starts, it offers the report, as after a real crash.",
-            Value = !canReport ? null : armed ? "A again" : "Close",
-            Enabled = canReport,
-            Activate = () =>
-            {
-                if (DateTimeOffset.UtcNow < _testCrashArmedUntil) { TestCrashRequested?.Invoke(); return; }
-                _testCrashArmedUntil = DateTimeOffset.UtcNow.AddSeconds(5);
-                Rebuild();
-            },
         };
         yield return new OptionRow("exit", "Exit Game Atlas") { Section = "System", Activate = () => ExitRequested?.Invoke() };
 
