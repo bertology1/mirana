@@ -99,6 +99,9 @@
             <!-- Game options (#62): a drawer on the right over the whole window, with its own hint bar. -->
             <views:GameOptionsView x:Name="GameOptions" Grid.RowSpan="2" Canvas.ZIndex="7" />
 
+            <!-- Uninstall (#267): hold A to confirm, over Game options. Built in code. -->
+            <views:UninstallConfirmView x:Name="UninstallConfirm" Grid.RowSpan="2" Canvas.ZIndex="8" />
+
             <!-- First run (#261): the Beta Terms, full screen over everything but the splash and toasts. Built in code. -->
             <views:TermsView x:Name="Terms" Grid.RowSpan="2" Canvas.ZIndex="9" Visibility="Collapsed" />
 
