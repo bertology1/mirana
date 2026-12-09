@@ -284,15 +284,16 @@ public sealed partial class MainWindow
     private async Task StartScalingByHotkeyAsync(Game game)
     {
         if (IsDemo || !FrameGenOf(game).IsOn || AntiCheatIn(game) is not null || Ls.Status.Install is not { } install) return;
-        var wait = TimeSpan.FromSeconds(FrameGenOf(game).AutoScaleDelay + 2);
+        var wait = LsHotkey.FallbackWait(FrameGenOf(game).AutoScaleDelay);
         bool IsGame(nint window) => IsPlayingWindow(window);
         try
         {
             // LS may still be starting (the task starts it at Play): try again a little later, three times at most.
             for (var attempt = 0; attempt < 3; attempt++)
             {
+                var press = attempt == 0 ? wait : TimeSpan.FromSeconds(4);
                 var result = await Task.Run(() => LsHotkey.StartScalingAsync(install.SettingsPath, IsGame,
-                    attempt == 0 ? wait : TimeSpan.FromSeconds(4), () => _dispatcher.TryEnqueue(ShowFrameGenNotice)));
+                    press, () => _dispatcher.TryEnqueue(() => ShowFrameGenNotice(press))));
                 if (result is not (LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront)) break;
                 if (!ReferenceEquals(_lastLaunched, game) || !GameStillRunning() && _playingProcess is { Length: > 0 }) break;
             }
@@ -315,16 +316,18 @@ public sealed partial class MainWindow
         {
             for (var attempt = 0; attempt < 2; attempt++)
             {
+                // #251: the game is already in front and LS has nothing to wait for: press after the short grace.
+                var press = on ? LsHotkey.FallbackWait(0) : TimeSpan.FromSeconds(1.5);
                 var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, IsPlayingWindow,
-                    on ? LsHotkey.NoticeLead : TimeSpan.FromSeconds(1.5), on ? () => _dispatcher.TryEnqueue(ShowFrameGenNotice) : null));
+                    press, on ? () => _dispatcher.TryEnqueue(() => ShowFrameGenNotice(press)) : null));
                 if (result is not LsHotkeyResult.NotInFront) break;
             }
         }
         catch (Exception ex) { CrashLog.Write("Lossless Scaling hotkey", ex); }
     }
 
-    /// <summary>#196: over the game, 5 s before the hotkey is pressed. A toast that never takes focus.</summary>
-    private void ShowFrameGenNotice() => ShowOverGame(LsHotkey.NoticeText);
+    /// <summary>#196: over the game, before the hotkey is pressed (#251: up to 5 s ahead). A toast that never takes focus.</summary>
+    private void ShowFrameGenNotice(TimeSpan press) => ShowOverGame(LsHotkey.NoticeFor(press));
 
     private void ShowOverGame(string message)
     {

@@ -207,6 +207,8 @@ public sealed record GameAtlasSettings
     /// <summary>Game Atlas has shown the Lossless Scaling setup (Windows' permission prompt) on its own once: it never
     /// does again; from then on setup runs only when the player asks (Settings › Frame Generation › Set up).</summary>
     public bool LsSetupPromptShown { get; set; }
+    /// <summary>#251: games on the old 5 s auto-scale delay were moved to the new default (once).</summary>
+    public bool LsDelayLowered { get; set; }
     /// <summary>The old integration's "GameAtlas: …" profiles were removed (#126, once).</summary>
     public bool LsLegacyCleaned { get; set; }
     /// <summary>Hidden developer setting (#124): write LS settings on an untested LS version.</summary>
