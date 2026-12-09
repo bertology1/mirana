@@ -128,7 +128,7 @@ public sealed partial class TermsView : UserControl, IInputView
 
     // ---- The welcome: title, intro and the four cards --------------------------------------------------------------
 
-    private UIElement Welcome()
+    private FrameworkElement Welcome()
     {
         var grid = new Grid { Padding = Edge };
         grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -179,7 +179,7 @@ public sealed partial class TermsView : UserControl, IInputView
         return grid;
     }
 
-    private UIElement Card(TermsCard card)
+    private FrameworkElement Card(TermsCard card)
     {
         var pad = _wide ? new Thickness(36, 32, 36, 32) : new Thickness(28, 24, 28, 24);
         var grid = new Grid { Background = new SolidColorBrush(CardFill), CornerRadius = new CornerRadius(14) };
@@ -205,7 +205,7 @@ public sealed partial class TermsView : UserControl, IInputView
     };
 
     /// <summary>The large outlined icon in a card's corner: grey at 14 %, turned -12°, cut off by the card. Decorative.</summary>
-    private static UIElement Icon(TermsIcon icon)
+    private static FrameworkElement Icon(TermsIcon icon)
     {
         var paths = string.Concat(IconPaths[icon].Select(d =>
             $"<Path Data='{Regex.Replace(d, @"(?<=[0-9.])-", " -")}' Stroke='#9AA3B2' StrokeThickness='1.4' StrokeStartLineCap='Round' StrokeEndLineCap='Round' StrokeLineJoin='Round' />"));
@@ -231,7 +231,7 @@ public sealed partial class TermsView : UserControl, IInputView
         return box;
     }
 
-    private static UIElement LogoTile()
+    private static FrameworkElement LogoTile()
     {
         var tile = new Border
         {
@@ -249,7 +249,7 @@ public sealed partial class TermsView : UserControl, IInputView
 
     // ---- The bar: I agree, Read the terms, Let's go, Quit ---------------------------------------------------------
 
-    private UIElement AgreeBar()
+    private FrameworkElement AgreeBar()
     {
         var bar = new Grid { Background = new SolidColorBrush(BarFill), Padding = _wide ? new Thickness(96, 24, 96, 24) : new Thickness(56, 16, 56, 16), ColumnSpacing = 24 };
         bar.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -300,7 +300,7 @@ public sealed partial class TermsView : UserControl, IInputView
         return bar;
     }
 
-    private UIElement GoButton(bool focused)
+    private FrameworkElement GoButton(bool focused)
     {
         var on = _model.CanGo;
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, VerticalAlignment = VerticalAlignment.Center };
@@ -319,7 +319,7 @@ public sealed partial class TermsView : UserControl, IInputView
 
     // ---- Read the terms ---------------------------------------------------------------------------------------------
 
-    private UIElement Reader()
+    private FrameworkElement Reader()
     {
         var grid = new Grid { Padding = Edge, ColumnSpacing = 64 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -353,7 +353,7 @@ public sealed partial class TermsView : UserControl, IInputView
         return grid;
     }
 
-    private UIElement ReaderBar()
+    private FrameworkElement ReaderBar()
     {
         var bar = new StackPanel
         {
@@ -365,7 +365,7 @@ public sealed partial class TermsView : UserControl, IInputView
         return new Border { Background = new SolidColorBrush(BarFill), Child = bar, MinHeight = 72 };
     }
 
-    private static UIElement Qr(string link, double size)
+    private static FrameworkElement Qr(string link, double size)
     {
         var qr = QrCode.Encode(link);
         const double module = 8;
@@ -404,7 +404,7 @@ public sealed partial class TermsView : UserControl, IInputView
         return t;
     }
 
-    private static UIElement Hint(string glyph, Color colour, string label, Action? tapped)
+    private static FrameworkElement Hint(string glyph, Color colour, string label, Action? tapped)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, VerticalAlignment = VerticalAlignment.Center, Background = new SolidColorBrush(Colors.Transparent) };
         row.Children.Add(Glyph(glyph, colour));
