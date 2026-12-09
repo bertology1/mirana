@@ -137,14 +137,13 @@ Paste into the submission's *What's new in this version* field:
 
 ## Restricted capabilities: text for Submission options
 
-Partner Center truncates long justifications, so paste this short version (about 480 characters) into the box:
+Partner Center cuts off long justifications. Paste this into the box as it is: 410 characters in all, each line
+under 150, so it stays under the limit even with all four capabilities.
 
 ```
-runFullTrust: Game Atlas is a WinUI 3 desktop game launcher. It needs full trust to read the install records of Steam, Epic, GOG and the Xbox app, and to launch games through those stores. It collects no personal data.
-
-unvirtualizedResources: Game Atlas can set up Lossless Scaling (sold separately) per game. That app keeps its profiles in %LocalAppData%\Lossless Scaling\Settings.xml, so Game Atlas must edit that one file in place. Only that folder is unvirtualized; the file is backed up first.
-
-packageQuery, packageManagement: the player can uninstall an Xbox / Microsoft Store game from Game Atlas with the controller. Game Atlas finds that game's package and removes it for the current user only, after the player holds A to confirm. It never touches other packages.
+runFullTrust: desktop game launcher; reads Steam, Epic, GOG and Xbox install records and launches games. No personal data collected.
+unvirtualizedResources: edits only %LocalAppData%\Lossless Scaling\Settings.xml (backed up first) to set up that app per game.
+packageQuery, packageManagement: uninstalls the Xbox game the player picks, for this user only, after a hold-to-confirm. No other package is touched.
 ```
 
 Longer explanations, for certification questions:
