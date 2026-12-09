@@ -165,6 +165,61 @@ public sealed partial class GameOptionsView
         }
     }
 
+    // ---- Upscaling (#258) ----------------------------------------------------------------------------------------------
+
+    /// <summary>LS's Scaling panel for this game: Type, Sharpness and Performance where the type has them, Mode, Aspect ratio.</summary>
+    private IEnumerable<OptionRow> ScalingRows(Game game, FrameGenInfo info, FrameGenSettings fg, bool tune, string? tuneReason)
+    {
+        var settings = info.Status.Read?.Settings;
+        var choices = LsScaling.ChoicesFrom(settings);
+        var shown = LsScaling.Fill(fg, LsScaling.ForGame(settings, game.Id)).Normalized();
+        var type = shown.ScalingType ?? LsScaling.Off;
+        void Step(LsScalingField field, int d, bool wrap) => Change(game, LsScaling.Change(shown, field, d, wrap, choices));
+        OptionRow Pick(string key, string label, IReadOnlyList<string> all, string value, LsScalingField field, string? detail, string? section = null)
+        {
+            var list = LsScaling.With(all, value);
+            var canChange = tune && list.Count > 1;
+            return new OptionRow(key, label)
+            {
+                Section = section,
+                Choices = list.Select(LsScaling.Label).ToList(),
+                ChoiceIndex = Math.Max(0, list.ToList().IndexOf(value)),
+                Detail = detail,
+                Enabled = canChange,
+                Reason = tune ? "Only this value has been seen in your Lossless Scaling settings" : tuneReason,
+                Adjust = d => Step(field, d, wrap: false),
+            };
+        }
+        yield return Pick("fgScaling", "Scaling type", choices.Types, type, LsScalingField.Type,
+            "Upscales the game while Lossless Scaling runs. LS1 is Lossless Scaling's own", "Scaling");
+        if (LsScaling.HasSharpness(type))
+        {
+            var sharp = shown.Sharpness ?? LsScaling.DefaultSharpness(type);
+            yield return new OptionRow("fgSharpness", "Sharpness")
+            {
+                Value = sharp.ToString(),
+                Fraction = (sharp - LsScaling.SharpnessMin) / (double)(LsScaling.SharpnessMax - LsScaling.SharpnessMin),
+                Detail = "Higher is crisper; too high can look grainy",
+                Enabled = tune, Reason = tuneReason,
+                Adjust = d => Step(LsScalingField.Sharpness, d, wrap: false),
+            };
+        }
+        if (LsScaling.HasPerformance(type))
+            yield return new OptionRow("fgScalePerf", "Scaling performance")
+            {
+                Value = shown.ScalingPerformance == true ? "On" : "Off",
+                Detail = "A lighter LS1: faster, slightly softer",
+                Enabled = tune, Reason = tuneReason,
+                Activate = () => Step(LsScalingField.Performance, +1, wrap: true),
+                Adjust = d => Step(LsScalingField.Performance, d, wrap: false),
+            };
+        if (type == LsScaling.Off) yield break;
+        yield return Pick("fgScaleMode", "Scaling mode", choices.Modes, shown.ScalingMode ?? choices.Modes[0], LsScalingField.Mode,
+            "Auto picks the scale from the game's window and the screen");
+        yield return Pick("fgScaleFit", "Aspect ratio", choices.Fits, shown.ScalingFit ?? choices.Fits[0], LsScalingField.Fit,
+            "How the picture fills the screen");
+    }
+
     // ---- Set up by hand (#253) ----------------------------------------------------------------------------------------
 
     private List<OptionRow> ManualSetupRows(Game game)
@@ -343,6 +398,7 @@ public sealed partial class GameOptionsView
             Modified = tune && fg.AutoScaleDelay != FrameGenSettings.Defaults.AutoScaleDelay,
             Reset = () => Change(game, fg with { AutoScaleDelay = FrameGenSettings.Defaults.AutoScaleDelay }),
         });
+        rows.AddRange(ScalingRows(game, info, fg, tune, tuneReason));
         rows.Add(new OptionRow("fgExe", info.Exe is { } exe ? $"Game exe: {exe.Name}" : "Game exe: not known yet")
         {
             Section = "This game",

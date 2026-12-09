@@ -126,6 +126,7 @@ public static class LsProfileSync
         else changed |= Set(profile, "LSFG3Multiplier", Num(fg.Multiplier));
         changed |= Set(profile, "LSFGFlowScale", Num(fg.FlowScale));
         changed |= Set(profile, "LSFGSize", fg.PerformanceMode ? "PERFORMANCE" : "BALANCED");
+        changed |= SetScaling(profile, fg, LsScaling.ChoicesFrom(snapshot));
         return new(changed ? FrameGenSyncOutcome.Written : FrameGenSyncOutcome.Unchanged, Title(profile));
     }
 
@@ -167,6 +168,27 @@ public static class LsProfileSync
     {
         if (profile.PreviousNode is XText t && string.IsNullOrWhiteSpace(t.Value)) t.Remove();
         profile.Remove();
+    }
+
+    /// <summary>
+    /// #258: the upscaling fields the player set (null ones stay as the profile has them). A value LS hasn't been seen to
+    /// write is never written: LS would fail to read it and reset every setting.
+    /// </summary>
+    private static bool SetScaling(XElement profile, FrameGenSettings fg, LsScalingChoices allowed)
+    {
+        var changed = false;
+        if (fg.ScalingType is { } type && allowed.Types.Contains(type)) changed |= Set(profile, "ScalingType", type);
+        var effective = fg.ScalingType ?? (string?)profile.Element("ScalingType");
+        if (fg.Sharpness is { } sharp)
+        {
+            if (effective == LsScaling.Ls1) changed |= Set(profile, "LS1Sharpness", Num(sharp));
+            else if (effective == LsScaling.Fsr) changed |= Set(profile, "Sharpness", Num(sharp));
+        }
+        if (fg.ScalingPerformance is { } perf && effective == LsScaling.Ls1)
+            changed |= Set(profile, "LS1Type", perf ? "PERFORMANCE" : "BALANCED");
+        if (fg.ScalingMode is { } mode && allowed.Modes.Contains(mode)) changed |= Set(profile, "ScalingMode", mode);
+        if (fg.ScalingFit is { } fit && allowed.Fits.Contains(fit)) changed |= Set(profile, "ScalingFitMode", fit);
+        return changed;
     }
 
     private static bool Retitle(XElement profile, FrameGenTarget target) => Set(profile, "Title", AtlasTitle(target.GameTitle));

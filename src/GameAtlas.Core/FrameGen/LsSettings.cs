@@ -31,7 +31,8 @@ public sealed record LsProfile(
     int TargetFps,
     int FlowScale,
     string Size,
-    string? AtlasId)
+    string? AtlasId,
+    LsScalingValues? Scaling = null)
 {
     /// <summary>The first profile is LS's default; its title is stored localised (seen as 預設), so never match it by title.</summary>
     public bool IsDefault => Index == 0;
@@ -158,7 +159,11 @@ public static class LsSettingsReader
         Int(p.Element("LSFG3Target")),
         Int(p.Element("LSFGFlowScale")),
         (string?)p.Element("LSFGSize") ?? "",
-        (string?)p.Attribute(AtlasIdAttribute));
+        (string?)p.Attribute(AtlasIdAttribute),
+        new LsScalingValues(
+            (string?)p.Element("ScalingType"), (string?)p.Element("LS1Type"),
+            p.Element("LS1Sharpness") is { } ls1 ? Int(ls1) : null, p.Element("Sharpness") is { } sh ? Int(sh) : null,
+            (string?)p.Element("ScalingMode"), (string?)p.Element("ScalingFitMode")));
 
     private static bool Bool(XElement? e) => bool.TryParse((string?)e, out var b) && b;
     private static int Int(XElement? e) => int.TryParse((string?)e, NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : 0;
