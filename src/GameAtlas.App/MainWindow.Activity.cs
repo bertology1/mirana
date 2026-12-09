@@ -6,6 +6,7 @@ using GameAtlas.Core.Models;
 using GameAtlas.Core.Platform;
 using GameAtlas.Core.Stores;
 using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
 
 namespace GameAtlas.App;
 
@@ -111,6 +112,7 @@ public sealed partial class MainWindow
     {
         GameOptions.InstallSizeOf = game => _installSizes.GetValueOrDefault(game.Id);
         GameOptions.UninstallRequested += game => _ = UninstallAsync(game);
+        UninstallConfirm.Sound += sound => _services.Sounds.Play(sound);
         GameOptions.StoreUpdatesRequested += game =>
         {
             var plan = GameManage.Updates(game);
@@ -135,18 +137,123 @@ public sealed partial class MainWindow
         }));
     }
 
-    /// <summary>Asks first (focus on Cancel), then hands the uninstall to the store; never deletes files itself.</summary>
+    /// <summary>
+    /// #267: asks first (focus on Cancel, hold A), then uninstalls inside Game Atlas: Xbox games through Windows' package
+    /// manager (#264), Steam games by deleting what Steam's own records name (#265), GOG games with their own silent
+    /// uninstaller (#266). Epic, and anything that can't be done safely here, is handed to the store.
+    /// </summary>
     private async Task UninstallAsync(Game game)
     {
+        if (UninstallConfirm.IsOpen) return;
         var bytes = _installSizes.GetValueOrDefault(game.Id);
-        if (!await ConfirmAsync($"Uninstall {game.Title}?", GameManage.ConfirmText(game, bytes), "Uninstall")) return;
-        var plan = GameManage.Uninstall(game);
+        var inApp = GameUninstaller.CanDoInApp(game);
+        string? steamRoot = null;
+        var storeOpen = false;
+        PackageInfo? package = null;
+        switch (game.Store)
+        {
+            case StoreId.Steam:
+                steamRoot = GameUninstaller.SteamRoot();
+                if (steamRoot is null) inApp = false;
+                else storeOpen = GameUninstaller.SteamRunning();
+                break;
+            case StoreId.Xbox:
+                // #263: only the game's own, verified package; never Game Atlas's page in Windows Settings.
+                package = await GameUninstaller.FindXboxPackageAsync(game);
+                if (package is null)
+                {
+                    CrashLog.Note("Uninstall", $"{game.Title}: no package found for {game.StoreGameId}");
+                    ShowToast("Couldn't find this game in Windows' apps", game.Store);
+                    return;
+                }
+                break;
+        }
+
+        var choice = await UninstallConfirm.AskAsync(UninstallConfirmModel.For(game, bytes, inApp, storeOpen && inApp));
+        Shell.Focus(FocusState.Programmatic);
+        if (choice == UninstallChoice.Cancel) return;
         CloseGameOptions();
+        if (!inApp || choice == UninstallChoice.UseStoreDialog)
+        {
+            await HandUninstallToStoreAsync(game, package);
+            return;
+        }
+
+        switch (game.Store)
+        {
+            case StoreId.Xbox:
+                await RunUninstallAsync(game, p => GameUninstaller.RemoveXboxAsync(game, package!, p), package);
+                break;
+            case StoreId.Steam:
+                if (choice == UninstallChoice.CloseStoreAndUninstall)
+                {
+                    SetUninstallActivity(game, "Closing the store", null);
+                    var closed = await GameUninstaller.CloseSteamAsync(steamRoot!);
+                    if (!closed)
+                    {
+                        HintsBar.SetActivity($"uninstall:{game.Id}", null);
+                        ShowToast("The store didn't close. Nothing was removed", game.Store);
+                        return;
+                    }
+                }
+                await RunUninstallAsync(game, p => GameUninstaller.RemoveSteamAsync(game, steamRoot!, p), null);
+                break;
+            case StoreId.Gog:
+                if (!GameUninstaller.StartGogUninstaller(game))
+                {
+                    ShowToast("This game has no uninstaller: finish in the store", game.Store);
+                    await HandUninstallToStoreAsync(game, null);
+                    return;
+                }
+                // The uninstaller runs on its own; the poll below sees its folder go.
+                _uninstalling[game.Id] = (game, DateTimeOffset.Now);
+                SetUninstallActivity(game, "The game's uninstaller is running", null);
+                StartActivityPolling();
+                break;
+        }
+    }
+
+    private void SetUninstallActivity(Game game, string detail, double? progress) =>
+        HintsBar.SetActivity($"uninstall:{game.Id}", new ActivityItem($"uninstall:{game.Id}", ActivityKind.Uninstall,
+            $"Uninstalling {game.Title}…", detail, progress, game.Id));
+
+    /// <summary>An uninstall Game Atlas does itself, with progress in the bottom bar; on failure, the reason and the store.</summary>
+    private async Task RunUninstallAsync(Game game, Func<IProgress<double>, Task<UninstallOutcome>> run, PackageInfo? package)
+    {
+        SetUninstallActivity(game, "Removing files", 0);
+        var progress = new Progress<double>(p => SetUninstallActivity(game, "Removing files", p));
+        var outcome = await run(progress);
+        HintsBar.SetActivity($"uninstall:{game.Id}", null);
+        _installSizes.Remove(game.Id);
+        ShowToast(outcome.Message, game.Store);
+        if (outcome.Done)
+        {
+            // The tile becomes not installed; artwork and play time stay (they're kept by game id).
+            if (!_syncing) _ = SyncAsync(announce: false);
+        }
+        else if (outcome.OfferStore)
+        {
+            var store = GameManage.Uninstall(game, GameUninstaller.OwnFamily) is not null;
+            if (store && await ConfirmAsync($"Uninstall {game.Title} in the store?", outcome.Message + ".", "Open the store", "Not now"))
+                await HandUninstallToStoreAsync(game, package);
+        }
+    }
+
+    /// <summary>The store's own uninstall (#238), with the verified package for Xbox (#263).</summary>
+    private async Task HandUninstallToStoreAsync(Game game, PackageInfo? package)
+    {
+        var plan = game.Store == StoreId.Xbox && package is not null
+            ? XboxUninstall.SettingsLink(package.FamilyName, GameUninstaller.OwnFamily) is { } link ? new ManagePlan(link, "Finish in Windows Settings: choose Uninstall") : null
+            : GameManage.Uninstall(game, GameUninstaller.OwnFamily);
+        if (plan is null)
+        {
+            ShowToast("Couldn't find this game in Windows' apps", game.Store);
+            return;
+        }
         CrashLog.Note("Uninstall", $"{game.Title}: handed to {game.Store}");
         if (!await OpenStoreAsync(plan.Uri, plan.Toast)) return;
         _uninstalling[game.Id] = (game, DateTimeOffset.Now);
-        HintsBar.SetActivity($"uninstall:{game.Id}", new ActivityItem($"uninstall:{game.Id}", ActivityKind.Uninstall,
-            $"Uninstalling {game.Title}", "Waiting for the store", null, game.Id));
+        SetUninstallActivity(game, "Waiting for the store", null);
         StartActivityPolling();
     }
 

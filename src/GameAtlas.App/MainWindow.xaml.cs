@@ -309,6 +309,12 @@ public sealed partial class MainWindow : Window
         ShowGames(games);
         if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-crash-report", StringComparison.OrdinalIgnoreCase)))
             ShowDemoCrashReport(); // CI screenshots of the prompt (#36); nothing is sent
+        if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-uninstall", StringComparison.OrdinalIgnoreCase))
+            && games.FirstOrDefault(g => g.IsInstalled && g.Store == StoreId.Steam) is { } demoGame)
+        {
+            // CI screenshots of the hold-to-confirm dialog (#267); whatever is chosen, nothing is removed in the demo.
+            _ = UninstallConfirm.AskAsync(GameAtlas.Core.Stores.UninstallConfirmModel.For(demoGame, 41_231_686_042L, inApp: true, storeRunning: true));
+        }
         try
         {
             // Square tiles and descriptions, the same way a real sync fills them in.
@@ -411,7 +417,7 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (TermsOpen) { if (_input.HandleKey(e.Key)) e.Handled = true; return; } // #261
+        if (TermsOpen || UninstallConfirm.IsOpen) { if (_input.HandleKey(e.Key)) e.Handled = true; return; } // #261, #267
         if (!_drawers.IsOpen && _current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
         if (_input.HandleKey(e.Key)) e.Handled = true;
     }
@@ -429,6 +435,11 @@ public sealed partial class MainWindow : Window
         if (TermsOpen)
         {
             Terms.OnAction(action); // #261: nothing else takes input until the player agrees or quits
+            return;
+        }
+        if (UninstallConfirm.IsOpen)
+        {
+            UninstallConfirm.OnAction(action); // #267: nothing else takes input while it asks
             return;
         }
         if (_launching)

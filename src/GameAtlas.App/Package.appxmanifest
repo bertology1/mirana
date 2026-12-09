@@ -11,7 +11,7 @@
 
   <!-- From Partner Center (Product identity). The Store signs with this Publisher; CI test builds
        sign with a throwaway certificate whose subject is read from here. -->
-  <Identity Name="mshroom.GameAtlas" Publisher="CN=22D0AF92-BAA7-42DA-B545-D39B1E2FEDA5" Version="0.19.0.0" />
+  <Identity Name="mshroom.GameAtlas" Publisher="CN=22D0AF92-BAA7-42DA-B545-D39B1E2FEDA5" Version="0.20.0.0" />
 
   <Properties>
     <DisplayName>GameAtlas</DisplayName>
@@ -185,6 +185,9 @@
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
     <rescap:Capability Name="unvirtualizedResources" />
+    <!-- #264: uninstall Xbox / Microsoft Store games inside Game Atlas (find the game's package, then remove it for this user). -->
+    <rescap:Capability Name="packageQuery" />
+    <rescap:Capability Name="packageManagement" />
     <uap4:CustomCapability Name="Microsoft.appCategory.gamingHome_8wekyb3d8bbwe" />
     <!-- Wi-Fi and Bluetooth on/off in the Device drawer. -->
     <DeviceCapability Name="radios" />

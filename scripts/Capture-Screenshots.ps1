@@ -569,6 +569,21 @@ if ($process) {
 }
 else { Write-Warning 'Game Atlas exited before the terms screenshot'; Show-WhyExited }
 
+# The uninstall dialog (#267): hold A to confirm, with the store open (#265). Nothing is removed in the demo.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-uninstall')
+Start-Sleep 12
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    Save-Screen '96-uninstall'
+    Send '{RIGHT}' 600      # focus "Close the store and uninstall"
+    Save-Screen '96-uninstall-hold-button'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the uninstall screenshot'; Show-WhyExited }
+
 # The library sync progress on the hint bar (#64), frozen part-way with --demo-sync.
 Start-Sleep 2
 $appPid = [GaActivator]::Start($aumid, '--demo --demo-sync')
@@ -677,6 +692,16 @@ try {
             Save-Screen '37-terms-1280'
             Send 'y' 1500
             Save-Screen '37-terms-read-1280'
+            Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+        }
+        Start-Sleep 2
+        $appPid = [GaActivator]::Start($aumid, '--demo --demo-uninstall')
+        Start-Sleep 12
+        $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+        if ($process) {
+            [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+            Start-Sleep 1
+            Save-Screen '97-uninstall-1280'
             Stop-Process -Id $appPid -ErrorAction SilentlyContinue
         }
         Start-Sleep 2

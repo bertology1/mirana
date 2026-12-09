@@ -9,15 +9,21 @@ namespace GameAtlas.Core.Stores;
 public sealed record ManagePlan(string Uri, string Toast);
 
 /// <summary>
-/// #238: Game options › Manage. Game Atlas never deletes a game's files itself: Steam uninstalls through its own link
-/// (it asks to confirm), Xbox games through Windows' settings page for the app, Epic and GOG in their own launchers.
+/// #238: Game options › Manage. The hand-off to a store, used for Epic and as the fallback when Game Atlas can't
+/// uninstall a game itself (#264-#266): Steam's own dialog, Windows' settings page for the app, GOG Galaxy's page.
 /// </summary>
 public static class GameManage
 {
-    public static ManagePlan Uninstall(Game game) => game.Store switch
+    /// <summary>
+    /// The store's own uninstall, or null when there's nothing safe to open: an Xbox game whose package family name isn't
+    /// known (Windows would open Game Atlas's own page instead, #263).
+    /// </summary>
+    public static ManagePlan? Uninstall(Game game, string ownFamily = "") => game.Store switch
     {
         StoreId.Steam => new($"steam://uninstall/{game.StoreGameId}", "Finish in Steam: it asks you to confirm"),
-        StoreId.Xbox => new($"ms-settings:appsfeatures-app?{game.StoreGameId}", "Finish in Windows Settings: choose Uninstall"),
+        StoreId.Xbox => XboxUninstall.SettingsLink(game.StoreGameId, ownFamily) is { } link
+            ? new(link, "Finish in Windows Settings: choose Uninstall")
+            : null,
         StoreId.Epic => new("com.epicgames.launcher://library", $"Finish in Epic Games: {game.Title} › … › Uninstall"),
         StoreId.Gog => new($"goggalaxy://openGameView/{game.StoreGameId}", "Finish in GOG Galaxy: Manage installation › Uninstall"),
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
@@ -33,18 +39,8 @@ public static class GameManage
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
     };
 
-    /// <summary>The confirm dialog's text (#238).</summary>
-    public static string ConfirmText(Game game, long? bytes)
-    {
-        var frees = bytes is > 0 and { } b ? $" and frees {Activity.ActivityBoard.Size(b)}" : "";
-        var saves = game.Store == StoreId.Steam ? "Saves in Steam Cloud stay." : "Saves kept in the cloud stay.";
-        var who = game.Store == StoreId.Xbox ? "Windows" : game.Store.Display();
-        return $"{who} removes the game{frees}. {saves} The game stays in your Library as not installed.";
-    }
-
-    /// <summary>The Uninstall row's second line: "Frees 38.4 GB · handled by Steam".</summary>
-    public static string RowDetail(Game game, long? bytes) =>
-        (bytes is > 0 and { } b ? $"Frees {Activity.ActivityBoard.Size(b)} · " : "") + $"handled by {game.Store.Display()}";
+    /// <summary>The Uninstall row's second line: "Frees 38.4 GB" (the store is the row's logo, never named).</summary>
+    public static string RowDetail(Game game, long? bytes) => FreesLine(bytes) ?? "Removes the game from this device";
 
     /// <summary>
     /// The size of a game's folder, for "Frees 38.4 GB"; null if it can't be read in time. Folders it can't open are
@@ -68,5 +64,12 @@ public static class GameManage
     }
 
     /// <summary>The uninstall finished: the game's folder is gone (Steam's manifest goes with it).</summary>
-    public static bool IsGone(Game game) => string.IsNullOrEmpty(game.InstallDir) || !Directory.Exists(game.InstallDir);
+    public static bool IsGone(Game game) => game.Store == StoreId.Gog
+        ? GogUninstall.IsGone(game.InstallDir, game.StoreGameId)
+        : string.IsNullOrEmpty(game.InstallDir) || !Directory.Exists(game.InstallDir);
+
+    /// <summary>#267: the confirm dialog's lines. The store is shown by its logo beside the title, never named.</summary>
+    public const string SavesNote = "Saves in the cloud stay. Saves stored only in the game's folder will be deleted.";
+
+    public static string? FreesLine(long? bytes) => bytes is > 0 and { } b ? $"Frees {Activity.ActivityBoard.Size(b)}" : null;
 }
