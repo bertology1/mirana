@@ -3,7 +3,10 @@ using System.Xml.Linq;
 
 namespace GameAtlas.Core.FrameGen;
 
-/// <summary>One game to sync: its id and title, its exe (null until known, #127) and its frame generation settings.</summary>
+/// <summary>
+/// One game to sync: its id and title, its LS app filter (null until the exe is known, #127) and its frame generation
+/// settings. The filter is the exe's name, or its full path when the name is generic (#252, <see cref="LsFilter.For"/>).
+/// </summary>
 public sealed record FrameGenTarget(string GameId, string GameTitle, string? ExeName, FrameGenSettings Settings, string? KnownTitle = null);
 
 public enum FrameGenSyncOutcome
@@ -56,14 +59,17 @@ public static class LsProfileSync
     /// <summary>True for a profile Game Atlas owns (its marker, or the Atlas title prefix).</summary>
     public static bool IsAtlas(LsProfile p) => !p.IsDefault && (p.AtlasId is not null || p.Title.StartsWith(TitlePrefix, StringComparison.Ordinal));
 
-    /// <summary>A profile of the player's (not the default, not Game Atlas's) whose app filter lists <paramref name="exeName"/>.</summary>
-    public static LsProfile? UserProfileFor(LsSettingsSnapshot settings, string exeName) =>
-        settings.Profiles.FirstOrDefault(p => !p.IsDefault && !IsAtlas(p) && p.FilterParts.Any(f => SameExe(f, exeName)));
+    /// <summary>
+    /// A profile of the player's (not the default, not Game Atlas's) whose app filter covers <paramref name="filter"/>
+    /// (an exe name, or a full path for a generic name, #252; see <see cref="LsFilter.Covers"/>).
+    /// </summary>
+    public static LsProfile? UserProfileFor(LsSettingsSnapshot settings, string filter) =>
+        settings.Profiles.FirstOrDefault(p => !p.IsDefault && !IsAtlas(p) && p.FilterParts.Any(f => LsFilter.Covers(f, filter)));
 
     /// <summary>The player's profile a game follows: the one named by <see cref="FrameGenSettings.LsProfileKey"/>, else the one filtering its exe.</summary>
-    public static LsProfile? Followed(LsSettingsSnapshot settings, FrameGenSettings fg, string? exeName) =>
+    public static LsProfile? Followed(LsSettingsSnapshot settings, FrameGenSettings fg, string? filter) =>
         settings.Profiles.FirstOrDefault(p => !p.IsDefault && fg.LsProfileKey is not null && p.Title == fg.LsProfileKey)
-        ?? (exeName is null ? null : UserProfileFor(settings, exeName));
+        ?? (filter is null ? null : UserProfileFor(settings, filter));
 
     /// <summary>A filter entry names the exe when it is the exe's name or a path ending in it (case-insensitive).</summary>
     public static bool SameExe(string filterPart, string exeName)

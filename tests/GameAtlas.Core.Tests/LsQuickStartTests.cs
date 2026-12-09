@@ -5,7 +5,7 @@ using GameAtlas.Core.Services;
 
 namespace GameAtlas.Core.Tests;
 
-/// <summary>#251: frame generation starts sooner after the game is in front.</summary>
+/// <summary>#251 faster scaling, #252 full-path filters for generic exe names.</summary>
 public class LsQuickStartTests
 {
     private static XDocument Doc() => XDocument.Parse(LsSettingsReaderTests.FixtureText(), LoadOptions.PreserveWhitespace);
@@ -76,5 +76,64 @@ public class LsQuickStartTests
         Assert.Equal(LsHotkey.NoticeText, LsHotkey.NoticeFor(TimeSpan.FromSeconds(12)));
         Assert.Equal(TimeSpan.FromSeconds(2), LsHotkey.LeadFor(TimeSpan.FromSeconds(2)));
         Assert.Equal(LsHotkey.NoticeLead, LsHotkey.LeadFor(TimeSpan.FromSeconds(9)));
+    }
+
+    // ---- #252 ----
+
+    [Fact]
+    public void A_unique_exe_name_is_the_filter_and_a_generic_or_shared_one_uses_the_full_path()
+    {
+        var exes = new Dictionary<string, ResolvedExe>
+        {
+            ["dota"] = Exe("dota2.exe", @"D:\Steam\dota 2 beta\game\bin\win64\dota2.exe"),
+            ["indie"] = Exe("Game.exe", @"D:\Games\Indie\Game.exe"),
+            ["a"] = Exe("Runner.exe", @"D:\Games\A\Runner.exe"),
+            ["b"] = Exe("runner.exe", @"E:\Other\B\runner.exe"),
+            ["nopath"] = Exe("launcher.exe", null),
+        };
+        Assert.Equal("dota2.exe", LsFilter.For("dota", exes));
+        Assert.Equal(@"D:\Games\Indie\Game.exe", LsFilter.For("indie", exes));
+        Assert.Equal(@"D:\Games\A\Runner.exe", LsFilter.For("a", exes));
+        Assert.Equal(@"E:\Other\B\runner.exe", LsFilter.For("b", exes));
+        Assert.Equal("launcher.exe", LsFilter.For("nopath", exes));
+        Assert.Null(LsFilter.For("unknown", exes));
+        Assert.True(LsFilter.IsGeneric("Hades-Win64-Shipping.exe"));
+        Assert.False(LsFilter.IsGeneric("Hades.exe"));
+    }
+
+    [Fact]
+    public void Two_games_running_game_exe_each_get_their_own_profile_keyed_by_path()
+    {
+        var doc = Doc();
+        LsProfileSync.Sync(doc, new FrameGenTarget("gog:1", "First", @"D:\Games\First\game.exe", On with { Multiplier = 2 }), out _);
+        LsProfileSync.Sync(doc, new FrameGenTarget("gog:2", "Second", @"D:\Games\Second\game.exe", On with { Multiplier = 3 }), out _);
+        var profiles = LsSettingsReader.Snapshot(doc).Profiles;
+        Assert.Equal(@"D:\Games\First\game.exe", profiles[2].Filter);
+        Assert.Equal(@"D:\Games\Second\game.exe", profiles[3].Filter);
+        Assert.Equal(3, profiles[3].Multiplier);
+
+        // A moved game gets its new path at the next sync.
+        LsProfileSync.Sync(doc, new FrameGenTarget("gog:1", "First", @"E:\Moved\First\game.exe", On with { Multiplier = 2 }), out var changed);
+        Assert.True(changed);
+        Assert.Equal(@"E:\Moved\First\game.exe", LsSettingsReader.Snapshot(doc).Profiles[2].Filter);
+    }
+
+    [Fact]
+    public void A_path_entry_covers_only_its_own_game_and_a_bare_name_covers_every_path()
+    {
+        Assert.True(LsFilter.Covers(@"D:\Games\A\game.exe", @"d:\games\a\GAME.exe"));
+        Assert.False(LsFilter.Covers(@"D:\Games\A\game.exe", @"D:\Games\B\game.exe"));
+        Assert.True(LsFilter.Covers("game.exe", @"D:\Games\B\game.exe"));
+        Assert.True(LsFilter.Covers(@"D:\Games\A\dota2.exe", "dota2.exe"));
+        Assert.False(LsFilter.Covers("other.exe", @"D:\Games\B\game.exe"));
+    }
+
+    [Fact]
+    public void A_players_bare_name_profile_still_wins_over_a_path_filter()
+    {
+        var doc = Doc();
+        var r = LsProfileSync.Sync(doc, new FrameGenTarget("x:1", "Mine", @"C:\Games\Mine\MyGame.exe", On), out var changed);
+        Assert.False(changed);
+        Assert.Equal(FrameGenSyncOutcome.Conflict, r.Outcome);
     }
 }

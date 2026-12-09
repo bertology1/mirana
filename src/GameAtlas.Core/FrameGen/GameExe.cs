@@ -60,6 +60,9 @@ public static class GameExeLookup
     public static bool IsSkipped(string exeName, IEnumerable<string>? extra = null) =>
         DefaultSkip.Concat(extra ?? []).Any(p => Wildcard(p).IsMatch(exeName));
 
+    /// <summary>Whether <paramref name="exeName"/> matches <paramref name="pattern"/> ("*" for anything, no case).</summary>
+    public static bool Matches(string pattern, string exeName) => Wildcard(pattern).IsMatch(exeName);
+
     private static Regex Wildcard(string pattern) =>
         new("^" + Regex.Escape(pattern).Replace(@"\*", ".*") + "$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
