@@ -50,7 +50,7 @@ public static class LsManualSetup
         LsManualState.AutoOff => $"Profile '{profile?.Title}' found, but its Auto scale is off",
         LsManualState.ExeUnknown => "Start the game once from Game Atlas so it knows the game's exe, then come back here",
         LsManualState.Unreadable => "Lossless Scaling's settings couldn't be read",
-        _ => "Not set up yet",
+        _ => "Make a profile for this game in Lossless Scaling: A for the steps",
     };
 
     /// <summary>The steps, in order, for a game whose LS filter is <paramref name="filter"/> (#252's rule decides name or path).</summary>
