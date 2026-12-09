@@ -164,7 +164,7 @@ public sealed partial class MainWindow
     /// <summary>
     /// widget-request.json, written by the broker before it brings Game Atlas forward: {"page": …, "gameId": …}.
     /// tuning → the game's Tuning page; framegen-setup → Settings › Frame Generation; game-options → the game's frame
-    /// generation panel; anything else → Home. Read once, then deleted.
+    /// generation panel; launch → starts the game, as its Play button does (#220 "Jump back in"); anything else → Home. Read once, then deleted.
     /// </summary>
     private void OpenWidgetRequest()
     {
@@ -199,6 +199,10 @@ public sealed partial class MainWindow
                 Home.SetCovered(true);
                 Library.SetCovered(true);
                 Controls.HintsBar.SetCovered(true);
+                break;
+            case "launch" when game is not null:
+                if (_current is not HomeView) Show(Home);
+                Launch(game);
                 break;
             case "framegen-setup":
                 Open(Settings);
