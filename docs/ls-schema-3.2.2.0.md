@@ -43,7 +43,7 @@ by position, never by title. It has no `Filter`.
 | `ScalingFitMode` | `AspectRatio` | | |
 | `ScaleFactor` | `1.5` | | |
 | `ResizeBeforeScaling`, `WindowedMode` | `false` | | |
-| `ScalingType` | `Off`, `FSR` | | upscaler; Game Atlas leaves it as the default profile has it |
+| `ScalingType` | `Off`, `FSR` | | upscaler (#258): Game Atlas writes `Off`, `LS1`, `FSR`, or a value already in the file |
 | `FSRType`, `LS1Type`, `Anime4kType` | `ORIGINAL`, `BALANCED`, `S` | | |
 | `LSFG2Mode` | `X2` | | LSFG 2 only |
 | `FrameGeneration` | `LSFG3`, `Off` | yes | Atlas profiles: `LSFG3` on, `Off` off |
@@ -52,7 +52,7 @@ by position, never by title. It has no `Filter`.
 | `LSFG3Target` | `120` | yes | adaptive target fps |
 | `LSFGFlowScale` | `100` | yes | 25–100 |
 | `LSFGSize` | `PERFORMANCE` | yes | Performance Mode on; `BALANCED` off (**to confirm**) |
-| `Sharpness`, `LS1Sharpness`, `VRS` | `5`, `1`, `false` | | |
+| `Sharpness`, `LS1Sharpness`, `VRS` | `5`, `1`, `false` | | #258: sharpness 1–10 goes to `LS1Sharpness` for LS1, `Sharpness` for FSR |
 | `ClipCursor`, `AdjustCursorSpeed`, `HideCursor`, `ScaleCursor` | | | |
 | `SyncMode` | `DEFAULT` | | |
 | `MaxFrameLatency` | `3` | | |

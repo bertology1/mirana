@@ -50,9 +50,14 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.17.0)
+## What's new in this version (0.18.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• The Game Bar widget is as wide as Game Bar's own widgets.
+• Set Lossless Scaling's upscaling for each game (type, sharpness, performance) from the Game Bar widget or Game options.
+
+## What's new in 0.17.0
 
 • Frame generation starts sooner: about a second after the game is in front, instead of five or more.
 • Games that share a common exe name (game.exe, launcher.exe…) each get their own Lossless Scaling profile.
