@@ -5,7 +5,7 @@ the same as the installer's last lines ("Installed GameAtlas 0.13.x.0"). If it s
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in 0.13: frame generation On/Off with the Scale hotkey, widget controls, the widget icon, film grain, the in-game controls card once
+## New in 0.13: frame generation On/Off with the Scale hotkey, widget controls, the widget icon, film grain, in-game controls that stay as set, controller input and smaller text in the widget
 
 No permission prompt this time. **Restart the device after installing** (Game Bar keeps widget icons until it
 restarts). Don't uninstall: that deletes Game Atlas's settings and library.
@@ -64,6 +64,31 @@ restarts). Don't uninstall: that deletes Game Atlas's settings and library.
 - **Not visible:** `log.txt` has "In-game controls · Card not shown: already answered on …" (or "Card shown: never
   shown on this install"). If the settings file ever couldn't be read or saved, `log.txt` says so under "Settings", and
   an unreadable file is kept as `settings.json.unreadable`: send `Collect-GameAtlasLogs.ps1`'s zip if the card returns.
+
+### 6. In-game controls stays as you set it (#214)
+- **Before (0.13.484):** In-game controls was Off again after restarting the device.
+- **Now:** only Game Atlas changes it. The widget's helper saves only a game's profile and the tip, read fresh from the
+  file, so it can't put an older value back. Your choice is also kept on its own and restored at start if the settings
+  file loses it.
+- **Check:** **Settings › Game improvements › In-game controls** › **On**. Play a game, open the widget, change a value
+  and press **X** to save. Restart the device, open Game Atlas: still **On**. Set it **Off**, restart: still **Off**.
+- **Not visible:** `log.txt` has "In-game controls · Loaded: On" at each start, and "On (from Settings)" when you change
+  it. If you see "The settings file had lost the choice; back to On", send `Collect-GameAtlasLogs.ps1`'s zip.
+
+### 7. The widget hears every controller press (#215)
+- **Now:** while Game Bar is open with Game Atlas's widget in front, the widget reads the controller itself as well as the
+  keys Game Bar passes on, and a press seen both ways counts once. The left stick works like the D-pad.
+- **Check:** in a game, press the Xbox button and select Game Atlas's widget. Without touching the screen: Up/Down move
+  between rows, Left/Right change **Multiplier** one step per press (press it 10 times: 10 steps, no misses, no double
+  steps), **A** on **Frame generation** switches it, **X** saves, **Y** undoes. Touch still works.
+- **If a press is still missed:** send the logs zip. `widget.log` has "Pad: reading the controller" when the widget comes
+  forward, and "Pad Right on multiplier" (or "Key GamepadDPadRight…") for each press.
+
+### 8. Smaller widget text, like Game Bar's own widgets (#216)
+- **Now:** Windows' type ramp in Segoe UI: rows and values 14 px, labels, help and hints 12 px, the game's title 20 px;
+  rows 40 px tall. The widget opens at 360 × 560 (Game Bar may keep the old size until you resize it or restart).
+- **Check:** open the widget next to Game Bar's **Performance** widget: the text looks the same size, nothing is cut off,
+  and every row fits without scrolling on the Ally X.
 
 ## Earlier: 0.12, a 5-second heads-up, A in the widget, no Game options at start, the grey widget icon
 

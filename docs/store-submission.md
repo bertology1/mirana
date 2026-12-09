@@ -57,7 +57,7 @@ Paste into the submission's *What's new in this version* field:
 • Frame generation on and off in Game Bar works like Lossless Scaling's own Scale hotkey: quick, without restarting Lossless Scaling.
 • Turning frame generation off from Game options during a game takes effect when you go back to it.
 • Fine film grain in the backdrop that moves with the picture, like a printed poster (Settings › Appearance › Film grain).
-• Fixes: the in-game controls respond again; Game Atlas's Game Bar icon is grey; the in-game controls question is asked only once.
+• Fixes: the in-game controls respond again; Game Atlas's Game Bar icon is grey; the in-game controls question is asked only once and the setting stays as you set it; the Game Bar widget hears every controller press and uses Windows' text sizes.
 
 ## What's new in 0.12.0
 
