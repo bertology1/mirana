@@ -7,9 +7,9 @@ namespace GameAtlas.App.Services;
 
 /// <summary>
 /// The backdrop's duotone art (#121): the game's hero (or, failing that, its poster, which the backdrop shows blurred)
-/// decoded at screen width, its pair picked (the game's own, or the Atlas pair), one colour-matrix pass, and the
-/// result kept in memory with the brightness the readability scrim needs. Once per game and style; switching back to
-/// a game shows the cached image at once. The work runs off the UI thread; only the bitmap is made on it.
+/// decoded at screen width, its pair picked (the game's own, or the Atlas pair), one colour-matrix pass, the film grain
+/// baked in when it's on (#210), and the result kept in memory with the brightness the readability scrim needs. Once
+/// per game, style and grain setting; switching back to a game shows the cached image at once. The work runs off the UI thread; only the bitmap is made on it.
 /// </summary>
 public static class DuotoneArt
 {
@@ -20,10 +20,13 @@ public static class DuotoneArt
     private static readonly Dictionary<string, Result> Cache = [];
     private static readonly LinkedList<string> Order = new();
 
-    public static async Task<Result?> LoadAsync(Game game, int width, BackdropStyle style)
+    /// <param name="grain">Bake the film grain in (#210), so it pans and zooms with the art. Not on a blurred poster.</param>
+    /// <param name="view">The backdrop's size in view pixels and the screen's scale, to size the grain's specks.</param>
+    public static async Task<Result?> LoadAsync(Game game, int width, BackdropStyle style, bool grain = false,
+        (double Width, double Height, double Scale) view = default)
     {
         var atlas = style == BackdropStyle.AtlasDuotone;
-        var key = $"{game.Id}|{game.Art.Hero}|{game.Art.Cover}|{atlas}|{width}";
+        var key = $"{game.Id}|{game.Art.Hero}|{game.Art.Cover}|{atlas}|{width}|{grain}";
         if (Cache.TryGetValue(key, out var cached)) return cached;
 
         var blurred = false;
@@ -41,7 +44,16 @@ public static class DuotoneArt
                 ? (Duotone.AtlasDark, Duotone.CapForText(Duotone.AtlasLight))
                 : Duotone.PairFor(art.Pixels, art.Width, art.Height);
             Duotone.Apply(art.Pixels, dark, light);
-            return Readability.MeanLuminance(art.Pixels, art.Width, art.Height, 0, 0.4, 0.55, 0.92);
+            var measured = Readability.MeanLuminance(art.Pixels, art.Width, art.Height, 0, 0.4, 0.55, 0.92);
+            if (grain && !blurred)
+            {
+                // Each speck about 2 px on the screen at 1080p: the art is laid out filling the view (PlaceLayer).
+                var scale = view.Scale > 0 ? view.Scale : 1;
+                var fill = view.Width > 0 && view.Height > 0 ? Math.Max(view.Width / art.Width, view.Height / art.Height) : 1;
+                var texel = FilmGrain.TexelForArt((int)Math.Round(view.Height * scale), fill * scale);
+                FilmGrain.Bake(art.Pixels, art.Width, art.Height, texel);
+            }
+            return measured;
         });
 
         var bitmap = new WriteableBitmap(art.Width, art.Height);
@@ -64,19 +76,5 @@ public static class DuotoneArt
     {
         Cache.Clear();
         Order.Clear();
-    }
-
-    /// <summary>
-    /// The still film grain (#205), at the screen's size in its own pixels: <see cref="FilmGrain"/>'s tile repeated,
-    /// about 2 px per sample at 1080p. Made once per screen size; it never moves or animates.
-    /// </summary>
-    public static WriteableBitmap Grain(int width, int height)
-    {
-        var bitmap = new WriteableBitmap(width, height);
-        var pixels = new byte[width * height * 4];
-        FilmGrain.Fill(pixels, width, height, FilmGrain.TexelPixels(height));
-        using (var stream = bitmap.PixelBuffer.AsStream()) stream.Write(pixels);
-        bitmap.Invalidate();
-        return bitmap;
     }
 }
