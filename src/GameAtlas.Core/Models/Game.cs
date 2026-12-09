@@ -185,8 +185,11 @@ public sealed record GameAtlasSettings
     public Art.BackdropStyle BackdropStyle { get; set; } = Art.BackdropStyle.GameDuotone;
     /// <summary>Film grain over the duotone backdrop (#205): on by default.</summary>
     public bool BackdropGrain { get; set; } = true;
-    /// <summary>#225: the Home backdrop lightly blurred (baked once per game). Off until reviewed on the device.</summary>
-    public bool BackdropSoftFocus { get; set; }
+    /// <summary>
+    /// #225: the Home backdrop lightly blurred (baked once per game). #234: on by default, for new installs and files
+    /// without the key; a saved Off stays off.
+    /// </summary>
+    public bool BackdropSoftFocus { get; set; } = true;
     /// <summary>Unused since #164 removed the device maker's button bindings; kept so older settings files still load.</summary>
     public bool HandheldButtonsSetUp { get; set; }
     /// <summary>Each game's real exe (#127), by game id: guessed from the store's files, then learned at launch.</summary>
@@ -218,8 +221,11 @@ public sealed record GameAtlasSettings
     public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
     /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>
     public double TextScale { get; set; } = 1.0;
-    /// <summary>Font style (#82, #221). Atlas (Outfit + Inter) is the default.</summary>
-    public FontStyleId FontStyle { get; set; } = FontStyleId.Atlas;
+    /// <summary>
+    /// Font style (#82, #221). #233: Bitcount is the default, for new installs and files without the key. Every build
+    /// writes the key, so a style already chosen (Atlas included) is kept.
+    /// </summary>
+    public FontStyleId FontStyle { get; set; } = FontStyles.Default;
     /// <summary>Accessibility › Easy-read text (#221): Atkinson Hyperlegible Next for all text, over any font style.</summary>
     public bool EasyReadText { get; set; }
     /// <summary>Turns off fades, slides, scaling and the backdrop's Ken Burns (#25). Windows' own setting also applies.</summary>

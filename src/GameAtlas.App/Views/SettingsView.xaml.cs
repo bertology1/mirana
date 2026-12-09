@@ -423,8 +423,8 @@ public sealed partial class SettingsView : UserControl, IInputView
             Section = "Appearance",
             Detail = s.EasyReadText
                 ? "Easy-read text is on (Accessibility), so all text uses Atkinson Hyperlegible Next."
-                : "Atlas, or a retro pixel font: Famicom or Bitcount.",
-            Value = FontStyles.Get(s.FontStyle).Name,
+                : "A retro pixel font, Bitcount or Famicom, or the clean Atlas.",
+            Value = FontStyles.Label(s.FontStyle),
             Opens = true,
             Activate = () => FontStyleRequested?.Invoke(),
         };
@@ -470,7 +470,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             Detail = s.BackdropStyle == BackdropStyle.Original
                 ? "Only with the duotone styles."
                 : "Blurs the backdrop slightly, like a camera focused on the tiles.",
-            Value = OnOff(s.BackdropSoftFocus && s.BackdropStyle != BackdropStyle.Original),
+            Value = s.BackdropSoftFocus && s.BackdropStyle != BackdropStyle.Original ? "On (default)" : "Off", // #234
             Enabled = s.Backdrop != BackdropMode.Off && s.BackdropStyle != BackdropStyle.Original,
             Activate = () => Change(s with { BackdropSoftFocus = !s.BackdropSoftFocus }),
             Adjust = _ => Change(s with { BackdropSoftFocus = !s.BackdropSoftFocus }),

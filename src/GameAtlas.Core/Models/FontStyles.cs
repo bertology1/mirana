@@ -37,17 +37,21 @@ public static class FontStyles
         ("Atkinson Hyperlegible Next", "AtkinsonHyperlegibleNext-OFL.txt"),
     ];
 
+    /// <summary>#233: the style for new installs and settings files without one.</summary>
+    public const FontStyleId Default = FontStyleId.Bitcount;
+
+    /// <summary>In the order Settings lists them: the default (Bitcount, #233) first.</summary>
     public static IReadOnlyList<FontStyleInfo> All { get; } =
     [
-        new(FontStyleId.Atlas, "Atlas", "Outfit.ttf", "Outfit", "Inter.ttf", "Inter", 0, false,
-            "Outfit + Inter. The app's standard look, clean at every size."),
-        // DotGothic16 is drawn on a 16 × 16 grid (62.5 of 1000 units).
-        new(FontStyleId.Famicom, "Famicom", "DotGothic16.ttf", "DotGothic16", "DotGothic16.ttf", "DotGothic16", 16, true,
-            "DotGothic16 for everything. A Japanese 16-bit RPG menu, with Japanese characters too."),
         // Bitcount's dots are 50 of 1000 units apart: 20 to the em, so 20 px body text is one dot per pixel. The file is
         // the variable font fixed at weight 500, for reading at arm's length.
         new(FontStyleId.Bitcount, "Bitcount", "BitcountPropSingle.ttf", "Bitcount Prop Single", "BitcountPropSingle.ttf", "Bitcount Prop Single", 20, true,
             "Bitcount Prop Single for everything. Dot-matrix display; text at 20 px."),
+        new(FontStyleId.Atlas, "Atlas", "Outfit.ttf", "Outfit", "Inter.ttf", "Inter", 0, false,
+            "Outfit + Inter. Clean at every size."),
+        // DotGothic16 is drawn on a 16 × 16 grid (62.5 of 1000 units).
+        new(FontStyleId.Famicom, "Famicom", "DotGothic16.ttf", "DotGothic16", "DotGothic16.ttf", "DotGothic16", 16, true,
+            "DotGothic16 for everything. A Japanese 16-bit RPG menu, with Japanese characters too."),
     ];
 
     /// <summary>Accessibility › Easy-read text (#221): Atkinson Hyperlegible Next for all text, whatever the style.</summary>
@@ -55,7 +59,11 @@ public static class FontStyles
         "Atkinson Hyperlegible Next", "AtkinsonHyperlegibleNext.ttf", "Atkinson Hyperlegible Next", 0, false,
         "Atkinson Hyperlegible Next for all text.");
 
-    public static FontStyleInfo Get(FontStyleId id) => All.FirstOrDefault(s => s.Id == id) ?? All[0];
+    /// <summary>The style with this id; Atlas for an id this build doesn't know.</summary>
+    public static FontStyleInfo Get(FontStyleId id) => All.FirstOrDefault(s => s.Id == id) ?? All.First(s => s.Id == FontStyleId.Atlas);
+
+    /// <summary>The name, marked "(default)" for the default style (#233).</summary>
+    public static string Label(FontStyleId id) => id == Default ? $"{Get(id).Name} (default)" : Get(id).Name;
 
     /// <summary>What the app draws: Easy-read text overrides any style.</summary>
     public static FontStyleInfo Effective(FontStyleId id, bool easyRead) => easyRead ? EasyRead : Get(id);
