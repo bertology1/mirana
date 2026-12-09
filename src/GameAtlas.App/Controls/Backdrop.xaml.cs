@@ -148,6 +148,10 @@ public sealed partial class Backdrop : UserControl
     /// Settings › Appearance › Film grain (#205): on by default with the duotone styles. The grain is baked into the
     /// duotone (#210), so changing it re-shows the current game; both versions stay cached.
     /// </summary>
+    /// <summary>#224: the focus band shows on Home only (pages full of text have PageDim instead).</summary>
+    private void UpdateFocusBand() =>
+        FocusBand.Opacity = _dimmed ? 0 : 1;
+
     public bool GrainEnabled
     {
         get => _grainSetting;
@@ -181,6 +185,7 @@ public sealed partial class Backdrop : UserControl
         {
             _dimmed = value;
             PageDim.Opacity = value ? 0.72 : 0;
+            UpdateFocusBand();
             UpdateMotion();
         }
     }

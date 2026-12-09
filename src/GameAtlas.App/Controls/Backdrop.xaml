@@ -33,6 +33,23 @@
                 </LinearGradientBrush>
             </Rectangle.Fill>
         </Rectangle>
+        <!-- Focus band (#224): darkens where the tile row and the game's details sit, about 70 % black at the top,
+             55 % through the band, clear by 60 % of the height, so they stand out while the lower right of the art
+             stays bright. Fixed to the screen (the art pans under it), one static brush, many stops so it doesn't band.
+             Home only: hidden with PageDim; lighter with soft focus (#225). -->
+        <Rectangle x:Name="FocusBand">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
+                    <GradientStop Color="#B3040507" Offset="0" />
+                    <GradientStop Color="#A3040507" Offset="0.12" />
+                    <GradientStop Color="#8C040507" Offset="0.27" />
+                    <GradientStop Color="#6B040507" Offset="0.37" />
+                    <GradientStop Color="#42040507" Offset="0.45" />
+                    <GradientStop Color="#1C040507" Offset="0.53" />
+                    <GradientStop Color="#00040507" Offset="0.60" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
         <!-- Spotlight vignette, always on (#43): elliptical, centred at (70 %, 46 %) with 62 % x 80 % radii, clear to
              40 % of the radius, then to 60 % black at the edges, so the art looks lit. Static; set in code. -->
         <local:RadialGradient x:Name="Spotlight" />
