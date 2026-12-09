@@ -1,0 +1,1 @@
+Screenshots of 33ae981c2e35833996015d89f2f84d69524493b6 (issue-238-uninstall), run 48297683672.
