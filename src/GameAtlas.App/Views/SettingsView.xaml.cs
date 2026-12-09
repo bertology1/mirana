@@ -271,6 +271,7 @@ public sealed partial class SettingsView : UserControl, IInputView
     {
         Rail.Children.Clear();
         _railItems.Clear();
+        _railShown = -1; // new items: bring the chosen one into view again (#236)
         for (var i = 0; i < Categories.Length; i++)
         {
             var index = i;
@@ -322,7 +323,19 @@ public sealed partial class SettingsView : UserControl, IInputView
             label.Foreground = new SolidColorBrush(on ? TypeScale.Primary : TypeScale.SecondaryColor);
             label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Medium;
         }
+        // #236: the chosen category is always on screen, whatever the text size.
+        if (_railShown != _category && _category >= 0 && _category < _railItems.Count)
+        {
+            _railShown = _category;
+            _railItems[_category].StartBringIntoView(new BringIntoViewOptions
+            {
+                AnimationDesired = Motion.Allowed,
+                VerticalOffset = -12,
+            });
+        }
     }
+
+    private int _railShown = -1;
 
     private void Change(GameAtlasSettings next) => SettingsChanged?.Invoke(next);
 
