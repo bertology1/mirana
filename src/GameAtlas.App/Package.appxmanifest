@@ -95,12 +95,13 @@
                 <ActivateAfterInstall>true</ActivateAfterInstall>
                 <Window>
                   <Size>
-                    <Height>760</Height>
-                    <Width>440</Width>
-                    <MinHeight>600</MinHeight>
-                    <MinWidth>400</MinWidth>
-                    <MaxHeight>1200</MaxHeight>
-                    <MaxWidth>440</MaxWidth>
+                    <!-- #216: sized for Windows' type ramp, like Game Bar's own widgets. -->
+                    <Height>560</Height>
+                    <Width>360</Width>
+                    <MinHeight>420</MinHeight>
+                    <MinWidth>340</MinWidth>
+                    <MaxHeight>1000</MaxHeight>
+                    <MaxWidth>360</MaxWidth>
                   </Size>
                   <ResizeSupported>
                     <Horizontal>false</Horizontal>
