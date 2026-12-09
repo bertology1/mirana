@@ -1,17 +1,21 @@
 namespace GameAtlas.Core.Art;
 
 /// <summary>
-/// Film grain over the duotone backdrop (#205): black-and-white (luminance-only) specks, still and fixed to the
-/// screen, so Home reads like a printed poster and duotone gradients stop banding. One 256 × 256 noise tile is made
-/// once and repeated; each noise sample covers about 2 px at 1080p (scaled with the screen). The layer is shown at
-/// <see cref="LayerOpacity"/>: specks lighten or darken the art by up to 16 %, about 8 % on average ("Medium").
+/// Film grain in the duotone backdrop (#205, #210): black-and-white (luminance-only) specks, baked into each game's
+/// cached duotone image in the same pass as the duotone, so the grain pans and zooms with the art during Ken Burns.
+/// There's no separate layer and no work per frame. One 256 × 256 noise tile is made once and repeated; each noise
+/// sample covers about 2 screen pixels at 1080p. A speck moves a pixel toward white or black by up to
+/// <see cref="Strength"/>, about 4 % on average.
 /// </summary>
 public static class FilmGrain
 {
     public const int TileSize = 256;
 
-    /// <summary>The grain layer's opacity: two-sided specks (white or black, alpha = distance from mid-grey).</summary>
-    public const double LayerOpacity = 0.16;
+    /// <summary>
+    /// The most a speck lightens or darkens a pixel (11 %). Most specks are well short of it (the noise clusters around
+    /// mid-grey), so the grain moves pixels by about 4 % on average (#210).
+    /// </summary>
+    public const double Strength = 0.11;
 
     /// <summary>Whether grain shows: on with every duotone style when the setting is on; "Duotone + grain" (older
     /// settings) always has it; never over the original art.</summary>
@@ -20,6 +24,15 @@ public static class FilmGrain
 
     /// <summary>Screen pixels per noise sample: about 2 at 1080p, scaled with the screen's height, at least 1.</summary>
     public static int TexelPixels(int screenPixelsHigh) => Math.Max(1, (int)Math.Round(2.0 * screenPixelsHigh / 1080));
+
+    /// <summary>
+    /// Image pixels per noise sample for art shown <paramref name="screenPixelsPerImagePixel"/> times its size, so a
+    /// speck is about <see cref="TexelPixels"/> on the screen. At least 1: on art shown larger than that, the specks
+    /// come out a little bigger, as the Ken Burns zoom also makes them.
+    /// </summary>
+    public static int TexelForArt(int screenPixelsHigh, double screenPixelsPerImagePixel) =>
+        screenPixelsPerImagePixel <= 0 ? TexelPixels(screenPixelsHigh)
+            : Math.Max(1, (int)Math.Round(TexelPixels(screenPixelsHigh) / screenPixelsPerImagePixel));
 
     private static byte[]? _tile;
 
@@ -42,11 +55,11 @@ public static class FilmGrain
     }
 
     /// <summary>
-    /// Fills a premultiplied BGRA buffer of <paramref name="width"/> × <paramref name="height"/> screen pixels with the
-    /// tile repeated, each sample <paramref name="texel"/> pixels square: above mid-grey a white speck, below it a black
-    /// one, alpha twice the distance from mid-grey.
+    /// Bakes the grain into an opaque BGRA image of <paramref name="width"/> × <paramref name="height"/>: the tile
+    /// repeated, each sample <paramref name="texel"/> pixels square. Above mid-grey a sample moves the pixel toward
+    /// white, below it toward black, by up to <see cref="Strength"/>. Alpha is left alone.
     /// </summary>
-    public static void Fill(byte[] bgra, int width, int height, int texel)
+    public static void Bake(byte[] bgra, int width, int height, int texel)
     {
         if (bgra.Length < width * height * 4) throw new ArgumentException("Buffer too small", nameof(bgra));
         var tile = Tile();
@@ -57,11 +70,13 @@ public static class FilmGrain
             for (var x = 0; x < width; x++)
             {
                 var n = tile[row + x / texel % TileSize];
+                var amount = (n - 128) / 128.0 * Strength; // -11 % … +11 %
                 var i = (y * width + x) * 4;
-                var alpha = (byte)Math.Min(255, Math.Abs(n - 128) * 2);
-                var value = n >= 128 ? alpha : (byte)0; // premultiplied: white = alpha, black = 0
-                bgra[i] = bgra[i + 1] = bgra[i + 2] = value;
-                bgra[i + 3] = alpha;
+                for (var c = 0; c < 3; c++)
+                {
+                    var v = bgra[i + c];
+                    bgra[i + c] = (byte)Math.Round(amount >= 0 ? v + (255 - v) * amount : v + v * amount);
+                }
             }
         }
     }

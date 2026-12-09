@@ -18,9 +18,7 @@
                  canvas doesn't clip it, so the pan can bring the hidden parts into view (#42). -->
             <Canvas x:Name="MoverA"><Image x:Name="LayerA" Stretch="UniformToFill" Opacity="0" /></Canvas>
             <Canvas x:Name="MoverB"><Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" /></Canvas>
-            <!-- #205 film grain: a still texture, made once, fixed to the screen (outside the movers, so it never pans),
-                 below every scrim so tiles and text stay clean. -->
-            <Image x:Name="Grain" Stretch="Fill" Opacity="0" Canvas.ZIndex="3" />
+            <!-- Film grain (#205, #210) is baked into the duotone image itself, so it pans and zooms with the art. -->
         </Grid>
         <!-- Left fade, always on (#43): near-black #040507 over the left third so the details sit on a calm, solid
              area, fading out by 70 % of the width. Static, above the art and below the UI; the art pans under it. -->

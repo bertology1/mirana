@@ -76,12 +76,10 @@ public sealed partial class Backdrop : UserControl
             BottomFade.Height = Math.Round(e.NewSize.Height * 0.25);
             PlaceLayer(LayerA);
             PlaceLayer(LayerB);
-            if (_grainBuilt && Math.Abs(e.NewSize.Width - e.PreviousSize.Width) > 1) { Grain.Source = null; _grainBuilt = false; UpdateGrain(); }
             if (_moving is { } moving && _shownId is not null && moving.Opacity > 0) StartMotion(moving, _shownId, delay: false);
         };
         LayerA.OpacityTransition = new ScalarTransition { Duration = Fade };
         LayerB.OpacityTransition = new ScalarTransition { Duration = Fade };
-        Grain.OpacityTransition = new ScalarTransition { Duration = Fade };
         Tint.OpacityTransition = new ScalarTransition { Duration = Fade };
         PageDim.OpacityTransition = new ScalarTransition { Duration = Fade };
         _debounce = DispatcherQueue.GetForCurrentThread().CreateTimer();
@@ -140,15 +138,16 @@ public sealed partial class Backdrop : UserControl
         {
             if (_style == value) return;
             _style = value;
-            UpdateGrain();
             if (_shownKey is not null) { _shownKey = null; _ = LoadAsync(_lastGame); }
         }
     }
 
-    private bool _grainBuilt;
     private bool _grainSetting = true;
 
-    /// <summary>Settings › Appearance › Film grain (#205): on by default with the duotone styles.</summary>
+    /// <summary>
+    /// Settings › Appearance › Film grain (#205): on by default with the duotone styles. The grain is baked into the
+    /// duotone (#210), so changing it re-shows the current game; both versions stay cached.
+    /// </summary>
     public bool GrainEnabled
     {
         get => _grainSetting;
@@ -156,30 +155,8 @@ public sealed partial class Backdrop : UserControl
         {
             if (_grainSetting == value) return;
             _grainSetting = value;
-            UpdateGrain();
+            if (_shownKey is not null && _style != BackdropStyle.Original) { _shownKey = null; _ = LoadAsync(_lastGame); }
         }
-    }
-
-    /// <summary>
-    /// #205: the still grain shows over the art (not the store colour) with the duotone styles while the setting is on.
-    /// It sits in the art's grid but outside the movers, so the pan never moves it, and below every scrim, so tiles,
-    /// text and bars stay clean. It fades with the art.
-    /// </summary>
-    private void UpdateGrain()
-    {
-        var on = FilmGrain.ShowsOn(_style, _grainSetting) && (LayerA.Opacity > 0 || LayerB.Opacity > 0);
-        if (on && (!_grainBuilt || Grain.Source is null) && ActualWidth > 0)
-        {
-            try
-            {
-                // The screen's own pixels, so each speck is about 2 px at 1080p and stays sharp at any scale.
-                var scale = XamlRoot?.RasterizationScale ?? 1.0;
-                Grain.Source = DuotoneArt.Grain((int)Math.Ceiling(ActualWidth * scale), (int)Math.Ceiling(ActualHeight * scale));
-                _grainBuilt = true;
-            }
-            catch (Exception ex) { CrashLog.Write("Backdrop grain", ex); }
-        }
-        Grain.Opacity = on ? FilmGrain.LayerOpacity : 0;
     }
 
     /// <summary>The "Backdrop motion" setting.</summary>
@@ -229,7 +206,7 @@ public sealed partial class Backdrop : UserControl
         StopMotion(LayerA);
         StopMotion(LayerB);
         _moving = null;
-        LayerA.Opacity = LayerB.Opacity = Tint.Opacity = Grain.Opacity = 0;
+        LayerA.Opacity = LayerB.Opacity = Tint.Opacity = 0;
     }
 
     private double Strength => _mode == BackdropMode.Dimmed ? 0.4 : 1.0; // the vignette does the darkening now
@@ -327,7 +304,8 @@ public sealed partial class Backdrop : UserControl
         {
             // #121: the duotone, made once per game and kept; any failure falls back to the original art.
             DuotoneArt.Result? duo = null;
-            try { duo = await DuotoneArt.LoadAsync(game, width, _style); }
+            var view = (ActualWidth, ActualHeight, XamlRoot?.RasterizationScale ?? 1.0);
+            try { duo = await DuotoneArt.LoadAsync(game, width, _style, FilmGrain.ShowsOn(_style, _grainSetting), view); }
             catch (Exception ex) { CrashLog.Write("Backdrop duotone", ex); }
             if (duo is not null) { image = duo.Image; blurred = duo.Blurred; duoLuminance = duo.Luminance; }
         }
@@ -353,7 +331,6 @@ public sealed partial class Backdrop : UserControl
             StopMotion(LayerA);
             StopMotion(LayerB);
             _moving = null;
-            UpdateGrain();
             return;
         }
         _useA = !_useA;
@@ -373,7 +350,6 @@ public sealed partial class Backdrop : UserControl
         Tint.Opacity = 0;
         _shownId = game.Id;
         StartMotion(show, game.Id);
-        UpdateGrain();
 
         // A remote image that fails (e.g. a Steam CDN hero that doesn't exist) falls back to the tint.
         if (image is BitmapImage remote) remote.ImageFailed += (_, _) =>
