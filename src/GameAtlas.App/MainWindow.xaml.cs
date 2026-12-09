@@ -54,8 +54,10 @@ public sealed partial class MainWindow : Window
             root.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => Backdrop.NoteInput()), true);
         Backdrop.NoteInput();
 
-        // Inter everywhere by inheritance, in the primary text colour (#17).
+        // The style's text font everywhere by inheritance, in the primary text colour (#17). #226: kept in step with the
+        // font style: every open page, drawer and popup is moved to the new fonts when it changes.
         Shell.FontFamily = TypeScale.UiFont;
+        TypeScale.Changed += RestyleFonts;
         Shell.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(TypeScale.Primary);
         _input = new InputRouter(_dispatcher);
         InitNowPlaying();
@@ -461,9 +463,20 @@ public sealed partial class MainWindow : Window
                 _ => null,
             }, immediately: !ReferenceEquals(view, Home));
         view.OnShown();
+        if (view is DependencyObject page) TypeScale.Sync(page); // #226: text built since the last style change
     }
 
     private Game? _gamePageFor;
+
+    /// <summary>#226: the font style changed (or was loaded at start): restyle the window, its popups and pages.</summary>
+    private void RestyleFonts()
+    {
+        Shell.FontFamily = TypeScale.UiFont;
+        TypeScale.Sync(Shell);
+        foreach (var view in AllViews) TypeScale.Sync(view);
+        if (Shell.XamlRoot is { } root)
+            foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(root)) TypeScale.Sync(popup.Child, force: true);
+    }
 
     private void Open(IInputView view)
     {
