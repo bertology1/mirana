@@ -261,10 +261,13 @@ public sealed partial class MainWindow
         if (_settings.FrameGenByGame.Values.Any(f => f.IsOn)) await Ls.EnsureRunningAsync();
     }
 
-    /// <summary>Before a launch: LS must be running for a game with frame generation on (#123).</summary>
+    /// <summary>
+    /// Before a launch: LS must be running for a game with frame generation on (#123). #241: with in-game controls on, it
+    /// starts hidden for every game, so turning frame gen on from the widget later never has to start it over the game.
+    /// </summary>
     private async Task PrepareFrameGenAsync(Game game)
     {
-        if (IsDemo || !FrameGenOf(game).IsOn) return;
+        if (IsDemo || !FrameGenOf(game).IsOn && !_settings.InGameControlsEnabled) return;
         if (!_lsBatch.IsEmpty) await FlushFrameGenAsync();
         var start = Ls.EnsureRunningAsync();
         await Task.WhenAny(start, Task.Delay(TimeSpan.FromSeconds(3)));
