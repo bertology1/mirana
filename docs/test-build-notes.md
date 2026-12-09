@@ -5,7 +5,7 @@ the same as the installer's last lines ("Installed GameAtlas 0.13.x.0"). If it s
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in 0.13: frame generation On/Off with the Scale hotkey, widget controls, the widget icon, film grain
+## New in 0.13: frame generation On/Off with the Scale hotkey, widget controls, the widget icon, film grain, the in-game controls card once
 
 No permission prompt this time. **Restart the device after installing** (Game Bar keeps widget icons until it
 restarts). Don't uninstall: that deletes Game Atlas's settings and library.
@@ -39,14 +39,31 @@ restarts). Don't uninstall: that deletes Game Atlas's settings and library.
   list is grey. If it's still coloured after a restart, say so: this build's CI log confirms the grey files are in the
   package and its resource index, so the next step is how Game Bar picks the icon.
 
-### 4. Film grain over the backdrop (#205)
-- **Now:** Home's duotone backdrop has a still, fine black-and-white grain (Medium, about 8 %), like a printed poster.
-  It never moves (the art pans under it), never animates, and never covers tiles, logos, text, the top bar or the hint
-  bar. It also hides banding in the duotone gradients.
-- **Check:** on Home, look at the backdrop at arm's length: the grain is visible, and titles and chips stay crisp. Move
-  between games: the grain stays put while the art changes and pans.
-- **Turn it off:** **Settings › Appearance › Film grain** › **Off**: it goes at once, and stays off after a restart. It's
-  greyed with **Backdrop style › Original art**. The old "Duotone + grain" style is now Game duotone with grain on.
+### 4. Film grain that moves with the picture, about 4 % (#205, #210)
+- **Before:** the grain was a separate layer fixed to the screen at about 8 %: the art panned under it, so it looked like
+  a film stuck on the glass, and it was too strong at arm's length.
+- **Now:** the grain is baked into each game's backdrop picture, at about 4 % with the same ~2 px specks. It pans and
+  zooms with the art, never animates or changes, and never covers tiles, logos, text, the top bar or the hint bar. It
+  also hides banding in the duotone gradients.
+- **Check:** on Home, rest on a game and watch the backdrop pan for a few seconds: the grain drifts with the art, and
+  nothing seems to sit on top of the picture. Up close the grain is visible; at arm's length it no longer stands out.
+- **Turn it off:** **Settings › Appearance › Film grain** › **Off**: the backdrop is shown again without grain, and stays
+  that way after a restart. It's greyed with **Backdrop style › Original art**. The old "Duotone + grain" style is now
+  Game duotone with grain on.
+- **Not visible:** no extra layer, so nothing more is drawn per frame than with grain off. A game with only a poster
+  (shown blurred) has no grain.
+
+### 5. "Turn on in-game controls?" shows once (#211)
+- **Before (0.13.475):** the card came back at every restart, even after it had been answered.
+- **Now:** once it has been shown and left (Turn on, Not now or **B**), or In-game controls was switched in Settings, it
+  never shows again until Game Atlas is uninstalled and installed afresh. The answer is also kept in a small file of its
+  own, so it holds even if the settings file loses it. The Lossless Scaling setup offer works the same way.
+- **Check:** if the card shows after installing this build, answer it once (it may show this one time, because the
+  last build lost the answer). Close Game Atlas from the Power menu, start it again, and restart the device: no card.
+  Settings › Game improvements › In-game controls still shows your answer.
+- **Not visible:** `log.txt` has "In-game controls · Card not shown: already answered on …" (or "Card shown: never
+  shown on this install"). If the settings file ever couldn't be read or saved, `log.txt` says so under "Settings", and
+  an unreadable file is kept as `settings.json.unreadable`: send `Collect-GameAtlasLogs.ps1`'s zip if the card returns.
 
 ## Earlier: 0.12, a 5-second heads-up, A in the widget, no Game options at start, the grey widget icon
 
