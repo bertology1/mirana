@@ -53,9 +53,15 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.19.0)
+## What's new in this version (0.20.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Uninstall Xbox, Game Pass, Steam and GOG games right in Game Atlas, with the controller: hold A to confirm.
+• Fixed: uninstalling an Xbox game no longer opens Game Atlas's own page in Windows Settings.
+• Settings › System can send a test crash report, so you can check crash reports reach us.
+
+## What's new in 0.19.0
 
 • A short welcome on first launch explains the beta, and you agree to the Beta Terms and Privacy Policy once.
 
@@ -137,6 +143,8 @@ Partner Center truncates long justifications, so paste this short version (about
 runFullTrust: Game Atlas is a WinUI 3 desktop game launcher. It needs full trust to read the install records of Steam, Epic, GOG and the Xbox app, and to launch games through those stores. It collects no personal data.
 
 unvirtualizedResources: Game Atlas can set up Lossless Scaling (sold separately) per game. That app keeps its profiles in %LocalAppData%\Lossless Scaling\Settings.xml, so Game Atlas must edit that one file in place. Only that folder is unvirtualized; the file is backed up first.
+
+packageQuery, packageManagement: the player can uninstall an Xbox / Microsoft Store game from Game Atlas with the controller. Game Atlas finds that game's package and removes it for the current user only, after the player holds A to confirm. It never touches other packages.
 ```
 
 Longer explanations, for certification questions:
@@ -158,6 +166,16 @@ Scaling keeps its per-game profiles in %LocalAppData%\Lossless Scaling\Settings.
 file in place rather than to the package's virtualized copy of AppData. The manifest excludes only that one folder
 from file system write virtualization. Game Atlas backs the file up before its first change and only edits profiles
 it created. Nothing else is written outside the package's own data folder.
+
+## Restricted capability justification (packageQuery, packageManagement)
+
+Game Atlas is a controller-first launcher for handheld PCs. Since 0.20 the player can uninstall an installed Xbox /
+Microsoft Store game from the game's options (Manage › Uninstall), without the touch screen. packageQuery lets
+Game Atlas find the game's own package (by its package family name, or the package installed in the game's folder),
+and packageManagement lets it call PackageManager.RemovePackageAsync for that one package, for the current user only.
+It runs only after the player opens Uninstall on that game and holds A on a confirm dialog (a single press does
+nothing). Game Atlas never removes its own package, a framework or any package that isn't the chosen game, and it
+never installs, moves or changes packages.
 
 ## Notes for certification
 
