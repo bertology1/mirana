@@ -200,6 +200,13 @@ public sealed class BrokerSession(string dataDir)
             _hintDone = false;
             _model = game is null ? null : NewModel(game);
         }
+        // #241: LS starts now, hidden, while Game Bar is still open, so turning frame gen on later only changes settings;
+        // the game gets the front back when Game Bar closes.
+        if (game is not null && hwnd != 0 && !_ls.IsRunning())
+        {
+            Log.Write("Lossless Scaling isn't running: starting it while Game Bar is open");
+            _ = _ls.EnsureRunningAsync(hwnd);
+        }
         OpenedWith();
     }
 
@@ -252,7 +259,7 @@ public sealed class BrokerSession(string dataDir)
         var result = await WriteAsync(game, model.Current);
         if (result is LsWriteResult.Applied) { _lsHas = model.Current; _wroteSinceShown = true; }
         _sessionDirty = model.HasChanges && result is LsWriteResult.Applied;
-        if (result is LsWriteResult.Applied && model.Current.IsOn) await _ls.EnsureRunningAsync();
+        if (result is LsWriteResult.Applied && model.Current.IsOn) await _ls.EnsureRunningAsync(_gameHwnd); // #241
     }
 
     /// <summary>The game closed (or another game took over): its LS profile goes back to the saved values.</summary>

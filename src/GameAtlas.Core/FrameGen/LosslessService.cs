@@ -23,7 +23,14 @@ public sealed class LosslessService : ILsProcess
     private readonly SemaphoreSlim _refresh = new(1, 1);
     private LsSettingsWriter? _writer;
 
-    public LosslessService(string dataDir) => _backupDir = Path.Combine(dataDir, "ls-backups");
+    public LosslessService(string dataDir)
+    {
+        _backupDir = Path.Combine(dataDir, "ls-backups");
+        _focusFile = Path.Combine(dataDir, LsTask.FocusFileName);
+    }
+
+    /// <summary>#241: where the game's window is written for the task's script, before LS is started over a game.</summary>
+    private readonly string _focusFile;
 
     /// <summary>The last worked-out state (cached; <see cref="RefreshAsync"/> updates it at start, on resume and when settings open).</summary>
     public LsStatus Status { get; private set; } = LsStatus.NotInstalled;
@@ -119,11 +126,23 @@ public sealed class LosslessService : ILsProcess
         _ = Task.Run(() => HideStrayWindowAsync(focus));
     }
 
-    /// <summary>Starts LS unless it's running: at app start (a game has frame generation on) and before such a game launches.</summary>
-    public async Task EnsureRunningAsync()
+    /// <summary>
+    /// Starts LS unless it's running: at app start (a game has frame generation on), before a game launches, and from the
+    /// widget. <paramref name="gameWindow"/> (#241): a game in front behind Game Bar, which gets the front back once Game
+    /// Bar closes.
+    /// </summary>
+    public async Task EnsureRunningAsync(long gameWindow = 0)
     {
         if (Status.Availability is not (LsAvailability.Ready or LsAvailability.UnsupportedVersion)) return;
-        try { await Task.Run(() => StartAsync(CancellationToken.None)); }
+        try
+        {
+            if (gameWindow != 0 && !IsRunning())
+            {
+                try { await File.WriteAllTextAsync(_focusFile, gameWindow.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Note?.Invoke("Lossless Scaling", $"Couldn't note the game's window: {ex.Message}"); }
+            }
+            await Task.Run(() => StartAsync(CancellationToken.None));
+        }
         catch (Exception ex) { Error?.Invoke("Start Lossless Scaling", ex); }
     }
 
@@ -193,7 +212,7 @@ public sealed class LosslessService : ILsProcess
     {
         if (Status.Install is not { } install) return SetupResult.Failed;
         var xmlPath = Path.Combine(Path.GetTempPath(), "GameAtlas-LosslessScaling-task.xml");
-        await File.WriteAllTextAsync(xmlPath, LsTask.Xml(install.ExePath, UserSid()), Encoding.Unicode);
+        await File.WriteAllTextAsync(xmlPath, LsTask.Xml(install.ExePath, UserSid(), _focusFile), Encoding.Unicode);
         try
         {
             var code = await RunElevatedAsync("schtasks.exe", $"/Create /TN \"{LsTask.Name}\" /XML \"{xmlPath}\" /F");

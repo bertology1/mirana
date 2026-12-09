@@ -288,6 +288,20 @@ public class LsTaskTests
         Assert.Contains("$ls = 'D:\\Games''s\\LosslessScaling.exe'", LsTask.Script(@"D:\Games's\LosslessScaling.exe"));
     }
 
+    /// <summary>#241: the script knows the focus file (quoted), reads only a number from it, and waits for Game Bar.</summary>
+    [Fact]
+    public void The_script_hands_the_front_to_the_game_named_in_the_focus_file()
+    {
+        var script = LsTask.Script(Exe, @"C:\Users\O'Neil\LocalState\ls-focus.txt");
+        Assert.Contains("$focusFile = 'C:\\Users\\O''Neil\\LocalState\\ls-focus.txt'", script);
+        Assert.Contains("[long]::TryParse(", script);
+        Assert.Contains("-notlike 'GameBar*'", script);
+        Assert.DoesNotContain("Invoke-Expression", script);
+        Assert.Contains("$focusFile = ''", LsTask.Script(Exe)); // no file: the setup-3 behaviour
+        Assert.Equal(4, LsTask.SetupVersion);
+        Assert.Equal("ls-focus.txt", LsTask.FocusFileName);
+    }
+
     [Fact]
     public void A_missing_task_one_for_an_old_path_or_a_setup_1_task_needs_repair()
     {

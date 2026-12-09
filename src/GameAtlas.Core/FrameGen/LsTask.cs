@@ -21,24 +21,35 @@ namespace GameAtlas.Core.FrameGen;
 /// back to Game Atlas after the game had started, so the game lost focus and Game options opened on Now playing. Now
 /// only when LS took the front does the script hand it back. The task's RegistrationInfo carries the setup version.
 /// </para>
+/// <para>
+/// Setup 4 (#241): mid-game the last window in front is Game Bar, not the game, and once Game Bar closed nothing gave
+/// the game its focus back (LS's small window stayed over it). The broker now writes the game's window to
+/// <see cref="FocusFileName"/> in Game Atlas's data folder before it starts LS; the script reads it (a number and
+/// nothing else, written in the last 30 s), waits until Game Bar is no longer in front, and if LS, Game Bar or nothing
+/// has the front then, gives it to the game.
+/// </para>
 /// </summary>
 public static class LsTask
 {
     public const string Folder = @"\GameAtlas";
     public const string Name = @"\GameAtlas\LosslessScaling";
     /// <summary>The setup Game Atlas stores in its settings once done (LsSetupVersion). 2: the start-and-hide script.
-    /// 3: the script hands the front back to the last window that had it, and only when LS took it.</summary>
-    public const int SetupVersion = 3;
+    /// 3: the script hands the front back to the last window that had it, and only when LS took it.
+    /// 4: after Game Bar closes, the front goes to the game named in <see cref="FocusFileName"/> (#241).</summary>
+    public const int SetupVersion = 4;
+
+    /// <summary>#241: in Game Atlas's data folder, the game window (a decimal handle) the script gives the front to.</summary>
+    public const string FocusFileName = "ls-focus.txt";
 
     private static readonly XNamespace Ns = "http://schemas.microsoft.com/windows/2004/02/mit/task";
 
     /// <summary>The task definition for <c>schtasks /Create /XML</c> (saved as UTF-16, as the declaration says).</summary>
-    public static string Xml(string exePath, string? userId)
+    public static string Xml(string exePath, string? userId, string? focusFile = null)
     {
         var principal = userId is null
             ? $"<Principal id=\"Author\"><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal>"
             : $"<Principal id=\"Author\"><UserId>{SecurityElement.Escape(userId)}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal>";
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(Script(exePath)));
+        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(Script(exePath, focusFile)));
         return $"""
             <?xml version="1.0" encoding="UTF-16"?>
             <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
@@ -81,15 +92,26 @@ public static class LsTask
     /// The task's script: stop LS if it runs; otherwise start it, minimise its window to the tray (MinimizeToTray is on
     /// after setup) and, if LS took the front, give it back to the last window that had it. Up to 20 s for the window.
     /// </summary>
-    public static string Script(string exePath)
+    public static string Script(string exePath, string? focusFile = null)
     {
         var ls = exePath.Replace("'", "''");
+        var focus = (focusFile ?? "").Replace("'", "''");
         return string.Join("\n",
             "$ProgressPreference = 'SilentlyContinue'",
             $"$ls = '{ls}'",
+            $"$focusFile = '{focus}'",
             "$running = Get-Process -Name 'LosslessScaling' -ErrorAction SilentlyContinue",
             "if ($running) { $running | Stop-Process -Force; exit 0 }",
-            "Add-Type -Namespace GameAtlas -Name Win -MemberDefinition '[DllImport(\"user32.dll\")] public static extern System.IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(System.IntPtr h, int cmd); [DllImport(\"user32.dll\")] public static extern bool IsIconic(System.IntPtr h); [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint p);'",
+            "Add-Type -Namespace GameAtlas -Name Win -MemberDefinition '[DllImport(\"user32.dll\")] public static extern System.IntPtr GetForegroundWindow(); [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(System.IntPtr h); [DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(System.IntPtr h, int cmd); [DllImport(\"user32.dll\")] public static extern bool IsIconic(System.IntPtr h); [DllImport(\"user32.dll\")] public static extern bool IsWindow(System.IntPtr h); [DllImport(\"user32.dll\")] public static extern void keybd_event(byte k, byte s, uint f, System.UIntPtr e); [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint p);'",
+            // #241: the game the broker named, if it named one in the last 30 s. Only a number is read from the file.
+            "$game = [IntPtr]::Zero",
+            "if ($focusFile -and (Test-Path -LiteralPath $focusFile)) {",
+            "  $item = Get-Item -LiteralPath $focusFile",
+            "  [long]$n = 0",
+            "  if (((Get-Date) - $item.LastWriteTime).TotalSeconds -lt 30 -and [long]::TryParse((Get-Content -LiteralPath $focusFile -TotalCount 1), [ref]$n) -and $n -gt 0) { $game = [IntPtr]$n }",
+            "  Remove-Item -LiteralPath $focusFile -ErrorAction SilentlyContinue",
+            "}",
+            "function OwnerName($h) { [uint32]$q = 0; [void][GameAtlas.Win]::GetWindowThreadProcessId($h, [ref]$q); if ($q -eq 0) { return '' }; $pr = Get-Process -Id $q -ErrorAction SilentlyContinue; if ($pr) { $pr.ProcessName } else { '' } }",
             // The last window in front that isn't LS: by the time LS's window shows, usually the game.
             "$last = [GameAtlas.Win]::GetForegroundWindow()",
             "$p = Start-Process -FilePath $ls -WorkingDirectory (Split-Path $ls) -WindowStyle Minimized -PassThru",
@@ -108,6 +130,22 @@ public static class LsTask
             "    $fg = [GameAtlas.Win]::GetForegroundWindow(); [uint32]$fp = 0; [void][GameAtlas.Win]::GetWindowThreadProcessId($fg, [ref]$fp)",
             "    if (($fg -eq [IntPtr]::Zero -or $fp -eq $p.Id) -and $last -ne [IntPtr]::Zero) { [void][GameAtlas.Win]::SetForegroundWindow($last) }",
             "    break",
+            "  }",
+            "}",
+            // #241: Game Bar was in front. Wait (up to 2 minutes) until it closes, then the game gets the front, unless
+            // the player moved on to another window meanwhile. Never Game Bar or LS.
+            "if ($game -ne [IntPtr]::Zero -and [GameAtlas.Win]::IsWindow($game)) {",
+            "  for ($i = 0; $i -lt 480; $i++) {",
+            "    $fg = [GameAtlas.Win]::GetForegroundWindow()",
+            "    if ((OwnerName $fg) -notlike 'GameBar*') { break }",
+            "    Start-Sleep -Milliseconds 250",
+            "  }",
+            "  Start-Sleep -Milliseconds 300",
+            "  $fg = [GameAtlas.Win]::GetForegroundWindow(); $owner = OwnerName $fg",
+            "  if ($fg -ne $game -and ($fg -eq [IntPtr]::Zero -or $owner -eq 'LosslessScaling' -or $owner -like 'GameBar*')) {",
+            "    if ([GameAtlas.Win]::IsIconic($game)) { [void][GameAtlas.Win]::ShowWindowAsync($game, 9) }",
+            // Windows only lets a process that just had input take the front: a tap of Alt counts.
+            "    if (-not [GameAtlas.Win]::SetForegroundWindow($game)) { [GameAtlas.Win]::keybd_event(0x12, 0, 0, [UIntPtr]::Zero); [GameAtlas.Win]::keybd_event(0x12, 0, 2, [UIntPtr]::Zero); [void][GameAtlas.Win]::SetForegroundWindow($game) }",
             "  }",
             "}");
     }
