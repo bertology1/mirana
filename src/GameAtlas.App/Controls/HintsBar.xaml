@@ -24,23 +24,38 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <TextBlock x:Name="LeftText" VerticalAlignment="Center" Foreground="#FFC9D2DC" FontSize="16" FontWeight="Medium" />
-        <!-- Library sync (#64): "Syncing library · artwork for <game>", "3 of 10" and a thin Ultraviolet bar, on the left. -->
-        <StackPanel x:Name="SyncPanel" HorizontalAlignment="Left" VerticalAlignment="Center" Width="620" Spacing="8"
-                    Margin="0,0,32,0" Visibility="Collapsed">
-            <Grid ColumnSpacing="16">
+        <!-- #237: what Game Atlas or a store is doing now, on the left: an icon, a title, a second line ("42% · 31.2 of
+             74 GB · 18 min left"), "+2" for the rest and a thin bar in the fill accent. Empty when nothing is running.
+             It's text the screen reader announces as it starts and ends; never focusable. Library sync (#64) is one. -->
+        <Grid x:Name="ActivityPanel" HorizontalAlignment="Left" VerticalAlignment="Center" Width="620" RowSpacing="8"
+              Margin="0,0,32,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="SyncText" FontSize="16" FontWeight="Medium" Foreground="#FFC9D2DC"
-                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                <TextBlock x:Name="SyncCount" Grid.Column="1" FontSize="16" FontWeight="Medium" Foreground="#FF9AA6B5" />
+                <FontIcon x:Name="ActivityIcon" FontSize="18" VerticalAlignment="Center" Foreground="{StaticResource AccentLineBrush}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock x:Name="ActivityTitle" FontSize="16" FontWeight="SemiBold" Foreground="#FFF4F7FA"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <TextBlock x:Name="ActivityDetail" FontSize="14" FontWeight="Medium" Foreground="#FFC9D2DC"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                </StackPanel>
+                <Border x:Name="ActivityMore" Grid.Column="2" Height="24" Padding="8,0" CornerRadius="12" Background="#26FFFFFF"
+                        VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="ActivityMoreText" FontSize="14" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
+                </Border>
             </Grid>
-            <Grid x:Name="SyncTrack" Height="4" CornerRadius="2" Background="#26FFFFFF">
-                <Rectangle x:Name="SyncFill" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="{StaticResource AccentFillBrush}" />
+            <Grid x:Name="ActivityTrack" Grid.Row="1" Height="4" CornerRadius="2" Background="#26FFFFFF">
+                <Rectangle x:Name="ActivityFill" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="{StaticResource AccentFillBrush}" />
             </Grid>
-        </StackPanel>
-        <!-- When the hints are wider than the room left (large text on a small screen, or the sync progress showing),
+        </Grid>
+        <!-- When the hints are wider than the room left (large text on a small screen, or an activity showing),
              they shrink to fit rather than lose the ones on the right (#65). -->
         <Viewbox x:Name="HintsBox" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
                  StretchDirection="DownOnly" Stretch="Uniform">
