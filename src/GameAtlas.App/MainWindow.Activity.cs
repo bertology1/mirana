@@ -1,4 +1,5 @@
 using GameAtlas.App.Controls;
+using GameAtlas.App.Services;
 using GameAtlas.Core.Activity;
 using GameAtlas.Core.Diagnostics;
 using GameAtlas.Core.Models;
