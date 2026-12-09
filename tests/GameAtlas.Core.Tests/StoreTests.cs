@@ -49,7 +49,10 @@ public class SteamTests
 
         var games = await new SteamScanner(new FakeRegistry(), System.IO.Path.Combine(t.Path, "Steam")).ScanAsync();
 
-        Assert.Equal(["Portal 2", "Portal"], games.Select(g => g.Title));
+        // #237: a first install in progress is listed too, marked as installing.
+        Assert.Equal(["Downloading", "Portal", "Portal 2"], games.Select(g => g.Title).Order());
+        Assert.Equal(InstallState.Installing, games.Single(g => g.Title == "Downloading").Install);
+        games = games.Where(g => g.Title != "Downloading").ToList(); // the rest as before, in scan order
         var portal2 = games[0];
         Assert.Equal(new UriLaunch("steam://rungameid/620"), portal2.Launch);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1700000000), portal2.LastPlayed);

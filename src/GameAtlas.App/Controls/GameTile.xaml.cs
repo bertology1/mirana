@@ -35,6 +35,9 @@ public sealed partial class GameTile : UserControl
     public GameTile()
     {
         InitializeComponent();
+        // #237: live install progress; only while the tile is on screen.
+        Loaded += (_, _) => { LiveChanged -= OnLiveChanged; LiveChanged += OnLiveChanged; };
+        Unloaded += (_, _) => LiveChanged -= OnLiveChanged;
         // Scale changes are animated by the compositor, off the UI thread (#25: focus 150 ms).
         Root.ScaleTransition = new Vector3Transition { Duration = Motion.Focus };
         SizeChanged += (_, e) =>
@@ -90,6 +93,35 @@ public sealed partial class GameTile : UserControl
 
     /// <summary>Internal (set via <see cref="SetGame"/>) so the XAML compiler's generated type info never tries to construct a Game.</summary>
     internal Game? Game => _game;
+
+    /// <summary>
+    /// #237: install and update progress as the store reports it now, by game id, ahead of the next library sync: each
+    /// tile for that game shows it. UI thread only.
+    /// </summary>
+    private static readonly Dictionary<string, (InstallState State, double? Progress)> Live = [];
+    private static event Action<string>? LiveChanged;
+
+    public static void SetLive(string gameId, InstallState? state, double? progress)
+    {
+        if (state is { } s)
+        {
+            if (Live.TryGetValue(gameId, out var old) && old == (s, progress)) return;
+            Live[gameId] = (s, progress);
+        }
+        else if (!Live.Remove(gameId)) return;
+        LiveChanged?.Invoke(gameId);
+    }
+
+    public static IReadOnlyCollection<string> LiveIds => Live.Keys;
+
+    /// <summary>The game as the tile shows it: with its live progress, if the store is installing or updating it.</summary>
+    private static Game WithLive(Game game) =>
+        Live.TryGetValue(game.Id, out var live) ? game with { Install = live.State, InstallProgress = live.Progress } : game;
+
+    private void OnLiveChanged(string id)
+    {
+        if (_game?.Id == id) ShowStatus(_game);
+    }
 
     public void SetGame(Game? game)
     {
@@ -405,6 +437,7 @@ public sealed partial class GameTile : UserControl
 
     private void ShowStatus(Game game)
     {
+        game = WithLive(game);
         var (glyph, text, color) = game.Install switch
         {
             InstallState.Updating => ("", Percent("Updating", game.InstallProgress), TypeScale.Primary),
@@ -441,7 +474,7 @@ public sealed partial class GameTile : UserControl
 
     private void UpdateProgress()
     {
-        var progress = _game is { Install: InstallState.Updating or InstallState.Installing, InstallProgress: { } p } ? p : (double?)null;
+        var progress = _game is { } g && WithLive(g) is { Install: InstallState.Updating or InstallState.Installing, InstallProgress: { } p } ? p : (double?)null;
         ProgressBar.Visibility = progress is null ? Visibility.Collapsed : Visibility.Visible;
         if (progress is { } value) ProgressFill.Width = Math.Max(0, ActualWidth * value);
     }

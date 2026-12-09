@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Services;
+using GameAtlas.Core.Activity;
 using Windows.UI;
 
 namespace GameAtlas.App.Controls;
@@ -20,15 +21,40 @@ public sealed partial class HintsBar : UserControl
     /// <summary>Library sync progress (#64), shared by every screen's hint bar. Null when no sync is running.</summary>
     public sealed record SyncState(string? Game, int Done, int Total);
 
-    private static SyncState? _sync;
-    private static event Action? SyncChanged;
+    /// <summary>#237: every activity running now, by key, shared by every screen's bar. UI thread only.</summary>
+    private static readonly Dictionary<string, ActivityItem> Activities = [];
+    private static event Action? ActivitiesChanged;
 
-    /// <summary>Shows (or, with null, hides) the sync progress on the left of every hint bar. UI thread only.</summary>
-    public static void SetSync(SyncState? state)
+    /// <summary>Shows (or, with null, hides) the library sync as an activity on the left of every hint bar. UI thread only.</summary>
+    public static void SetSync(SyncState? s) => SetActivity("sync", s is null ? null : new ActivityItem("sync", ActivityKind.Sync,
+        s.Game is null ? "Syncing library…" : $"Syncing library · artwork for {s.Game}",
+        s.Total > 0 ? $"{s.Done} of {s.Total}" : "A few seconds", s.Total > 0 ? Math.Clamp((double)s.Done / s.Total, 0, 1) : null));
+
+    /// <summary>Adds, changes or (with null) ends one activity. UI thread only.</summary>
+    public static void SetActivity(string key, ActivityItem? item)
     {
-        _sync = state;
-        SyncChanged?.Invoke();
+        if (item is null ? !Activities.Remove(key) : Activities.TryGetValue(key, out var old) && old == item) return;
+        if (item is not null) Activities[key] = item;
+        ActivitiesChanged?.Invoke();
     }
+
+    /// <summary>Replaces every activity whose key starts with <paramref name="prefix"/> (one source's, e.g. Steam's).</summary>
+    public static void SetActivities(string prefix, IEnumerable<ActivityItem> items)
+    {
+        var next = items.ToDictionary(i => i.Key);
+        var gone = Activities.Keys.Where(k => k.StartsWith(prefix, StringComparison.Ordinal) && !next.ContainsKey(k)).ToList();
+        var changed = gone.Count > 0;
+        foreach (var k in gone) Activities.Remove(k);
+        foreach (var (k, v) in next)
+        {
+            if (Activities.TryGetValue(k, out var old) && old == v) continue;
+            Activities[k] = v;
+            changed = true;
+        }
+        if (changed) ActivitiesChanged?.Invoke();
+    }
+
+    public static IReadOnlyCollection<ActivityItem> Current => Activities.Values;
 
     private static bool _covered;
     private static event Action? CoveredChanged;
@@ -64,31 +90,40 @@ public sealed partial class HintsBar : UserControl
         TypeScale.Tabular(LeftText);
         ControllerGlyphs.Changed += Render;
         TypeScale.Changed += Render;
-        SyncText.FontFamily = SyncCount.FontFamily = TypeScale.UiFont;
-        TypeScale.Tabular(SyncCount);
-        SyncChanged += ShowSync;
-        SyncTrack.SizeChanged += (_, _) => ShowSync();
-        SizeChanged += (_, e) => SyncPanel.Width = Math.Round(Math.Clamp(e.NewSize.Width * 0.32, 280, 620));
-        ShowSync();
+        ActivityTitle.FontFamily = ActivityDetail.FontFamily = ActivityMoreText.FontFamily = TypeScale.UiFont;
+        TypeScale.Tabular(ActivityDetail);
+        ActivitiesChanged += ShowActivity;
+        ActivityTrack.SizeChanged += (_, _) => ShowActivity();
+        SizeChanged += (_, e) => ActivityPanel.Width = Math.Round(Math.Clamp(e.NewSize.Width * 0.32, 280, 620));
+        ShowActivity();
     }
 
-    /// <summary>"Syncing library · artwork for <b>Game</b>" with "3 of 10" and the bar; just "Syncing library…" before the artwork pass.</summary>
-    private void ShowSync()
+    private string? _announced;
+
+    /// <summary>#237: the most important activity, "+N" for the rest, and its bar; the left side is empty when idle.</summary>
+    private void ShowActivity()
     {
-        var s = _sync;
-        SyncPanel.Visibility = s is null ? Visibility.Collapsed : Visibility.Visible;
-        LeftText.Visibility = s is null ? Visibility.Visible : Visibility.Collapsed;
-        if (s is null) return;
-        SyncText.Inlines.Clear();
-        if (s.Game is null) SyncText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "Syncing library…" });
-        else
+        var (first, more) = ActivityBoard.Summary(Activities.Values);
+        ActivityPanel.Visibility = first is null ? Visibility.Collapsed : Visibility.Visible;
+        LeftText.Visibility = first is null ? Visibility.Visible : Visibility.Collapsed;
+        // Announced when an activity starts or ends, not at every percent.
+        var heading = first is null ? null : $"{first.Title}{(more is null ? "" : $", and {more[1..]} more")}";
+        if (heading != _announced)
         {
-            SyncText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = "Syncing library · artwork for " });
-            SyncText.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = s.Game, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(TypeScale.Primary) });
+            _announced = heading;
+            AutomationProperties.SetName(ActivityPanel, heading ?? "");
         }
-        SyncCount.Text = s.Total > 0 ? $"{s.Done} of {s.Total}" : "";
-        SyncFill.Width = s.Total > 0 ? Math.Max(0, SyncTrack.ActualWidth * Math.Clamp((double)s.Done / s.Total, 0, 1)) : 0;
-        AutomationProperties.SetName(SyncPanel, s.Game is null ? "Syncing library" : $"Syncing library, artwork for {s.Game}, {s.Done} of {s.Total}");
+        if (first is null) return;
+        var problem = first.Kind == ActivityKind.Problem;
+        ActivityIcon.Glyph = ActivityBoard.Glyph(first.Kind);
+        ActivityIcon.Foreground = new SolidColorBrush(problem ? Color.FromArgb(255, 0xE8, 0xB9, 0x31) : Accent.Line);
+        ActivityTitle.Text = first.Title;
+        ActivityDetail.Text = first.Detail ?? "";
+        ActivityDetail.Visibility = string.IsNullOrEmpty(first.Detail) ? Visibility.Collapsed : Visibility.Visible;
+        ActivityMore.Visibility = more is null ? Visibility.Collapsed : Visibility.Visible;
+        ActivityMoreText.Text = more ?? "";
+        ActivityTrack.Visibility = first.Progress is null ? Visibility.Collapsed : Visibility.Visible;
+        ActivityFill.Width = first.Progress is { } p ? Math.Max(0, ActivityTrack.ActualWidth * p) : 0;
     }
 
     public string Status

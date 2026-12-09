@@ -59,7 +59,7 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
                 AppManifest? m;
                 try { m = ParseAppManifest(File.ReadAllText(file)); }
                 catch (IOException) { continue; }
-                if (m is null || m.State is InstallState.NotInstalled or InstallState.Installing || IsTool(m)) continue;
+                if (m is null || m.State is InstallState.NotInstalled || IsTool(m)) continue; // #237: installing games are listed, marked as installing
                 manifests.Add((apps, m));
             }
         }

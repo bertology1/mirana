@@ -263,6 +263,7 @@ public sealed partial class MainWindow : Window
         }
         ApplyLibrary(await _services.Library.LoadAsync());
         RestyleAfterStart();
+        _ = InitActivityAsync(); // #237
         _ = CatchUpFrameGenAsync(); // #122/#123: find LS, retry unwritten changes, start it if a game uses it
         MaybeOfferCrashReport();
         _ = BackFromWidgetAsync(); // #163: started from the widget's "Open in Game Atlas"
@@ -353,6 +354,7 @@ public sealed partial class MainWindow : Window
             }
             UpdateClock();
             Shell.Focus(FocusState.Programmatic);
+            StartActivityPolling(); // #237: catch up on what the stores did meanwhile
             _ = BackFromWidgetAsync(); // #163: take the widget's saves, and go where it asked
             if (_launchedSinceActive && !_launching)
             {
