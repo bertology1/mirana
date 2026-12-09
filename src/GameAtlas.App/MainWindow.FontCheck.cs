@@ -13,7 +13,8 @@ namespace GameAtlas.App;
 /// #227: --demo --font-check (CI). For Famicom, Bitcount and Easy-read text in turn, opens Home, Library, Apps, For You,
 /// Settings, both drawers, Game options and a toast, and lists every visible text not drawn in the style's own fonts
 /// (icon fonts aside). The list goes to LocalState\font-check.txt, ending "RESULT: n"; then Game Atlas closes.
-/// Nothing is saved: the style is applied for the check only.
+/// Nothing is saved: the style is applied for the check only. #235: first, before any switch, the style saved in
+/// settings.json (CI writes Famicom there) must be the one drawn on Home, Library, Apps and Settings at start.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -28,6 +29,21 @@ public sealed partial class MainWindow
         var misses = 0;
         try
         {
+            // #235: the saved style, as start-up applied it. Home is checked as it opened, before Show restyles it.
+            var saved = FontStyles.Effective(_settings.FontStyle, _settings.EasyReadText);
+            await Task.Delay(1500);
+            if (TypeScale.Current != saved)
+            {
+                report.AppendLine($"At start | Settings | font style | \"{saved.Name} was saved\" | {TypeScale.Current.Name} is drawn");
+                misses++;
+            }
+            misses += Check(report, $"At start ({saved.Name})", "Home");
+            foreach (var (screen, view) in new (string, IInputView)[] { ("Library", Library), ("Apps", Apps), ("Settings", Settings) })
+            {
+                Show(view);
+                await Task.Delay(900);
+                misses += Check(report, $"At start ({saved.Name})", screen);
+            }
             foreach (var (id, easyRead, name) in new[] { (FontStyleId.Famicom, false, "Famicom"), (FontStyleId.Bitcount, false, "Bitcount"), (FontStyleId.Atlas, true, "Easy-read text") })
             {
                 TypeScale.SetStyle(id, easyRead);

@@ -252,6 +252,7 @@ public sealed partial class MainWindow : Window
         _services.CurrentSettings = _settings;
         Toasts.Position = _settings.NotificationPosition;
         ApplyLook(_settings);
+        CrashLog.Note("Settings", $"Loaded: font style {_settings.FontStyle}{(_settings.EasyReadText ? ", easy-read text" : "")}"); // #235
         ShowProfile(_services.Profile.Cached()); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
         if (IsDemo)
@@ -261,6 +262,7 @@ public sealed partial class MainWindow : Window
             return;
         }
         ApplyLibrary(await _services.Library.LoadAsync());
+        RestyleAfterStart();
         _ = CatchUpFrameGenAsync(); // #122/#123: find LS, retry unwritten changes, start it if a game uses it
         MaybeOfferCrashReport();
         _ = BackFromWidgetAsync(); // #163: started from the widget's "Open in Game Atlas"
@@ -308,6 +310,7 @@ public sealed partial class MainWindow : Window
             Home.SetGames(AppsCatalog.Games(games, _settings.KindOverrides));
         }
         catch (Exception ex) { CrashLog.Write("Demo", ex); }
+        RestyleAfterStart();
         if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-sync", StringComparison.OrdinalIgnoreCase)))
         {
             // CI screenshots of the library sync progress (#64): a sync frozen part-way, so the bar can be captured.
@@ -463,17 +466,33 @@ public sealed partial class MainWindow : Window
                 _ => null,
             }, immediately: !ReferenceEquals(view, Home));
         view.OnShown();
-        if (view is DependencyObject page) TypeScale.Sync(page); // #226: text built since the last style change
+        // #226: text built since the last style change. #235: always walked, as a page rebuilds its content (Settings
+        // rows, Home tiles) after it was last restyled.
+        if (view is DependencyObject page) TypeScale.Sync(page, force: true);
     }
 
     private Game? _gamePageFor;
 
+    /// <summary>
+    /// #235: the saved font style is applied as soon as settings load, but Home, Library and Apps are filled after that,
+    /// and their pages counted as restyled already. Once they've been laid out, every page is walked again.
+    /// </summary>
+    private void RestyleAfterStart() =>
+        _dispatcher.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+        {
+            try { RestyleFonts(force: true); }
+            catch (Exception ex) { CrashLog.Write("Restyle", ex); }
+        });
+
     /// <summary>#226: the font style changed (or was loaded at start): restyle the window, its popups and pages.</summary>
-    private void RestyleFonts()
+    private void RestyleFonts() => RestyleFonts(force: false);
+
+    /// <summary>#235: after start-up, once the library has filled the pages, everything is walked again (force).</summary>
+    private void RestyleFonts(bool force)
     {
         Shell.FontFamily = TypeScale.UiFont;
-        TypeScale.Sync(Shell);
-        foreach (var view in AllViews) TypeScale.Sync(view);
+        TypeScale.Sync(Shell, force);
+        foreach (var view in AllViews) TypeScale.Sync(view, force);
         if (Shell.XamlRoot is { } root)
             foreach (var popup in Microsoft.UI.Xaml.Media.VisualTreeHelper.GetOpenPopupsForXamlRoot(root)) TypeScale.Sync(popup.Child, force: true);
     }

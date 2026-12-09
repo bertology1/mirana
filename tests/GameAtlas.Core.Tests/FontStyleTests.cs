@@ -83,6 +83,29 @@ public class FontStyleTests
         finally { dir.Delete(true); }
     }
 
+    /// <summary>#235: a style chosen in Game Atlas survives the broker's own saves and a fresh start.</summary>
+    [Theory]
+    [InlineData(FontStyleId.Famicom, false)]
+    [InlineData(FontStyleId.Atlas, false)]
+    [InlineData(FontStyleId.Bitcount, true)]
+    public async Task ChosenStyleSurvivesTheBrokerAndARestart(FontStyleId id, bool easyRead)
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var file = Path.Combine(dir.FullName, "settings.json");
+            var app = new SettingsStore(file);
+            var s = await app.LoadAsync();
+            await app.SaveAsync(s with { FontStyle = id, EasyReadText = easyRead });
+            await new SettingsStore(file).UpdateAsync(latest => latest with { WidgetTipShown = true }); // the broker
+            var back = await new SettingsStore(file).LoadAsync();
+            Assert.Equal(id, back.FontStyle);
+            Assert.Equal(easyRead, back.EasyReadText);
+            Assert.True(back.WidgetTipShown);
+        }
+        finally { dir.Delete(true); }
+    }
+
     [Fact]
     public void EveryShippedFontHasItsLicence()
     {
