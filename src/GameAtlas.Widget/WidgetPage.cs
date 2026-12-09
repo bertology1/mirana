@@ -228,8 +228,12 @@ public sealed partial class WidgetPage : UserControl
             Foreground = new SolidColorBrush(Text), TextTrimming = TextTrimming.CharacterEllipsis,
         });
         titles.Children.Add(status);
-        var top = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
+        // #239: a grid, so the title takes the width left and trims at any widget width.
+        var top = new Grid { ColumnSpacing = 12 };
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         top.Children.Add(art);
+        Grid.SetColumn(titles, 1);
         top.Children.Add(titles);
 
         var header = new StackPanel { Spacing = 8 };

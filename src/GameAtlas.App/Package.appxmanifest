@@ -95,16 +95,17 @@
                 <ActivateAfterInstall>true</ActivateAfterInstall>
                 <Window>
                   <Size>
-                    <!-- #216: sized for Windows' type ramp, like Game Bar's own widgets. -->
+                    <!-- #216: sized for Windows' type ramp, like Game Bar's own widgets. #239: 400 wide in the overlay, and
+                         resizable across, so compact mode (464-900) can give it the same width as Microsoft's widgets. -->
                     <Height>560</Height>
-                    <Width>360</Width>
+                    <Width>400</Width>
                     <MinHeight>420</MinHeight>
                     <MinWidth>340</MinWidth>
                     <MaxHeight>1000</MaxHeight>
-                    <MaxWidth>360</MaxWidth>
+                    <MaxWidth>900</MaxWidth>
                   </Size>
                   <ResizeSupported>
-                    <Horizontal>false</Horizontal>
+                    <Horizontal>true</Horizontal>
                     <Vertical>true</Vertical>
                   </ResizeSupported>
                 </Window>
