@@ -97,35 +97,6 @@ public static class CrashReporter
         return await SentryEnvelope.SendAsync(Http, report, Dsn, $"game-atlas/{SystemIntegration.Version}");
     }
 
-    /// <summary>
-    /// Settings › System › Test crash reports: a test report through the same scrubbing and sending as a real one.
-    /// Returns a line for the player saying what Sentry did with it.
-    /// </summary>
-    public static async Task<string> SendTestAsync(ReportContext context, IEnumerable<string?> sensitive)
-    {
-        if (Dsn is null) return "This build has no crash report address (SENTRY_DSN), so nothing can be sent.";
-        Add("action", "Test crash report");
-        var report = CrashReportBuilder.Test(DateTimeOffset.UtcNow, context, Crumbs.Snapshot(),
-            sensitive.Concat([Environment.UserName, Environment.MachineName, Environment.UserDomainName,
-                ApiKeyVault.SteamGridDb.EffectiveKey(), ApiKeyVault.Rawg.EffectiveKey(), Dsn.PublicKey]));
-        var result = await SentryEnvelope.TrySendAsync(Http, report, Dsn, $"game-atlas/{SystemIntegration.Version}");
-        var line = result.Describe(Dsn, report.EventId);
-        CrashLog.Note("Crash report", $"Test report: {(result.Accepted ? "accepted" : "not accepted")} (HTTP {result.Status?.ToString() ?? "none"}{(result.Problem is null ? "" : ", " + result.Problem)})");
-        return line;
-    }
-
-    /// <summary>
-    /// Settings › System › Close with a test crash: writes a test entry to crash.txt and ends the process the way a real
-    /// crash does (Windows records it), so the next start goes through the whole crash report path.
-    /// </summary>
-    public static void TestCrash()
-    {
-        CrashLog.Write("UI", new InvalidOperationException("Test crash from Settings › System (not a real problem)."));
-        Add("action", "Test crash");
-        Flush();
-        Environment.FailFast("Game Atlas test crash from Settings (not a real problem).");
-    }
-
     /// <summary>Application Error (1000) or .NET Runtime (1025/1026) for Game Atlas since the given time, if any.</summary>
     private static WindowsErrorEvent? ReadWindowsError(DateTimeOffset since)
     {

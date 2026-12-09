@@ -64,10 +64,10 @@ The only network requests it makes are:
   Microsoft Store and Windows Update whether new versions exist. Game Atlas reads which graphics card and device
   model you have from Windows to suggest the right driver tools; this isn't sent anywhere.
 
-- **Crash reports (only with your consent):** if Game Atlas crashed, the next time it starts it asks whether to send
-  a report. Nothing is sent unless you press *Send* or *Always send*; *Don't send* sends nothing, and you can choose
-  *Ask*, *Always send* or *Never* in *Settings › System › Crash reports*. Press Y on the prompt to see exactly what
-  would be sent. A report contains the error and where in Game Atlas it happened, Windows' own record of the crash
+- **Crash reports (only with your consent):** the first time you open Game Atlas, it asks whether to send crash
+  reports automatically; the box is unticked, and nothing is sent unless you tick it. You can change this at any time
+  in *Settings › System › Crash reports* (*Ask*, *Always send* or *Never*). With *Ask*, after a crash Game Atlas asks
+  the next time it starts, and Y on that prompt shows exactly what would be sent. A report contains the error and where in Game Atlas it happened, Windows' own record of the crash
   (error code and module), the last screens and buttons used (no titles or names), Game Atlas's version, the Windows
   build, the device model, the display scale, how many games you have and which stores are on. Before it is shown
   or sent, it is cleaned of your Windows user and PC name, store account and profile names, game titles, folder

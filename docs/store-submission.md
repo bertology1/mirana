@@ -59,7 +59,7 @@ Paste into the submission's *What's new in this version* field:
 
 • Uninstall Xbox, Game Pass, Steam and GOG games right in Game Atlas, with the controller: hold A to confirm.
 • Fixed: uninstalling an Xbox game no longer opens Game Atlas's own page in Windows Settings.
-• Settings › System can send a test crash report, so you can check crash reports reach us.
+• The first-run screen asks whether to send crash reports automatically (off unless you tick it).
 
 ## What's new in 0.19.0
 

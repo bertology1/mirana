@@ -70,16 +70,27 @@ public static class BetaTerms
     public static bool NeedsConsent(GameAtlasSettings settings) => string.IsNullOrWhiteSpace(settings.TermsAcceptedVersion);
 
     /// <summary>The settings with this agreement recorded: the terms version, when (UTC) and the app version.</summary>
-    public static GameAtlasSettings Accept(GameAtlasSettings settings, DateTimeOffset now, string appVersion) => settings with
+    /// <summary>The crash reports question on the first-run screen: off until the player ticks it.</summary>
+    public const string CrashReportsText = "Send crash reports automatically";
+    public const string CrashReportsDetail = "No names, accounts, game titles, folders or keys. You can change this in Settings.";
+
+    /// <param name="sendCrashReports">The first-run answer: on sends them automatically, off never; null leaves the setting.</param>
+    public static GameAtlasSettings Accept(GameAtlasSettings settings, DateTimeOffset now, string appVersion, bool? sendCrashReports = null) => settings with
     {
         TermsAcceptedVersion = Version,
         TermsAcceptedAt = now.ToUniversalTime(),
         TermsAcceptedAppVersion = appVersion,
+        CrashReports = sendCrashReports switch
+        {
+            true => Diagnostics.CrashReportMode.Always,
+            false => Diagnostics.CrashReportMode.Never,
+            null => settings.CrashReports,
+        },
     };
 }
 
 /// <summary>Which part of the first-run screen's bottom bar has focus (#261).</summary>
-public enum TermsFocus { Agree, Go }
+public enum TermsFocus { Agree, CrashReports, Go }
 
 /// <summary>What a press on the first-run screen asks the app to do (#261).</summary>
 public enum TermsOutcome { None, Accept, Quit }
@@ -89,22 +100,28 @@ public enum TermsOutcome { None, Accept, Quit }
 /// Let's go, which only works once the box is ticked. Y reads the full terms; B there goes back to the box. B on the
 /// screen quits without agreeing. Focus never leaves the screen.
 /// </summary>
-public sealed class TermsConsentModel
+public sealed class TermsConsentModel(bool offerCrashReports = false)
 {
     public bool Agreed { get; private set; }
+    /// <summary>The crash reports box (below "I agree"), only in a build that can send them. Unticked at first.</summary>
+    public bool OffersCrashReports => offerCrashReports;
+    public bool SendCrashReports { get; private set; }
     public TermsFocus Focus { get; private set; } = TermsFocus.Agree;
     public bool Reading { get; private set; }
     public bool CanGo => Agreed;
 
+    /// <summary>The answer to save: null when the question wasn't asked.</summary>
+    public bool? CrashReportsAnswer => offerCrashReports ? SendCrashReports : null;
+
     public TermsOutcome A()
     {
         if (Reading) return TermsOutcome.None;
-        if (Focus == TermsFocus.Agree)
+        switch (Focus)
         {
-            ToggleAgree();
-            return TermsOutcome.None;
+            case TermsFocus.Agree: ToggleAgree(); return TermsOutcome.None;
+            case TermsFocus.CrashReports: ToggleCrashReports(); return TermsOutcome.None;
+            default: return Agreed ? TermsOutcome.Accept : TermsOutcome.None;
         }
-        return Agreed ? TermsOutcome.Accept : TermsOutcome.None;
     }
 
     public TermsOutcome B()
@@ -117,15 +134,39 @@ public sealed class TermsConsentModel
 
     public void Y() => Reading = true;
 
-    public void Left() { if (!Reading) Focus = TermsFocus.Agree; }
+    /// <summary>Left from Let's go returns to the box it came from (I agree).</summary>
+    public void Left() { if (!Reading && Focus == TermsFocus.Go) Focus = TermsFocus.Agree; }
 
     public void Right() { if (!Reading && Agreed) Focus = TermsFocus.Go; }
+
+    /// <summary>Up/Down move between the two boxes; false when there's nowhere to go (the cards scroll instead).</summary>
+    public bool Up()
+    {
+        if (Reading || Focus != TermsFocus.CrashReports) return false;
+        Focus = TermsFocus.Agree;
+        return true;
+    }
+
+    public bool Down()
+    {
+        if (Reading || !offerCrashReports || Focus != TermsFocus.Agree) return false;
+        Focus = TermsFocus.CrashReports;
+        return true;
+    }
 
     /// <summary>A on the box, or a tap: ticks or unticks it. Ticking moves to Let's go; unticking stays on the box.</summary>
     public void ToggleAgree()
     {
         Agreed = !Agreed;
         Focus = Agreed ? TermsFocus.Go : TermsFocus.Agree;
+    }
+
+    /// <summary>A on the crash reports box, or a tap: ticks or unticks it; focus stays.</summary>
+    public void ToggleCrashReports()
+    {
+        if (!offerCrashReports) return;
+        SendCrashReports = !SendCrashReports;
+        Focus = TermsFocus.CrashReports;
     }
 
     /// <summary>A tap on Let's go: the same as A there.</summary>

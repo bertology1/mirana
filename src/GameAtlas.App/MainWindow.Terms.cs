@@ -47,8 +47,9 @@ public sealed partial class MainWindow
         _services.Sounds.Play(UiSound.Confirm);
         if (!_termsDemo)
         {
-            await ChangeSettingsAsync(BetaTerms.Accept(_settings, DateTimeOffset.UtcNow, SystemIntegration.FullVersion.ToString()));
-            CrashLog.Note("Terms", $"Agreed to {BetaTerms.Version}");
+            var crash = Terms.CrashReportsAnswer;
+            await ChangeSettingsAsync(BetaTerms.Accept(_settings, DateTimeOffset.UtcNow, SystemIntegration.FullVersion.ToString(), crash));
+            CrashLog.Note("Terms", $"Agreed to {BetaTerms.Version}; crash reports {(crash is null ? "not asked" : crash.Value ? "on" : "off")}");
         }
         Terms.Visibility = Visibility.Collapsed;
         Shell.Focus(FocusState.Programmatic);

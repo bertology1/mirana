@@ -55,17 +55,20 @@ for the uninstall checks.
 - **Check the fallback:** a GOG game without an uninstaller in its folder opens GOG Galaxy's page for the game with a
   toast "This game has no uninstaller: finish in the store".
 
-### 5. Test crash reports from Settings
-- **Check:** Settings (top-bar cog) › System › **Test crash reports** › **A** (Send). The row says what happened:
-  "Sentry accepted the test report (event …)" or why it couldn't be sent (no connection, the key refused, rate
-  limit).
-  A toast says the same. The report is marked as a test (level info, tag test=yes) and holds no personal data.
-- **Check the test crash:** **Close with a test crash** › **A**, then **A** again within 5 seconds: Game Atlas closes.
-  Open it again: the usual crash report prompt offers to send it (with crash reports on, it's sent as a real crash
-  from the "UI" area, message "Test crash from Settings › System (not a real problem)").
-- **In this build these rows are greyed out:** the build has no crash reports address yet (the SENTRY_DSN secret
-  isn't set in GitHub), so nothing can be sent. Once it's added, the next build turns them on.
-- **Not visible:** CI now sends one test event to Sentry on each build and prints whether it was accepted.
+### 5. Crash reports are asked on the first-run screen
+- **To see it:** the screen shows only before you've agreed to the Beta Terms. On a device that already agreed, it
+  won't show again: uninstalling Game Atlas resets it but also deletes its settings and library, so only do that on
+  a test device.
+- **Check:** under **"I agree to the Beta Terms and Privacy Policy"** there is a second box, **"Send crash reports
+  automatically"**, unticked, with "No names, accounts, game titles, folders or keys. You can change this in
+  Settings."
+- **Check the controller:** from "I agree", **Down** moves the white ring to the crash reports box and **Up** moves it
+  back. **A** ticks or unticks it, and the ring stays there. **Right** goes to **Let's go** once "I agree" is ticked.
+- **Check the answer is kept:** tick both boxes, **Let's go**, then Settings › System › **Crash reports** shows
+  **Always send**. Leave the crash box unticked and it shows **Never**. You can still change it there.
+- **Removed:** the Settings › System rows **Test crash reports** and **Close with a test crash** are gone (Sentry
+  received the test reports, so they're no longer needed).
+- **Not visible:** each CI build still sends one test event to Sentry and prints whether it was accepted.
 
 ## Earlier in 0.19: the Beta Terms, agreed once on first launch
 
