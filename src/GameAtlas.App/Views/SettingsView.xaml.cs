@@ -463,6 +463,19 @@ public sealed partial class SettingsView : UserControl, IInputView
             Adjust = _ => Change(s with { BackdropGrain = !grainOn, BackdropStyle = Plain(s.BackdropStyle) }),
         };
 
+        // #225: a light blur of the duotone backdrop, baked once per game.
+        yield return new OptionRow("backdropSoftFocus", "Soft focus")
+        {
+            Section = "Appearance",
+            Detail = s.BackdropStyle == BackdropStyle.Original
+                ? "Only with the duotone styles."
+                : "Blurs the backdrop slightly, like a camera focused on the tiles.",
+            Value = OnOff(s.BackdropSoftFocus && s.BackdropStyle != BackdropStyle.Original),
+            Enabled = s.Backdrop != BackdropMode.Off && s.BackdropStyle != BackdropStyle.Original,
+            Activate = () => Change(s with { BackdropSoftFocus = !s.BackdropSoftFocus }),
+            Adjust = _ => Change(s with { BackdropSoftFocus = !s.BackdropSoftFocus }),
+        };
+
         // Accessibility (#17, #25)
         double[] sizes = [1.0, 1.25, 1.5];
         var sizeIndex = Math.Max(0, Array.FindIndex(sizes, x => Math.Abs(x - s.TextScale) < 0.01));
