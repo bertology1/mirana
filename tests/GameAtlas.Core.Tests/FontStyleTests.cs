@@ -7,11 +7,13 @@ namespace GameAtlas.Core.Tests;
 public class FontStyleTests
 {
     [Fact]
-    public void AtlasIsTheDefaultAndFirst_then_Famicom_and_Bitcount()
+    public void BitcountIsTheDefaultAndFirst_then_Atlas_and_Famicom()
     {
-        Assert.Equal(FontStyleId.Atlas, new GameAtlasSettings().FontStyle);
+        Assert.Equal(FontStyleId.Bitcount, new GameAtlasSettings().FontStyle);
         Assert.False(new GameAtlasSettings().EasyReadText);
-        Assert.Equal([FontStyleId.Atlas, FontStyleId.Famicom, FontStyleId.Bitcount], FontStyles.All.Select(s => s.Id));
+        Assert.Equal([FontStyleId.Bitcount, FontStyleId.Atlas, FontStyleId.Famicom], FontStyles.All.Select(s => s.Id));
+        Assert.Equal("Bitcount (default)", FontStyles.Label(FontStyleId.Bitcount));
+        Assert.Equal("Atlas", FontStyles.Label(FontStyleId.Atlas));
         Assert.Equal(16, FontStyles.Get(FontStyleId.Famicom).PixelGrid);
         Assert.Equal(20, FontStyles.Get(FontStyleId.Bitcount).PixelGrid);
     }
@@ -79,6 +81,34 @@ public class FontStyleTests
             var old = await new SettingsStore(file).LoadAsync();
             Assert.Equal(FontStyleId.Atlas, old.FontStyle);
             Assert.True(old.EasyReadText);
+        }
+        finally { dir.Delete(true); }
+    }
+
+    /// <summary>#233, #234: a file without the key gets the new default; a saved choice (Atlas, soft focus Off) is kept.</summary>
+    [Fact]
+    public async Task NewDefaultsOnlyWhereNothingWasSaved()
+    {
+        var dir = Directory.CreateTempSubdirectory();
+        try
+        {
+            var file = Path.Combine(dir.FullName, "settings.json");
+            await File.WriteAllTextAsync(file, "{ \"textScale\": 1.25 }");
+            var fresh = await new SettingsStore(file).LoadAsync();
+            Assert.Equal(FontStyleId.Bitcount, fresh.FontStyle);
+            Assert.True(fresh.BackdropSoftFocus);
+            Assert.Equal(1.25, fresh.TextScale);
+
+            await File.WriteAllTextAsync(file, "{ \"fontStyle\": 0, \"backdropSoftFocus\": false }");
+            var chosen = await new SettingsStore(file).LoadAsync();
+            Assert.Equal(FontStyleId.Atlas, chosen.FontStyle);
+            Assert.False(chosen.BackdropSoftFocus);
+
+            // Every save writes both keys, so the choice is still there after the next restart.
+            await new SettingsStore(file).SaveAsync(chosen);
+            var text = await File.ReadAllTextAsync(file);
+            Assert.Matches("\"fontStyle\":\\s*0", text);
+            Assert.Matches("\"backdropSoftFocus\":\\s*false", text);
         }
         finally { dir.Delete(true); }
     }

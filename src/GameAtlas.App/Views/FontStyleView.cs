@@ -29,10 +29,10 @@ public sealed partial class FontStyleView : UserControl, IInputView
     private readonly TextBlock _title = TypeScale.Text("Font style", TypeScale.TitleToken);
     private readonly TextBlock _crumb = TypeScale.Text("Settings › Appearance", TypeScale.SecondaryToken);
     private readonly TextBlock _intro = TypeScale.Text(
-        "Atlas is the default. Famicom and Bitcount set everything in a retro pixel font. Easy-read text (Accessibility) overrides any style.",
+        "Bitcount, the default, and Famicom set everything in a retro pixel font; Atlas is clean and modern. Easy-read text (Accessibility) overrides any style.",
         TypeScale.BodyToken);
     private readonly List<Border> _borders = [];
-    private FontStyleId _applied = FontStyleId.Atlas;
+    private FontStyleId _applied = FontStyles.Default;
     private int _index;
 
     public event Action? BackRequested;
@@ -112,7 +112,7 @@ public sealed partial class FontStyleView : UserControl, IInputView
 
         var name = new TextBlock
         {
-            Text = style.Id == FontStyleId.Atlas ? $"{style.Name} · default" : style.Name,
+            Text = FontStyles.Label(style.Id),
             FontFamily = TypeScale.UiFont, FontSize = TypeScale.Scaled(17), FontWeight = FontWeights.Medium,
             Foreground = new SolidColorBrush(applied ? Green : TypeScale.OverlineColor),
         };
