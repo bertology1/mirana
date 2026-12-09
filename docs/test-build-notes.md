@@ -1,11 +1,43 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.14.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed GameAtlas 0.14.x.0"). If it still says 0.13, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.15.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed GameAtlas 0.15.x.0"). If it still says 0.14, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
-## New in 0.14: the Game Bar widget looks like Microsoft's own, "Jump back in", new font styles and Easy-read text
+## New in 0.15: font styles that reach every screen, a focus band on Home and soft focus
+
+No permission prompt. Don't uninstall: that deletes Game Atlas's settings and library.
+
+### 1. Font style changes every screen (#226)
+- **Before (0.14):** choosing Famicom or Bitcount saved the setting but almost all text stayed in the normal font,
+  even after a restart.
+- **Check (the font check for every build that touches fonts, #227):** Settings (cog) › Appearance › **Font style** ›
+  **Famicom**, **A**. Then press **B** and go through **Home**, **Library**, **Apps** and **For You** (LB/RB), open
+  the **Device drawer** (View) and the **Game drawer** (Menu), press **X** on a game for **Game options**, and look
+  at a toast (for example change any setting). All text should be the pixel font: titles, tile names, buttons,
+  switches, drawer rows, the clock and the hint bar. Store logos and the small icons stay as they are.
+- Do the same with **Bitcount**, then turn on Settings › Appearance › Accessibility › **Easy-read text**: all text
+  changes to Atkinson Hyperlegible Next, whatever the style.
+- Close Game Atlas and start it again: the style (or Easy-read text) is still on everywhere.
+- Back on **Atlas**, bold titles are bold again.
+- **Not visible:** CI now runs this check on every build and fails if any text is left in the wrong font (#227).
+
+### 2. Focus band behind the tiles and details (#224)
+- **Check:** on Home, move to a game with bright art. The top of the screen, behind the tile row and the game's
+  name, chips and description, is darker, fading out about halfway down; the lower right of the art stays bright
+  and colourful. Move along the row: there's no visible edge to the dark part, and it doesn't move with the art's
+  slow pan. Open Library or Settings: the band isn't there (those pages dim the art their own way).
+
+### 3. Soft focus (#225)
+- **Check:** Settings › Appearance › **Soft focus** › On (it's off at first). Back on Home, the art is slightly
+  blurred, like a camera focused on the tiles, and the dark band at the top is a little lighter. Move along the row:
+  switching games fades between pictures as smoothly as before, with no stutter. It needs a duotone backdrop style
+  (with "Original art" the row is greyed out).
+
+## Earlier in 0.14
+
+### 0.14: the Game Bar widget looks like Microsoft's own, "Jump back in", new font styles and Easy-read text
 
 No permission prompt. **Restart the device after installing** (Game Bar keeps widget icons until it restarts).
 Don't uninstall: that deletes Game Atlas's settings and library.

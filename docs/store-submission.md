@@ -50,9 +50,15 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.14.0)
+## What's new in this version (0.15.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Font styles and Easy-read text now change every screen at once, and stay after a restart.
+• Home: the top of the backdrop is gently darkened behind the games, so tiles and text stand out while the art stays bright.
+• Soft focus: an optional slight blur of the Home backdrop (Settings › Appearance › Soft focus).
+
+## What's new in 0.14.0
 
 • The Game Bar widget now looks like Windows' own widgets, and with no game running it lists your recent games: pick one to start it.
 • Two retro font styles: Famicom and Bitcount (Settings › Appearance › Font style).
