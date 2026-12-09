@@ -1,6 +1,6 @@
 # Game Atlas privacy policy
 
-*Last updated: 5 December 2026*
+*Last updated: 9 December 2026*
 
 Game Atlas is a game launcher that runs entirely on your device.
 
@@ -33,6 +33,9 @@ Your game list, the time you last played each game, your settings, downloaded ar
 copy of your chosen profile picture are saved in Game Atlas's own app data folder on your device. Uninstalling
 Game Atlas removes them. If you enter your own SteamGridDB or RAWG API key, it is stored encrypted in Windows'
 Credential Locker for your user account.
+
+When you agree to the [Beta Terms](BETA-TERMS.md) on first launch, Game Atlas saves which version you agreed to, when,
+and the Game Atlas version, in its settings on your device, so it doesn't ask again. It isn't sent anywhere.
 
 For your profile picture and play time, Game Atlas reads your Windows account picture, and Steam's files on your PC
 (`config\loginusers.vdf` for the signed-in Steam account, its saved avatar, and your per-game play time from

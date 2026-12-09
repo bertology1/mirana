@@ -484,6 +484,14 @@ try {
         Write-Host 'Real start: Game Atlas is still running after 40 s'
         [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
         Start-Sleep 1
+        Save-Screen '88-terms-first-run'   # #261: a fresh install opens on the Beta Terms
+        Send '~' 1200           # Let's go is off until the box is ticked: A ticks it
+        Save-Screen '88-terms-ticked'
+        Send 'y' 1500           # Y: the full terms, with the QR code
+        Save-Screen '89-terms-read'
+        Send '{ESC}' 1200       # B: back to the box
+        Send '{RIGHT}' 600
+        Send '~' 3000           # A on Let's go: agreed, Home
         Save-Screen '90-real-start'
         Send '{ESC}' 1500        # B: Not now, if the in-game controls card is up
         Save-Screen '91-real-start-not-now'
@@ -547,6 +555,19 @@ if ($process) {
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 }
 else { Write-Warning 'Game Atlas exited before the crash report screenshots'; Show-WhyExited }
+
+# The first-run Beta Terms (#261) over the demo library; agreeing in the demo saves nothing.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-terms')
+Start-Sleep 12
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    Save-Screen '22-terms'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the terms screenshot'; Show-WhyExited }
 
 # The library sync progress on the hint bar (#64), frozen part-way with --demo-sync.
 Start-Sleep 2
@@ -644,6 +665,18 @@ try {
             [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
             Start-Sleep 1
             Save-Screen '36-crash-report-1280'
+            Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+        }
+        Start-Sleep 2
+        $appPid = [GaActivator]::Start($aumid, '--demo --demo-terms')
+        Start-Sleep 12
+        $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+        if ($process) {
+            [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+            Start-Sleep 1
+            Save-Screen '37-terms-1280'
+            Send 'y' 1500
+            Save-Screen '37-terms-read-1280'
             Stop-Process -Id $appPid -ErrorAction SilentlyContinue
         }
         Start-Sleep 2

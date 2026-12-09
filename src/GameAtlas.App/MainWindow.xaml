@@ -99,6 +99,9 @@
             <!-- Game options (#62): a drawer on the right over the whole window, with its own hint bar. -->
             <views:GameOptionsView x:Name="GameOptions" Grid.RowSpan="2" Canvas.ZIndex="7" />
 
+            <!-- First run (#261): the Beta Terms, full screen over everything but the splash and toasts. Built in code. -->
+            <views:TermsView x:Name="Terms" Grid.RowSpan="2" Canvas.ZIndex="9" Visibility="Collapsed" />
+
             <!-- While a drawer is open its hints replace the screen's whole bar (#19). -->
             <controls:HintsBar x:Name="DrawerHints" Grid.Row="1" VerticalAlignment="Bottom" Canvas.ZIndex="6"
                                Visibility="Collapsed" />

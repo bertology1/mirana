@@ -50,7 +50,7 @@ public sealed partial class MainWindow
             if (restore) _ = ChangeSettingsAsync(_settings with { InGameControlsAsked = true });
             return;
         }
-        if (Ls.Status.Install is null || _launching || _launchedSinceActive || !_windowActive) return;
+        if (TermsOpen || Ls.Status.Install is null || _launching || _launchedSinceActive || !_windowActive) return; // #261: after the terms
         if (_current is not (HomeView or LibraryView) || GameOptions.IsOpen || _drawers.IsOpen) return;
         _inGameControlsAskedThisRun = true;
         // Shown once, however the card is left (an answer, B, or a game started from behind it): recorded before it opens.
