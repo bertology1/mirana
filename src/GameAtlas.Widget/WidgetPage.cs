@@ -1,12 +1,13 @@
 using GameAtlas.Core.FrameGen;
 using Windows.Foundation;
-using Windows.Gaming.Input;
 using Windows.System;
 using Windows.UI;
 using Windows.UI.Core;
 using Windows.UI.Text;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Windows.UI.Xaml.Input;
+using Windows.UI.Xaml.Markup;
 using Windows.UI.Xaml.Media;
 using Windows.UI.Xaml.Media.Imaging;
 using Windows.UI.Xaml.Shapes;
@@ -18,6 +19,9 @@ namespace GameAtlas.Widget;
 /// title, store logo, status in Ultraviolet (#232), profile chip), one flat list of Lossless Scaling rows, the Save button and the
 /// tuning link. A state from #169 replaces the list with a message and one action; with no game running, "Jump back
 /// in" lists recent games (#220). B, LB and RB are left to Game Bar.
+/// #240: every row is a real focusable Button, so Game Bar's controller navigation sees the rows: Up/Down move row by
+/// row (Up leaves the widget only from the top row), A presses through the button's Click, Left/Right change the value
+/// in the row's own PreviewKeyDown, and X/Y are handled on the page. Each press is handled once, by XAML's own routing.
 /// #220: it looks like Microsoft's own Game Bar widgets: no fill of its own (Game Bar paints the panel), 24 px padding,
 /// 16 px gaps, 52 px buttons with 8 px corners and a 2 px white focus outline, and no hints bar of its own.
 /// </summary>
@@ -57,17 +61,13 @@ public sealed partial class WidgetPage : UserControl
     private string? _focusId;
     private DateTime _holdStart;
     private Ellipse? _holdRing;
-    /// <summary>A is down: it presses once per press, whichever of the two key events saw it first.</summary>
-    private bool _aDown;
-    private bool _keysHooked;
-    /// <summary>#215: the controller read directly while the widget is in front, as well as the keys Game Bar sends.</summary>
-    private readonly DispatcherTimer _padTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
-    private GamepadButtons _padLast;
-    private bool _windowActive = true, _windowVisible = true;
-    /// <summary>Which way each button was last acted on, and when: a press seen both ways acts once (#215).</summary>
-    private readonly Dictionary<string, (string Source, DateTime At)> _claims = [];
-    private static readonly TimeSpan SamePress = TimeSpan.FromMilliseconds(180);
-    private readonly List<(string Id, FrameworkElement Element)> _targets = [];
+    /// <summary>The hold-to-turn-on row is held down (A or a finger), #135.</summary>
+    private bool _holding;
+    /// <summary>#240: the focusable rows, in order: each a Button around the drawn row (<see cref="Target.Visual"/>).</summary>
+    private readonly List<Target> _targets = [];
+    private sealed record Target(string Id, Button Button, FrameworkElement Visual);
+    /// <summary>The Frame generation row's id (WidgetModel.FrameGenId in Core, which the widget doesn't link).</summary>
+    private const string FrameGenId = "framegen";
 
     public WidgetPage(App app)
     {
@@ -84,46 +84,13 @@ public sealed partial class WidgetPage : UserControl
 
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); _toast.Visibility = Visibility.Collapsed; };
         _holdTimer.Tick += (_, _) => HoldTick();
-        _padTimer.Tick += (_, _) => PadTick();
-        _scroll.IsTabStop = false; // the page takes the keys, not the scroller
-        IsTabStop = true;
-        UseSystemFocusVisuals = false;
-        Loaded += (_, _) =>
-        {
-            var window = Window.Current.CoreWindow;
-            if (_keysHooked) return; // Loaded can come more than once
-            _keysHooked = true;
-            window.KeyDown += OnKeyDown;
-            window.KeyUp += OnKeyUp;
-            WidgetLog.Write("Keys: KeyDown and KeyUp hooked");
-            // #215: keep keyboard focus on the page, and read the controller itself while the widget is in front.
-            Focus(FocusState.Programmatic);
-            window.Activated += (_, e) =>
-            {
-                _windowActive = e.WindowActivationState != CoreWindowActivationState.Deactivated;
-                if (_windowActive) Focus(FocusState.Programmatic);
-                UpdatePad();
-            };
-            window.VisibilityChanged += (_, e) => { _windowVisible = e.Visible; UpdatePad(); };
-            try
-            {
-                Gamepad.GamepadAdded += (_, _) => _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, UpdatePad);
-                Gamepad.GamepadRemoved += (_, _) => _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, UpdatePad);
-            }
-            catch (Exception ex) { WidgetLog.Write($"Pad: not available: {ex.Message}"); }
-            UpdatePad();
-            // A didn't reach KeyDown on the device (Left/Right did): Game Bar's focus handling can take it first.
-            // Accelerator keys are seen before any of that, so A is read here too (#195). #203: they're never marked
-            // handled, and a failure here can't stop the keys above.
-            try
-            {
-                window.Dispatcher.AcceleratorKeyActivated += OnAcceleratorKey;
-                // A key-up lost while Game Bar closed mustn't leave A stuck down.
-                window.VisibilityChanged += (_, _) => AUp();
-                WidgetLog.Write("Keys: accelerator keys hooked");
-            }
-            catch (Exception ex) { WidgetLog.Write($"Keys: accelerator keys not hooked: {ex.Message}"); }
-        };
+        // #240: the rows take focus, not the page or the scroller. X and Y reach the page from the focused row.
+        _scroll.IsTabStop = false;
+        IsTabStop = false;
+        KeyDown += OnPageKeyDown;
+        Loaded += (_, _) => FocusRow(_focusId);
+        // A finger lifted or Game Bar closing mid-hold mustn't leave the hold running.
+        Window.Current.CoreWindow.VisibilityChanged += (_, _) => CancelHold();
     }
 
     /// <summary>Game Bar's compact mode: rows a little taller (#216); the type is the same (#220).</summary>
@@ -166,6 +133,8 @@ public sealed partial class WidgetPage : UserControl
 
     private void Render()
     {
+        // #240: the same row keeps focus across updates, if focus was in the widget (never taken from Game Bar's header).
+        var hadFocus = _targets.Count == 0 || _targets.Any(t => t.Button.FocusState != FocusState.Unfocused);
         _body.Children.Clear();
         _targets.Clear();
         _outlined.Clear();
@@ -183,19 +152,18 @@ public sealed partial class WidgetPage : UserControl
                 Foreground = new SolidColorBrush(Text3), Margin = new Thickness(0, 4, 0, 0),
             });
             if (view.FirstTimeNote is { } first) _body.Children.Add(Note(first));
-            foreach (var row in view.Rows) AddTarget(row.Id, RowElement(row));
+            foreach (var row in view.Rows) AddTarget(row.Id, RowElement(row), () => Press(row), row);
         }
         if (view.Note is { } note) _body.Children.Add(Note(note));
 
-        // Keep focus on the same row across updates; a new state starts at the first target.
-        if (_focusId is not null)
-        {
-            var i = _targets.FindIndex(t => t.Id == _focusId);
-            _focus = i >= 0 ? i : Math.Min(_focus, _targets.Count - 1);
-        }
+        // Keep focus on the same row across updates; a new state starts on Frame generation, else the first target.
+        var start = _focusId ?? FrameGenId;
+        var i = _targets.FindIndex(t => t.Id == start);
+        _focus = i >= 0 ? i : _focusId is null ? 0 : Math.Min(_focus, _targets.Count - 1);
         _focus = Math.Clamp(_focus, 0, Math.Max(0, _targets.Count - 1));
         _focusId = _targets.Count > 0 ? _targets[_focus].Id : null;
         RenderFocus();
+        if (hadFocus) FocusRow(_focusId);
     }
 
     private UIElement Header(WidgetView view)
@@ -288,10 +256,14 @@ public sealed partial class WidgetPage : UserControl
             if (StoreLogo(view.ActionStoreLogo, 16) is { } logo) content.Children.Add(logo);
             if (leaves) content.Children.Add(Symbol("\uE8A7"));
             var button = GameBarButton(content);
-            button.Margin = new Thickness(0, 8, 0, 0);
-            button.Tapped += (_, _) => RunAction(action);
-            if (view.ActionButton == "A") { panel.Children.Add(button); AddTarget("action:" + action, button, addToBody: false); }
-            else panel.Children.Add(button);
+            if (view.ActionButton == "A") panel.Children.Add(AddTarget("action:" + action, button, () => RunAction(action), addToBody: false));
+            else
+            {
+                // X runs it (#169); a touch still works.
+                button.Tapped += (_, _) => RunAction(action);
+                panel.Children.Add(button);
+            }
+            ((FrameworkElement)panel.Children[panel.Children.Count - 1]).Margin = new Thickness(0, 8, 0, 0);
         }
         return card;
     }
@@ -308,7 +280,6 @@ public sealed partial class WidgetPage : UserControl
                 content.Children.Add(Label(row.Label, LabelSize, bright ? Text : Text3, FontWeights.SemiBold));
                 var save = GameBarButton(content);
                 save.Opacity = bright ? 1 : 0.6;
-                save.Tapped += (_, _) => _ = _app.SendAsync(WidgetProtocol.Save);
                 return save;
             }
             case "Link":
@@ -318,7 +289,6 @@ public sealed partial class WidgetPage : UserControl
                 var arrow = Label(row.Value, LabelSize, Text3, FontWeights.Normal);
                 arrow.HorizontalAlignment = HorizontalAlignment.Right;
                 link.Children.Add(arrow);
-                link.Tapped += (_, _) => _ = _app.SendAsync(WidgetProtocol.Press, row.Id);
                 return link;
             }
         }
@@ -341,7 +311,6 @@ public sealed partial class WidgetPage : UserControl
             MinHeight = RowHeight, Padding = new Thickness(12, 6, 12, 6), CornerRadius = new CornerRadius(8),
             Background = new SolidColorBrush(Row), Child = stack,
         };
-        element.Tapped += (_, _) => { FocusOn(row.Id); Press(row); };
         return element;
     }
 
@@ -413,18 +382,53 @@ public sealed partial class WidgetPage : UserControl
         Foreground = new SolidColorBrush(Text3), TextWrapping = TextWrapping.WrapWholeWords,
     };
 
-    private void AddTarget(string id, FrameworkElement element, bool addToBody = true)
+    /// <summary>
+    /// #240: a row as a real focus target: a Button (no look of its own) around the drawn row. A and a tap press it
+    /// through Click; the row's own keys are handled in <see cref="OnRowKeyDown"/>.
+    /// </summary>
+    private Button AddTarget(string id, FrameworkElement visual, Action press, WidgetRowView? row = null, bool addToBody = true)
     {
-        _targets.Add((id, element));
-        if (addToBody) _body.Children.Add(element);
+        var button = new Button
+        {
+            Template = PlainButton.Value, Content = visual, IsTabStop = true, UseSystemFocusVisuals = false,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(0), BorderThickness = new Thickness(0), Background = new SolidColorBrush(Colors.Transparent),
+        };
+        Windows.UI.Xaml.Automation.AutomationProperties.SetName(button, row is null ? id : $"{row.Label}: {row.Value}");
+        button.Click += (_, _) =>
+        {
+            if (_holdKeyed) return; // the hold-to-turn-on row acts on the hold, not the click
+            WidgetLog.Write($"A on {id}");
+            if (row is { HoldToTurnOn: true }) return;
+            press();
+        };
+        button.GotFocus += (_, _) => { _focusId = id; _focus = _targets.FindIndex(t => t.Button == button); RenderFocus(); };
+        button.LostFocus += (_, _) => { CancelHold(); RenderFocus(); };
+        button.AddHandler(PreviewKeyDownEvent, new KeyEventHandler((_, e) => OnRowKeyDown(id, row, e)), true);
+        button.AddHandler(PreviewKeyUpEvent, new KeyEventHandler((_, e) => OnRowKeyUp(row, e)), true);
+        if (row is { HoldToTurnOn: true })
+        {
+            // Touch: held on the row, as A is (#135).
+            button.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => StartHold()), true);
+            button.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => CancelHold()), true);
+            button.AddHandler(PointerExitedEvent, new PointerEventHandler((_, _) => CancelHold()), true);
+        }
+        _targets.Add(new Target(id, button, visual));
+        if (addToBody) _body.Children.Add(button);
+        return button;
     }
+
+    /// <summary>A Button template that draws nothing but its content: the row draws its own fill and outline (#220).</summary>
+    private static readonly Lazy<ControlTemplate> PlainButton = new(() => (ControlTemplate)XamlReader.Load(
+        "<ControlTemplate xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" TargetType=\"Button\">" +
+        "<ContentPresenter Content=\"{TemplateBinding Content}\" HorizontalAlignment=\"Stretch\" VerticalAlignment=\"Stretch\" /></ControlTemplate>"));
 
     private void RenderFocus()
     {
         for (var i = 0; i < _targets.Count; i++)
         {
-            var (_, element) = _targets[i];
-            var focused = i == _focus;
+            var element = _targets[i].Visual;
+            var focused = _targets[i].Button.FocusState != FocusState.Unfocused;
             var outlined = _outlined.Contains(element);
             if (element is Border border)
             {
@@ -449,7 +453,7 @@ public sealed partial class WidgetPage : UserControl
                 grid.BorderThickness = new Thickness(focused ? 2 : 0);
             }
             // #220: no scale or glow (they reached past the content edge); the outline alone shows focus.
-            if (focused) element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true });
+            if (focused) _targets[i].Button.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true });
         }
     }
 
@@ -518,8 +522,7 @@ public sealed partial class WidgetPage : UserControl
                 Child = line, HorizontalAlignment = HorizontalAlignment.Stretch,
             };
             var id = game.Id;
-            item.Tapped += (_, _) => { FocusOn("play:" + id); Play(id); };
-            AddTarget("play:" + id, item);
+            AddTarget("play:" + id, item, () => Play(id));
         }
     }
 
@@ -585,59 +588,97 @@ public sealed partial class WidgetPage : UserControl
         _toastTimer.Start();
     }
 
-    // ---- Input: D-pad, A, X, Y. B, LB and RB stay with Game Bar. ----
+    // ---- Input (#240): rows are Buttons; B, LB and RB stay with Game Bar. ----
 
     private WidgetRowView? FocusedRow() =>
         _focusId is { } id ? _view?.Rows.FirstOrDefault(r => r.Id == id) : null;
 
-    private void FocusOn(string id)
+    /// <summary>Game Bar is open with the widget showing. Set by App: opening puts focus back on the row it was on.</summary>
+    public bool GameBarOpen
     {
-        var i = _targets.FindIndex(t => t.Id == id);
-        if (i < 0) return;
-        _focus = i;
-        _focusId = id;
-        CancelHold();
-        RenderFocus();
-    }
-
-    private void Move(int delta)
-    {
-        if (_targets.Count == 0) return;
-        var next = Math.Clamp(_focus + delta, 0, _targets.Count - 1);
-        if (next != _focus) FocusOn(_targets[next].Id);
-    }
-
-    private void OnKeyDown(CoreWindow sender, KeyEventArgs e)
-    {
-        // #203: every key (not repeats), so a widget that doesn't respond says whether the key arrived at all.
-        if (!e.KeyStatus.WasKeyDown) WidgetLog.Write($"Key {e.VirtualKey} on {_focusId ?? "nothing"} ({_view?.State ?? "no view"})");
-        // #215: a first press the controller reading already acted on is the same press: don't act twice.
-        if (!e.KeyStatus.WasKeyDown && ButtonOf(e.VirtualKey) is { } button && !Claim(button, "key"))
+        get => _gameBarOpen;
+        set
         {
-            e.Handled = true;
-            return;
+            if (value && !_gameBarOpen) FocusRow(_focusId);
+            _gameBarOpen = value;
         }
-        switch (e.VirtualKey)
+    }
+
+    private bool _gameBarOpen;
+
+    /// <summary>Gives a row keyboard focus (Frame generation if <paramref name="id"/> isn't there).</summary>
+    private void FocusRow(string? id)
+    {
+        var target = _targets.FirstOrDefault(t => t.Id == id) ?? _targets.FirstOrDefault(t => t.Id == FrameGenId) ?? _targets.FirstOrDefault();
+        target?.Button.Focus(FocusState.Keyboard);
+    }
+
+    private static bool IsUp(VirtualKey k) => k is VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp or VirtualKey.Up;
+    private static bool IsDown(VirtualKey k) => k is VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown or VirtualKey.Down;
+    private static bool IsLeft(VirtualKey k) => k is VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.Left;
+    private static bool IsRight(VirtualKey k) => k is VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight or VirtualKey.Right;
+    private static bool IsA(VirtualKey k) => k is VirtualKey.GamepadA or VirtualKey.Enter or VirtualKey.Space;
+
+    /// <summary>
+    /// A row's own keys: Up/Down to the row above or below (Up from the top row is left to Game Bar, Down stops at the
+    /// last row), Left/Right change the value and never move focus sideways, A held on the anti-cheat row.
+    /// </summary>
+    private void OnRowKeyDown(string id, WidgetRowView? row, KeyRoutedEventArgs e)
+    {
+        var key = e.OriginalKey;
+        var first = !e.KeyStatus.WasKeyDown;
+        if (first) WidgetLog.Write($"Key {key} on {id} ({_view?.State ?? "no view"})"); // #203: did the key arrive at all
+        var index = _targets.FindIndex(t => t.Id == id);
+        if (IsUp(key))
         {
-            case VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp or VirtualKey.Up:
-                Move(-1); break;
-            case VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown or VirtualKey.Down:
-                Move(1); break;
-            case VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft or VirtualKey.Left:
-                Adjust(-1); break;
-            case VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight or VirtualKey.Right:
-                Adjust(1); break;
-            case VirtualKey.GamepadA or VirtualKey.Enter or VirtualKey.Space:
-                if (!e.KeyStatus.WasKeyDown) ADown("KeyDown");
-                break;
+            if (index <= 0) return; // the top row: Game Bar's header is above
+            _targets[index - 1].Button.Focus(FocusState.Keyboard);
+            e.Handled = true;
+        }
+        else if (IsDown(key))
+        {
+            if (index >= 0 && index < _targets.Count - 1) _targets[index + 1].Button.Focus(FocusState.Keyboard);
+            e.Handled = true; // the last row: stay
+        }
+        else if (IsLeft(key) || IsRight(key))
+        {
+            Adjust(row, IsLeft(key) ? -1 : 1);
+            e.Handled = true;
+        }
+        else if (IsA(key) && row is { HoldToTurnOn: true, ReadOnly: false })
+        {
+            if (first) { _holdKeyed = true; StartHold(); }
+            e.Handled = true; // no Click: the hold acts
+        }
+    }
+
+    private void OnRowKeyUp(WidgetRowView? row, KeyRoutedEventArgs e)
+    {
+        if (!IsA(e.OriginalKey) || row is not { HoldToTurnOn: true }) return;
+        CancelHold();
+        e.Handled = true;
+        _holdKeyed = false;
+    }
+
+    /// <summary>A is down on the hold row: its Click (on release) doesn't act.</summary>
+    private bool _holdKeyed;
+
+    /// <summary>X saves (or runs an X action), Y undoes: from whichever row has focus.</summary>
+    private void OnPageKeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.KeyStatus.WasKeyDown) return;
+        switch (e.OriginalKey)
+        {
             case VirtualKey.GamepadX or VirtualKey.X:
-                if (e.KeyStatus.WasKeyDown) break;
+                WidgetLog.Write($"X on {_focusId ?? "nothing"}");
                 if (_view is { Action: { } a, ActionButton: "X" }) RunAction(a);
                 else if (_view is { ShowsControls: true, ReadOnly: false }) _ = _app.SendAsync(WidgetProtocol.Save);
+                else return;
                 break;
             case VirtualKey.GamepadY or VirtualKey.Y:
-                if (e.KeyStatus.WasKeyDown) break;
+                WidgetLog.Write($"Y on {_focusId ?? "nothing"}");
                 if (_view is { ShowsControls: true, HasChanges: true }) _ = _app.SendAsync(WidgetProtocol.Undo);
+                else return;
                 break;
             default:
                 return;
@@ -645,146 +686,11 @@ public sealed partial class WidgetPage : UserControl
         e.Handled = true;
     }
 
-    private void OnKeyUp(CoreWindow sender, KeyEventArgs e)
+    private void Adjust(WidgetRowView? focused, int direction)
     {
-        if (IsA(e.VirtualKey)) AUp();
-    }
-
-    private void OnAcceleratorKey(CoreDispatcher sender, AcceleratorKeyEventArgs e)
-    {
-        if (!IsA(e.VirtualKey)) return;
-        switch (e.EventType)
+        if (focused is not { ReadOnly: false, HoldToTurnOn: false } row)
         {
-            case CoreAcceleratorKeyEventType.KeyDown or CoreAcceleratorKeyEventType.SystemKeyDown:
-                if (!e.KeyStatus.WasKeyDown && Claim("A", "key")) ADown("accelerator");
-                break;
-            case CoreAcceleratorKeyEventType.KeyUp or CoreAcceleratorKeyEventType.SystemKeyUp:
-                AUp();
-                break;
-        }
-    }
-
-    /// <summary>The button a key stands for, for telling one press seen two ways apart (#215).</summary>
-    private static string? ButtonOf(VirtualKey key) => key switch
-    {
-        VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp => "Up",
-        VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown => "Down",
-        VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft => "Left",
-        VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight => "Right",
-        VirtualKey.GamepadA => "A",
-        VirtualKey.GamepadX => "X",
-        VirtualKey.GamepadY => "Y",
-        _ => null,
-    };
-
-    /// <summary>
-    /// True if this press is new: the other way (key events or the controller reading) didn't act on the same button
-    /// in the last moment. The same way may always act again (a second press, or a held key's repeat).
-    /// </summary>
-    private bool Claim(string button, string source)
-    {
-        var now = DateTime.UtcNow;
-        if (_claims.TryGetValue(button, out var last) && last.Source != source && now - last.At < SamePress) return false;
-        _claims[button] = (source, now);
-        return true;
-    }
-
-    // ---- #215: the controller, read directly while the widget is in front ----
-
-    private bool _gameBarOpen;
-
-    /// <summary>Game Bar is open with the widget showing (not pinned over a game being played). Set by App.</summary>
-    public bool GameBarOpen
-    {
-        get => _gameBarOpen;
-        set { _gameBarOpen = value; UpdatePad(); }
-    }
-
-    private void UpdatePad()
-    {
-        bool run;
-        try { run = _gameBarOpen && _windowActive && _windowVisible && Gamepad.Gamepads.Count > 0; }
-        catch (Exception) { run = false; }
-        if (run == _padTimer.IsEnabled) return;
-        _padLast = Reading(); // buttons already down when the widget came forward aren't presses
-        if (run) _padTimer.Start(); else _padTimer.Stop();
-        WidgetLog.Write(run ? $"Pad: reading the controller ({Gamepad.Gamepads.Count})" : "Pad: stopped (widget not in front)");
-    }
-
-    private static GamepadButtons Reading()
-    {
-        var buttons = GamepadButtons.None;
-        try
-        {
-            foreach (var pad in Gamepad.Gamepads)
-            {
-                var r = pad.GetCurrentReading();
-                buttons |= r.Buttons;
-                // The left stick counts as the D-pad once pushed most of the way.
-                if (r.LeftThumbstickY > 0.7) buttons |= GamepadButtons.DPadUp;
-                if (r.LeftThumbstickY < -0.7) buttons |= GamepadButtons.DPadDown;
-                if (r.LeftThumbstickX < -0.7) buttons |= GamepadButtons.DPadLeft;
-                if (r.LeftThumbstickX > 0.7) buttons |= GamepadButtons.DPadRight;
-            }
-        }
-        catch (Exception) { }
-        return buttons;
-    }
-
-    private void PadTick()
-    {
-        var now = Reading();
-        var pressed = now & ~_padLast;
-        var released = _padLast & ~now;
-        _padLast = now;
-        if (pressed == GamepadButtons.None && released == GamepadButtons.None) return;
-        if (released.HasFlag(GamepadButtons.A)) AUp();
-        if (Down(GamepadButtons.DPadUp, "Up")) Move(-1);
-        if (Down(GamepadButtons.DPadDown, "Down")) Move(1);
-        if (Down(GamepadButtons.DPadLeft, "Left")) Adjust(-1);
-        if (Down(GamepadButtons.DPadRight, "Right")) Adjust(1);
-        if (Down(GamepadButtons.A, "A")) ADown("controller");
-        if (Down(GamepadButtons.X, "X"))
-        {
-            if (_view is { Action: { } a, ActionButton: "X" }) RunAction(a);
-            else if (_view is { ShowsControls: true, ReadOnly: false }) _ = _app.SendAsync(WidgetProtocol.Save);
-        }
-        if (Down(GamepadButtons.Y, "Y") && _view is { ShowsControls: true, HasChanges: true }) _ = _app.SendAsync(WidgetProtocol.Undo);
-
-        bool Down(GamepadButtons b, string name)
-        {
-            if (!pressed.HasFlag(b)) return false;
-            var mine = Claim(name, "controller");
-            WidgetLog.Write($"Pad {name} on {_focusId ?? "nothing"}{(mine ? "" : " (already seen as a key)")}");
-            return mine;
-        }
-    }
-
-    private static bool IsA(VirtualKey key) => key is VirtualKey.GamepadA or VirtualKey.Enter or VirtualKey.Space;
-
-    /// <summary>A pressed: the focused row's action (Frame generation's on/off toggles), once per press.</summary>
-    private void ADown(string seenBy)
-    {
-        if (_aDown) return;
-        _aDown = true;
-        var row = FocusedRow();
-        WidgetLog.Write($"A ({seenBy}) on {row?.Id ?? _focusId ?? "nothing"}");
-        if (row is not null) Press(row);
-        else if (_focusId is { } id && id.StartsWith("action:", StringComparison.Ordinal)) RunAction(id["action:".Length..]);
-        else if (_focusId is { } game && game.StartsWith("play:", StringComparison.Ordinal)) Play(game["play:".Length..]);
-    }
-
-    private void AUp()
-    {
-        _aDown = false;
-        CancelHold();
-    }
-
-    private void Adjust(int direction)
-    {
-        if (FocusedRow() is not { ReadOnly: false, HoldToTurnOn: false } row)
-        {
-            WidgetLog.Write($"Left/Right: nothing to change on {_focusId ?? "nothing"} ({(FocusedRow() is { ReadOnly: true } ? "read-only" : "not a value row")})");
+            WidgetLog.Write($"Left/Right: nothing to change on {_focusId ?? "nothing"} ({(focused is { ReadOnly: true } ? "read-only" : "not a value row")})");
             return;
         }
         if (row.Kind is "Choice" or "Stepper" or "Toggle") _ = _app.SendAsync(WidgetProtocol.Adjust, row.Id, direction);
@@ -806,12 +712,15 @@ public sealed partial class WidgetPage : UserControl
 
     private void StartHold()
     {
+        if (_holding) return;
+        _holding = true;
         _holdStart = DateTime.UtcNow;
         _holdTimer.Start();
     }
 
     private void CancelHold()
     {
+        _holding = false;
         _holdTimer.Stop();
         if (_holdRing is { } ring) ring.StrokeDashArray = Dash(0);
     }
@@ -823,6 +732,7 @@ public sealed partial class WidgetPage : UserControl
         if (_holdRing is { } ring) ring.StrokeDashArray = Dash(26 * progress);
         if (progress < 1) return;
         _holdTimer.Stop();
+        _holding = false;
         _ = _app.SendAsync(WidgetProtocol.Hold, FocusedRow()?.Id);
     }
 
