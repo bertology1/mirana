@@ -150,25 +150,27 @@ public sealed class BrokerSession(string dataDir)
     {
         if (_game is null || _model is not { } model || !model.Current.IsOn || model.AntiCheat || _ls.Status.Install is not { } install) return;
         var gamePid = LsHotkey.ProcessId((nint)_gameHwnd);
-        var wait = TimeSpan.FromSeconds(model.Current.AutoScaleDelay + (lsRestarted ? 4 : 2));
+        var wait = LsHotkey.FallbackWait(model.Current.AutoScaleDelay, lsRestarted);
         bool IsGame(nint w) => gamePid != 0
             ? LsHotkey.ProcessId(w) == gamePid
             : LsHotkey.ProcessName(w) is { } n && !n.StartsWith("GameAtlas", StringComparison.OrdinalIgnoreCase)
                 && !n.StartsWith("GameBar", StringComparison.OrdinalIgnoreCase) && n != LsLocator.ProcessName && n != "explorer";
-        // #196: the player is told 5 s before the press. The helper has no window: Game Atlas shows the note.
-        void Notice()
+        // #196: the player is told before the press (#251: as long ahead as the wait allows, 5 s at most). The helper
+        // has no window: Game Atlas shows the note.
+        Action NoticeIn(TimeSpan press) => () =>
         {
-            try { OverlayNotice.Write(dataDir, LsHotkey.NoticeText, DateTimeOffset.Now); Log.Write("Notice: frame generation in 5 s"); }
+            var text = LsHotkey.NoticeFor(press);
+            try { OverlayNotice.Write(dataDir, text, DateTimeOffset.Now); Log.Write($"Notice: {text}"); }
             catch (Exception ex) { Log.Write($"Notice failed: {ex.Message}"); }
-        }
+        };
         _ = Task.Run(async () =>
         {
             try
             {
                 // LS may still be restarting with the new values: try again a little later, once.
-                var result = await LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, wait, Notice);
+                var result = await LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, wait, NoticeIn(wait));
                 if (result is LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront)
-                    await LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, TimeSpan.FromSeconds(4), Notice);
+                    await LsHotkey.StartScalingAsync(install.SettingsPath, IsGame, TimeSpan.FromSeconds(4), NoticeIn(TimeSpan.FromSeconds(4)));
             }
             catch (Exception ex) { Log.Write($"Hotkey failed: {ex.Message}"); }
         });

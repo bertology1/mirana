@@ -88,23 +88,49 @@ public static class LsHotkey
         };
     }
 
-    /// <summary>How long before the press the player is told frame generation is coming (#196).</summary>
+    /// <summary>
+    /// The longest the player is told ahead of the press that frame generation is coming (#196). #251: a shorter wait
+    /// gets a shorter notice (<see cref="LeadFor"/>), so the notice never holds frame generation back.
+    /// </summary>
     public static readonly TimeSpan NoticeLead = TimeSpan.FromSeconds(5);
 
-    /// <summary>What the player is told, <see cref="NoticeLead"/> before the press.</summary>
+    /// <summary>What the player is told with the full <see cref="NoticeLead"/>.</summary>
     public const string NoticeText = "Frame generation starts in 5 seconds";
+
+    /// <summary>
+    /// #251: how long after LS's own auto-scale delay the hotkey fallback waits before pressing, so it never presses
+    /// while LS is about to scale by itself (the hotkey toggles, so an early press would turn scaling off again).
+    /// </summary>
+    public static readonly TimeSpan AutoScaleGrace = TimeSpan.FromSeconds(1);
+
+    /// <summary>#251: the same when LS was just restarted with new values (it needs a moment to load them).</summary>
+    public static readonly TimeSpan RestartGrace = TimeSpan.FromSeconds(3);
+
+    /// <summary>How long the fallback waits after the game is in front: LS's auto-scale delay plus the grace.</summary>
+    public static TimeSpan FallbackWait(int autoScaleDelaySeconds, bool lsRestarted = false) =>
+        TimeSpan.FromSeconds(Math.Max(0, autoScaleDelaySeconds)) + (lsRestarted ? RestartGrace : AutoScaleGrace);
+
+    /// <summary>The notice's lead for a press <paramref name="wait"/> away: the whole wait, at most <see cref="NoticeLead"/>.</summary>
+    public static TimeSpan LeadFor(TimeSpan wait) => wait < NoticeLead ? (wait < TimeSpan.Zero ? TimeSpan.Zero : wait) : NoticeLead;
+
+    /// <summary>What the player is told for a press <paramref name="wait"/> away (#196, #251).</summary>
+    public static string NoticeFor(TimeSpan wait)
+    {
+        var seconds = (int)Math.Ceiling(LeadFor(wait).TotalSeconds);
+        return seconds <= 0 ? "Frame generation is starting" : $"Frame generation starts in {seconds} second{(seconds == 1 ? "" : "s")}";
+    }
 
     /// <summary>
     /// Waits, then presses LS's current hotkey once if the game is in front, LS is running and it isn't scaling yet.
     /// <paramref name="isGame"/> says whether the window in front is the game's. With <paramref name="notice"/> (#196),
-    /// the same checks are made <see cref="NoticeLead"/> before the press (the wait stays the same in all), and only if
+    /// the same checks are made <see cref="LeadFor"/> before the press (the wait stays the same in all), and only if
     /// they pass is the player told and the hotkey pressed when the lead is over.
     /// </summary>
     public static async Task<LsHotkeyResult> StartScalingAsync(string settingsPath, Func<nint, bool> isGame, TimeSpan wait,
         Action? notice = null, CancellationToken ct = default)
     {
         if (!OperatingSystem.IsWindows()) return LsHotkeyResult.NotWindows;
-        var lead = notice is null ? TimeSpan.Zero : NoticeLead;
+        var lead = notice is null ? TimeSpan.Zero : LeadFor(wait);
         await Task.Delay(wait > lead ? wait - lead : TimeSpan.Zero, ct);
         string detail;
         if (notice is not null)

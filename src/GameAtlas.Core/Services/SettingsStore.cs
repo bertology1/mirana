@@ -48,12 +48,12 @@ public sealed class SettingsStore(string file)
                 try { File.Copy(file, file + ".unreadable", overwrite: true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 Log?.Invoke("settings.json couldn't be read; starting from the defaults (a copy is in settings.json.unreadable)");
             }
-            return _value = new GameAtlasSettings();
+            return _value = new GameAtlasSettings { LsDelayLowered = true }; // nothing saved on the old default (#251)
         }
         // Stores added after the file was written default to on.
         var stores = new GameAtlasSettings().EnabledStores;
         foreach (var (store, on) in saved.EnabledStores) stores[store] = on;
-        return _value = FontStyles.Migrate(saved) with
+        return _value = FrameGen.FrameGenSettings.LowerOldDelays(FontStyles.Migrate(saved)) with
         {
             EnabledStores = stores,
             Sounds = saved.Sounds ?? new(),

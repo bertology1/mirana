@@ -24,7 +24,7 @@ public class OverlayNoticeTests
     }
 
     [Fact]
-    public void The_notice_comes_five_seconds_before_the_press()
+    public void The_notice_comes_at_most_five_seconds_before_the_press()
     {
         Assert.Equal(TimeSpan.FromSeconds(5), LsHotkey.NoticeLead);
         Assert.Contains("5 seconds", LsHotkey.NoticeText);
