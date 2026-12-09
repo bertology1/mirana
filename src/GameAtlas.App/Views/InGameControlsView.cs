@@ -19,7 +19,7 @@ public enum InGameControlsChoice { TurnOn, NotNow, GotIt }
 public sealed partial class InGameControlsView : UserControl, IInputView
 {
     private static readonly Color Card = C(0x141A22), Text = C(0xF4F7FA), Text2 = C(0xC9D2DC), Text3 = C(0xAEB8C4),
-        Teal = C(0x3DDBC4), Raised = C(0x1C2330), Dark = C(0x0B0F14), Green = C(0x3FBF5A);
+        Line = C(0xA893FF), Raised = C(0x1C2330), Dark = C(0x0B0F14), Green = C(0x3FBF5A);
 
     private readonly Grid _root = new() { Background = new SolidColorBrush(Color.FromArgb(0xC7, 5, 7, 11)) };
     private bool _on;
@@ -57,7 +57,7 @@ public sealed partial class InGameControlsView : UserControl, IInputView
     private UIElement AskCard()
     {
         var left = new StackPanel { Spacing = 24 };
-        left.Children.Add(Words("Game improvements", 16, Teal, FontWeights.SemiBold, upper: true));
+        left.Children.Add(Words("Game improvements", 16, Line, FontWeights.SemiBold, upper: true));
         left.Children.Add(Heading("Turn on in-game controls?"));
         left.Children.Add(Paragraph("Change frame generation without leaving your game. Press the Xbox button while playing, " +
             "and Game Atlas is at the top of Game Bar.", 20, Text2));
@@ -72,14 +72,14 @@ public sealed partial class InGameControlsView : UserControl, IInputView
         var notice = new Grid { ColumnSpacing = 12 };
         notice.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         notice.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        notice.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 0, 0) });
+        notice.Children.Add(new Ellipse { Width = 10, Height = 10, Fill = new SolidColorBrush(Line), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 8, 0, 0) });
         var noticeText = Paragraph("Windows will ask for permission once, so Lossless Scaling can run hidden in the background.", 18, Text2);
         Grid.SetColumn(noticeText, 1);
         notice.Children.Add(noticeText);
         left.Children.Add(new Border
         {
             Padding = new Thickness(16, 12, 16, 12), CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Card),
-            BorderBrush = new SolidColorBrush(Teal), BorderThickness = new Thickness(1), Child = notice,
+            BorderBrush = new SolidColorBrush(Line), BorderThickness = new Thickness(1), Child = notice,
         });
 
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Margin = new Thickness(0, 8, 0, 0) };
@@ -113,7 +113,7 @@ public sealed partial class InGameControlsView : UserControl, IInputView
         for (var i = 0; i < lines.Length; i++)
         {
             var step = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-            var number = Words((i + 1).ToString(), 22, Teal, FontWeights.SemiBold);
+            var number = Words((i + 1).ToString(), 22, Line, FontWeights.SemiBold);
             number.FontFamily = TypeScale.DisplayFont;
             number.Width = 24;
             step.Children.Add(number);
@@ -207,7 +207,7 @@ public sealed partial class InGameControlsView : UserControl, IInputView
         var row = new Grid { ColumnSpacing = 16 };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        row.Children.Add(new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 9, 0, 0) });
+        row.Children.Add(new Ellipse { Width = 12, Height = 12, Fill = new SolidColorBrush(Line), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 9, 0, 0) });
         var words = new StackPanel { Spacing = 4 };
         words.Children.Add(Words(title, 20, Text, FontWeights.SemiBold));
         words.Children.Add(Paragraph(text, 18, Text2));
@@ -216,7 +216,7 @@ public sealed partial class InGameControlsView : UserControl, IInputView
         return row;
     }
 
-    /// <summary>A pill button with its controller glyph; the focused one has the ring, scale and teal glow.</summary>
+    /// <summary>A pill button with its controller glyph; the focused one has the ring, scale and Ultraviolet glow.</summary>
     private static UIElement Button(string glyph, string label, bool focused, Action tapped)
     {
         var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12, HorizontalAlignment = HorizontalAlignment.Center };

@@ -66,7 +66,7 @@
                             <TextBlock x:Name="PreviewTitleText" FontSize="40" FontWeight="Bold" TextWrapping="NoWrap"
                                        TextTrimming="CharacterEllipsis" VerticalAlignment="Bottom" />
                         </Grid>
-                        <Border Width="70" Height="20" CornerRadius="6" Background="#FF3DDBC4" Margin="16,0,0,18"
+                        <Border Width="70" Height="20" CornerRadius="6" Background="{StaticResource AccentFillBrush}" Margin="16,0,0,18"
                                 HorizontalAlignment="Left" VerticalAlignment="Bottom" />
                     </Grid>
                 </Border>
@@ -125,9 +125,9 @@
                                         </Grid>
                                     </Border>
                                     <Border Margin="-3" CornerRadius="15" BorderThickness="3" BorderBrush="#FFF4F7FA" Opacity="0" />
-                                    <Border CornerRadius="8" Background="#FF3DDBC4" Padding="10,0" Height="30" Margin="10"
+                                    <Border CornerRadius="8" Background="{StaticResource AccentFillBrush}" Padding="10,0" Height="30" Margin="10"
                                             HorizontalAlignment="Left" VerticalAlignment="Top" Visibility="Collapsed">
-                                        <TextBlock Text="✓ In use" FontSize="14" FontWeight="Bold" Foreground="#FF04211D" VerticalAlignment="Center" />
+                                        <TextBlock Text="✓ In use" FontSize="14" FontWeight="Bold" Foreground="#FFFFFFFF" VerticalAlignment="Center" />
                                     </Border>
                                     <Border CornerRadius="8" Background="#D9080B10" Padding="10,0" Height="30" Margin="10"
                                             HorizontalAlignment="Right" VerticalAlignment="Bottom" Visibility="Collapsed">

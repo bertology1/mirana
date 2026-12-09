@@ -19,7 +19,7 @@ namespace GameAtlas.App.Views;
 /// </summary>
 public sealed partial class SettingsView
 {
-    private static readonly Color Teal = Color.FromArgb(255, 0x3D, 0xDB, 0xC4);
+    private static readonly Color Violet = Accent.Line; // #232
     private static readonly Color Muted = Color.FromArgb(255, 0xAE, 0xB8, 0xC4);
     private static readonly Color Amber = Color.FromArgb(255, 0xE8, 0xB9, 0x31);
     private static readonly Color Card = Color.FromArgb(255, 0x12, 0x1A, 0x23);
@@ -329,8 +329,8 @@ public sealed partial class SettingsView
     private static StackPanel Connected()
     {
         var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        p.Children.Add(new FontIcon { Glyph = "", FontSize = 16, Foreground = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Center });
-        p.Children.Add(Text("Connected", 16, 600, Teal));
+        p.Children.Add(new FontIcon { Glyph = "", FontSize = 16, Foreground = new SolidColorBrush(Violet), VerticalAlignment = VerticalAlignment.Center });
+        p.Children.Add(Text("Connected", 16, 600, Violet));
         return p;
     }
 

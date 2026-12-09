@@ -12,12 +12,16 @@
             <Color x:Key="GameAtlasBg">#FF101218</Color>
             <Color x:Key="GameAtlasSurface">#FF181B23</Color>
             <Color x:Key="GameAtlasPanel">#FF1F232D</Color>
-            <Color x:Key="GameAtlasAccent">#FF5EE6D0</Color>
+            <!-- #232: the Ultraviolet pair. AccentFill for surfaces (white text on it), AccentLine for thin lines, links,
+                 small icons and small text. Services/Accent.cs has the same colours for code. -->
+            <Color x:Key="AccentFill">#FF7A5CFF</Color>
+            <Color x:Key="AccentLine">#FFA893FF</Color>
             <Color x:Key="GameAtlasMuted">#FF9AA6B5</Color>
             <SolidColorBrush x:Key="BgBrush" Color="{StaticResource GameAtlasBg}" />
             <SolidColorBrush x:Key="SurfaceBrush" Color="{StaticResource GameAtlasSurface}" />
             <SolidColorBrush x:Key="PanelBrush" Color="{StaticResource GameAtlasPanel}" />
-            <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource GameAtlasAccent}" />
+            <SolidColorBrush x:Key="AccentFillBrush" Color="{StaticResource AccentFill}" />
+            <SolidColorBrush x:Key="AccentLineBrush" Color="{StaticResource AccentLine}" />
             <SolidColorBrush x:Key="MutedBrush" Color="{StaticResource GameAtlasMuted}" />
             <SolidColorBrush x:Key="HairlineBrush" Color="#1FFFFFFF" />
             <!-- Type (#17): Inter for the UI, bundled; Segoe UI Variable if it can't load. Display text uses Outfit (TypeScale). -->

@@ -15,7 +15,7 @@ namespace GameAtlas.Widget;
 
 /// <summary>
 /// The widget's one page (#163, #168, #169), drawn in code from the broker's <see cref="WidgetView"/>: a header (art,
-/// title, store logo, status in teal, profile chip), one flat list of Lossless Scaling rows, the Save button and the
+/// title, store logo, status in Ultraviolet (#232), profile chip), one flat list of Lossless Scaling rows, the Save button and the
 /// tuning link. A state from #169 replaces the list with a message and one action; with no game running, "Jump back
 /// in" lists recent games (#220). B, LB and RB are left to Game Bar.
 /// #220: it looks like Microsoft's own Game Bar widgets: no fill of its own (Game Bar paints the panel), 24 px padding,
@@ -29,7 +29,7 @@ public sealed partial class WidgetPage : UserControl
         /// <summary>A well inside a row (toggle track, unselected pill), darker than the row.</summary>
         Raised = C(0x2A2E33),
         Outline = C(0x45484B),
-        Text = C(0xF4F7FA), Text2 = C(0xC9D2DC), Text3 = C(0xAEB8C4), Teal = C(0x3DDBC4), Green = C(0x3FBF5A),
+        Text = C(0xF4F7FA), Text2 = C(0xC9D2DC), Text3 = C(0xAEB8C4), Violet = C(0xA893FF), Green = C(0x3FBF5A),
         Amber = C(0xE0A93A), Muted = C(0x8A8F99), Error = C(0xF07167);
 
     // #216/#220: Windows' own fonts, as in Game Bar's built-in widgets.
@@ -218,8 +218,8 @@ public sealed partial class WidgetPage : UserControl
         if (StoreLogo(view.GameStore, 14) is { } logo) status.Children.Add(logo);
         if (view.Status is { } s)
         {
-            status.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Center });
-            status.Children.Add(Label(s, CaptionSize, Teal, FontWeights.Normal));
+            status.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = new SolidColorBrush(Violet), VerticalAlignment = VerticalAlignment.Center });
+            status.Children.Add(Label(s, CaptionSize, Violet, FontWeights.Normal));
         }
         var titles = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
         titles.Children.Add(new TextBlock
@@ -254,7 +254,7 @@ public sealed partial class WidgetPage : UserControl
     {
         var panel = new StackPanel { Spacing = 8 };
         if (view.Progress)
-            panel.Children.Add(new ProgressRing { IsActive = true, Width = 28, Height = 28, Foreground = new SolidColorBrush(Teal), HorizontalAlignment = HorizontalAlignment.Left });
+            panel.Children.Add(new ProgressRing { IsActive = true, Width = 28, Height = 28, Foreground = new SolidColorBrush(Violet), HorizontalAlignment = HorizontalAlignment.Left });
         var error = view.State is "CouldNotSave" or "SettingsDamaged" or "CouldNotStart";
         panel.Children.Add(new TextBlock
         {
@@ -352,7 +352,7 @@ public sealed partial class WidgetPage : UserControl
                 if (row.HoldToTurnOn)
                 {
                     // Anti-cheat game: a ring fills while A is held (#135).
-                    var ring = new Ellipse { Width = 28, Height = 28, StrokeThickness = 3, Stroke = new SolidColorBrush(Teal), StrokeDashArray = Dash(0) };
+                    var ring = new Ellipse { Width = 28, Height = 28, StrokeThickness = 3, Stroke = new SolidColorBrush(Violet), StrokeDashArray = Dash(0) };
                     _holdRing = ring;
                     panel.Children.Add(Label("Hold", BodySize, Text2, FontWeights.Normal));
                     panel.Children.Add(new Grid { Children = { new Ellipse { Width = 28, Height = 28, StrokeThickness = 3, Stroke = new SolidColorBrush(Raised) }, Glyph("A", small: true), ring } });
@@ -501,7 +501,7 @@ public sealed partial class WidgetPage : UserControl
                 Text = game.Title, FontFamily = Outfit, FontSize = 17, FontWeight = FontWeights.Bold,
                 Foreground = new SolidColorBrush(Text), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1,
             });
-            titles.Children.Add(Label(game.Status, 14, on ? Teal : Text3, FontWeights.Normal));
+            titles.Children.Add(Label(game.Status, 14, on ? Violet : Text3, FontWeights.Normal));
             var line = new Grid { ColumnSpacing = 12 };
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

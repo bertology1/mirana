@@ -17,7 +17,7 @@
             <!-- Full-screen artwork of the highlighted game, behind everything. -->
             <controls:Backdrop x:Name="Backdrop" Grid.RowSpan="2" />
 
-            <!-- Top bar (#20). Left: the sections, LB Home · Library · Apps · Analytics RB, with a teal underline that glides between them.
+            <!-- Top bar (#20). Left: the sections, LB Home · Library · Apps · Analytics RB, with an Ultraviolet underline that glides between them.
                  Right: the settings cog (#164), Wi-Fi, battery, clock and the profile picture. The version is in the Device drawer. -->
             <Grid x:Name="TopBar" Padding="64,24,64,0" Canvas.ZIndex="2" Height="72">
                 <TextBlock x:Name="VersionText" Visibility="Collapsed" />
@@ -37,7 +37,7 @@
                         </Border>
                     </StackPanel>
                     <Canvas VerticalAlignment="Bottom" Height="3" Margin="0,0,0,-10" IsHitTestVisible="False">
-                        <Rectangle x:Name="TabUnderline" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{StaticResource AccentBrush}" />
+                        <Rectangle x:Name="TabUnderline" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{StaticResource AccentLineBrush}" />
                     </Canvas>
                 </Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="26">
@@ -47,7 +47,7 @@
                             AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings">
                         <FontIcon Glyph="&#xE713;" FontSize="20" Foreground="#FFF4F7FA" />
                     </Border>
-                    <Ellipse x:Name="UpdateDot" Width="10" Height="10" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"
+                    <Ellipse x:Name="UpdateDot" Width="10" Height="10" Fill="{StaticResource AccentLineBrush}" VerticalAlignment="Center"
                              Visibility="Collapsed" ToolTipService.ToolTip="Updates available (View › Updates)" />
                     <FontIcon x:Name="NetworkIcon" FontSize="22" Foreground="#FFF4F7FA" Visibility="Collapsed" />
                     <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
