@@ -186,6 +186,57 @@ public class CrashReportTests
         finally { File.Delete(path); }
     }
 
+    [Fact]
+    public void A_test_report_is_marked_as_a_test_and_scrubbed_like_a_real_one()
+    {
+        var report = CrashReportBuilder.Test(DateTimeOffset.UtcNow, Context with { DeviceModel = "Robert's Ally" },
+            [new Breadcrumb(DateTimeOffset.UtcNow, "view", "Settings")], ["Robert"]);
+        Assert.True(report.IsTest);
+        Assert.False(report.ClosedTheApp);
+        Assert.StartsWith("Test report from Game Atlas Settings", report.Summary);
+        Assert.DoesNotContain("Robert", report.ToText());
+        using var evt = JsonDocument.Parse(SentryEnvelope.EventJson(report));
+        Assert.Equal("info", evt.RootElement.GetProperty("level").GetString());
+        Assert.Equal("yes", evt.RootElement.GetProperty("tags").GetProperty("test").GetString());
+        Assert.Equal("GameAtlas.TestReportException", evt.RootElement.GetProperty("exception").GetProperty("values")[0].GetProperty("type").GetString());
+        // A real report says test: no.
+        using var real = JsonDocument.Parse(SentryEnvelope.EventJson(Forced()));
+        Assert.Equal("no", real.RootElement.GetProperty("tags").GetProperty("test").GetString());
+    }
+
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.OK, true, "Sentry accepted the test report")]
+    [InlineData(System.Net.HttpStatusCode.Unauthorized, false, "isn't accepted by project 123")]
+    [InlineData(System.Net.HttpStatusCode.TooManyRequests, false, "rate-limiting")]
+    [InlineData(System.Net.HttpStatusCode.BadRequest, false, "HTTP 400")]
+    public void The_test_says_what_sentry_did_without_showing_the_key(System.Net.HttpStatusCode status, bool accepted, string says)
+    {
+        var dsn = SentryDsn.Parse("https://abcsecret@o1.ingest.sentry.io/123")!;
+        var report = CrashReportBuilder.Test(DateTimeOffset.UtcNow, Context, [], []);
+        var result = SentryEnvelope.TrySendAsync(new HttpClient(new StubHandler(status)), report, dsn, "game-atlas/1").Result;
+        Assert.Equal(accepted, result.Accepted);
+        Assert.Equal((int)status, result.Status);
+        var line = result.Describe(dsn, report.EventId);
+        Assert.Contains(says, line);
+        Assert.DoesNotContain("abcsecret", line);
+    }
+
+    [Fact]
+    public void The_test_says_when_sentry_cant_be_reached()
+    {
+        var dsn = SentryDsn.Parse("https://abc@o1.ingest.sentry.io/123")!;
+        var result = SentryEnvelope.TrySendAsync(new HttpClient(new FailingHandler()), CrashReportBuilder.Test(DateTimeOffset.UtcNow, Context, [], []), dsn, "game-atlas/1").Result;
+        Assert.False(result.Accepted);
+        Assert.Null(result.Status);
+        Assert.Contains("Couldn't reach o1.ingest.sentry.io", result.Describe(dsn, "0123456789abcdef"));
+    }
+
+    private sealed class FailingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            throw new HttpRequestException(HttpRequestError.NameResolutionError, "no DNS");
+    }
+
     private sealed class StubHandler(System.Net.HttpStatusCode status) : HttpMessageHandler
     {
         public HttpRequestMessage? Request { get; private set; }

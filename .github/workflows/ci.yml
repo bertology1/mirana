@@ -111,6 +111,39 @@ jobs:
           if ($text -match 'SentryDsn = "https://[^"]+@[^"]+/\d+"') { Write-Host 'Crash reports: built in' }
           else { Write-Host '::warning::No SENTRY_DSN secret: crash reports are off in this build' }
 
+
+      - name: Check crash reports reach Sentry
+        # One test event per build (environment "ci", tag test=yes), the same envelope the app sends. Never prints the DSN.
+        shell: pwsh
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          if (-not $env:SENTRY_DSN) { Write-Host '::warning::Crash reports: no SENTRY_DSN secret, so the Sentry pipeline is not tested (and is off in this build)'; exit 0 }
+          $u = $null
+          if (-not [Uri]::TryCreate($env:SENTRY_DSN.Trim(), 'Absolute', [ref]$u) -or -not $u.UserInfo) { Write-Host '::warning::Crash reports: SENTRY_DSN is not a DSN (https://<key>@<host>/<project>)'; exit 0 }
+          $key = $u.UserInfo.Split(':')[0]
+          $path = $u.AbsolutePath.Trim('/')
+          $project = $path.Substring($path.LastIndexOf('/') + 1)
+          $prefix = if ($path.Contains('/')) { '/' + $path.Substring(0, $path.LastIndexOf('/')) } else { '' }
+          $endpoint = "https://$($u.Authority)$prefix/api/$project/envelope/"
+          [xml]$manifest = Get-Content 'src\GameAtlas.App\Package.appxmanifest'
+          $version = $manifest.Package.Identity.Version
+          $id = [guid]::NewGuid().ToString('N')
+          $now = [DateTime]::UtcNow.ToString('o')
+          $evt = @{ event_id = $id; timestamp = $now; platform = 'csharp'; level = 'info'; environment = 'ci'
+                    release = "game-atlas@$version"; message = @{ formatted = "CI check: crash report pipeline (run $env:GITHUB_RUN_NUMBER)" }
+                    tags = @{ test = 'yes'; source = 'ci' } } | ConvertTo-Json -Compress -Depth 5
+          $body = "{`"event_id`":`"$id`",`"sent_at`":`"$now`"}`n{`"type`":`"event`",`"length`":$([Text.Encoding]::UTF8.GetByteCount($evt))}`n$evt`n"
+          try {
+            $r = Invoke-WebRequest -Uri $endpoint -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'application/x-sentry-envelope' `
+              -Headers @{ 'X-Sentry-Auth' = "Sentry sentry_version=7, sentry_client=game-atlas-ci/1, sentry_key=$key" } -UseBasicParsing -TimeoutSec 20
+            Write-Host "Crash reports: Sentry accepted the CI test event (HTTP $($r.StatusCode), event $($id.Substring(0,8)), project $project)"
+          }
+          catch {
+            $code = $_.Exception.Response.StatusCode.value__
+            Write-Host "::warning::Crash reports: Sentry did not accept the CI test event (HTTP $code). Check the SENTRY_DSN secret."
+          }
+
       - name: Check the package is signed
         shell: pwsh
         run: |

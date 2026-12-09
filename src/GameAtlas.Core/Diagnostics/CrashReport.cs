@@ -18,10 +18,12 @@ public sealed record ReportContext(
 /// <summary>What happened, scrubbed and ready to show the user ("View the full report") and to send.</summary>
 public sealed record CrashReport(
     string EventId, DateTimeOffset Time, bool ClosedTheApp, ReportContext Context,
-    IReadOnlyList<CrashLogEntry> Errors, WindowsErrorEvent? WindowsError, IReadOnlyList<Breadcrumb> Breadcrumbs)
+    IReadOnlyList<CrashLogEntry> Errors, WindowsErrorEvent? WindowsError, IReadOnlyList<Breadcrumb> Breadcrumbs,
+    bool IsTest = false)
 {
     public string Summary =>
-        WindowsError is { } w ? $"Game Atlas closed unexpectedly ({w.ExceptionCode} in {w.FaultingModule})"
+        IsTest ? "Test report from Game Atlas Settings (not a real problem)"
+        : WindowsError is { } w ? $"Game Atlas closed unexpectedly ({w.ExceptionCode} in {w.FaultingModule})"
         : Errors.LastOrDefault() is { } e ? $"{e.ExceptionType ?? "Error"} in {e.Where}"
         : "Game Atlas closed unexpectedly";
 
@@ -79,6 +81,15 @@ public static class CrashReportBuilder
             breadcrumbs.TakeLast(50).Select(b => b with { Category = S(b.Category), Message = S(b.Message) }).ToList());
     }
 
+    /// <summary>
+    /// A clearly-marked test report (Settings › System › Test crash reports): the same path, scrubbing and envelope as a
+    /// real one, tagged test=yes at level info, so it can be filtered out in Sentry.
+    /// </summary>
+    public static CrashReport Test(DateTimeOffset now, ReportContext context, IEnumerable<Breadcrumb> breadcrumbs, IEnumerable<string?> sensitive) =>
+        Build(now, closedTheApp: false, context,
+            [new CrashLogEntry(now, "Settings test", "GameAtlas.TestReportException: sent from Settings › System › Test crash reports. Nothing went wrong.")],
+            null, breadcrumbs, sensitive) with { IsTest = true };
+
     private static string Truncate(string s) => s.Length <= MaxText ? s : s[..MaxText] + "…";
 }
 
@@ -117,6 +128,18 @@ public sealed record SentryDsn(Uri Endpoint, string PublicKey, string ProjectId)
     public string AuthHeader(string client) => $"Sentry sentry_version=7, sentry_client={client}, sentry_key={PublicKey}";
 }
 
+/// <summary>What happened to a report sent to Sentry: <paramref name="Status"/> is null when Sentry wasn't reached.</summary>
+public sealed record SentrySendResult(bool Accepted, int? Status, string? Problem)
+{
+    /// <summary>A line for the player (Settings › Test crash reports). Never shows the key.</summary>
+    public string Describe(SentryDsn dsn, string eventId) =>
+        Accepted ? $"Sentry accepted the test report (event {eventId[..8]}). Look for it in the Sentry project, tagged test: yes."
+        : Status is 401 or 403 ? $"Sentry refused the report (HTTP {Status}): the SENTRY_DSN key isn't accepted by project {dsn.ProjectId}."
+        : Status is 429 ? "Sentry is rate-limiting this project (HTTP 429). Try again in a minute."
+        : Status is { } code ? $"Sentry refused the report (HTTP {code})."
+        : $"Couldn't reach {dsn.Endpoint.Host} ({Problem ?? "no connection"}). Check the network.";
+}
+
 /// <summary>A Sentry envelope for one report: header line, item header line, event JSON (no SDK needed).</summary>
 public static class SentryEnvelope
 {
@@ -140,7 +163,7 @@ public static class SentryEnvelope
             w.WriteString("event_id", r.EventId);
             w.WriteString("timestamp", r.Time.UtcDateTime.ToString("o", CultureInfo.InvariantCulture));
             w.WriteString("platform", "csharp");
-            w.WriteString("level", r.ClosedTheApp ? "fatal" : "error");
+            w.WriteString("level", r.IsTest ? "info" : r.ClosedTheApp ? "fatal" : "error");
             w.WriteString("release", "game-atlas@" + r.Context.AppVersion);
             w.WriteString("environment", r.Context.BuildKind);
             w.WriteStartObject("message"); w.WriteString("formatted", r.Summary); w.WriteEndObject();
@@ -186,6 +209,7 @@ public static class SentryEnvelope
             w.WriteStartObject("tags");
             w.WriteString("display_scale", r.Context.DisplayScale.ToString("0.##", CultureInfo.InvariantCulture));
             w.WriteString("closed_the_app", r.ClosedTheApp ? "yes" : "no");
+            w.WriteString("test", r.IsTest ? "yes" : "no");
             w.WriteEndObject();
 
             w.WriteStartObject("extra");
@@ -199,7 +223,11 @@ public static class SentryEnvelope
     }
 
     /// <summary>Sends the report. Returns true when Sentry accepted it.</summary>
-    public static async Task<bool> SendAsync(HttpClient http, CrashReport report, SentryDsn dsn, string client, CancellationToken ct = default)
+    public static async Task<bool> SendAsync(HttpClient http, CrashReport report, SentryDsn dsn, string client, CancellationToken ct = default) =>
+        (await TrySendAsync(http, report, dsn, client, ct)).Accepted;
+
+    /// <summary>Sends the report and says what happened: accepted, refused (with the HTTP status) or not reached.</summary>
+    public static async Task<SentrySendResult> TrySendAsync(HttpClient http, CrashReport report, SentryDsn dsn, string client, CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, dsn.Endpoint)
         {
@@ -209,10 +237,10 @@ public static class SentryEnvelope
         try
         {
             using var response = await http.SendAsync(request, ct);
-            return response.IsSuccessStatusCode;
+            return new SentrySendResult(response.IsSuccessStatusCode, (int)response.StatusCode, null);
         }
-        catch (HttpRequestException) { return false; }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return false; }
+        catch (HttpRequestException ex) { return new SentrySendResult(false, null, ex.HttpRequestError.ToString()); }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return new SentrySendResult(false, null, "Timeout"); }
     }
 
     private static string FirstLine(string text)
