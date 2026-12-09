@@ -43,6 +43,35 @@ public static class OnceMarker
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
     }
 
+    private static string ChoicePath(string dataDir, string key) => Path.Combine(dataDir, "once", key + ".choice");
+
+    /// <summary>
+    /// #214: the player's last answer to the prompt (In-game controls on or off), kept beside the marker so a settings
+    /// file that lost it gets it back. Null if never answered or unreadable.
+    /// </summary>
+    public static bool? Choice(string dataDir, string key)
+    {
+        try
+        {
+            var file = ChoicePath(dataDir, key);
+            if (!File.Exists(file)) return null;
+            return File.ReadAllText(file).Trim() switch { "on" => true, "off" => false, _ => null };
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    public static bool SetChoice(string dataDir, string key, bool on)
+    {
+        try
+        {
+            var file = ChoicePath(dataDir, key);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, on ? "on" : "off");
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return false; }
+    }
+
     /// <summary>
     /// Whether to show a once-only prompt, and whether settings.json lost the answer and should get it back.
     /// Shown only when neither the settings flag nor the marker says it was shown before.

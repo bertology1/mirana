@@ -283,13 +283,15 @@ public sealed class BrokerSession(string dataDir)
         if (_game is not { } game || _model?.Save() is not { } values) return;
         try
         {
-            // Read again first: Game Atlas may have changed other settings since the widget opened.
-            var latest = await _store.LoadAsync();
-            var previous = latest.FrameGenByGame.GetValueOrDefault(game.Id);
-            var stored = values with { AntiCheat = previous?.AntiCheat ?? AntiCheatSetting.Auto, AutoScaleDelay = previous?.AutoScaleDelay ?? values.AutoScaleDelay };
-            var all = new Dictionary<string, FrameGenSettings>(latest.FrameGenByGame) { [game.Id] = stored };
-            _settings = latest with { FrameGenByGame = all };
-            await _store.SaveAsync(_settings);
+            // #214: only this game's profile changes, on the file as it is now: Game Atlas owns everything else in it.
+            FrameGenSettings stored = values;
+            _settings = await _store.UpdateAsync(latest =>
+            {
+                var previous = latest.FrameGenByGame.GetValueOrDefault(game.Id);
+                stored = values with { AntiCheat = previous?.AntiCheat ?? AntiCheatSetting.Auto, AutoScaleDelay = previous?.AutoScaleDelay ?? values.AutoScaleDelay };
+                var all = new Dictionary<string, FrameGenSettings>(latest.FrameGenByGame) { [game.Id] = stored };
+                return latest with { FrameGenByGame = all };
+            });
             _model.MarkSaved(stored);
             _saveFailed = false;
             _toast = $"Profile saved for {game.Title}";
@@ -308,8 +310,7 @@ public sealed class BrokerSession(string dataDir)
         switch (action)
         {
             case nameof(WidgetAction.GotIt):
-                _settings = await _store.LoadAsync() with { WidgetTipShown = true };
-                await _store.SaveAsync(_settings);
+                _settings = await _store.UpdateAsync(latest => latest with { WidgetTipShown = true });
                 break;
             case nameof(WidgetAction.RetrySave):
                 await SaveAsync();
