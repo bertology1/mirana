@@ -134,7 +134,9 @@ public sealed partial class App : Application
         {
             var widget = new XboxGameBarWidget(w, Window.Current.CoreWindow, frame);
             _widget = widget;
-            widget.CompactModeEnabledChanged += (_, _) => RunOnUi(() => page.Compact = widget.CompactModeEnabled);
+            widget.CompactModeEnabledChanged += (_, _) => RunOnUi(() => { page.Compact = widget.CompactModeEnabled; _ = FitWidthAsync(widget, "compact mode changed"); });
+            widget.WindowBoundsChanged += (_, _) => WidgetLog.Write($"Window bounds: {widget.WindowBounds.Width:0}×{widget.WindowBounds.Height:0}");
+            _ = FitWidthAsync(widget, "opened");
             widget.VisibleChanged += (_, _) => _ = SendAsync(widget.Visible ? WidgetProtocol.Shown : WidgetProtocol.Hidden);
             page.Compact = widget.CompactModeEnabled;
             // #215: the controller is read only while Game Bar is open over the game (never while pinned during play).
@@ -153,6 +155,25 @@ public sealed partial class App : Application
         Window.Current.Activate();
         WidgetLog.Write("Window shown in Game Bar");
         _ = StartBrokerAsync();
+    }
+
+    /// <summary>
+    /// #257: as wide as Game Bar's own widgets. Game Bar keeps the size the widget first had, so the manifest's width
+    /// doesn't reach a widget that is already installed: ask for it here, and keep it from being made narrower.
+    /// </summary>
+    private static async Task FitWidthAsync(XboxGameBarWidget widget, string why)
+    {
+        try
+        {
+            var bounds = widget.WindowBounds;
+            WidgetLog.Write($"Width check ({why}): {bounds.Width:0}×{bounds.Height:0}, compact {widget.CompactModeEnabled}");
+            widget.MinWindowSize = new Windows.Foundation.Size(WidgetSizes.Width, WidgetSizes.MinHeight);
+            if (!WidgetSizes.TooNarrow(bounds.Width)) return;
+            var size = new Windows.Foundation.Size(WidgetSizes.Width, Math.Max(bounds.Height, WidgetSizes.MinHeight));
+            var result = await widget.TryResizeWindowAsync(size);
+            WidgetLog.Write($"Asked Game Bar for {WidgetSizes.Width:0} wide: {result}; now {widget.WindowBounds.Width:0}×{widget.WindowBounds.Height:0}");
+        }
+        catch (Exception ex) { WidgetLog.Write($"Width check failed: {ex.GetType().Name}: {ex.Message}"); }
     }
 
     private void StartStandalone()
