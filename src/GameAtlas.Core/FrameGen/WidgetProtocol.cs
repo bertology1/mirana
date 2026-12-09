@@ -28,6 +28,19 @@ public static class WidgetProtocol
     public static WidgetView? Deserialize(string json) => JsonSerializer.Deserialize(json, WidgetJson.Default.WidgetView);
 }
 
+/// <summary>
+/// #257: the widget's width. Game Bar's own widgets (Home, Performance) are 464 wide in compact mode; Game Bar keeps the
+/// size a widget had when it was first added, so a manifest change alone never reaches an installed widget: the widget
+/// asks Game Bar for this width itself when it opens narrower.
+/// </summary>
+public static class WidgetSizes
+{
+    public const double Width = 464, MinHeight = 420, MaxWidth = 900;
+
+    /// <summary>True when the widget is narrower than Game Bar's widgets (a pixel of rounding is fine).</summary>
+    public static bool TooNarrow(double width) => width > 0 && width < Width - 1;
+}
+
 /// <summary>One row as the widget draws it (see <c>WidgetRow</c>); kinds and ids are plain strings on the wire.</summary>
 public sealed record WidgetRowView(
     string Id,
