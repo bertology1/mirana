@@ -3,6 +3,7 @@ using GameAtlas.App.Services;
 using GameAtlas.App.Views;
 using GameAtlas.Core.FrameGen;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Services;
 
 namespace GameAtlas.App;
 
@@ -38,13 +39,25 @@ public sealed partial class MainWindow
     /// </summary>
     private void MaybeAskInGameControls()
     {
-        if (IsDemo || !_settingsLoaded || _inGameControlsAskedThisRun || _settings.InGameControlsAsked) return;
+        if (IsDemo || !_settingsLoaded || _inGameControlsAskedThisRun) return;
+        // #211: answered once per install. The marker file keeps the answer if settings.json loses it.
+        var (show, restore, why) = OnceMarker.Decide(_settings.InGameControlsAsked, OnceMarker.ShownAt(_services.DataDir, OnceMarker.InGameControls));
+        if (!show)
+        {
+            _inGameControlsAskedThisRun = true; // settled for this run
+            CrashLog.Note("In-game controls", $"Card not shown: {why}");
+            OnceMarker.Set(_services.DataDir, OnceMarker.InGameControls, DateTimeOffset.Now); // answered on a build without the marker
+            if (restore) _ = ChangeSettingsAsync(_settings with { InGameControlsAsked = true });
+            return;
+        }
         if (Ls.Status.Install is null || _launching || _launchedSinceActive || !_windowActive) return;
         if (_current is not (HomeView or LibraryView) || GameOptions.IsOpen || _drawers.IsOpen) return;
         _inGameControlsAskedThisRun = true;
+        // Shown once, however the card is left (an answer, B, or a game started from behind it): recorded before it opens.
+        var marked = OnceMarker.Set(_services.DataDir, OnceMarker.InGameControls, DateTimeOffset.Now);
+        CrashLog.Note("In-game controls", $"Card shown: {why}{(marked ? "" : " (the marker file couldn't be written)")}");
         InGameControls.ShowAsk();
         Open(InGameControls);
-        // Shown once, however the card is left (an answer, B, or a game started from behind it).
         _ = ChangeSettingsAsync(_settings with { InGameControlsAsked = true });
     }
 
@@ -78,6 +91,7 @@ public sealed partial class MainWindow
     /// <summary>Settings › Game improvements › In-game controls. Turning it on runs the setup if it's needed.</summary>
     private async Task SetInGameControlsAsync(bool on)
     {
+        OnceMarker.Set(_services.DataDir, OnceMarker.InGameControls, DateTimeOffset.Now); // decided in Settings: never asked
         await ChangeSettingsAsync(_settings with { InGameControlsEnabled = on, InGameControlsAsked = true });
         if (on && !IsDemo && Ls.Status.Install is not null && _settings.LsSetupVersion < LsTask.SetupVersion) await RunLsSetupAsync();
         ShowToast(on ? "In-game controls are on. Press the Xbox button in a game, then pick Game Atlas." : "In-game controls are off");

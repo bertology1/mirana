@@ -3,6 +3,7 @@ using GameAtlas.App.Services;
 using GameAtlas.App.Views;
 using GameAtlas.Core.FrameGen;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Services;
 
 namespace GameAtlas.App;
 
@@ -223,9 +224,11 @@ public sealed partial class MainWindow
     /// </summary>
     private void MaybeOfferLsSetup()
     {
-        if (IsDemo || !_settingsLoaded || _lsSetupRunning || !LsSetupPrompt.ShouldShow(Ls.Status, _settings.LsSetupPromptShown)) return;
+        if (IsDemo || !_settingsLoaded || _lsSetupRunning) return;
+        var offered = _settings.LsSetupPromptShown || OnceMarker.Has(_services.DataDir, OnceMarker.LsSetup); // #211: once per install
+        if (!LsSetupPrompt.ShouldShow(Ls.Status, offered)) return;
         if (_launching || _launchedSinceActive || !_windowActive || _current is InGameControlsView) return;
-        if (!_settings.InGameControlsAsked) return; // the card comes first; its answer brings this back
+        if (!_settings.InGameControlsAsked && !OnceMarker.Has(_services.DataDir, OnceMarker.InGameControls)) return; // the card comes first; its answer brings this back
         CrashLog.Note("Lossless Scaling", "Setup: not set up and never offered; showing it once");
         _ = RunLsSetupAsync();
     }
@@ -400,6 +403,7 @@ public sealed partial class MainWindow
                 return;
             }
             // Shown: Game Atlas never shows it on its own again (MaybeOfferLsSetup).
+            OnceMarker.Set(_services.DataDir, OnceMarker.LsSetup, DateTimeOffset.Now);
             if (!_settings.LsSetupPromptShown) await ChangeSettingsAsync(_settings with { LsSetupPromptShown = true });
             switch (await Ls.SetupAsync())
             {

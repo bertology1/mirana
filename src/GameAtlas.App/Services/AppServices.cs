@@ -31,7 +31,7 @@ public sealed class AppServices
             autoLookups: true);
         Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork,
             LibraryService.DefaultOwnedSources(Registries.Default));
-        Settings = new SettingsStore(Path.Combine(DataDir, "settings.json"));
+        Settings = new SettingsStore(Path.Combine(DataDir, "settings.json")) { Log = m => CrashLog.Note("Settings", m) };
         Details = new GameDetailsService(
             new RawgClient(http, ApiKeyVault.Rawg.EffectiveKey, ApiKeyVault.Rawg.ProxyUri()),
             Path.Combine(DataDir, "details"));
