@@ -136,8 +136,6 @@ public sealed partial class MainWindow : Window
                 : $"Font style: {FontStyles.Get(id).Name}");
         };
         Settings.TestNotificationsRequested += ShowTestToasts;
-        Settings.TestCrashReportRequested += () => _ = SendTestCrashReportAsync();
-        Settings.TestCrashRequested += () => { CrashLog.Note("Crash report", "Test crash from Settings"); CrashReporter.TestCrash(); };
         Settings.WindowHandle = _hwnd;
 
         // Game options (#62): the drawer closes before anything it opens, and B puts focus back on the same tile.

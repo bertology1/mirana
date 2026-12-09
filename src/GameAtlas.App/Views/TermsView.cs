@@ -29,7 +29,7 @@ public sealed partial class TermsView : UserControl, IInputView
     private const double Scroll = 120;
 
     private readonly Grid _root = new();
-    private readonly TermsConsentModel _model = new();
+    private readonly TermsConsentModel _model = new(offerCrashReports: CrashReporter.CanSend);
     private ScrollViewer? _scroll;
     private bool _wide = true;
 
@@ -56,6 +56,9 @@ public sealed partial class TermsView : UserControl, IInputView
 
     public void OnShown() => Render();
 
+    /// <summary>The first-run answer to "Send crash reports automatically"; null when this build can't send them.</summary>
+    public bool? CrashReportsAnswer => _model.CrashReportsAnswer;
+
     public void OnAction(GameAction action)
     {
         if (_model.Reading)
@@ -77,9 +80,9 @@ public sealed partial class TermsView : UserControl, IInputView
             case GameAction.Y: _model.Y(); Sound?.Invoke(UiSound.Open); Render(); break;
             case GameAction.Left: Move(_model.Left); break;
             case GameAction.Right: Move(_model.Right); break;
-            // The cards scroll if the screen is too small for them; focus stays on the bar.
-            case GameAction.Up: ScrollBy(-Scroll); break;
-            case GameAction.Down: ScrollBy(Scroll); break;
+            // Up/Down move between the two boxes; otherwise the cards scroll if the screen is too small for them.
+            case GameAction.Up: if (_model.Up()) Moved(); else ScrollBy(-Scroll); break;
+            case GameAction.Down: if (_model.Down()) Moved(); else ScrollBy(Scroll); break;
         }
     }
 
@@ -88,6 +91,12 @@ public sealed partial class TermsView : UserControl, IInputView
         var before = _model.Focus;
         move();
         Sound?.Invoke(before == _model.Focus ? UiSound.Bump : UiSound.Move);
+        Render();
+    }
+
+    private void Moved()
+    {
+        Sound?.Invoke(UiSound.Move);
         Render();
     }
 
@@ -284,7 +293,16 @@ public sealed partial class TermsView : UserControl, IInputView
         };
         AutomationProperties.SetName(agree, BetaTerms.AgreeText);
         agree.Tapped += (_, _) => { _model.ToggleAgree(); Sound?.Invoke(UiSound.Confirm); Render(); };
-        bar.Children.Add(agree);
+        if (_model.OffersCrashReports)
+        {
+            // Below "I agree": crash reports, off until ticked (Down to reach it).
+            var boxes = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+            agree.Padding = new Thickness(20, 10, 20, 10);
+            boxes.Children.Add(agree);
+            boxes.Children.Add(CrashReportsBox());
+            bar.Children.Add(boxes);
+        }
+        else bar.Children.Add(agree);
 
         var read = Hint("Y", YellowY, "Read the terms", () => { _model.Y(); Sound?.Invoke(UiSound.Open); Render(); });
         Grid.SetColumn(read, 1);
@@ -298,6 +316,37 @@ public sealed partial class TermsView : UserControl, IInputView
         Grid.SetColumn(quit, 3);
         bar.Children.Add(quit);
         return bar;
+    }
+
+    private FrameworkElement CrashReportsBox()
+    {
+        var on = _model.SendCrashReports;
+        var box = new Border
+        {
+            Width = 32, Height = 32, CornerRadius = new CornerRadius(6), VerticalAlignment = VerticalAlignment.Center,
+            Background = new SolidColorBrush(on ? Accent.Fill : Colors.Transparent),
+            BorderBrush = new SolidColorBrush(on ? Accent.Fill : Text2), BorderThickness = new Thickness(2),
+            Child = on ? Words("✓", 20, Colors.White, FontWeights.Bold, center: true) : null,
+        };
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        text.Children.Add(Words(BetaTerms.CrashReportsText, 22, Text, FontWeights.Medium));
+        var detail = Words(BetaTerms.CrashReportsDetail, 17, Text2, FontWeights.Normal);
+        detail.TextWrapping = TextWrapping.WrapWholeWords;
+        text.Children.Add(detail);
+        var row = new Grid { ColumnSpacing = 18 };
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        row.Children.Add(box);
+        Grid.SetColumn(text, 1);
+        row.Children.Add(text);
+        var frame = new Border
+        {
+            Padding = new Thickness(20, 10, 20, 10), CornerRadius = new CornerRadius(10), Child = row, Background = new SolidColorBrush(Colors.Transparent),
+            BorderBrush = new SolidColorBrush(_model.Focus == TermsFocus.CrashReports ? Colors.White : Colors.Transparent), BorderThickness = new Thickness(4),
+        };
+        AutomationProperties.SetName(frame, $"{BetaTerms.CrashReportsText}, {(on ? "on" : "off")}. {BetaTerms.CrashReportsDetail}");
+        frame.Tapped += (_, _) => { _model.ToggleCrashReports(); Sound?.Invoke(UiSound.Confirm); Render(); };
+        return frame;
     }
 
     private FrameworkElement GoButton(bool focused)

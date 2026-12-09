@@ -36,20 +36,6 @@ public sealed partial class MainWindow
             .Append(_profile?.DisplayName);
     }
 
-    /// <summary>Settings › System › Test crash reports: a test report to Sentry, and what Sentry did with it.</summary>
-    private async Task SendTestCrashReportAsync()
-    {
-        string result;
-        try { result = await CrashReporter.SendTestAsync(ReportContextNow(), SensitiveNow()); }
-        catch (Exception ex)
-        {
-            CrashLog.Write("Test crash report", ex);
-            result = $"Couldn't send the test report ({ex.GetType().Name}). Details are in crash.txt.";
-        }
-        Settings.ShowCrashTestResult(result);
-        ShowToast(result);
-    }
-
     private void MaybeOfferCrashReport()
     {
         try

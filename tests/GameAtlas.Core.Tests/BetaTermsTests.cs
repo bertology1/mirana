@@ -114,5 +114,41 @@ public class BetaTermsTests
         Assert.True(qr.Version <= GameAtlas.Core.Share.QrCode.MaxVersion);
     }
 
+    [Fact]
+    public void Crash_reports_are_asked_on_the_first_run_screen_and_off_until_ticked()
+    {
+        var m = new TermsConsentModel(offerCrashReports: true);
+        Assert.False(m.SendCrashReports);
+        Assert.False(m.Up());
+        Assert.True(m.Down());
+        Assert.Equal(TermsFocus.CrashReports, m.Focus);
+        Assert.False(m.Down());
+        Assert.Equal(TermsOutcome.None, m.A());
+        Assert.True(m.SendCrashReports);
+        Assert.Equal(TermsFocus.CrashReports, m.Focus); // ticking it doesn't move on
+        m.Right();
+        Assert.Equal(TermsFocus.CrashReports, m.Focus); // Let's go is off until "I agree" is ticked
+        Assert.True(m.Up());
+        m.A(); // I agree
+        Assert.Equal(TermsFocus.Go, m.Focus);
+        Assert.Equal(TermsOutcome.Accept, m.A());
+        Assert.True(m.CrashReportsAnswer);
+
+        var at = DateTimeOffset.UtcNow;
+        Assert.Equal(GameAtlas.Core.Diagnostics.CrashReportMode.Always, BetaTerms.Accept(new GameAtlasSettings(), at, "1", true).CrashReports);
+        Assert.Equal(GameAtlas.Core.Diagnostics.CrashReportMode.Never, BetaTerms.Accept(new GameAtlasSettings(), at, "1", false).CrashReports);
+        Assert.Equal(GameAtlas.Core.Diagnostics.CrashReportMode.Ask, BetaTerms.Accept(new GameAtlasSettings(), at, "1").CrashReports);
+    }
+
+    [Fact]
+    public void Without_crash_reports_in_the_build_the_question_isnt_asked()
+    {
+        var m = new TermsConsentModel();
+        Assert.False(m.Down());
+        m.ToggleCrashReports();
+        Assert.False(m.SendCrashReports);
+        Assert.Null(m.CrashReportsAnswer);
+    }
+
     private static string Squash(string text) => Regex.Replace(text, @"\s+", " ");
 }
