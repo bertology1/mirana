@@ -115,8 +115,9 @@ public sealed partial class MainWindow
         var status = LsNow;
         var fg = FrameGenOf(game);
         var exe = StoredExe(game);
+        var filter = LsFilter.For(game.Id, _settings.GameExes);
         var followed = status.Read?.Settings is { } snapshot && fg.State == FrameGenState.FollowLsProfile
-            ? LsProfileSync.Followed(snapshot, fg, exe?.Name)
+            ? LsProfileSync.Followed(snapshot, fg, filter)
             : null;
         var note = _lsNotes.GetValueOrDefault(game.Id);
         if (note is null && fg.IsOn && exe is null) note = NextLaunch;
@@ -150,7 +151,7 @@ public sealed partial class MainWindow
     private void QueueFrameGen(Game game)
     {
         if (IsDemo) return;
-        var target = new FrameGenTarget(game.Id, game.Title, StoredExe(game)?.Name, FrameGenOf(game), _settings.LsProfileTitles.GetValueOrDefault(game.Id));
+        var target = new FrameGenTarget(game.Id, game.Title, LsFilter.For(game.Id, _settings.GameExes), FrameGenOf(game), _settings.LsProfileTitles.GetValueOrDefault(game.Id));
         _lsBatch.Queue(game.Id, doc =>
         {
             var result = LsProfileSync.Sync(doc, target, out var changed);
@@ -379,6 +380,13 @@ public sealed partial class MainWindow
     {
         if (FrameGenOf(game).IsOn || _settings.LsProfileTitles.ContainsKey(game.Id)) QueueFrameGen(game);
         _lsNotes.Remove(game.Id);
+        // #252: another game whose exe has the same name now needs its full path in its filter, so its profile is
+        // never applied to this one.
+        foreach (var other in AllGames)
+            if (other.Id != game.Id && _settings.GameExes.GetValueOrDefault(other.Id) is { } theirs
+                && theirs.Name.Equals(exe.Name, StringComparison.OrdinalIgnoreCase)
+                && (FrameGenOf(other).IsOn || _settings.LsProfileTitles.ContainsKey(other.Id)))
+                QueueFrameGen(other);
     }
 
     private async Task ChooseGameExeAsync(Game game, string? path)

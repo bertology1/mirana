@@ -278,7 +278,7 @@ public sealed class BrokerSession(string dataDir)
     private async Task<LsWriteResult> WriteAsync(Game game, FrameGenSettings fg)
     {
         if (!_ls.Status.CanWrite || _ls.Writer is not { } writer) return LsWriteResult.NotWritable;
-        var target = new FrameGenTarget(game.Id, game.Title, _exe?.Name, fg, _settings.LsProfileTitles.GetValueOrDefault(game.Id));
+        var target = new FrameGenTarget(game.Id, game.Title, LsFilter.For(game.Id, _exe, _settings.GameExes), fg, _settings.LsProfileTitles.GetValueOrDefault(game.Id));
         FrameGenSyncResult? outcome = null;
         LsWriteResult result;
         try
@@ -351,8 +351,9 @@ public sealed class BrokerSession(string dataDir)
     {
         var status = _ls.Status;
         var fg = _game is null ? null : _settings.FrameGenByGame.GetValueOrDefault(_game.Id);
+        var filter = _game is null ? null : LsFilter.For(_game.Id, _exe, _settings.GameExes);
         var userProfile = fg?.State == FrameGenState.FollowLsProfile && status.Read?.Settings is { } snapshot
-            ? LsProfileSync.Followed(snapshot, fg, _exe?.Name)?.Title ?? fg.LsProfileKey
+            ? LsProfileSync.Followed(snapshot, fg, filter)?.Title ?? fg.LsProfileKey
             : null;
         var facts = new WidgetFacts(
             BrokerStarting: _starting,
