@@ -31,7 +31,11 @@ public sealed class OverlayToast
         try
         {
             Build();
-            _text!.Text = message;
+            // #226: the font style in use, also over the game (on the pixel grid, never synthetic bold).
+            _text!.FontFamily = TypeScale.UiFont;
+            _text.FontSize = TypeScale.Fit(19);
+            _text.FontWeight = TypeScale.Current.SingleWeight ? FontWeights.Normal : FontWeights.Bold;
+            _text.Text = message;
             _icon!.Background = new SolidColorBrush(kind switch
             {
                 ToastKind.Done => Color.FromArgb(255, 0x3F, 0xBF, 0x5A),
