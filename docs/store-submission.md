@@ -50,9 +50,15 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.16.0)
+## What's new in this version (0.17.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Frame generation starts sooner: about a second after the game is in front, instead of five or more.
+• Games that share a common exe name (game.exe, launcher.exe…) each get their own Lossless Scaling profile.
+• On a Lossless Scaling version Game Atlas hasn't been tested with yet, a short guide helps you set up auto scale in Lossless Scaling yourself, and Game Atlas shows when it's ready.
+
+## What's new in 0.16.0
 
 • A new Ultraviolet accent that matches the icon.
 • Bitcount is the default font style for new installs, and the Home backdrop's soft focus is on by default.

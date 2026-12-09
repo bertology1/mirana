@@ -31,7 +31,7 @@ public sealed record FrameGenSettings
     /// <summary>
     /// #251: LS's auto-scale delay for a new Atlas profile, in seconds (#130 Q2). 1 s, down from 5: the lowest that
     /// is expected to work on the Ally X; confirm on the device with docs/ls-test-matrix.md. A game that needs longer
-    /// (slow window restore, a launcher splash) can be raised in Advanced.
+    /// (slow window restore, a launcher splash) can be raised in Game options › Frame generation › Start delay.
     /// </summary>
     public const int DefaultDelay = 1;
     /// <summary>The default before #251, rewritten once to <see cref="DefaultDelay"/> (<see cref="LowerOldDelays"/>).</summary>
