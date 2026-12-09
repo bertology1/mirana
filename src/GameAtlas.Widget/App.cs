@@ -137,6 +137,11 @@ public sealed partial class App : Application
             widget.CompactModeEnabledChanged += (_, _) => RunOnUi(() => page.Compact = widget.CompactModeEnabled);
             widget.VisibleChanged += (_, _) => _ = SendAsync(widget.Visible ? WidgetProtocol.Shown : WidgetProtocol.Hidden);
             page.Compact = widget.CompactModeEnabled;
+            // #215: the controller is read only while Game Bar is open over the game (never while pinned during play).
+            void InFront() => RunOnUi(() => page.GameBarOpen = widget.Visible && widget.GameBarDisplayMode == XboxGameBarDisplayMode.Foreground);
+            widget.VisibleChanged += (_, _) => InFront();
+            widget.GameBarDisplayModeChanged += (_, _) => InFront();
+            InFront();
             try
             {
                 _tracker = new XboxGameBarAppTargetTracker(widget);

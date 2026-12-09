@@ -1,5 +1,6 @@
 using GameAtlas.Core.FrameGen;
 using Windows.Foundation;
+using Windows.Gaming.Input;
 using Windows.System;
 using Windows.UI;
 using Windows.UI.Core;
@@ -49,6 +50,13 @@ public sealed partial class WidgetPage : UserControl
     /// <summary>A is down: it presses once per press, whichever of the two key events saw it first.</summary>
     private bool _aDown;
     private bool _keysHooked;
+    /// <summary>#215: the controller read directly while the widget is in front, as well as the keys Game Bar sends.</summary>
+    private readonly DispatcherTimer _padTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
+    private GamepadButtons _padLast;
+    private bool _windowActive = true, _windowVisible = true;
+    /// <summary>Which way each button was last acted on, and when: a press seen both ways acts once (#215).</summary>
+    private readonly Dictionary<string, (string Source, DateTime At)> _claims = [];
+    private static readonly TimeSpan SamePress = TimeSpan.FromMilliseconds(180);
     private readonly List<(string Id, FrameworkElement Element)> _targets = [];
 
     public WidgetPage(App app)
@@ -77,6 +85,10 @@ public sealed partial class WidgetPage : UserControl
 
         _toastTimer.Tick += (_, _) => { _toastTimer.Stop(); _toast.Visibility = Visibility.Collapsed; };
         _holdTimer.Tick += (_, _) => HoldTick();
+        _padTimer.Tick += (_, _) => PadTick();
+        _scroll.IsTabStop = false; // the page takes the keys, not the scroller
+        IsTabStop = true;
+        UseSystemFocusVisuals = false;
         Loaded += (_, _) =>
         {
             var window = Window.Current.CoreWindow;
@@ -85,6 +97,22 @@ public sealed partial class WidgetPage : UserControl
             window.KeyDown += OnKeyDown;
             window.KeyUp += OnKeyUp;
             WidgetLog.Write("Keys: KeyDown and KeyUp hooked");
+            // #215: keep keyboard focus on the page, and read the controller itself while the widget is in front.
+            Focus(FocusState.Programmatic);
+            window.Activated += (_, e) =>
+            {
+                _windowActive = e.WindowActivationState != CoreWindowActivationState.Deactivated;
+                if (_windowActive) Focus(FocusState.Programmatic);
+                UpdatePad();
+            };
+            window.VisibilityChanged += (_, e) => { _windowVisible = e.Visible; UpdatePad(); };
+            try
+            {
+                Gamepad.GamepadAdded += (_, _) => _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, UpdatePad);
+                Gamepad.GamepadRemoved += (_, _) => _ = Dispatcher.RunAsync(CoreDispatcherPriority.Normal, UpdatePad);
+            }
+            catch (Exception ex) { WidgetLog.Write($"Pad: not available: {ex.Message}"); }
+            UpdatePad();
             // A didn't reach KeyDown on the device (Left/Right did): Game Bar's focus handling can take it first.
             // Accelerator keys are seen before any of that, so A is read here too (#195). #203: they're never marked
             // handled, and a failure here can't stop the keys above.
@@ -534,6 +562,12 @@ public sealed partial class WidgetPage : UserControl
     {
         // #203: every key (not repeats), so a widget that doesn't respond says whether the key arrived at all.
         if (!e.KeyStatus.WasKeyDown) WidgetLog.Write($"Key {e.VirtualKey} on {_focusId ?? "nothing"} ({_view?.State ?? "no view"})");
+        // #215: a first press the controller reading already acted on is the same press: don't act twice.
+        if (!e.KeyStatus.WasKeyDown && ButtonOf(e.VirtualKey) is { } button && !Claim(button, "key"))
+        {
+            e.Handled = true;
+            return;
+        }
         switch (e.VirtualKey)
         {
             case VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp or VirtualKey.Up:
@@ -573,11 +607,107 @@ public sealed partial class WidgetPage : UserControl
         switch (e.EventType)
         {
             case CoreAcceleratorKeyEventType.KeyDown or CoreAcceleratorKeyEventType.SystemKeyDown:
-                if (!e.KeyStatus.WasKeyDown) ADown("accelerator");
+                if (!e.KeyStatus.WasKeyDown && Claim("A", "key")) ADown("accelerator");
                 break;
             case CoreAcceleratorKeyEventType.KeyUp or CoreAcceleratorKeyEventType.SystemKeyUp:
                 AUp();
                 break;
+        }
+    }
+
+    /// <summary>The button a key stands for, for telling one press seen two ways apart (#215).</summary>
+    private static string? ButtonOf(VirtualKey key) => key switch
+    {
+        VirtualKey.GamepadDPadUp or VirtualKey.GamepadLeftThumbstickUp => "Up",
+        VirtualKey.GamepadDPadDown or VirtualKey.GamepadLeftThumbstickDown => "Down",
+        VirtualKey.GamepadDPadLeft or VirtualKey.GamepadLeftThumbstickLeft => "Left",
+        VirtualKey.GamepadDPadRight or VirtualKey.GamepadLeftThumbstickRight => "Right",
+        VirtualKey.GamepadA => "A",
+        VirtualKey.GamepadX => "X",
+        VirtualKey.GamepadY => "Y",
+        _ => null,
+    };
+
+    /// <summary>
+    /// True if this press is new: the other way (key events or the controller reading) didn't act on the same button
+    /// in the last moment. The same way may always act again (a second press, or a held key's repeat).
+    /// </summary>
+    private bool Claim(string button, string source)
+    {
+        var now = DateTime.UtcNow;
+        if (_claims.TryGetValue(button, out var last) && last.Source != source && now - last.At < SamePress) return false;
+        _claims[button] = (source, now);
+        return true;
+    }
+
+    // ---- #215: the controller, read directly while the widget is in front ----
+
+    private bool _gameBarOpen;
+
+    /// <summary>Game Bar is open with the widget showing (not pinned over a game being played). Set by App.</summary>
+    public bool GameBarOpen
+    {
+        get => _gameBarOpen;
+        set { _gameBarOpen = value; UpdatePad(); }
+    }
+
+    private void UpdatePad()
+    {
+        bool run;
+        try { run = _gameBarOpen && _windowActive && _windowVisible && Gamepad.Gamepads.Count > 0; }
+        catch (Exception) { run = false; }
+        if (run == _padTimer.IsEnabled) return;
+        _padLast = Reading(); // buttons already down when the widget came forward aren't presses
+        if (run) _padTimer.Start(); else _padTimer.Stop();
+        WidgetLog.Write(run ? $"Pad: reading the controller ({Gamepad.Gamepads.Count})" : "Pad: stopped (widget not in front)");
+    }
+
+    private static GamepadButtons Reading()
+    {
+        var buttons = GamepadButtons.None;
+        try
+        {
+            foreach (var pad in Gamepad.Gamepads)
+            {
+                var r = pad.GetCurrentReading();
+                buttons |= r.Buttons;
+                // The left stick counts as the D-pad once pushed most of the way.
+                if (r.LeftThumbstickY > 0.7) buttons |= GamepadButtons.DPadUp;
+                if (r.LeftThumbstickY < -0.7) buttons |= GamepadButtons.DPadDown;
+                if (r.LeftThumbstickX < -0.7) buttons |= GamepadButtons.DPadLeft;
+                if (r.LeftThumbstickX > 0.7) buttons |= GamepadButtons.DPadRight;
+            }
+        }
+        catch (Exception) { }
+        return buttons;
+    }
+
+    private void PadTick()
+    {
+        var now = Reading();
+        var pressed = now & ~_padLast;
+        var released = _padLast & ~now;
+        _padLast = now;
+        if (pressed == GamepadButtons.None && released == GamepadButtons.None) return;
+        if (released.HasFlag(GamepadButtons.A)) AUp();
+        if (Down(GamepadButtons.DPadUp, "Up")) Move(-1);
+        if (Down(GamepadButtons.DPadDown, "Down")) Move(1);
+        if (Down(GamepadButtons.DPadLeft, "Left")) Adjust(-1);
+        if (Down(GamepadButtons.DPadRight, "Right")) Adjust(1);
+        if (Down(GamepadButtons.A, "A")) ADown("controller");
+        if (Down(GamepadButtons.X, "X"))
+        {
+            if (_view is { Action: { } a, ActionButton: "X" }) RunAction(a);
+            else if (_view is { ShowsControls: true, ReadOnly: false }) _ = _app.SendAsync(WidgetProtocol.Save);
+        }
+        if (Down(GamepadButtons.Y, "Y") && _view is { ShowsControls: true, HasChanges: true }) _ = _app.SendAsync(WidgetProtocol.Undo);
+
+        bool Down(GamepadButtons b, string name)
+        {
+            if (!pressed.HasFlag(b)) return false;
+            var mine = Claim(name, "controller");
+            WidgetLog.Write($"Pad {name} on {_focusId ?? "nothing"}{(mine ? "" : " (already seen as a key)")}");
+            return mine;
         }
     }
 
