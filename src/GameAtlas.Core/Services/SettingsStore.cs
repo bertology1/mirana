@@ -14,6 +14,9 @@ public sealed class SettingsStore(string file)
     private DateTime _stamp;
     private readonly SemaphoreSlim _gate = new(1, 1);
 
+    /// <summary>Where the store notes what went wrong (log.txt in Game Atlas, broker.log in the broker) (#211).</summary>
+    public Action<string>? Log { get; set; }
+
     public async Task<GameAtlasSettings> LoadAsync()
     {
         await _gate.WaitAsync();
@@ -37,7 +40,16 @@ public sealed class SettingsStore(string file)
             }
         }
         _stamp = stamp;
-        if (saved is null) return _value = new GameAtlasSettings();
+        if (saved is null)
+        {
+            // There but unreadable: keep a copy to look at, rather than lose every answer without a trace (#211).
+            if (File.Exists(file))
+            {
+                try { File.Copy(file, file + ".unreadable", overwrite: true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+                Log?.Invoke("settings.json couldn't be read; starting from the defaults (a copy is in settings.json.unreadable)");
+            }
+            return _value = new GameAtlasSettings();
+        }
         // Stores added after the file was written default to on.
         var stores = new GameAtlasSettings().EnabledStores;
         foreach (var (store, on) in saved.EnabledStores) stores[store] = on;
@@ -58,6 +70,11 @@ public sealed class SettingsStore(string file)
         {
             await Json.WriteAsync(file, settings, GameAtlasJson.Default.GameAtlasSettings);
             _stamp = Stamp();
+        }
+        catch (Exception ex)
+        {
+            Log?.Invoke($"settings.json couldn't be saved: {ex.GetType().Name}: {ex.Message}");
+            throw;
         }
         finally { _gate.Release(); }
     }

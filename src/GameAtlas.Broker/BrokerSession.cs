@@ -21,7 +21,7 @@ public sealed class BrokerSession(string dataDir)
 {
     private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(700);
 
-    private readonly SettingsStore _store = new(Path.Combine(dataDir, "settings.json"));
+    private readonly SettingsStore _store = new(Path.Combine(dataDir, "settings.json")) { Log = m => GameAtlas.Broker.Log.Write($"Settings: {m}") };
     private readonly LosslessService _ls = new(dataDir);
     private GameAtlasSettings _settings = new();
     private Game? _game;
