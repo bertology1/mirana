@@ -66,6 +66,8 @@ public sealed partial class WidgetPage : UserControl
     /// <summary>#240: the focusable rows, in order: each a Button around the drawn row (<see cref="Target.Visual"/>).</summary>
     private readonly List<Target> _targets = [];
     private sealed record Target(string Id, Button Button, FrameworkElement Visual);
+    /// <summary>The Frame generation row's id (WidgetModel.FrameGenId in Core, which the widget doesn't link).</summary>
+    private const string FrameGenId = "framegen";
 
     public WidgetPage(App app)
     {
@@ -155,7 +157,7 @@ public sealed partial class WidgetPage : UserControl
         if (view.Note is { } note) _body.Children.Add(Note(note));
 
         // Keep focus on the same row across updates; a new state starts on Frame generation, else the first target.
-        var start = _focusId ?? WidgetModel.FrameGenId;
+        var start = _focusId ?? FrameGenId;
         var i = _targets.FindIndex(t => t.Id == start);
         _focus = i >= 0 ? i : _focusId is null ? 0 : Math.Min(_focus, _targets.Count - 1);
         _focus = Math.Clamp(_focus, 0, Math.Max(0, _targets.Count - 1));
@@ -607,7 +609,7 @@ public sealed partial class WidgetPage : UserControl
     /// <summary>Gives a row keyboard focus (Frame generation if <paramref name="id"/> isn't there).</summary>
     private void FocusRow(string? id)
     {
-        var target = _targets.FirstOrDefault(t => t.Id == id) ?? _targets.FirstOrDefault(t => t.Id == WidgetModel.FrameGenId) ?? _targets.FirstOrDefault();
+        var target = _targets.FirstOrDefault(t => t.Id == id) ?? _targets.FirstOrDefault(t => t.Id == FrameGenId) ?? _targets.FirstOrDefault();
         target?.Button.Focus(FocusState.Keyboard);
     }
 
