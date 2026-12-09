@@ -15,18 +15,24 @@ namespace GameAtlas.Widget;
 
 /// <summary>
 /// The widget's one page (#163, #168, #169), drawn in code from the broker's <see cref="WidgetView"/>: a header (art,
-/// title, store logo, status in teal, profile chip), one flat list of Lossless Scaling rows, the Save button, the
-/// tuning link and a hints bar. A state from #169 replaces the list with a message and one action. B, LB and RB are
-/// left to Game Bar.
+/// title, store logo, status in teal, profile chip), one flat list of Lossless Scaling rows, the Save button and the
+/// tuning link. A state from #169 replaces the list with a message and one action; with no game running, "Jump back
+/// in" lists recent games (#220). B, LB and RB are left to Game Bar.
+/// #220: it looks like Microsoft's own Game Bar widgets: no fill of its own (Game Bar paints the panel), 24 px padding,
+/// 16 px gaps, 52 px buttons with 8 px corners and a 2 px white focus outline, and no hints bar of its own.
 /// </summary>
 public sealed partial class WidgetPage : UserControl
 {
-    // Mockup palette (35e04ccb, boards Main and Unsaved).
-    private static readonly Color Panel = C(0x0B0F14), Row = C(0x141A22), RowFocus = C(0x1A2230), Raised = C(0x1C2330),
+    // #220: Game Bar's own colours (dark theme, sampled on the Ally X): the panel #25282C is Game Bar's, so the page
+    // paints none; buttons #3E434B with a #45484B outline. Game Atlas colours are kept for content (status, accents).
+    private static readonly Color Panel = C(0x25282C), Row = C(0x3E434B), RowFocus = C(0x474D56),
+        /// <summary>A well inside a row (toggle track, unselected pill), darker than the row.</summary>
+        Raised = C(0x2A2E33),
+        Outline = C(0x45484B),
         Text = C(0xF4F7FA), Text2 = C(0xC9D2DC), Text3 = C(0xAEB8C4), Teal = C(0x3DDBC4), Green = C(0x3FBF5A),
         Amber = C(0xE0A93A), Muted = C(0x8A8F99), Error = C(0xF07167);
 
-    // #216: Windows' own fonts and type ramp, as in Game Bar's built-in widgets (Body 14, Caption 12, Subtitle 20).
+    // #216/#220: Windows' own fonts, as in Game Bar's built-in widgets.
     private static readonly FontFamily Inter = new("Segoe UI Variable Text, Segoe UI");
     private static readonly FontFamily Outfit = new("Segoe UI Variable Display, Segoe UI");
 
@@ -34,10 +40,13 @@ public sealed partial class WidgetPage : UserControl
     private static readonly TimeSpan HoldTime = TimeSpan.FromSeconds(1);
 
     private readonly App _app;
-    private readonly Grid _root = new() { Background = new SolidColorBrush(Panel) };
-    private readonly StackPanel _body = new() { Spacing = 8 };
+    /// <summary>Transparent: Game Bar paints its own panel behind the widget, in its theme and opacity (#220).</summary>
+    private readonly Grid _root = new() { Background = new SolidColorBrush(Colors.Transparent) };
+    private readonly StackPanel _body = new() { Spacing = Gap };
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
-    private readonly StackPanel _hints = new() { Orientation = Orientation.Horizontal, Spacing = 14 };
+    /// <summary>Elements with a 1 px outline when they don't have focus (buttons, #220).</summary>
+    private readonly HashSet<FrameworkElement> _outlined = [];
+    private const double Pad = 24, Gap = 16, ButtonHeight = 52;
     private readonly Border _toast = new() { Visibility = Visibility.Collapsed };
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
     private readonly DispatcherTimer _holdTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
@@ -64,23 +73,12 @@ public sealed partial class WidgetPage : UserControl
     {
         _app = app;
         _scroll.Content = _body;
-        var hintsBar = new Border
-        {
-            BorderBrush = new SolidColorBrush(Raised),
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(0, 8, 0, 0),
-            Child = _hints,
-        };
-        _root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        _root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        _root.Padding = new Thickness(12, 12, 12, 10);
+        // #220: 24 px on every side; the scroller sits inside it, so nothing reaches past the content edge.
+        _root.Padding = new Thickness(Pad);
         _root.Children.Add(_scroll);
-        Grid.SetRow(hintsBar, 1);
-        _root.Children.Add(hintsBar);
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
         _toast.VerticalAlignment = VerticalAlignment.Bottom;
         _toast.Margin = new Thickness(0, 0, 0, 12);
-        Grid.SetRowSpan(_toast, 2);
         _root.Children.Add(_toast);
         Content = _root;
 
@@ -128,19 +126,19 @@ public sealed partial class WidgetPage : UserControl
         };
     }
 
-    /// <summary>Game Bar's compact mode: a step up from the Windows type ramp (#216).</summary>
+    /// <summary>Game Bar's compact mode: rows a little taller (#216); the type is the same (#220).</summary>
     public bool Compact
     {
         get => _compact;
         set { _compact = value; Render(); }
     }
 
-    /// <summary>#216: Windows' Body (14), Caption (12) and Subtitle (20) sizes; compact mode one step larger.</summary>
-    private double BodySize => _compact ? 16 : 14;
-    private double LabelSize => _compact ? 16 : 14;
-    private double CaptionSize => _compact ? 14 : 12;
-    private double TitleSize => _compact ? 24 : 20;
-    private double RowHeight => _compact ? 48 : 40;
+    /// <summary>#220: as Game Bar's built-in widgets: titles 20 semibold, body 15, captions 13.</summary>
+    private double BodySize => 15;
+    private double LabelSize => 15;
+    private double CaptionSize => 13;
+    private double TitleSize => 20;
+    private double RowHeight => _compact ? ButtonHeight : 44;
 
     public void ShowStarting() => Show(new WidgetView
     {
@@ -170,11 +168,13 @@ public sealed partial class WidgetPage : UserControl
     {
         _body.Children.Clear();
         _targets.Clear();
+        _outlined.Clear();
         _holdRing = null;
         if (_view is not { } view) return;
 
         if (view.GameTitle is not null) _body.Children.Add(Header(view));
         if (view.MessageTitle is not null) _body.Children.Add(Message(view));
+        if (view.Recent is { Count: > 0 } recent) AddRecent(recent);
         if (view.ShowsControls)
         {
             _body.Children.Add(new TextBlock
@@ -196,7 +196,6 @@ public sealed partial class WidgetPage : UserControl
         _focus = Math.Clamp(_focus, 0, Math.Max(0, _targets.Count - 1));
         _focusId = _targets.Count > 0 ? _targets[_focus].Id : null;
         RenderFocus();
-        RenderHints();
     }
 
     private UIElement Header(WidgetView view)
@@ -244,7 +243,7 @@ public sealed partial class WidgetPage : UserControl
             header.Children.Add(new Border
             {
                 Height = 24, Padding = new Thickness(10, 0, 10, 0), CornerRadius = new CornerRadius(12),
-                Background = new SolidColorBrush(Raised), HorizontalAlignment = HorizontalAlignment.Left, Child = row,
+                Background = new SolidColorBrush(Row), HorizontalAlignment = HorizontalAlignment.Left, Child = row,
             });
         }
         return header;
@@ -253,7 +252,7 @@ public sealed partial class WidgetPage : UserControl
     /// <summary>A #169 state: title, text, and its one action, which has focus (A, or X for "Try again").</summary>
     private UIElement Message(WidgetView view)
     {
-        var panel = new StackPanel { Spacing = 8, Margin = new Thickness(0, view.ShowsControls ? 0 : 12, 0, 0) };
+        var panel = new StackPanel { Spacing = 8 };
         if (view.Progress)
             panel.Children.Add(new ProgressRing { IsActive = true, Width = 28, Height = 28, Foreground = new SolidColorBrush(Teal), HorizontalAlignment = HorizontalAlignment.Left });
         var error = view.State is "CouldNotSave" or "SettingsDamaged" or "CouldNotStart";
@@ -277,15 +276,15 @@ public sealed partial class WidgetPage : UserControl
         };
         if (view.Action is { } action && view.ActionLabel is { } label)
         {
+            // #220: a Game Bar button (no button glyph: Game Bar's own widgets show none). "Open Game Atlas" and
+            // other actions that leave the game carry the external-link symbol.
+            var leaves = action is "OpenGameAtlas" or "SetUpInGameAtlas" or "LetGameAtlasManage" or "GetLosslessScaling";
             var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
-            content.Children.Add(Glyph(view.ActionButton, small: true));
-            content.Children.Add(Label(label, LabelSize, Panel, FontWeights.SemiBold));
-            if (StoreLogo(view.ActionStoreLogo, 16, dark: true) is { } logo) content.Children.Add(logo);
-            var button = new Border
-            {
-                Height = 36, CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(Text), Child = content,
-                Margin = new Thickness(0, 4, 0, 0),
-            };
+            content.Children.Add(Label(label, LabelSize, Text, FontWeights.SemiBold));
+            if (StoreLogo(view.ActionStoreLogo, 16) is { } logo) content.Children.Add(logo);
+            if (leaves) content.Children.Add(Symbol("\uE8A7"));
+            var button = GameBarButton(content);
+            button.Margin = new Thickness(0, 8, 0, 0);
             button.Tapped += (_, _) => RunAction(action);
             if (view.ActionButton == "A") { panel.Children.Add(button); AddTarget("action:" + action, button, addToBody: false); }
             else panel.Children.Add(button);
@@ -302,13 +301,9 @@ public sealed partial class WidgetPage : UserControl
             {
                 var bright = _view?.HasChanges == true;
                 var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
-                if (bright) content.Children.Add(Glyph("X", small: true));
-                content.Children.Add(Label(row.Label, LabelSize, bright ? Panel : Text3, FontWeights.SemiBold));
-                var save = new Border
-                {
-                    Height = 36, CornerRadius = new CornerRadius(18), Child = content,
-                    Background = new SolidColorBrush(bright ? Text : Raised), Margin = new Thickness(0, 4, 0, 0),
-                };
+                content.Children.Add(Label(row.Label, LabelSize, bright ? Text : Text3, FontWeights.SemiBold));
+                var save = GameBarButton(content);
+                save.Opacity = bright ? 1 : 0.6;
                 save.Tapped += (_, _) => _ = _app.SendAsync(WidgetProtocol.Save);
                 return save;
             }
@@ -340,7 +335,7 @@ public sealed partial class WidgetPage : UserControl
         var element = new Border
         {
             MinHeight = RowHeight, Padding = new Thickness(12, 6, 12, 6), CornerRadius = new CornerRadius(8),
-            Background = new SolidColorBrush(Row), Child = stack, RenderTransformOrigin = new Point(0.5, 0.5),
+            Background = new SolidColorBrush(Row), Child = stack,
         };
         element.Tapped += (_, _) => { FocusOn(row.Id); Press(row); };
         return element;
@@ -426,10 +421,12 @@ public sealed partial class WidgetPage : UserControl
         {
             var (_, element) = _targets[i];
             var focused = i == _focus;
+            var outlined = _outlined.Contains(element);
             if (element is Border border)
             {
-                border.BorderBrush = new SolidColorBrush(focused ? Colors.White : Colors.Transparent);
-                border.BorderThickness = new Thickness(focused ? 2 : 0);
+                // #220: focus is a 2 px white outline, as in Game Bar's own widgets; buttons keep a 1 px outline otherwise.
+                border.BorderBrush = new SolidColorBrush(focused ? Colors.White : outlined ? Outline : Colors.Transparent);
+                border.BorderThickness = new Thickness(focused ? 2 : outlined ? 1 : 0);
                 if (border.Child is StackPanel { Tag: string help } stack)
                 {
                     if (stack.Children.Count > 1) stack.Children.RemoveAt(1);
@@ -439,7 +436,7 @@ public sealed partial class WidgetPage : UserControl
                             Text = help, FontFamily = Inter, FontSize = CaptionSize, LineHeight = CaptionSize * 1.35,
                             Foreground = new SolidColorBrush(Text3), TextWrapping = TextWrapping.WrapWholeWords,
                         });
-                    if (border.Background is SolidColorBrush) border.Background = new SolidColorBrush(focused ? RowFocus : Row);
+                    border.Background = new SolidColorBrush(focused ? RowFocus : Row);
                 }
             }
             else if (element is Grid grid)
@@ -447,40 +444,85 @@ public sealed partial class WidgetPage : UserControl
                 grid.BorderBrush = new SolidColorBrush(focused ? Colors.White : Colors.Transparent);
                 grid.BorderThickness = new Thickness(focused ? 2 : 0);
             }
-            // Focus: 1.02x, a 2 px white ring and a soft glow (Translation + shadow need no composition code).
-            element.RenderTransform = focused ? new ScaleTransform { ScaleX = 1.02, ScaleY = 1.02 } : null;
-            element.RenderTransformOrigin = new Point(0.5, 0.5);
-            element.Shadow = focused ? new ThemeShadow() : null;
-            element.Translation = new System.Numerics.Vector3(0, 0, focused ? 16 : 0);
+            // #220: no scale or glow (they reached past the content edge); the outline alone shows focus.
             if (focused) element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = true });
         }
     }
 
-    private void RenderHints()
+    /// <summary>A button as in Game Bar's own widgets (#220): 52 px tall, 8 px corners, #3E434B with a 1 px #45484B
+    /// outline, never wider than the content.</summary>
+    private Border GameBarButton(UIElement content)
     {
-        _hints.Children.Clear();
-        var view = _view;
-        if (view is null) return;
-        var row = FocusedRow();
-        if (view.ShowsControls)
+        var button = new Border
         {
-            if (row is { HoldToTurnOn: true }) AddHint("A", "Hold to turn on");
-            else if (row is { ReadOnly: false }) AddHint("A", row.Kind is "Toggle" ? "Toggle" : "Select");
-            if (row is { Kind: "Choice" or "Stepper", ReadOnly: false } || row is { Kind: "Toggle", HoldToTurnOn: false, ReadOnly: false })
-                AddHint("◀▶", "Change");
-            if (!view.ReadOnly && view.HasChanges) { AddHint("X", "Save"); AddHint("Y", "Undo changes"); }
-        }
-        else if (view.Action is not null) AddHint(view.ActionButton, view.ActionLabel ?? "Select");
-        if (view.ShowsControls && view.Action is not null && view.ActionButton == "X") AddHint("X", view.ActionLabel ?? "Try again");
-        AddHint("B", "Back");
+            Height = ButtonHeight, CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Row),
+            BorderBrush = new SolidColorBrush(Outline), BorderThickness = new Thickness(1),
+            HorizontalAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(16, 0, 16, 0), Child = content,
+        };
+        _outlined.Add(button);
+        return button;
     }
 
-    private void AddHint(string button, string label)
+    /// <summary>A Segoe Fluent / MDL2 symbol, e.g. the external-link arrow.</summary>
+    private static TextBlock Symbol(string glyph) => new()
     {
-        var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-        item.Children.Add(Glyph(button, small: true));
-        item.Children.Add(Label(label, CaptionSize, Text2, FontWeights.Normal));
-        _hints.Children.Add(item);
+        Text = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 14,
+        Foreground = new SolidColorBrush(Text2), VerticalAlignment = VerticalAlignment.Center,
+    };
+
+    /// <summary>#220: "Jump back in": recent games, each a target; A starts it through Game Atlas.</summary>
+    private void AddRecent(IReadOnlyList<WidgetRecentGame> recent)
+    {
+        _body.Children.Add(new TextBlock
+        {
+            Text = "JUMP BACK IN", FontFamily = Inter, FontSize = CaptionSize, FontWeight = FontWeights.SemiBold,
+            CharacterSpacing = 60, Foreground = new SolidColorBrush(Text3), Margin = new Thickness(0, 8, 0, -8),
+        });
+        foreach (var game in recent)
+        {
+            var art = new Border
+            {
+                Width = 72, Height = 72, CornerRadius = new CornerRadius(8),
+                Background = new LinearGradientBrush(new GradientStopCollection
+                {
+                    new GradientStop { Color = C(0xB8573A), Offset = 0 }, new GradientStop { Color = C(0x3B2A5C), Offset = 1 },
+                }, 45),
+            };
+            if (game.ArtPath is { } path)
+                art.Child = new Image
+                {
+                    Source = new BitmapImage(new Uri("ms-appdata:///local/" + path.Replace('\\', '/').TrimStart('/'))) { DecodePixelWidth = 144 },
+                    Stretch = Stretch.UniformToFill,
+                };
+            var on = game.Status.StartsWith("Frame gen on", StringComparison.Ordinal);
+            var titles = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+            titles.Children.Add(new TextBlock
+            {
+                Text = game.Title, FontFamily = Outfit, FontSize = 17, FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(Text), TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1,
+            });
+            titles.Children.Add(Label(game.Status, 14, on ? Teal : Text3, FontWeights.Normal));
+            var line = new Grid { ColumnSpacing = 12 };
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            line.Children.Add(art);
+            Grid.SetColumn(titles, 1);
+            line.Children.Add(titles);
+            var item = new Border
+            {
+                Padding = new Thickness(6), CornerRadius = new CornerRadius(8), Background = new SolidColorBrush(Colors.Transparent),
+                Child = line, HorizontalAlignment = HorizontalAlignment.Stretch,
+            };
+            var id = game.Id;
+            item.Tapped += (_, _) => { FocusOn("play:" + id); Play(id); };
+            AddTarget("play:" + id, item);
+        }
+    }
+
+    private void Play(string gameId)
+    {
+        WidgetLog.Write($"Play {gameId}");
+        _ = _app.SendAsync(WidgetProtocol.Play, action: gameId);
     }
 
     private static FrameworkElement Glyph(string button, bool small = false)
@@ -531,7 +573,7 @@ public sealed partial class WidgetPage : UserControl
         _toast.Child = content;
         _toast.Padding = new Thickness(12, 6, 12, 6);
         _toast.CornerRadius = new CornerRadius(16);
-        _toast.Background = new SolidColorBrush(C(0x1E2836));
+        _toast.Background = new SolidColorBrush(Panel);
         _toast.BorderBrush = new SolidColorBrush(C(0x2A3240));
         _toast.BorderThickness = new Thickness(1);
         _toast.Visibility = Visibility.Visible;
@@ -552,7 +594,6 @@ public sealed partial class WidgetPage : UserControl
         _focusId = id;
         CancelHold();
         RenderFocus();
-        RenderHints();
     }
 
     private void Move(int delta)
@@ -726,6 +767,7 @@ public sealed partial class WidgetPage : UserControl
         WidgetLog.Write($"A ({seenBy}) on {row?.Id ?? _focusId ?? "nothing"}");
         if (row is not null) Press(row);
         else if (_focusId is { } id && id.StartsWith("action:", StringComparison.Ordinal)) RunAction(id["action:".Length..]);
+        else if (_focusId is { } game && game.StartsWith("play:", StringComparison.Ordinal)) Play(game["play:".Length..]);
     }
 
     private void AUp()

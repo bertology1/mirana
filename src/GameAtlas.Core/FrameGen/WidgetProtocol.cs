@@ -18,7 +18,9 @@ public static class WidgetProtocol
 
     // Operations the widget sends.
     public const string Open = "open", Adjust = "adjust", Press = "press", Hold = "hold", Save = "save", Undo = "undo",
-        RunAction = "action", Hidden = "hidden", Shown = "shown";
+        RunAction = "action", Hidden = "hidden", Shown = "shown",
+        /// <summary>Start a game from "Jump back in" (#220), through Game Atlas; <see cref="ActionKey"/> carries the game id.</summary>
+        Play = "play";
     // Operations the broker sends to the widget.
     public const string Update = "update", Launch = "launch";
 
@@ -37,6 +39,9 @@ public sealed record WidgetRowView(
     IReadOnlyList<string>? Choices,
     bool HoldToTurnOn,
     bool ReadOnly);
+
+/// <summary>A game in the widget's "Jump back in" list when no game is running (#220).</summary>
+public sealed record WidgetRecentGame(string Id, string Title, string? ArtPath, string Status);
 
 /// <summary>Everything the widget shows: either a state message (#169) or the control list (#168), or both.</summary>
 public sealed record WidgetView
@@ -68,6 +73,8 @@ public sealed record WidgetView
     public bool ReadOnly { get; init; }
     /// <summary>A console-style toast to show once, e.g. "Profile saved for Ashen Meridian".</summary>
     public string? Toast { get; init; }
+    /// <summary>Recently played games to start from the widget, shown when no game is running (#220).</summary>
+    public IReadOnlyList<WidgetRecentGame> Recent { get; init; } = [];
 }
 
 [JsonSerializable(typeof(WidgetView))]

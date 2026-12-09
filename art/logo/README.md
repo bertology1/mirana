@@ -3,7 +3,7 @@
 - `game-atlas-full.svg`: the master for 64 px and up (dotted route, small X, compass with needle).
 - `game-atlas-small.svg`: 48 px and below (no route, one bold X, larger compass).
 - `game-atlas-mono.svg`: one colour, white, for the lock screen badge.
-- `game-atlas-gamebar.svg`: Game Bar widget icon, one colour grey, to match Game Bar's own icons (#177). Dark theme `#B3B4B5`;
+- `game-atlas-gamebar.svg`: Game Bar widget icon, one colour, to match Game Bar's own icons (#177): a white symbol in the dark theme `#FFFFFF` (#220);
   `game-atlas-gamebar-light.svg` is the light theme `#3A3C40`. Rendered to `src/GameAtlas.App/Assets/Widget` (the widget's
   manifest icons; light-theme files are `altform-lightunplated`). No teal or Ultraviolet in Game Bar.
 - `store-listing-*.png`, `social-1280x640.png`, `lockup-1200x400.png`: Microsoft Store listing and repo images.

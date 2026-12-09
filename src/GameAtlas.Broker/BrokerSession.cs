@@ -25,6 +25,8 @@ public sealed class BrokerSession(string dataDir)
     private readonly LosslessService _ls = new(dataDir);
     private GameAtlasSettings _settings = new();
     private Game? _game;
+    /// <summary>The library as last read, for "Jump back in" (#220).</summary>
+    private IReadOnlyList<Game> _games = [];
     private ResolvedExe? _exe;
     private WidgetModel? _model;
     private bool _paused = true;
@@ -90,6 +92,11 @@ public sealed class BrokerSession(string dataDir)
                 break;
             case WidgetProtocol.RunAction:
                 await RunActionAsync(action);
+                break;
+            case WidgetProtocol.Play when _games.FirstOrDefault(g => g.Id == action) is { } recent:
+                // #220: Game Atlas starts it, the way its own Play button does (splash, store, frame gen).
+                Log.Write($"Widget: play {recent.Title}");
+                OpenGameAtlas("launch", recent.Id);
                 break;
         }
         return View();
@@ -180,6 +187,7 @@ public sealed class BrokerSession(string dataDir)
         _paused = true;
 
         var games = await LoadGamesAsync();
+        _games = games;
         var (game, exe) = FindGame(games, hwnd);
         Log.Write($"Open over {(target ?? "?")}: {(game is null ? "no game matched" : game.Title)}");
         if (game?.Id != _game?.Id)
@@ -354,7 +362,13 @@ public sealed class BrokerSession(string dataDir)
         var toast = _toast;
         _toast = null;
         var note = _model?.Current.IsOn == true && _paused ? "Paused while Game Bar is open. Resumes with these settings when you go back." : null;
-        return WidgetViews.Build(message, widgetGame, _model, _paused, _model?.HasChanges == true ? note : null, toast);
+        var view = WidgetViews.Build(message, widgetGame, _model, _paused, _model?.HasChanges == true ? note : null, toast);
+        if (message.State != WidgetState.NoGame) return view;
+        return view with
+        {
+            Recent = WidgetRecent.Pick(_games, _settings.FrameGenByGame)
+                .Select(r => new WidgetRecentGame(r.Game.Id, r.Game.Title, ArtPath(r.Game), r.Status)).ToList(),
+        };
     }
 
     // ---- The game ----------------------------------------------------------------------------------------------
@@ -425,11 +439,11 @@ public sealed class BrokerSession(string dataDir)
     /// Brings Game Atlas to the front (it leaves the game). <paramref name="page"/> tells it where to go: it reads
     /// widget-request.json when it starts or is activated.
     /// </summary>
-    private void OpenGameAtlas(string? page)
+    private void OpenGameAtlas(string? page, string? gameId = null)
     {
         try
         {
-            var request = JsonSerializer.Serialize(new Dictionary<string, string?> { ["page"] = page, ["gameId"] = _game?.Id });
+            var request = JsonSerializer.Serialize(new Dictionary<string, string?> { ["page"] = page, ["gameId"] = gameId ?? _game?.Id });
             File.WriteAllText(Path.Combine(dataDir, "widget-request.json"), request);
         }
         catch (Exception ex) { Log.Write($"Request file: {ex.Message}"); }
