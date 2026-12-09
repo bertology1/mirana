@@ -313,6 +313,7 @@ public sealed partial class MainWindow : Window
             HintsBar.SetSync(new HintsBar.SyncState(game?.Title, 3, 10));
             Home.SetSyncing(true);
         }
+        if (IsFontCheck) await RunFontCheckAsync(); // #227
     }
 
     /// <summary>

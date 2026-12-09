@@ -212,6 +212,14 @@ jobs:
             artifacts/Dependencies/*.appx
             artifacts/WHATS-NEW.md
 
+      # #227: every screen follows the font style (Famicom, Bitcount, Easy-read text). After the test package is
+      # uploaded, so a failure here still leaves a build to install; the run fails, naming each text left behind.
+      - name: Check font styles reach every screen
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem artifacts -Recurse -Filter *.msix | Select-Object -First 1
+          ./scripts/Check-Fonts.ps1 -Package $msix.FullName -Certificate artifacts\GameAtlas-Test.cer -Dependencies (Get-ChildItem artifacts\Dependencies -Filter *.appx).FullName
+
   store:
     name: Store upload package (x64 + ARM64)
     runs-on: windows-latest
