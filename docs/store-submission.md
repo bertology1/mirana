@@ -10,6 +10,9 @@ The package display name is **GameAtlas**, matching the reserved product name us
   then tests it as a game.
 - **Privacy policy URL:** https://github.com/bertology1/mirana/blob/claude/friendly-faraday-1f9y9d/PRIVACY.md
 - **Support contact:** https://github.com/bertology1/mirana/issues
+- **Additional license terms** (Store listing › Additional information, #261): the Beta Terms,
+  https://github.com/bertology1/mirana/blob/claude/friendly-faraday-1f9y9d/BETA-TERMS.md. Players agree to them once in
+  the app; the same text is in `BETA-TERMS.md` and in `BetaTerms.Sections` (a test keeps them the same).
 - **System requirements:** Gamepad (recommended), Keyboard.
 
 ## Store listing (English)
@@ -50,9 +53,13 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.18.0)
+## What's new in this version (0.19.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• A short welcome on first launch explains the beta, and you agree to the Beta Terms and Privacy Policy once.
+
+## What's new in 0.18.0
 
 • The Game Bar widget is as wide as Game Bar's own widgets.
 • Set Lossless Scaling's upscaling for each game (type, sharpness, performance) from the Game Bar widget or Game options.

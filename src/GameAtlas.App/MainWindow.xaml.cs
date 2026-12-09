@@ -206,6 +206,7 @@ public sealed partial class MainWindow : Window
         _foreground.ForegroundWindowChanged += OnForegroundForFront; // #194
         InitFrameGen();
         InitInGameControls();
+        InitTerms(); // #261
         Closed += (_, _) =>
         {
             _foreground.Dispose();
@@ -258,12 +259,19 @@ public sealed partial class MainWindow : Window
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
         if (IsDemo)
         {
+            // CI screenshots of the first-run screen (#261); agreeing there saves nothing.
+            if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-terms", StringComparison.OrdinalIgnoreCase)))
+                _ = AskForTermsAsync(demo: true);
             await StartDemoAsync();
             ShowLsState();
             return;
         }
+        // #261: first run: the Beta Terms come first. The library loads behind them; nothing that changes anything
+        // (Lossless Scaling, crash reports, sync, the widget's hand-off) starts before the player agrees.
+        var terms = AskForTermsAsync();
         ApplyLibrary(await _services.Library.LoadAsync());
         RestyleAfterStart();
+        await terms;
         _ = InitActivityAsync(); // #237
         _ = CatchUpFrameGenAsync(); // #122/#123: find LS, retry unwritten changes, start it if a game uses it
         MaybeOfferCrashReport();
@@ -401,6 +409,7 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        if (TermsOpen) { if (_input.HandleKey(e.Key)) e.Handled = true; return; } // #261
         if (!_drawers.IsOpen && _current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
         if (_input.HandleKey(e.Key)) e.Handled = true;
     }
@@ -413,6 +422,11 @@ public sealed partial class MainWindow : Window
         if (_dialog is not null)
         {
             if (action == GameAction.B) _dialog.Hide();
+            return;
+        }
+        if (TermsOpen)
+        {
+            Terms.OnAction(action); // #261: nothing else takes input until the player agrees or quits
             return;
         }
         if (_launching)

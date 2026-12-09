@@ -1,16 +1,41 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.18.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed GameAtlas 0.18.x.0"). If it still says 0.17, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.19.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed GameAtlas 0.19.x.0"). If it still says 0.18, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
 
-## New in 0.18: the widget as wide as Game Bar's own, and Lossless Scaling's upscaling in the widget and Game options
+## New in 0.19: the Beta Terms, agreed once on first launch
 
 No permission prompt. Don't uninstall Game Atlas: that deletes its settings and library.
 
-### 1. The Game Bar widget is as wide as Home (#257, fix)
+### 1. Welcome to the Game Atlas beta (#261)
+- **Check:** open Game Atlas after installing. Before Home, a full screen says **"Welcome to the Game Atlas beta"**,
+  with four cards (It's still in beta, Works with your other apps, Their rules still apply, You're in control of
+  your data), each with a large faint icon in its corner. You see it once because you haven't agreed yet; a new
+  install sees it the same way.
+- **Check the box comes first:** the white ring is on **"I agree to the Beta Terms and Privacy Policy"**, unticked.
+  **Let's go** is grey. **Right** doesn't reach it.
+- **Check A:** **A** ticks the box (purple, ✓) and moves the ring to **Let's go**, now purple. **Left**, **A**
+  unticks it and Let's go is grey again.
+- **Check Y:** **Y** opens the full Beta Terms. **Down/Up** scroll, **LB/RB** a page at a time. A QR code on the right
+  opens the terms on your phone (scan it with the camera). **B** comes back with the ring on the box.
+- **Check B:** **B** on the screen closes Game Atlas without agreeing. Open it again: the screen is back.
+- **Check Let's go:** tick the box, **A** on Let's go: Home opens. Nothing else (Game options, drawers, Settings)
+  opens before that, and the in-game controls card or a crash report prompt only shows after it.
+- **Check it stays agreed:** close and reopen Game Atlas, restart the device, sleep and wake it: the screen never
+  shows again. It won't show after the next update either.
+- **Touch:** tapping the box, Let's go, Y Read the terms and B Quit works; tapping **Beta Terms** or **Privacy
+  Policy** opens them in the browser (without ticking the box).
+- **Not visible:** settings.json now has TermsAcceptedVersion "beta-1.0", the time you agreed (UTC) and the Game
+  Atlas version; log.txt notes "Terms: Agreed to beta-1.0".
+
+## Earlier in 0.18: the widget as wide as Game Bar's own, and Lossless Scaling's upscaling in the widget and Game options
+
+No permission prompt. Don't uninstall Game Atlas: that deletes its settings and library.
+
+#### 1. The Game Bar widget is as wide as Home (#257, fix)
 - **Before (0.17):** Game Atlas's widget was narrower than Game Bar's Home and Performance widgets, even after #239.
   Game Bar keeps the size a widget had when it was first added, so the new width never reached it.
 - **Check:** start a game, press the **Xbox button**. Game Atlas's widget opens next to **Home**: the same width,
@@ -21,7 +46,7 @@ No permission prompt. Don't uninstall Game Atlas: that deletes its settings and 
   whether it allowed the resize.
 - **Not visible:** the widget writes its size to widget.log each time it opens or is resized.
 
-### 2. Upscaling fields in the Game Bar widget (#258)
+#### 2. Upscaling fields in the Game Bar widget (#258)
 - **Check:** turn frame generation **On** for a game and start it. Xbox button › Game Atlas widget. Below
   **Performance mode**, new rows: **Scaling type** (Off, LS1, FSR). Move to it with **Down**, change it with
   **Left/Right** or **A**.
@@ -36,46 +61,8 @@ No permission prompt. Don't uninstall Game Atlas: that deletes its settings and 
 - **Read-only:** on a Lossless Scaling version Game Atlas hasn't tested, the rows show but can't be changed.
 - **B** closes as before; **Down** past the last scaling row reaches Save profile.
 
-### 3. The same fields in Game options (#258)
+#### 3. The same fields in Game options (#258)
 - **Check:** on a game press **X** › Frame generation section › below Start delay, **Scaling**: Scaling type,
   Sharpness, Scaling performance, Scaling mode, Aspect ratio (as in the widget, by type). Change Sharpness with
   **Left/Right**: the row shows "Modified" and the widget shows the same value next time.
 - **Not visible:** a value Lossless Scaling hasn't written before is never written, so it can't reset LS's settings.
-
-## Earlier in 0.17: frame generation starts sooner, own profiles for games with generic exe names, a guide for untested LS versions
-
-No permission prompt. Don't uninstall Game Atlas: that deletes its settings and library.
-
-#### 1. Frame generation starts about a second after the game is in front (#251)
-- **Before (0.16):** scaling started about 5–7 s after the game came to the front.
-- **Check:** start a game with frame generation on. Count from when the game shows: Lossless Scaling's frame counter
-  (or its button, which reads **Unscale**) comes on within about **2 s**. Press the Xbox button, close Game Bar:
-  scaling is back within 1–2 s. Same after the Quick Access menu.
-- **Check the setting:** X on the game › Frame generation › **Start delay** shows "1 second" for games you
-  hadn't changed (it showed 5). A game you set to something else keeps it.
-- **If Lossless Scaling doesn't start by itself,** Game Atlas presses its Scale hotkey: the note over the game now
-  says "Frame generation starts in 2 seconds" (it said 5), and scaling starts when it says.
-- **Watch for:** scaling turning on and then straight off again. If it happens, note the game and send log.txt
-  ("Hotkey: …" lines). Fill in the timing table in docs/ls-test-matrix.md if you can.
-- **Not visible:** the Atlas profiles in Lossless Scaling are rewritten once with the new delay, the next time
-  Game Atlas starts.
-
-#### 2. Games with the same exe name each get their own profile (#252)
-- **Not visible on most devices:** only matters for games whose exe is called something like game.exe, launcher.exe
-  or …-Win64-Shipping.exe, or two games whose exe has the same name.
-- **Check (if you have such a game):** turn frame generation on for it and start it once. Open Lossless Scaling:
-  the "GameAtlas · <game>" profile's application filter is the exe's **full path** (D:\…\game.exe), not just the
-  name. A game with a unique exe (for example dota2.exe) still has just the name.
-- **Check (two such games):** frame generation 2x on one and 3x on the other: each plays with its own value.
-
-#### 3. A guide when Lossless Scaling is a version Game Atlas hasn't tested (#253)
-- **Only shows on an untested Lossless Scaling version** (Settings › Frame Generation says "Untested version"). With
-  the tested 3.2.2.0 you won't see it; check it if Lossless Scaling updates before Game Atlas does.
-- **Check:** X on a game › under Frame generation (read-only), a new row **"Set up auto scale in Lossless
-  Scaling"**, "Not set up yet". **A** opens the steps, with the exact name or path to type in the application
-  filter. **A** on "Open Lossless Scaling" opens it. Make the profile there, turn on Auto scale, close it and come
-  back: the row shows **"Auto ✓"** and "Lossless Scaling: Auto ✓ (profile '…')" without restarting Game Atlas.
-  **B** goes back.
-- **In Game Bar:** the widget's card says "Set up auto scale in Lossless Scaling" with the filter, or "Lossless
-  Scaling: Auto ✓" once your profile is there.
-- **Not visible:** Game Atlas never changes Lossless Scaling's settings on an untested version, including here.

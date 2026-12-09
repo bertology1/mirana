@@ -217,6 +217,15 @@ public sealed record GameAtlasSettings
     public bool InGameControlsEnabled { get; set; }
     /// <summary>"Turn on in-game controls?" was shown and answered (#171): never asked again.</summary>
     public bool InGameControlsAsked { get; set; }
+    /// <summary>
+    /// #261: the Beta Terms version the player agreed to on first launch (e.g. "beta-1.0"). Once set, the first-run
+    /// screen never shows again: not after updates, restarts or resume.
+    /// </summary>
+    public string? TermsAcceptedVersion { get; set; }
+    /// <summary>#261: when the player agreed (UTC).</summary>
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
+    /// <summary>#261: the Game Atlas version the player agreed in.</summary>
+    public string? TermsAcceptedAppVersion { get; set; }
     /// <summary>The widget's one-time tip about getting it back once closed was dismissed (#169).</summary>
     public bool WidgetTipShown { get; set; }
     /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
