@@ -1,14 +1,52 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.21.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed Game Atlas 0.21.x.0"). If it still says 0.20, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.22.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed Game Atlas 0.22.x.0"). If it still says 0.21, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
 
-## New in 0.21: Home's bottom edge, the activity picture, and a regrouped Game options
+## New in 0.22: install Steam games without Steam's window, and real install progress
+
+Use a small Steam game you own but haven't installed. Keep Steam signed in.
+
+### J. Game Atlas's own install screen (#281)
+- **Check:** on a Steam game that isn't installed, press **A** (or **X** › **Install**). Game Atlas's install screen
+  opens over the page: the game's art, **INSTALL**, its name, the download size (when Steam lists it) and the Steam
+  logo. Under **Install to** there is one row per Steam library: drive name and letter, "Steam library · default"
+  on Steam's own, a bar (used space, then this game in purple) and "212 GB free → 138 GB after".
+- **Check focus:** the default library has the white ring. **Up/Down** move between libraries and stop at the ends;
+  the ring never leaves the screen. **B** closes it from anywhere and nothing is installed.
+- **Check a full drive:** a library without room is greyed and says **"Not enough space: needs … GB"** in amber.
+  **A** on it does nothing (a bump sound).
+- **Check the install:** with Steam running in the tray, pick the internal SSD and press **A**. The screen shows a
+  spinner, "Starting the download…" and "Steam is running in the background", then closes by itself within a few
+  seconds. **No Steam window appears.** The bottom bar shows "Installing <Game>" (see K) and the tile shows as
+  installing. **B** during the spinner hides the screen; the install carries on.
+- **Check with Steam closed:** exit Steam (tray icon › Exit), then install. The spinner stays a little longer while
+  Steam starts hidden; the download starts, and Steam is **still running** afterwards (tray icon).
+- **Check the microSD:** if you have a second library, install there: the game's folder appears in that library.
+- **If Steam doesn't take it** within 10 s: Steam's own install window comes to the front and a toast says **"Finish
+  installing in Steam"** (hold View: Show Steam). Please note when this happens: it means Steam ignored the request.
+- **Not signed in to Steam:** a toast says "Sign in to Steam to install"; nothing is written.
+- **Not visible:** Game Atlas writes a small appmanifest_<id>.acf in the library; it never overwrites one and removes
+  only one Steam never touched. log.txt notes "Install: <Game>: manifest written …" and "Steam started the download"
+  or "didn't pick it up". No Steam password or token is read.
+
+### K. Install progress that moves (#282, reported on 0.21)
+- **Check:** during a Steam install, the bottom-left shows **"Installing <Game>"** and a second line
+  **"42% · 31.2 of 74 GB · 18 min left"**, with the % rising about once a second and the thin bar filling. The tile's
+  bar matches.
+- **Check the start:** before Steam knows how far it is, the line says **"Preparing… · 74 GB"** (or "Preparing…") and
+  a short purple segment slides along the bar instead of no bar.
+- **Check two at once:** with two installs, **"+1"** sits right after the title, not at the far right.
+- **Not visible:** besides the manifest, Game Atlas now reads the total Steam logs when a download starts
+  (logs\content_log.txt) and the size of steamapps\downloading\<id>. log.txt records all of them ("Activity: Steam
+  <id> Installing: … log …, folder …"). If the % still doesn't move, please send log.txt.
+
+## Earlier in 0.21: Home's bottom edge, the activity picture, and a regrouped Game options
 
 ### G. Game options: Play first, sections, and icons over the art (#279)
 - **Check:** on Home press **X** on an installed game. The first row is a purple **Play** button, slightly larger,
