@@ -463,6 +463,10 @@ public sealed partial class MainWindow : Window
 
     private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage, TuningPage, InGameControls];
 
+    /// <summary>#277: Home's prompts sit on the backdrop's bottom fade; everywhere else (or with no backdrop) on the bar's scrim.</summary>
+    private void UpdateHintsScrim() =>
+        HintsBar.BackdropShades = _current is HomeView && _settings.Backdrop != BackdropMode.Off;
+
     private void Show(IInputView view)
     {
         LeaveTopBar(); // #164: a new page starts with its own focus
@@ -486,6 +490,7 @@ public sealed partial class MainWindow : Window
         // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
         // plain background elsewhere.
         Backdrop.Dimmed = view is not HomeView;
+        UpdateHintsScrim();
         if (under is null)
             Backdrop.Show(view switch
             {
@@ -687,6 +692,7 @@ public sealed partial class MainWindow : Window
     {
         Motion.Reduced = s.ReduceMotion;
         Backdrop.Mode = s.Backdrop;
+        UpdateHintsScrim();
         Backdrop.Style = s.BackdropStyle;
         Backdrop.GrainEnabled = s.BackdropGrain; // #205
         Backdrop.SoftFocus = s.BackdropSoftFocus; // #225

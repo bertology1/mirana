@@ -132,6 +132,15 @@ public sealed partial class HintsBar : UserControl
         set => LeftText.Text = value;
     }
 
+    /// <summary>
+    /// #277: on Home the bottom fade is part of the backdrop (baked under the film grain), so the bar's own scrim is
+    /// hidden there. Other pages keep it, in the page colour #0B0F14.
+    /// </summary>
+    public bool BackdropShades
+    {
+        set => Scrim.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
+    }
+
     public void SetHints(params (string Button, string Label)[] hints)
     {
         _hints = hints.DistinctBy(h => h.Label).ToArray();

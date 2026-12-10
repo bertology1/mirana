@@ -20,16 +20,21 @@
             <Canvas x:Name="MoverB"><Image x:Name="LayerB" Stretch="UniformToFill" Opacity="0" /></Canvas>
             <!-- Film grain (#205, #210) is baked into the duotone image itself, so it pans and zooms with the art. -->
         </Grid>
-        <!-- Left fade, always on (#43): near-black #040507 over the left third so the details sit on a calm, solid
+        <!-- #277: Home's bottom fade behind the prompts, 150 px, eased to 80 % #0B0F14. Usually baked into the art under
+             the grain (DuotoneArt); this static copy shows only when it couldn't be (art that pans up and down, the
+             original art, a blurred poster, no art). Its brush is set in code (smootherstep stops).
+             Below the left fade, which is drawn over it (#277), so the bottom-left corner is one even shadow. -->
+        <Rectangle x:Name="BottomShadeLayer" VerticalAlignment="Bottom" Height="150" />
+        <!-- Left fade, always on (#43): the page colour #0B0F14 (#277; was #040507) over the left third so the details sit on a calm, solid
              area, fading out by 70 % of the width. Static, above the art and below the UI; the art pans under it. -->
         <Rectangle>
             <Rectangle.Fill>
                 <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                    <GradientStop Color="#FA040507" Offset="0" />
-                    <GradientStop Color="#F5040507" Offset="0.33" />
-                    <GradientStop Color="#B3040507" Offset="0.44" />
-                    <GradientStop Color="#33040507" Offset="0.58" />
-                    <GradientStop Color="#00040507" Offset="0.70" />
+                    <GradientStop Color="#FA0B0F14" Offset="0" />
+                    <GradientStop Color="#F50B0F14" Offset="0.33" />
+                    <GradientStop Color="#B30B0F14" Offset="0.44" />
+                    <GradientStop Color="#330B0F14" Offset="0.58" />
+                    <GradientStop Color="#000B0F14" Offset="0.70" />
                 </LinearGradientBrush>
             </Rectangle.Fill>
         </Rectangle>
@@ -53,14 +58,6 @@
         <!-- Spotlight vignette, always on (#43): elliptical, centred at (70 %, 46 %) with 62 % x 80 % radii, clear to
              40 % of the radius, then to 60 % black at the edges, so the art looks lit. Static; set in code. -->
         <local:RadialGradient x:Name="Spotlight" />
-        <Rectangle VerticalAlignment="Bottom" Height="120">
-            <Rectangle.Fill>
-                <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1">
-                    <GradientStop Color="#00101218" Offset="0" />
-                    <GradientStop Color="#E6101218" Offset="1" />
-                </LinearGradientBrush>
-            </Rectangle.Fill>
-        </Rectangle>
 
         <!-- Vignette: static brushes in the app's background colour, drawn once (no blur, no animation).
              The opacity of this group is the Off / Subtle / Strong setting. -->
