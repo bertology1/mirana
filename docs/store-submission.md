@@ -55,9 +55,16 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.20.0)
+## What's new in this version (0.21.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Game options puts Play first, groups the rest, and moves Favourite and Change artwork to icons on the game's art (Y favourites).
+• Downloads and installs show the game's own picture in the bottom bar, with a badge for what's happening.
+• Home's bottom edge fades smoothly into the button bar, with a gentle drifting smoke (Settings › Appearance › Bottom shadow).
+• The app is now called Game Atlas, and fixes for Steam after an uninstall, install progress and shadows.
+
+## What's new in 0.20.0
 
 • Uninstall Xbox, Game Pass, Steam and GOG games right in Game Atlas, with the controller: hold A to confirm.
 • Fixed: uninstalling an Xbox game no longer opens Game Atlas's own page in Windows Settings.

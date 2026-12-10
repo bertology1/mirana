@@ -1,12 +1,52 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.20.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed Game Atlas 0.20.x.0"). If it still says 0.19, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.21.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed Game Atlas 0.21.x.0"). If it still says 0.20, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
+
+## New in 0.21: Home's bottom edge, the activity picture, and a regrouped Game options
+
+### G. Game options: Play first, sections, and icons over the art (#279)
+- **Check:** on Home press **X** on an installed game. The first row is a purple **Play** button, slightly larger,
+  with "Last played …" (or "Not played yet") under it. Below it, under headings: **Game improvements** (Frame
+  generation, Tuning), **Library** (Hide from Home with On/Off, Move to Apps, Wrong game?) and **Manage** (Check for
+  updates, Uninstall). There is no "About this game", "Change artwork", "Reset artwork" or "Favourite" row any more.
+- **Check the icons:** top right, over the art, are a **heart** (Favourite) and a **pencil** (Change artwork), plus
+  a **reset** icon if you changed this game's art before. From Play press **Up**: the white ring moves to the heart and
+  its name shows under the icons. **Left/Right** move between them, **A** uses one, **Down** goes back to Play. The
+  list has no ring while you are on the icons.
+- **Check Y:** **Y** anywhere on the main page favourites or un-favourites the game: a toast says so and the heart
+  fills (purple) or empties. The bottom bar shows **▲ Art & favourite · Y Favourite · B Close · A Select**.
+- **Check the other states:** a game that isn't installed shows **Install** as the purple button, then Wrong game?
+  and Move to Apps. While a game is running, its Game options show **Resume** (purple), Close game, then the
+  improvements, and no icons.
+- **Check B:** B on the icons or on the list closes Game options, as before.
+
+### H. The bottom bar shows the game's own picture for downloads and installs (#276)
+- **Check:** start an install or update (Steam is easiest). The bottom bar shows the **game's icon** (or a crop of its
+  art) where the plain icon was, with a small round **badge** at its corner showing what's happening (download,
+  install, update) and a soft shadow. A game with no art shows its store's logo on a dark tile. With two
+  things going on at once, a second, faded picture peeks out behind the first.
+- **Check a problem:** if a download stops with an error, the badge turns **amber** with a warning sign and the title
+  is amber.
+- A game Game Atlas doesn't know (not in the library), and library syncs, keep the plain icon, as before.
+
+### I. Home's bottom edge: one soft fade, and drifting smoke (#277, #278)
+- **Check:** on Home, look at the bottom of the screen behind the button hints. The art darkens smoothly into the
+  bottom bar, with no visible band or second darker strip where the bar starts. The hints stay easy to read on
+  bright art too.
+- **Check the smoke:** with the device **plugged in**, watch the bottom of Home for half a minute: a faint smoke
+  slowly drifts sideways over the fade. It's subtle on purpose.
+- **Check it stops:** unplug the device (or turn on Energy saver, or Settings › Accessibility › Reduce motion): the
+  smoke stays but no longer moves. It also stops on other pages, while a game is running and when Home is idle.
+- **Check the setting:** Settings › Appearance › **Bottom shadow**: **Smoke** (default) or **Smooth** (the fade
+  without smoke). With Backdrop Off there is no fade or smoke.
+- **Not visible:** the fade is now drawn into the art itself under its film grain, so it matches the grain; when the
+  art can't reach the bottom edge (some very wide art), a plain fade is drawn instead.
 
 ## Fixes in this build (the bugs reported on 0.20)
 
@@ -14,7 +54,7 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Check:** on Home the bottom bar shows **Y Search · X Game options · A Play**, with no Menu. Same in the Library
   (no Menu) and on the Apps tab.
 - **Check:** press **Menu** on Home and in the Library: nothing opens. **X** opens Game options, which has everything the
-  old drawer had (Play, Change artwork, Wrong game?, About this game).
+  old drawer had (Play, Wrong game?, and the art and favourite icons over the art, see G).
 - **Touch:** swiping in from the right edge on Home opens Game options for the highlighted game.
 
 ### B. Steam is left running after an uninstall (#271)
