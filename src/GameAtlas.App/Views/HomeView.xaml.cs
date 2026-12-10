@@ -21,11 +21,10 @@ public enum HomeAction { Play, Options }
 
 /// <summary>
 /// Home: the recent-games row at the top and the highlighted game's details below it (#22): logo or title, a line of
-/// play facts, a line of genre and year, three lines of description, Play and Game options. Focus moves between the
+/// play facts and Your sessions (#284). Focus moves between the
 /// profile picture (up), the row and the buttons; exactly one thing shows focus (#18). The Library is the next section
 /// (RB), the drawers hold device and game settings, and Y searches.
-/// Everything is sized from the window on resize only. Details come from the on-disk cache only, read after the
-/// selection has been still for 150 ms.
+/// Everything is sized from the window on resize only.
 /// </summary>
 public sealed partial class HomeView : UserControl, IInputView
 {
@@ -91,10 +90,10 @@ public sealed partial class HomeView : UserControl, IInputView
             (0.8f, Color.FromArgb(0x73, 0x0A, 0x0C, 0x10)),
             (1f, Color.FromArgb(0x00, 0x0A, 0x0C, 0x10)));
         DetailsScrim.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(250) };
-        Loaded += (_, _) => { AttachTextShadow(); AttachLogoShadow(); };
+        Loaded += (_, _) => AttachLogoShadow();
         LogoImage.SizeChanged += (_, e) => { if (_logoShadowSprite is not null) _logoShadowSprite.Size = new Vector2((float)e.NewSize.Width, (float)e.NewSize.Height); };
         ApplyType();
-        TypeScale.Changed += () => { ApplyType(); Layout(); RenderFacts(); BuildActions(); UpdateFocus(); };
+        TypeScale.Changed += () => { ApplyType(); Layout(); RenderFacts(); BuildSessions(); ShowFinal(); BuildActions(); UpdateFocus(); };
         ControllerGlyphs.Changed += () => { BuildActions(); UpdateFocus(); };
         UpdateHints();
         // Reported on 0.20 (after #154, #178): the tile hanging past the screen edge still showed a thick black band. Its
@@ -192,10 +191,6 @@ public sealed partial class HomeView : UserControl, IInputView
         TypeScale.Style(TitleText, TypeScale.DisplayToken);
         TitleText.FontSize = Math.Round(TitleFallback * _scale);
         TitleText.LineHeight = Math.Round(TitleText.FontSize * 1.05);
-        TypeScale.Style(DescriptionText, TypeScale.BodyToken);
-        DescriptionText.FontSize = TypeScale.Scaled(21); // up to three lines at 21 px, line height 1.5 (#148)
-        DescriptionText.LineHeight = Math.Round(DescriptionText.FontSize * 1.5);
-        DescriptionText.Foreground = new SolidColorBrush(DescriptionColor);
         TypeScale.Style(EmptyText, TypeScale.BodyToken);
         EmptyText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
     }
@@ -225,26 +220,6 @@ public sealed partial class HomeView : UserControl, IInputView
         Canvas.SetLeft(DetailsScrim, origin.X - padX);
         Canvas.SetTop(DetailsScrim, origin.Y - padY * 0.6); // less above the logo, so the game row stays clear
         DetailsScrim.Visibility = Visibility.Visible;
-    }
-
-    /// <summary>A static soft shadow under the description text, from the text's own alpha mask.</summary>
-    private void AttachTextShadow()
-    {
-        try
-        {
-            var compositor = ElementCompositionPreview.GetElementVisual(DescriptionShadow).Compositor;
-            var shadow = compositor.CreateDropShadow();
-            shadow.BlurRadius = 8;
-            shadow.Offset = new Vector3(0, 1, 0);
-            shadow.Color = Color.FromArgb(0x99, 0, 0, 0);
-            shadow.Mask = DescriptionText.GetAlphaMask();
-            var sprite = compositor.CreateSpriteVisual();
-            sprite.Shadow = shadow;
-            sprite.Size = new Vector2((float)DescriptionText.ActualWidth, (float)DescriptionText.ActualHeight);
-            DescriptionText.SizeChanged += (_, e) => sprite.Size = new Vector2((float)e.NewSize.Width, (float)e.NewSize.Height);
-            ElementCompositionPreview.SetElementChildVisual(DescriptionShadow, sprite);
-        }
-        catch (Exception ex) { CrashLog.Write("Text shadow", ex); } // cosmetic only
     }
 
     private Microsoft.UI.Composition.SpriteVisual? _logoShadowSprite;
@@ -408,7 +383,7 @@ public sealed partial class HomeView : UserControl, IInputView
         TitleText.FontSize = Math.Round(TitleFallback * _scale);
         TitleText.LineHeight = Math.Round(TitleText.FontSize * 1.05);
         TitleText.MaxWidth = Math.Round(vw * 0.6);
-        DescriptionText.MaxWidth = Math.Min(820 * Math.Max(1, TypeScale.Factor * 0.9), vw - 2 * _left);
+        SessionsBlock.MaxWidth = Math.Min(820 * Math.Max(1, TypeScale.Factor * 0.9), vw - 2 * _left);
         Position();
         PlaceScrim();
     }
@@ -417,20 +392,18 @@ public sealed partial class HomeView : UserControl, IInputView
 
     /// <summary>
     /// #148 (replaces #40/#95's bottom anchoring): the details sit at the top, right under the row, so there's no
-    /// empty band between the tiles and the logo. If a long description would come within 32 px of the hint bar, it
-    /// gets fewer lines (three at most, one at least) rather than overlap it.
+    /// empty band between the tiles and the logo. If the panel would come within 32 px of the hint bar, the sessions
+    /// caption is left out.
     /// </summary>
     private void AnchorDetails()
     {
         if (DetailsPanel.Parent is not Grid root || root.RowDefinitions.Count < 2) return;
         DetailsPanel.VerticalAlignment = VerticalAlignment.Top;
         DetailsPanel.Margin = new Thickness(_left, _topGap, _left, 0);
+        // #284: on a short screen the sessions caption gives way rather than run into the hint bar.
         var room = root.RowDefinitions[1].ActualHeight - _topGap - _bottomGap;
-        if (room <= 0 || DetailsPanel.ActualHeight <= 0 || DescriptionText.LineHeight <= 0) return;
-        var others = DetailsPanel.ActualHeight - DescriptionBlock.ActualHeight;
-        var lines = (int)Math.Floor((room - others) / DescriptionText.LineHeight);
-        var max = Math.Clamp(lines, 1, 3);
-        if (DescriptionText.MaxLines != max) DescriptionText.MaxLines = max;
+        if (room > 0 && DetailsPanel.ActualHeight > room && _caption is { Visibility: Visibility.Visible } caption)
+            caption.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>
@@ -476,7 +449,7 @@ public sealed partial class HomeView : UserControl, IInputView
         _ = UpdateLogoAsync(game);
         TitleText.Text = game?.Title ?? "";
         AutomationProperties.SetName(LogoImage, game?.Title ?? "");
-        DescriptionText.Text = "";
+        UpdateSessions(game);
         if (game is null) _detailsFor = null;
         else
         {
@@ -706,7 +679,7 @@ public sealed partial class HomeView : UserControl, IInputView
         if (!Motion.Allowed) return;
         try
         {
-            UIElement[] parts = [LogoHost, FactsBlock, DescriptionBlock, Actions];
+            UIElement[] parts = [LogoHost, FactsBlock, Actions]; // the sessions block has its own entrance (#284)
             for (var i = 0; i < parts.Length; i++)
             {
                 ElementCompositionPreview.SetIsTranslationEnabled(parts[i], true);

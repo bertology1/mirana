@@ -303,6 +303,8 @@ public sealed partial class MainWindow : Window
         _demoLibrary = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now);
         _services.Analytics.Demo = list => GameAtlas.Core.Demo.DemoAnalytics.Create(list, DateTimeOffset.Now); // #76-#81 screenshots
         var games = _demoLibrary.Games;
+        var demoSessions = GameAtlas.Core.Demo.DemoAnalytics.Create(games, DateTimeOffset.Now).Sessions;
+        Home.SessionSource = () => demoSessions; // #284: Home's Your sessions in the screenshots
         ShowGames(games);
         if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-crash-report", StringComparison.OrdinalIgnoreCase)))
             ShowDemoCrashReport(); // CI screenshots of the prompt (#36); nothing is sent
