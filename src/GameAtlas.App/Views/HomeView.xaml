@@ -43,15 +43,11 @@
                 <TextBlock x:Name="TitleText" VerticalAlignment="Center" MaxLines="2" TextWrapping="WrapWholeWords"
                            TextTrimming="CharacterEllipsis" MaxWidth="1000" />
             </Grid>
-            <!-- #148: one row of chips (time played, last played, genre, year, score, store logo) replaces the meta and
+            <!-- #148: one row of chips (time played, last played, store logo) replaces the meta and
                  genre lines. A missing value hides its chip. -->
             <StackPanel x:Name="FactsBlock" Orientation="Horizontal" Spacing="12" />
-            <Grid x:Name="DescriptionBlock" HorizontalAlignment="Left">
-                <!-- A soft text shadow (composition DropShadow from the text's alpha mask), static. -->
-                <Border x:Name="DescriptionShadow" IsHitTestVisible="False" />
-                <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis"
-                           MaxWidth="820" HorizontalAlignment="Left" />
-            </Grid>
+            <!-- #284: Your sessions (last session, totals, the last seven sessions, caption), built in HomeView.Sessions.cs. -->
+            <StackPanel x:Name="SessionsBlock" HorizontalAlignment="Left" Visibility="Collapsed" />
             <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="16" Margin="0,6,0,0" Visibility="Collapsed" />
         </StackPanel>
 
