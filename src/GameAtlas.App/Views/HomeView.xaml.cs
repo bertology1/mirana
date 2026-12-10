@@ -783,12 +783,12 @@ public sealed partial class HomeView : UserControl, IInputView
     /// <summary>#19, #164: ≡ Menu · Y Search · X Game options · A Play.</summary>
     private void UpdateHints()
     {
-        if (_games.Count == 0) { Hints.SetHints(("☰", "Menu")); return; }
+        if (_games.Count == 0) { Hints.SetHints(); return; }
         switch (_zone)
         {
-            case Zone.Actions: Hints.SetHints(("☰", "Menu"), ("Y", "Search"), ("B", "Back"), ("A", "Select")); break;
+            case Zone.Actions: Hints.SetHints(("Y", "Search"), ("B", "Back"), ("A", "Select")); break;
             // Not-installed games: A installs (#95).
-            default: Hints.SetHints(("☰", "Menu"), ("Y", "Search"), ("X", "Game options"),
+            default: Hints.SetHints(("Y", "Search"), ("X", "Game options"),
                 ("A", Selected is { IsInstalled: false } ? "Install" : "Play")); break;
         }
     }
