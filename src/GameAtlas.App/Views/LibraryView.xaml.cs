@@ -85,7 +85,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         return i >= 0 && Repeater.TryGetElement(i) is GameTile tile ? tile : null;
     }
 
-    /// <summary>The highlighted game (the Game drawer applies to it).</summary>
+    /// <summary>The highlighted game (Game options apply to it).</summary>
     internal Game? Selected => SelectionFollow.At(_shown, _index);
 
     /// <summary>A drawer is open: the focused tile drops to a faint outline (#18).</summary>
@@ -221,7 +221,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         var install = _index < _shown.Count && !_shown[_index].IsInstalled;
         // As in the mockup (#63): LT/RT (the view pills) show on the pill row, not here.
-        Hints.SetHints(("≡", "Menu"), ("X", "Game options"), ("Y", $"Sort: {LibraryGrid.Label(_sort)}"), ("B", "Home"), ("A", install ? "Install" : "Play"));
+        Hints.SetHints(("X", "Game options"), ("Y", $"Sort: {LibraryGrid.Label(_sort)}"), ("B", "Home"), ("A", install ? "Install" : "Play"));
     }
 
     private void SetTileFocus(int index, bool focused)

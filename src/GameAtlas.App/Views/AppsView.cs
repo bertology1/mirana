@@ -328,9 +328,9 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         else if (_options.Visibility == Visibility.Visible)
             _hints.SetHints(("B", "Close"), ("A", "Select"));
         else if (_index >= _apps.Count)
-            _hints.SetHints(("≡", "Menu"), ("B", "Home"), ("A", "Add app"));
+            _hints.SetHints(("B", "Home"), ("A", "Add app"));
         else
-            _hints.SetHints(("≡", "Menu"), ("X", "Options"), ("B", "Home"), ("A", "Open"));
+            _hints.SetHints(("X", "Options"), ("B", "Home"), ("A", "Open"));
     }
 
     private void Activate()

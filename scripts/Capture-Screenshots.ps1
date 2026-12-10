@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   CI only: installs the test package, starts Game Atlas with its demo library and saves screenshots of the
-  main screens (home, the Device and Game drawers) to the given folder.
+  main screens (home, the Device drawer, Game options) to the given folder.
 .DESCRIPTION
   Runs on a GitHub-hosted Windows runner. Input is sent as key presses, the same ones a keyboard user would press.
   Never fails the build: problems are reported as warnings.
@@ -193,9 +193,9 @@ Save-Screen '05-power'
 Send '{ESC}' 600
 Send '{ESC}' 800
 
-Send '{TAB}' 2500                # Menu: Game drawer
-Save-Screen '06-game-drawer'
-Send '{DOWN}' 400                # Change artwork (#56): the picker, then each type with RB
+Send 'x' 2500                    # X: Game options (Menu's game drawer is gone)
+Save-Screen '06-game-options-home'
+1..2 | ForEach-Object { Send '{DOWN}' 250 }    # Play, Frame generation, Change artwork (#56): the picker, then each type with RB
 Send '~' 8000
 Save-Screen '22-art-picker'
 Assert-Chrome '22-art-picker' @('Use this', 'Full screen')
@@ -640,14 +640,12 @@ try {
         Start-Sleep 1
         Save-Screen '30-home-1280'
         Assert-Chrome '30-home-1280' @('Search', 'Play')
-        Send '{TAB}' 2500                # Menu: Game drawer
-        Save-Screen '31-game-drawer-1280'
-        Send '{DOWN}' 400
+        Send 'x' 2500                    # X: Game options
+        Save-Screen '31-game-options-1280'
+        1..2 | ForEach-Object { Send '{DOWN}' 250 }
         Send '~' 8000
         Save-Screen '34-art-picker-1280'
         Send '{ESC}' 1200
-        Send '{TAB}' 2000
-        Send '{ESC}' 800
         Send '`' 3000                    # View: Device drawer
         Save-Screen '32-device-drawer-1280'
         1..10 | ForEach-Object { Send '{DOWN}' 150 }

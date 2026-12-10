@@ -56,7 +56,7 @@ public sealed partial class MainWindow
                 }
                 Show(Home);
                 await Task.Delay(500);
-                foreach (var (screen, side) in new[] { ("Device drawer", DrawerSide.Left), ("Game drawer", DrawerSide.Right) })
+                foreach (var (screen, side) in new[] { ("Device drawer", DrawerSide.Left) })
                 {
                     _drawers.Toggle(side);
                     await Task.Delay(900);

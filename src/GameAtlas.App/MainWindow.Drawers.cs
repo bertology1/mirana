@@ -13,17 +13,15 @@ using Windows.System;
 namespace GameAtlas.App;
 
 /// <summary>
-/// The two drawers that replaced the home dock: View opens the Device drawer on the left (device settings and
-/// power), Menu opens the Game drawer on the right (the selected game's options).
-/// B goes back a level and then closes, Esc closes, and only one is open at a time. Device values are read
+/// The drawer that replaced the home dock: View opens the Device drawer on the left (device settings and power).
+/// Menu's game drawer on the right is gone; a game's options are in Game options (X).
+/// B goes back a level and then closes, Esc closes. Device values are read
 /// when a page opens and after each change; nothing polls.
 /// </summary>
 public sealed partial class MainWindow
 {
     private readonly DrawerState _drawers = new();
     private Drawer? _leftDrawer;
-    private Drawer? _rightDrawer;
-    private Game? _drawerGame;
     private Game? _lastLaunched;
     private DeviceSnapshot _device = new();
     private PowerCapabilities? _powerCaps;
@@ -42,18 +40,18 @@ public sealed partial class MainWindow
     private void SetupDrawers()
     {
         _leftDrawer = new Drawer(left: true);
-        _rightDrawer = new Drawer(left: false);
         DrawerLayer.Children.Add(_leftDrawer);
-        DrawerLayer.Children.Add(_rightDrawer);
         DrawerScrim.OpacityTransition = new ScalarTransition { Duration = Motion.Drawer };
         _leftDrawer.HintsChanged += ShowDrawerHints;
-        _rightDrawer.HintsChanged += ShowDrawerHints;
         _drawers.Changed += RenderDrawers;
     }
 
     private bool DrawersAllowed => _current is HomeView or LibraryView;
 
-    /// <summary>Handles input while a drawer is open, or View/Menu opening one. True when used.</summary>
+    /// <summary>
+    /// Handles input while the Device drawer is open, or View opening it. True when used. The Menu button's game drawer is
+    /// gone: everything it had is in Game options (X).
+    /// </summary>
     private bool HandleDrawerAction(GameAction action)
     {
         var sounds = _services.Sounds;
@@ -61,21 +59,15 @@ public sealed partial class MainWindow
         {
             if (!DrawersAllowed) return false;
             if (action == GameAction.View) { sounds.Play(UiSound.Open); _drawers.Toggle(DrawerSide.Left); return true; }
-            if (action == GameAction.Menu) { sounds.Play(UiSound.Open); _drawers.Toggle(DrawerSide.Right); return true; }
             return false;
         }
 
-        var drawer = _drawers.Open == DrawerSide.Left ? _leftDrawer! : _rightDrawer!;
+        var drawer = _leftDrawer!;
         switch (action)
         {
-            case GameAction.View when _drawers.Open == DrawerSide.Left:
-            case GameAction.Menu when _drawers.Open == DrawerSide.Right:
+            case GameAction.View:
                 sounds.Play(UiSound.Back);
                 _drawers.Close();
-                return true;
-            case GameAction.View or GameAction.Menu:
-                sounds.Play(UiSound.Open);
-                _drawers.Toggle(action == GameAction.View ? DrawerSide.Left : DrawerSide.Right);
                 return true;
             case GameAction.B:
                 sounds.Play(UiSound.Back);
@@ -90,18 +82,15 @@ public sealed partial class MainWindow
 
     private void RenderDrawers()
     {
-        if (_leftDrawer is null || _rightDrawer is null) return;
+        if (_leftDrawer is null) return;
         var open = _drawers.Open;
         var vw = Shell.XamlRoot?.Size.Width ?? 1280;
         var leftWidth = Math.Clamp(vw * 0.23, 340, 440);
-        var rightWidth = Math.Clamp(vw / 3, 420, 640); // #118: 640 at 1080p, room for the art header
         DrawerLayer.Visibility = open == DrawerSide.None ? Visibility.Collapsed : Visibility.Visible;
         DrawerScrim.Opacity = open == DrawerSide.None ? 0 : 1;
         LeftEdge.Visibility = RightEdge.Visibility = open == DrawerSide.None && DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
 
         if (open == DrawerSide.Left) { RenderLeft(resetFocus: true); _leftDrawer.Open(leftWidth); } else _leftDrawer.Close();
-        if (open == DrawerSide.Right) { RenderRight(resetFocus: true, newlyOpened: !_rightDrawer.IsOpen); _rightDrawer.Open(rightWidth); } else _rightDrawer.Close();
-        if (open == DrawerSide.None) _drawerGame = null;
         Home.SetCovered(open != DrawerSide.None);
         Library.SetCovered(open != DrawerSide.None);
         HintsBar.SetCovered(open != DrawerSide.None || GameOptions.IsOpen); // #149
@@ -110,7 +99,7 @@ public sealed partial class MainWindow
 
     private void ShowDrawerHints()
     {
-        var drawer = _drawers.Open switch { DrawerSide.Left => _leftDrawer, DrawerSide.Right => _rightDrawer, _ => null };
+        var drawer = _drawers.Open == DrawerSide.Left ? _leftDrawer : null;
         DrawerHints.Visibility = drawer is null ? Visibility.Collapsed : Visibility.Visible;
         if (drawer is not null) DrawerHints.SetHints(drawer.Hints);
     }
@@ -418,52 +407,6 @@ public sealed partial class MainWindow
         }
     }
 
-    // ---------------------------------------------------------------- Game drawer (right)
-
-    private Game? DrawerGameNow() => _current switch
-    {
-        HomeView => Home.Selected,
-        LibraryView => Library.Selected,
-        _ => null,
-    };
-
-    private void RenderRight(bool resetFocus = false, bool newlyOpened = false)
-    {
-        var d = _rightDrawer!;
-        if (newlyOpened)
-        {
-            _drawerGame = DrawerGameNow();
-        }
-        var game = _drawerGame;
-        var rows = new List<OptionRow>();
-        if (game is null)
-        {
-            d.SetHeader("Game options", "Highlight a game on Home or in the Library first");
-            rows.Add(new OptionRow("close", "Back") { Glyph = "\uE72B", Activate = CloseDrawers });
-        }
-        else
-        {
-            d.SetGameHeader(game, "Game options"); // #118: the game's art, as on Launch options
-            rows.Add(new OptionRow("options", "Launch options")
-            {
-                Section = "Game", Glyph = "\uE768", Opens = true, Detail = "Play, artwork, details and the full description",
-                Activate = () => { CloseDrawers(); OpenGameOptions(game); },
-            });
-            rows.Add(new OptionRow("artwork", "Change artwork")
-            {
-                Section = "Game", Glyph = "", Opens = true,
-                Activate = () => { CloseDrawers(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); },
-            });
-            rows.Add(new OptionRow("match", "Wrong game?")
-            {
-                Section = "Game", Glyph = "", Opens = true, Detail = "Fix the description and details",
-                Activate = () => { CloseDrawers(); DetailsMatch.SetGame(game); OpenForGame(game, DetailsMatch); },
-            });
-        }
-        d.SetHints(("A", "Select"), ("B", "Back")); // as in the #118 mockup; ◀▶ and Y still work on the rows that use them
-        d.List.SetRows(rows, resetFocus);
-    }
-
     // ---------------------------------------------------------------- Touch
 
     private void DrawerScrim_Tapped(object sender, TappedRoutedEventArgs e)
@@ -477,6 +420,11 @@ public sealed partial class MainWindow
         if (_drawers.IsOpen || !DrawersAllowed || _launching) return;
         var dx = e.Cumulative.Translation.X;
         if (ReferenceEquals(sender, LeftEdge) && dx > 40) { _services.Sounds.Play(UiSound.Open); _drawers.Toggle(DrawerSide.Left); }
-        else if (ReferenceEquals(sender, RightEdge) && dx < -40) { _services.Sounds.Play(UiSound.Open); _drawers.Toggle(DrawerSide.Right); }
+        // The right edge opens Game options for the highlighted game, as X does (the game drawer is gone).
+        else if (ReferenceEquals(sender, RightEdge) && dx < -40 && (_current switch { HomeView => Home.Selected, LibraryView => Library.Selected, _ => null }) is { } game)
+        {
+            _services.Sounds.Play(UiSound.Open);
+            OpenGameOptions(game);
+        }
     }
 }
