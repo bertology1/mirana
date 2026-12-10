@@ -464,9 +464,8 @@ public sealed partial class MainWindow : Window
 
     private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage, TuningPage, InGameControls];
 
-    /// <summary>#277: Home's prompts sit on the backdrop's bottom fade; everywhere else (or with no backdrop) on the bar's scrim.</summary>
-    private void UpdateHintsScrim() =>
-        HintsBar.BackdropShades = _current is HomeView && _settings.Backdrop != BackdropMode.Off;
+    /// <summary>#277: Home's prompts sit on the backdrop's bottom fade; other pages (or no backdrop) keep their bar's scrim.</summary>
+    private void UpdateHintsScrim() => Home.BackdropShades = _settings.Backdrop != BackdropMode.Off;
 
     private void Show(IInputView view)
     {
