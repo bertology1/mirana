@@ -148,6 +148,10 @@ public sealed record GameLibrary
 [JsonConverter(typeof(JsonStringEnumConverter<BackdropMode>))]
 public enum BackdropMode { On, Dimmed, Off }
 
+/// <summary>#278: Home's bottom shadow above the prompts: drifting smoke (default) or the plain fade only.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<BottomShadow>))]
+public enum BottomShadow { Smoke, Smooth }
+
 [JsonConverter(typeof(JsonStringEnumConverter<VignetteStrength>))]
 public enum VignetteStrength { Off, Subtle, Strong }
 
@@ -190,6 +194,8 @@ public sealed record GameAtlasSettings
     /// without the key; a saved Off stays off.
     /// </summary>
     public bool BackdropSoftFocus { get; set; } = true;
+    /// <summary>#278: Settings › Appearance › Bottom shadow. Smoke by default.</summary>
+    public BottomShadow BottomShadow { get; set; } = BottomShadow.Smoke;
     /// <summary>Unused since #164 removed the device maker's button bindings; kept so older settings files still load.</summary>
     public bool HandheldButtonsSetUp { get; set; }
     /// <summary>Each game's real exe (#127), by game id: guessed from the store's files, then learned at launch.</summary>

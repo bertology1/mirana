@@ -40,4 +40,12 @@ public class BottomShadeTests
         Assert.True(1.05 / (lum + 0.05) >= 4.5, $"contrast {1.05 / (lum + 0.05):0.0}");
         Assert.Equal(255, px[(h - 200) * 4]); // above the fade: untouched
     }
+
+    [Fact]
+    public void Bottom_shadow_is_smoke_by_default_and_saved_by_name()
+    {
+        Assert.Equal(GameAtlas.Core.Models.BottomShadow.Smoke, new GameAtlas.Core.Models.GameAtlasSettings().BottomShadow);
+        var json = System.Text.Json.JsonSerializer.Serialize(GameAtlas.Core.Models.BottomShadow.Smooth);
+        Assert.Contains("\"Smooth\"", json);
+    }
 }
