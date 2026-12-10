@@ -55,9 +55,16 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.21.0)
+## What's new in this version (0.22.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Install Steam games right in Game Atlas: pick the drive with the controller, and Steam downloads in the background with no window.
+• Installs show a percentage, sizes and time left in the bottom bar, with a moving bar while they start.
+• Game options puts Play first, groups the rest, and moves Favourite and Change artwork to icons on the game's art (Y favourites).
+• Downloads show the game's own picture in the bottom bar; Home's bottom edge fades smoothly, with a gentle drifting smoke.
+
+## What's new in 0.21.0
 
 • Game options puts Play first, groups the rest, and moves Favourite and Change artwork to icons on the game's art (Y favourites).
 • Downloads and installs show the game's own picture in the bottom bar, with a badge for what's happening.
