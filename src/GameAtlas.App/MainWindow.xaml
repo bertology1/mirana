@@ -127,15 +127,19 @@
                         </LinearGradientBrush>
                     </Rectangle.Fill>
                 </Rectangle>
-                <!-- The cover card: the selected tile lands here. -->
-                <Border x:Name="SplashCoverCard" CornerRadius="16" HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Margin="0,0,120,40" Width="620" Height="620">
-                    <Grid>
-                        <TextBlock x:Name="SplashCoverTitle" Margin="32" TextWrapping="WrapWholeWords" FontSize="44"
-                                   FontWeight="Bold" VerticalAlignment="Bottom" MaxLines="4" TextTrimming="WordEllipsis" />
-                        <Image x:Name="SplashCover" Stretch="UniformToFill" />
-                    </Grid>
-                </Border>
+                <!-- The cover card: the selected tile lands here. Its drop shadow (the tile's, scaled up with the art) is drawn
+                     in SplashCoverShadow, under the face, so it flies with the card. -->
+                <Grid x:Name="SplashCoverCard" HorizontalAlignment="Right" VerticalAlignment="Center"
+                      Margin="0,0,120,40" Width="620" Height="620">
+                    <Grid x:Name="SplashCoverShadow" IsHitTestVisible="False" />
+                    <Border x:Name="SplashCoverFace" CornerRadius="16">
+                        <Grid>
+                            <TextBlock x:Name="SplashCoverTitle" Margin="32" TextWrapping="WrapWholeWords" FontSize="44"
+                                       FontWeight="Bold" VerticalAlignment="Bottom" MaxLines="4" TextTrimming="WordEllipsis" />
+                            <Image x:Name="SplashCover" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                </Grid>
                 <Grid VerticalAlignment="Bottom" Margin="80,0,80,64" ColumnSpacing="40">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

@@ -87,6 +87,19 @@ public class ActivityTests
     }
 
     [Fact]
+    public void Steam_progress_uses_staging_and_never_freezes_at_zero()
+    {
+        // Reported on 0.20: the bar sat at 0% for a whole install. No count yet: no percent, just "Downloading".
+        var none = SteamDownloads.Parse(Manifest(1026, 0, 100))!;
+        Assert.Null(none.Progress);
+        Assert.Equal("Downloading", SteamDownloads.Describe(none, null).Detail);
+        // Staging moving while the download count stays put still shows progress.
+        var staged = new SteamDownload("570", "Dota 2", InstallState.Installing, false, 0, 100, Staged: 300, ToStage: 1000);
+        Assert.Equal(0.3, staged.Progress);
+        Assert.StartsWith("30%", SteamDownloads.Describe(staged, null).Detail);
+    }
+
+    [Fact]
     public void A_game_being_installed_is_on_Home()
     {
         Game G(string id, InstallState s) => new() { Id = id, Store = StoreId.Steam, StoreGameId = id, Title = id, Launch = new UriLaunch("steam://"), Install = s };

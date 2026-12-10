@@ -99,8 +99,16 @@ public sealed partial class HomeView : UserControl, IInputView
         TypeScale.Changed += () => { ApplyType(); Layout(); RenderFacts(); BuildActions(); UpdateFocus(); };
         ControllerGlyphs.Changed += () => { BuildActions(); UpdateFocus(); };
         UpdateHints();
-        _rowFade = EdgeFade.AttachRow(CarouselHost, overflow: 64);
+        // Reported on 0.20 (after #154, #178): the tile hanging past the screen edge still showed a thick black band. Its
+        // shadow layer reaches 40 px past the card, so with a 40 px capture margin a tile that crosses the edge had its
+        // layer cut at the capture border. The sides now reach a whole tile (the largest, focused, plus its shadow) past
+        // each end, so any tile that crosses the screen edge is captured whole; anything cut lies off the screen.
+        _rowFade = EdgeFade.AttachRow(CarouselHost, overflow: 64, sides: RowCaptureSide);
     }
+
+    /// <summary>How far past each end of the row the fade's copy is captured: the largest tile, scaled for focus, plus
+    /// its focus room and shadow on both sides.</summary>
+    internal const double RowCaptureSide = 380 * 1.1 + 2 * FocusRoom * 1.4 + 2 * GameTile.ShadowReach;
 
     /// <summary>The highlighted game.</summary>
     internal Game? Selected => GameAtlas.Core.Navigation.SelectionFollow.At(_recent, _index);

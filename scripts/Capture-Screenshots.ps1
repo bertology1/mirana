@@ -578,7 +578,7 @@ if ($process) {
     [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
     Start-Sleep 1
     Save-Screen '96-uninstall'
-    Send '{RIGHT}' 600      # focus "Close the store and uninstall"
+    Send '{RIGHT}' 600      # focus "Uninstall" (Steam restarts around it)
     Save-Screen '96-uninstall-hold-button'
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 }

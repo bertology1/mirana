@@ -73,9 +73,9 @@ public static class EdgeFade
     /// <summary>
     /// A row that slides on its own (no scroller): left and right fades that the owner switches with the returned
     /// action (more before, more after). <paramref name="overflow"/> keeps room above and below for focus glows; the
-    /// sides get the shadows' reach (#154).
+    /// sides get <paramref name="sides"/>, at least the shadows' reach (#154).
     /// </summary>
-    public static Action<bool, bool> AttachRow(FrameworkElement row, double overflow)
+    public static Action<bool, bool> AttachRow(FrameworkElement row, double overflow, double sides = GameTile.ShadowReach)
     {
         Mask? mask = null;
         (bool, bool) wanted = (false, false);
@@ -86,7 +86,7 @@ public static class EdgeFade
             attached = true;
             try
             {
-                mask = Mask.Create(row, horizontal: true, Side, Side, overflowX: GameTile.ShadowReach, overflowY: overflow);
+                mask = Mask.Create(row, horizontal: true, Side, Side, overflowX: Math.Max(sides, GameTile.ShadowReach), overflowY: overflow);
                 mask?.Show(wanted.Item1, wanted.Item2);
             }
             catch (Exception ex) { CrashLog.Write("EdgeFade (row)", ex); }

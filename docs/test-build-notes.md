@@ -8,6 +8,35 @@ one and keeps your settings.
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
 
+## Fixes in this build (the bugs reported on 0.20)
+
+### A. No Menu on Home, Library or Apps (#270)
+- **Check:** on Home the bottom bar shows **Y Search · X Game options · A Play**, with no Menu. Same in the Library
+  (no Menu) and on the Apps tab.
+- **Check:** press **Menu** on Home and in the Library: nothing opens. **X** opens Game options, which has everything the
+  old drawer had (Play, Change artwork, Wrong game?, About this game).
+- **Touch:** swiping in from the right edge on Home opens Game options for the highlighted game.
+
+### B. Steam is left running after an uninstall (#271)
+- **Check:** with Steam open, Uninstall a Steam game. The dialog's buttons are **Cancel**, **Uninstall** (hold A) and
+  **Use the store's dialog**; the text says the store restarts and stays open. Hold A on Uninstall: the bottom bar says
+  "Closing the store", the game is removed, then Steam starts again in the background (its tray icon comes back,
+  no window over Game Atlas). Open Steam: the game shows as not installed.
+
+### C. No thick shadow beside the right-most tile on Home (#272)
+- **Check:** on Home, move through the row from the first game to the last. The tile at the right screen edge fades
+  softly with a normal soft shadow, never a thick black band. Check at the start, the middle and the end of the row.
+
+### D. The splash keeps the art's drop shadow (#273)
+- **Check:** press **A** on a game on Home. The art flies to the splash card with a soft drop shadow under it, like on
+  Home but bigger. Also from the Library.
+
+### E. Install progress (#274)
+- **Check:** start a Steam install from Game Atlas (or in Steam). The bottom bar says **"Installing <Game>"** with
+  "Downloading" until Steam reports a count, then the percent and the bar grow. It should never sit at "0%" all along.
+- **Not visible:** log.txt records Steam's own counts whenever they change ("Activity: Steam <id> Installing: …
+  downloaded, … staged"). If the bar still doesn't move, please send log.txt: it shows which numbers Steam writes.
+
 ## New in 0.20: uninstall inside Game Atlas, with hold A to confirm, and a crash reports test
 
 Don't uninstall Game Atlas itself: that deletes its settings and library. Use a small game you can download again
@@ -42,9 +71,8 @@ for the uninstall checks.
 - **Check with Steam closed:** fully exit Steam (tray icon › Exit). Uninstall a Steam game, hold A. The files go,
   the tile shows not installed. Open Steam: the game shows as **not installed**, with no "verify files" or repair
   prompt (please check this one in particular).
-- **Check with Steam open:** the dialog has three buttons: **Cancel**, **Close the store and uninstall** (hold A)
-  and **Use the store's dialog**. Hold A on the middle one: the bottom bar says "Closing the store", Steam exits,
-  then the game is removed. Everything with the controller only.
+- **Check with Steam open:** see B above: **Uninstall** (hold A) closes Steam, removes the game and starts Steam again.
+  Everything with the controller only.
 - **Use the store's dialog:** **A** opens Steam's own uninstall dialog, as in 0.19.
 - **Not visible:** the game's workshop content (steamapps\workshop\content\<id>) goes too.
 

@@ -66,6 +66,8 @@ public sealed partial class MainWindow
         _ = PollActivityAsync();
     }
 
+    private readonly Dictionary<string, string> _steamRaw = [];
+
     private async Task PollActivityAsync()
     {
         if (_activityPolling) return;
@@ -78,7 +80,14 @@ public sealed partial class MainWindow
             foreach (var d in downloads)
             {
                 if (!_downloadRates.TryGetValue(d.AppId, out var rate)) _downloadRates[d.AppId] = rate = new DownloadRate();
-                if (!d.Paused) rate.Add(now, d.Downloaded);
+                if (!d.Paused) rate.Add(now, d.Downloaded > 0 ? d.Downloaded : d.Staged);
+                // Reported on 0.20 (progress stayed at 0%): log Steam's own counts when they change, to see on a device
+                // which ones move during a download.
+                if (_steamRaw.GetValueOrDefault(d.AppId) != d.Raw)
+                {
+                    _steamRaw[d.AppId] = d.Raw;
+                    CrashLog.Note("Activity", $"Steam {d.AppId} {d.State}: {d.Raw}");
+                }
                 items.Add(SteamDownloads.Describe(d, d.Paused ? null : rate.Left(d.ToDownload)));
                 GameTile.SetLive(d.GameId, d.State, d.Progress);
             }
@@ -87,6 +96,7 @@ public sealed partial class MainWindow
             foreach (var id in GameTile.LiveIds.Where(i => i.StartsWith("steam:", StringComparison.Ordinal) && !ids.Contains(i)).ToList())
                 GameTile.SetLive(id, null, null);
             foreach (var appId in _downloadRates.Keys.Where(a => !ids.Contains($"steam:{a}")).ToList()) _downloadRates.Remove(appId);
+            foreach (var appId in _steamRaw.Keys.Where(a => !ids.Contains($"steam:{a}")).ToList()) _steamRaw.Remove(appId);
 
             // A new install the library doesn't have yet, or one that finished: a quiet sync puts it on Home and in the
             // Library (marked as installing) or makes it a normal installed tile.
@@ -197,6 +207,8 @@ public sealed partial class MainWindow
                     }
                 }
                 await RunUninstallAsync(game, p => GameUninstaller.RemoveSteamAsync(game, steamRoot!, p), null);
+                // Steam was open before: start it again so it's left running, and it reads its libraries afresh.
+                if (choice == UninstallChoice.CloseStoreAndUninstall) GameUninstaller.StartSteam(steamRoot!);
                 break;
             case StoreId.Gog:
                 if (!GameUninstaller.StartGogUninstaller(game))

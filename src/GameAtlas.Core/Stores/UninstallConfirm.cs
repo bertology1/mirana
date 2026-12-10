@@ -11,7 +11,8 @@ public sealed record UninstallButton(UninstallChoice Choice, string Label, bool 
 /// <summary>
 /// #267: the uninstall dialog. Focus starts on Cancel; B cancels; the uninstall buttons need A held for
 /// <see cref="HoldFor"/> (a press alone does nothing), with the fill shown by <see cref="HoldProgress"/>. When Steam is
-/// open (#265) it offers to close the store first, or to use the store's own dialog. The store is shown by its logo,
+/// open (#265), Uninstall closes it, removes the game and starts it again (Steam is left running, as reported on 0.20);
+/// the store's own dialog is offered too. The store is shown by its logo,
 /// so no text here names it.
 /// </summary>
 public sealed class UninstallConfirmModel
@@ -38,15 +39,15 @@ public sealed class UninstallConfirmModel
     }
 
     /// <param name="inApp">Game Atlas removes it itself (#264-#266); false hands it to the store (Epic, or a fallback).</param>
-    /// <param name="storeRunning">Steam is open: offer to close it first, or its own dialog (#265).</param>
+    /// <param name="storeRunning">Steam is open: Uninstall restarts it around the removal, or its own dialog (#265).</param>
     public static UninstallConfirmModel For(Game game, long? bytes, bool inApp, bool storeRunning = false)
     {
         var body = GameManage.SavesNote + (inApp ? "" : " The store finishes the uninstall.")
-            + (storeRunning ? " The store is open: Game Atlas can close it first, or you can use its own dialog." : "");
+            + (storeRunning ? " The store restarts while the game is removed, and stays open after." : "");
         List<UninstallButton> buttons = [new(UninstallChoice.Cancel, "Cancel", false)];
         if (storeRunning)
         {
-            buttons.Add(new(UninstallChoice.CloseStoreAndUninstall, "Close the store and uninstall", true));
+            buttons.Add(new(UninstallChoice.CloseStoreAndUninstall, "Uninstall", true));
             buttons.Add(new(UninstallChoice.UseStoreDialog, "Use the store's dialog", false));
         }
         else buttons.Add(new(UninstallChoice.Uninstall, "Uninstall", true));

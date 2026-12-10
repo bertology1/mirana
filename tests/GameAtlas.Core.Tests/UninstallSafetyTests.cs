@@ -279,6 +279,8 @@ public sealed class UninstallSafetyTests : IDisposable
     public void Steam_open_offers_closing_it_or_its_own_dialog()
     {
         var m = UninstallConfirmModel.For(Dota, null, inApp: true, storeRunning: true);
+        Assert.Equal("Uninstall", m.Buttons[1].Label); // the store restarts around it and is left running
+        Assert.Contains("stays open", m.Body);
         Assert.Equal([UninstallChoice.Cancel, UninstallChoice.CloseStoreAndUninstall, UninstallChoice.UseStoreDialog], m.Buttons.Select(b => b.Choice));
         m.Move(2);
         Assert.Equal(UninstallChoice.UseStoreDialog, m.PressA()); // the store's dialog asks again itself
