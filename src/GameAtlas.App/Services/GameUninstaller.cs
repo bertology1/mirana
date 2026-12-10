@@ -134,6 +134,21 @@ public static class GameUninstaller
     }
 
     /// <summary>
+    /// Starts Steam again after an uninstall closed it, in the background (-silent: no window over Game Atlas), so the
+    /// store is left running as it was (reported on 0.20: Steam stayed closed).
+    /// </summary>
+    public static void StartSteam(string root)
+    {
+        try
+        {
+            if (SteamRunning()) return;
+            var exe = Path.Combine(root, "steam.exe");
+            if (File.Exists(exe)) Process.Start(new ProcessStartInfo(exe, "-silent") { UseShellExecute = false, WorkingDirectory = root });
+        }
+        catch (Exception ex) { CrashLog.Write("Uninstall", ex); }
+    }
+
+    /// <summary>
     /// Deletes the game's manifest, then its folder and workshop content, each checked by the safety rules. The manifest
     /// goes first: if a file is locked and the folder stays, Steam still shows the game as not installed.
     /// </summary>
