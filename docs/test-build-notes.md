@@ -1,14 +1,48 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.22.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed Game Atlas 0.22.x.0"). If it still says 0.21, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.23.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed Game Atlas 0.23.x.0"). If it still says 0.22, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
 
-## New in 0.22: install Steam games without Steam's window, and real install progress
+## New in 0.23: Your sessions on Home, and RAWG removed for now
+
+### L. Your sessions in place of the description (#284)
+- **Check a game you've played in Game Atlas:** on Home, move to a game you've launched from Game Atlas before and
+  let go of the D-pad. Under the chips, where the description used to be, you see **"Last session: 1 h 12 m,
+  yesterday evening"** (your own numbers), a second line like **"7 h total · 9 sessions · usually about 45 min"**
+  ("usually" only from 3 sessions), a row of 7 small bars and a caption **"last 7 sessions"** (or "3 of last 7").
+  The newest bar is purple with a soft glow; the others are grey; empty slots are dashed outlines.
+- **Check the animation:** after a short pause on a game, the two lines rise in and their numbers count up from 0,
+  then the bars grow up from the bottom one after another, then the glow and caption fade in (under a second).
+  It plays once per game: moving away and back plays it again; nothing else replays it.
+- **Check holding the D-pad:** hold **Right** along the row. The panel shows each game's final numbers at once, with
+  no counting and no growing bars, and the game you stop on also shows its final numbers straight away. Tap once
+  more after a pause: that one animates.
+- **Check a game played only in its store:** a game with store play time but never launched from Game Atlas shows
+  **"Last played 3 weeks ago, on"** followed by the store's **logo**, "N h total on" + logo, 7 dashed slots and
+  **"Your sessions show here after you play"**.
+- **Check a game never played:** an installed game with no play time shows **"Not played yet"**, then (after a moment)
+  **"Installed 3 days ago · 38.4 GB on <drive>"**, dashed slots and **"Play to start your history"**.
+- **Check a game not installed and never played:** no panel; just the chips.
+- **Check Reduce motion:** Settings › Accessibility › Reduce motion on: every game shows its final state at once.
+- **Check after playing:** play a game for more than 2 minutes and come back: its newest bar and "Last session" are
+  that session. Sessions under 2 minutes don't count.
+
+### M. RAWG is gone for now (#285)
+- **Check Home:** no description text, and no genre, year or critic-score chips: only time played, last played and
+  the store logo.
+- **Check Settings › Online services:** only SteamGridDB is listed; no RAWG row and no RAWG credit.
+- **Check Wrong game?:** on a game, **X** › **Wrong game?** opens the artwork picker's **Show images for** search
+  (pick the right game for its art). **B** goes back to Game options.
+- **Check For You** (Analytics): where the suggestions and upcoming games were, one card says **"More here soon"**;
+  the four cards from your own play follow as before.
+- **Not visible:** the RAWG key is no longer built into the app and nothing is sent to RAWG.
+
+## Earlier in 0.22: install Steam games without Steam's window, and real install progress
 
 Use a small Steam game you own but haven't installed. Keep Steam signed in.
 

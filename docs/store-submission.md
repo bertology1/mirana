@@ -55,9 +55,15 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.22.0)
+## What's new in this version (0.23.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Home shows Your sessions for each game: your last session, total time, how long you usually play, and a chart of the last seven sessions.
+• Games played only in their store show when you last played and their total time; new installs show when and where they were installed.
+• Game descriptions and genres from RAWG are gone for now; Wrong game? goes straight to picking the right art.
+
+## What's new in 0.22.0
 
 • Install Steam games right in Game Atlas: pick the drive with the controller, and Steam downloads in the background with no window.
 • Installs show a percentage, sizes and time left in the bottom bar, with a moving bar while they start.
