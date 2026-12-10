@@ -81,7 +81,7 @@ public static class CrashReporter
                 closedTheApp: windowsError is not null || unclean is not null,
                 context, entries, windowsError, _previousCrumbs,
                 sensitive.Concat([Environment.UserName, Environment.MachineName, Environment.UserDomainName,
-                    ApiKeyVault.SteamGridDb.EffectiveKey(), ApiKeyVault.Rawg.EffectiveKey(), Dsn?.PublicKey]));
+                    ApiKeyVault.SteamGridDb.EffectiveKey(), Dsn?.PublicKey]));
             return new Pending(report, end);
         }
         catch (Exception ex)

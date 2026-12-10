@@ -46,9 +46,8 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   behind them, measured once per image, and it stays on even with the vignette off.
 - **Square covers.** Tiles prefer square art: when a game's cover isn't square, Game Atlas fetches a square grid
   from SteamGridDB (official styles first). Without one, the cover is shown whole over a blurred copy of itself.
-- **Game details from [RAWG.io](https://rawg.io/).** Fetched in the background after a sync, cached per game for
-  30 days, and shown offline from the cache. If a game is matched wrongly, *Game options › Game details* lets you
-  pick the right one; the choice is kept.
+- **Your sessions.** Under each game on Home: your last session, total time, how long you usually play and a
+  small chart of your last seven sessions, from Game Atlas's own session log on the device. No online service.
 - **Library.** Every game in a grid, with the count and how many are installed. X cycles the filter (All,
   Installed, each store, with counts); Y sorts by last played, title or play time; LT / RT jump a page.
 - **Full-screen backdrop with Ken Burns motion.** The highlighted game's artwork fills the screen and drifts
@@ -102,8 +101,8 @@ Game Atlas is built to cost nothing while you're playing:
   single visual, no effects); it is not yet measured on hardware. To measure: Task Manager › Details › add the
   *GPU* column, idle on Home for 30 s with motion on and off, and compare `GameAtlas.exe` + `dwm.exe`. Please add the
   numbers here when you have them.
-- Game details, the profile picture and update checks never run while you scroll: details are read from the cache
-  150 ms after the selection settles, RAWG lookups happen after a sync, and update checks run at most once a day,
+- The profile picture and update checks never run while you scroll: Your sessions animates only once the selection
+  settles (120 ms), and update checks run at most once a day,
   only in the foreground, never on battery saver or during a game.
 - Artwork is decoded at display size and cached. The All Games grid is virtualized (`ItemsRepeater`).
 - Release builds are ReadyToRun-compiled, so they start with less JIT work. JSON uses source generators, with no reflection at startup.
@@ -123,11 +122,10 @@ Artwork comes from Steam's local `librarycache`, with the Steam CDN as a fallbac
 logos. Anything still missing (most Epic and GOG games) is filled in from SteamGridDB, and you can pick your own
 per game. Downloaded artwork is cached in Game Atlas's data folder and decoded at display size like the rest.
 
-### SteamGridDB and RAWG API keys
+### SteamGridDB API key
 
-Both keys are injected at build time and never committed. RAWG works the same way as SteamGridDB below, with the
-`RAWGIO_API_KEY` secret (and an optional `RAWG_PROXY_URL` variable); users can add their own key in
-*Settings › Online services*. RAWG data is attributed in *Game options* and in *Settings › About*.
+The key is injected at build time and never committed (see below); users can add their own key in
+*Settings › Online services*. Game Atlas uses no game details database for now (#285).
 
 Crash reports (#36) go to Sentry, only with the user's consent: CI builds the DSN in from the `SENTRY_DSN`
 repository secret, the same way. Without it, no crash report is ever offered (and the setting shows "Not available").

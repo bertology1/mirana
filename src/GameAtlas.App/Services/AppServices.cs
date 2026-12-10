@@ -1,5 +1,4 @@
 using GameAtlas.Core.Art;
-using GameAtlas.Core.Details;
 using GameAtlas.Core.FrameGen;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Platform;
@@ -32,13 +31,10 @@ public sealed class AppServices
         Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork,
             LibraryService.DefaultOwnedSources(Registries.Default));
         Settings = new SettingsStore(Path.Combine(DataDir, "settings.json")) { Log = m => CrashLog.Note("Settings", m) };
-        Details = new GameDetailsService(
-            new RawgClient(http, ApiKeyVault.Rawg.EffectiveKey, ApiKeyVault.Rawg.ProxyUri()),
-            Path.Combine(DataDir, "details"));
         Profile = new ProfileService(Registries.Default, http, DataDir, WindowsSid(), Environment.UserName);
         Device = new Lazy<DeviceInfo>(() => DeviceDetector.Detect(Registries.Default));
         Posters = new GameAtlas.Core.ForYou.PosterLookup(sgdb, Path.Combine(DataDir, "for-you-posters.json"));
-        Analytics = new AnalyticsService(http, DataDir, Details) { CurrentSettings = () => CurrentSettings };
+        Analytics = new AnalyticsService(http, DataDir) { CurrentSettings = () => CurrentSettings };
         Analytics.Platform = () => Device.Value.Gpus.FirstOrDefault()?.DriverVersion;
         LosslessService.Note = CrashLog.Note;
         LosslessService.Error = CrashLog.Write;
@@ -52,7 +48,6 @@ public sealed class AppServices
     public LibraryService Library { get; }
     public SettingsStore Settings { get; }
     public ArtworkService Artwork { get; }
-    public GameDetailsService Details { get; }
     public ProfileService Profile { get; }
     public Lazy<DeviceInfo> Device { get; }
     public AnalyticsService Analytics { get; }

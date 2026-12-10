@@ -2,7 +2,7 @@ using GameAtlas.Core.Art;
 
 namespace GameAtlas.App.Services;
 
-/// <summary>What to tell the user when an online service (SteamGridDB, RAWG) returns nothing.</summary>
+/// <summary>What to tell the user when an online service (SteamGridDB) returns nothing.</summary>
 public static class ServiceMessages
 {
     public static string Title(SgdbStatus status, string service) => status switch

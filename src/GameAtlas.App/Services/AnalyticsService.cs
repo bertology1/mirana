@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using GameAtlas.Core.Analytics;
-using GameAtlas.Core.Details;
 using GameAtlas.Core.ForYou;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Platform;
@@ -25,10 +24,10 @@ public sealed class AnalyticsService
     private readonly ForYouSource _forYou;
     private ForYouShelves _shelves = ForYouShelves.Empty;
 
-    public AnalyticsService(HttpClient http, string dataDir, GameDetailsService details)
+    public AnalyticsService(HttpClient http, string dataDir)
     {
         _dataDir = dataDir;
-        _forYou = new ForYouSource(details, Path.Combine(dataDir, "for-you-catalogue.json"));
+        _forYou = new ForYouSource();
         Sessions = new SessionLog(Path.Combine(dataDir, "sessions.json"));
         _achievements = new SteamAchievements(http, Path.Combine(dataDir, "achievements"));
     }

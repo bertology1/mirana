@@ -344,6 +344,9 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         if (full is not null && FullView.Visibility == Visibility.Visible) FullImage.Source = full;
     }
 
+    /// <summary>#285: Wrong game? opens straight on "Show images for": the SteamGridDB game this one's art comes from.</summary>
+    public void ShowMatch() => _ = OpenMatchAsync();
+
     private async Task OpenMatchAsync()
     {
         if (_game is not { } game) return;

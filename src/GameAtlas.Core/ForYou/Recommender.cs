@@ -1,6 +1,5 @@
 using System.Globalization;
 using GameAtlas.Core.Analytics;
-using GameAtlas.Core.Details;
 
 namespace GameAtlas.Core.ForYou;
 
@@ -270,7 +269,7 @@ public static class Recommender
     }
 
     /// <summary>A title for comparing: cleaned the same way game details are looked up, lower case.</summary>
-    public static string Key(string title) => GameDetailsService.CleanTitle(title).ToLowerInvariant().Replace(":", " ").Replace("  ", " ").Trim();
+    public static string Key(string title) => GameTitles.Clean(title).ToLowerInvariant().Replace(":", " ").Replace("  ", " ").Trim();
 
     public static bool Allowed(string? rating, ContentRating max)
     {
@@ -284,5 +283,19 @@ public static class Recommender
         };
         // Unrated games are only left out by the strictest setting.
         return r is null ? max != ContentRating.Everyone : r <= max;
+    }
+}
+
+/// <summary>Game titles as stores write them, cleaned for matching.</summary>
+public static class GameTitles
+{
+    /// <summary>Drops trademark signs and edition suffixes that stores add ("Definitive Edition", "(PC)").</summary>
+    public static string Clean(string title)
+    {
+        var t = title.Replace("\u2122", "").Replace("\u00AE", "").Replace("\u00A9", "").Trim();
+        foreach (var suffix in new[] { " - Game of the Year Edition", " Game of the Year Edition", " GOTY Edition", " Definitive Edition",
+                     " - Definitive Edition", " Complete Edition", " Deluxe Edition", " (PC)", " for Windows", " Windows 10", " - PC" })
+            if (t.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)) t = t[..^suffix.Length].TrimEnd(' ', '-', ':');
+        return t;
     }
 }
