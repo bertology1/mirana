@@ -13,7 +13,8 @@ namespace GameAtlas.App.Services;
 /// </summary>
 public static class DuotoneArt
 {
-    public sealed record Result(WriteableBitmap Image, bool Blurred, double Luminance);
+    /// <param name="ShadeBaked">#277: Home's bottom fade is baked in (under the grain); otherwise the backdrop draws it.</param>
+    public sealed record Result(WriteableBitmap Image, bool Blurred, double Luminance, bool ShadeBaked = false);
 
     private const int MaxCached = 8;
     private const int BlurWidth = 40;
@@ -26,7 +27,7 @@ public static class DuotoneArt
         (double Width, double Height, double Scale) view = default, bool softFocus = false)
     {
         var atlas = style == BackdropStyle.AtlasDuotone;
-        var key = $"{game.Id}|{game.Art.Hero}|{game.Art.Cover}|{atlas}|{width}|{grain}|{softFocus}";
+        var key = $"{game.Id}|{game.Art.Hero}|{game.Art.Cover}|{atlas}|{width}|{grain}|{softFocus}|{view.Width}x{view.Height}";
         if (Cache.TryGetValue(key, out var cached)) return cached;
 
         var blurred = false;
@@ -38,6 +39,7 @@ public static class DuotoneArt
         }
         if (px is not { } art) return null;
 
+        var shadeBaked = false;
         var luminance = await Task.Run(() =>
         {
             var (dark, light) = atlas
@@ -51,6 +53,8 @@ public static class DuotoneArt
             // A poster that's already blurred (no hero art) isn't blurred again.
             if (softFocus && !blurred)
                 SoftFocus.Blur(art.Pixels, art.Width, art.Height, SoftFocus.RadiusForArt((int)Math.Round(view.Height * scale), fill * scale));
+            // #277: the bottom fade, before the grain so the grain stays even over it. Not on a tiny blurred poster.
+            if (!blurred) shadeBaked = BottomShade.Bake(art.Pixels, art.Width, art.Height, view.Width, view.Height);
             if (grain && !blurred)
             {
                 // Each speck about 2 px on the screen at 1080p: the art is laid out filling the view (PlaceLayer).
@@ -64,7 +68,7 @@ public static class DuotoneArt
         using (var stream = bitmap.PixelBuffer.AsStream()) await stream.WriteAsync(art.Pixels);
         bitmap.Invalidate();
 
-        var result = new Result(bitmap, blurred, luminance);
+        var result = new Result(bitmap, blurred, luminance, shadeBaked);
         Cache[key] = result;
         Order.AddLast(key);
         if (Order.Count > MaxCached)

@@ -78,6 +78,8 @@ public sealed partial class Backdrop : UserControl
             PlaceLayer(LayerB);
             if (_moving is { } moving && _shownId is not null && moving.Opacity > 0) StartMotion(moving, _shownId, delay: false);
         };
+        BottomShadeLayer.Fill = ShadeBrush();
+        BottomShadeLayer.OpacityTransition = new ScalarTransition { Duration = Fade };
         LayerA.OpacityTransition = new ScalarTransition { Duration = Fade };
         LayerB.OpacityTransition = new ScalarTransition { Duration = Fade };
         Tint.OpacityTransition = new ScalarTransition { Duration = Fade };
@@ -92,6 +94,27 @@ public sealed partial class Backdrop : UserControl
     }
 
     private bool _motionSetUp;
+
+    /// <summary>#277: the static copy of Home's bottom fade, smootherstep in 16 stops (no banding), #0B0F14.</summary>
+    private static LinearGradientBrush ShadeBrush()
+    {
+        var brush = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0.5, 0), EndPoint = new Windows.Foundation.Point(0.5, 1) };
+        const int stops = 16;
+        for (var i = 0; i <= stops; i++)
+        {
+            var offset = i / (double)stops;
+            var alpha = GameAtlas.Core.Art.BottomShade.AlphaAt((1 - offset) * GameAtlas.Core.Art.BottomShade.Height);
+            brush.GradientStops.Add(new GradientStop
+            {
+                Offset = offset,
+                Color = Color.FromArgb((byte)Math.Round(alpha * 255), GameAtlas.Core.Art.BottomShade.R, GameAtlas.Core.Art.BottomShade.G, GameAtlas.Core.Art.BottomShade.B),
+            });
+        }
+        return brush;
+    }
+
+    /// <summary>#277: the shown art has the bottom fade baked in, so the static copy is hidden.</summary>
+    private void SetShadeBaked(bool baked) => BottomShadeLayer.Opacity = baked ? 0 : 1;
 
     private void SetupMotion()
     {
@@ -320,6 +343,7 @@ public sealed partial class Backdrop : UserControl
         BitmapSource? image = null;
         var blurred = false;
         double? duoLuminance = null;
+        var shadeBaked = false;
         if (_style != BackdropStyle.Original)
         {
             // #121: the duotone, made once per game and kept; any failure falls back to the original art.
@@ -327,7 +351,7 @@ public sealed partial class Backdrop : UserControl
             var view = (ActualWidth, ActualHeight, XamlRoot?.RasterizationScale ?? 1.0);
             try { duo = await DuotoneArt.LoadAsync(game, width, _style, FilmGrain.ShowsOn(_style, _grainSetting), view, _softFocus); }
             catch (Exception ex) { CrashLog.Write("Backdrop duotone", ex); }
-            if (duo is not null) { image = duo.Image; blurred = duo.Blurred; duoLuminance = duo.Luminance; }
+            if (duo is not null) { image = duo.Image; blurred = duo.Blurred; duoLuminance = duo.Luminance; shadeBaked = duo.ShadeBaked; }
         }
         if (image is null)
         {
@@ -341,6 +365,7 @@ public sealed partial class Backdrop : UserControl
         if (key != _shownKey) return; // the selection moved on while loading
 
         Tint.Fill = StoreGradient(game.Store);
+        SetShadeBaked(image is not null && shadeBaked);
         var (show, hide) = _useA ? (LayerA, LayerB) : (LayerB, LayerA);
         if (duoLuminance is { } measured) BrightnessChanged?.Invoke(measured);
         else _ = MeasureAsync(image is null ? null : blurred ? game.Art.Cover : game.Art.Hero, key);
