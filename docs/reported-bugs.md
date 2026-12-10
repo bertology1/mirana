@@ -5,7 +5,6 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
-| 2026-12-10 | 0.23.648 | Home shows tiles that are not using square artwork (seen in the CI screenshots of the Home row). | Open |
 | 2026-12-10 | 0.22 | RAWG game details are failing (no details from RAWG). | #285 (RAWG removed for now) |
 | 2026-12-10 | 0.21 | Bottom-bar activity while installing Hades II: it shows the icon, "Installing Hades II" and "Downloading", but no percentage, sizes, time left or progress bar, so there's no sign of how far along it is. The "+1" chip sits far to the right, away from the text. (Probably the same cause as #274.) | #282 |
 
