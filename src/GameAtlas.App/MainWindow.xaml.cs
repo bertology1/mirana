@@ -146,8 +146,8 @@ public sealed partial class MainWindow : Window
         GameOptions.LaunchRequested += game => { CloseGameOptions(); Launch(game); };
         GameOptions.ArtworkRequested += game => { CloseGameOptions(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
         GameOptions.ResetArtworkRequested += game => _ = ResetArtworkAsync(game);
-        GameOptions.DetailsRequested += game => { CloseGameOptions(); DetailsMatch.SetGame(game); OpenForGame(game, DetailsMatch); };
-        GameOptions.AboutRequested += game => { CloseGameOptions(); About.SetGame(game); OpenForGame(game, About); };
+        // #285: Wrong game? picks the right SteamGridDB game for the art (the game database is gone for now).
+        GameOptions.DetailsRequested += game => { CloseGameOptions(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); ArtPicker.ShowMatch(); };
         GameOptions.FavouriteToggled += game => _ = ToggleFavouriteAsync(game);
         GameOptions.HideRequested += game => _ = ToggleHiddenAsync(game);
         GameOptions.MoveToAppsRequested += game =>
@@ -155,7 +155,6 @@ public sealed partial class MainWindow : Window
             CloseGameOptions();
             _ = ChangeAppsAsync(s => AppsCatalog.Move(s, game.Id, GameKind.App), $"{game.Title} moved to Apps");
         };
-        About.BackRequested += GoBack;
         GameOptions.TuningRequested += game =>
         {
             CloseGameOptions();
@@ -178,8 +177,6 @@ public sealed partial class MainWindow : Window
             ShowToast("Auto-test: play normally for 10 minutes. Frame rate is logged while the game is in front.");
             Launch(game);
         };
-        DetailsMatch.BackRequested += GoBack;
-        DetailsMatch.Toast += ShowToast;
         Updates.BackRequested += GoBack;
         Updates.Toast += ShowToast;
         Updates.RestartRequested += () => _ = ConfirmRestartAsync();
@@ -336,7 +333,6 @@ public sealed partial class MainWindow : Window
             try { File.WriteAllLines(Path.Combine(_services.DataDir, "art-check.txt"), _services.Artwork.LastReport.Concat(tiles)); }
             catch (IOException) { }
             if (withArt is not null) { games = withArt; ShowGames(games); }
-            await Task.Run(() => _services.Details.RefreshAsync(games));
             Home.SetGames(AppsCatalog.Games(games, _settings.KindOverrides));
         }
         catch (Exception ex) { CrashLog.Write("Demo", ex); }
@@ -480,7 +476,7 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, DetailsMatch, Search, CrashReport, About, FontStylePage, TuningPage, InGameControls];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, Search, CrashReport, FontStylePage, TuningPage, InGameControls];
 
     /// <summary>#277: Home's prompts sit on the backdrop's bottom fade; other pages (or no backdrop) keep their bar's scrim.</summary>
     private void UpdateHintsScrim() => Home.BackdropShades = _settings.Backdrop != BackdropMode.Off;
@@ -513,7 +509,7 @@ public sealed partial class MainWindow : Window
             Backdrop.Show(view switch
             {
                 HomeView => Home.Selected,
-                ArtPickerView or DetailsMatchView or AboutGameView => _gamePageFor,
+                ArtPickerView => _gamePageFor,
                 _ => null,
             }, immediately: !ReferenceEquals(view, Home));
         view.OnShown();
@@ -550,7 +546,7 @@ public sealed partial class MainWindow : Window
 
     private void Open(IInputView view)
     {
-        if (view is not (ArtPickerView or DetailsMatchView or AboutGameView)) _gamePageFor = null;
+        if (view is not ArtPickerView) _gamePageFor = null;
         _history.Push(_current);
         Show(view);
     }
@@ -758,9 +754,7 @@ public sealed partial class MainWindow : Window
 
     private async Task AskForApiKeyAsync(OnlineService service)
     {
-        var (vault, name, where) = service == OnlineService.Rawg
-            ? (ApiKeyVault.Rawg, "RAWG", "rawg.io › API (free for personal use)")
-            : (ApiKeyVault.SteamGridDb, "SteamGridDB", "steamgriddb.com › Preferences › API");
+        var (vault, name, where) = (ApiKeyVault.SteamGridDb, "SteamGridDB", "steamgriddb.com › Preferences › API");
         var box = new PasswordBox { PlaceholderText = $"{name} API key", Width = 420 };
         var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(new TextBlock
@@ -795,12 +789,7 @@ public sealed partial class MainWindow : Window
                 ShowToast($"Your {name} key was removed.");
             }
             // Try again straight away with the new key.
-            if (service == OnlineService.Rawg)
-            {
-                _services.Details.Client.ResetBackoff();
-                _ = _services.Details.RefreshAsync(_services.Library.Current.Games);
-            }
-            else _services.Artwork.Client.ResetBackoff();
+            _services.Artwork.Client.ResetBackoff();
         }
         catch (Exception)
         {
@@ -923,10 +912,8 @@ public sealed partial class MainWindow : Window
             // games one at a time (#64). Home and the Library only ever read what's saved.
             var library = await _services.Library.SyncAsync(_settings);
             _ = RefreshProfileAsync();
-            // Game details from RAWG, in the background; the home screen picks them up as they arrive.
             var games = library.Games;
             _ = PrefillGameExesAsync(games); // #127
-            _ = Task.Run(async () => { try { await _services.Details.RefreshAsync(games); } catch (Exception) { } });
             var failed = library.Results.Count(r => !r.Ok && !r.Error!.Contains("not installed", StringComparison.OrdinalIgnoreCase));
             var art = _services.Artwork.LastNewArtworks;
             if (announce || art > 0)

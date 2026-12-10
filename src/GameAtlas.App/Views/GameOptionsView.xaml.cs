@@ -25,10 +25,8 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public event Action<Game>? LaunchRequested;
     public event Action<Game>? ArtworkRequested;
     public event Action<Game>? ResetArtworkRequested;
-    /// <summary>"Wrong game?": choose which entry the title, details and art come from.</summary>
+    /// <summary>"Wrong game?": choose which SteamGridDB game the art comes from (#285).</summary>
     public event Action<Game>? DetailsRequested;
-    /// <summary>About this game: its own page with the facts and the description.</summary>
-    public event Action<Game>? AboutRequested;
     /// <summary>Game Tuning (#97): frame rate by power limit and the profile to use.</summary>
     public event Action<Game>? TuningRequested;
     public event Action<Game>? FavouriteToggled;
@@ -288,6 +286,6 @@ public sealed partial class GameOptionsView : UserControl, IInputView
 
     private OptionRow WrongGame(Game game) => new("details", "Wrong game?")
     {
-        Section = "Library", Glyph = "\uE897", Opens = true, Detail = "Fix the title, details and art", Activate = () => DetailsRequested?.Invoke(game),
+        Section = "Library", Glyph = "\uE897", Opens = true, Detail = "Pick the right game for its art", Activate = () => DetailsRequested?.Invoke(game),
     };
 }

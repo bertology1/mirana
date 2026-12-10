@@ -86,8 +86,6 @@ jobs:
           # Built into the app; never printed. Empty (artwork features off) when the secret isn't set, e.g. on forks.
           STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
-          RAWGIO_API_KEY: ${{ secrets.RAWGIO_API_KEY }}
-          RAWG_PROXY_URL: ${{ vars.RAWG_PROXY_URL }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal
@@ -106,8 +104,6 @@ jobs:
           $text = Get-Content $file.FullName -Raw
           if ($text -match 'SteamGridDbApiKey = "[A-Za-z0-9_-]+"') { Write-Host 'SteamGridDB key: built in' }
           else { Write-Host '::warning::No STEAMGRIDDB_API_KEY secret: artwork features need a user key in this build' }
-          if ($text -match 'RawgApiKey = "[A-Za-z0-9_-]+"') { Write-Host 'RAWG key: built in' }
-          else { Write-Host '::warning::No RAWGIO_API_KEY secret: game details need a user key in this build' }
           if ($text -match 'SentryDsn = "https://[^"]+@[^"]+/\d+"') { Write-Host 'Crash reports: built in' }
           else { Write-Host '::warning::No SENTRY_DSN secret: crash reports are off in this build' }
 
@@ -310,8 +306,6 @@ jobs:
         env:
           STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
-          RAWGIO_API_KEY: ${{ secrets.RAWGIO_API_KEY }}
-          RAWG_PROXY_URL: ${{ vars.RAWG_PROXY_URL }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal

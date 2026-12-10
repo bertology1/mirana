@@ -32,8 +32,8 @@ public sealed partial class AnalyticsView
     private readonly Grid _why = new() { Visibility = Visibility.Collapsed };
 
     private ForYouShelves Shelves => _input?.Shelves ?? ForYouShelves.Empty;
-    private IReadOnlyList<Suggestion> Suggestions => Shelves.Suggestions;
-    private IReadOnlyList<Upcoming> Soon => Shelves.Soon;
+    private IReadOnlyList<Suggestion> Suggestions => ForYouSource.HasCatalogue ? Shelves.Suggestions : []; // #285
+    private IReadOnlyList<Upcoming> Soon => ForYouSource.HasCatalogue ? Shelves.Soon : [];
 
     // #153: the mockup's colours for captions, notes, dates and the card values.
     internal static readonly Color Caption = Color.FromArgb(255, 0xAE, 0xB8, 0xC4);
@@ -80,11 +80,24 @@ public sealed partial class AnalyticsView
     {
         var input = _input!;
         var page = PageGrid(520, 272);
-        Place(page, BuildShelf(), 0, 0, span: 3);
-        Place(page, BuildSoon(), 3, 0);
+        if (ForYouSource.HasCatalogue)
+        {
+            Place(page, BuildShelf(), 0, 0, span: 3);
+            Place(page, BuildSoon(), 3, 0);
+        }
+        else Place(page, MoreSoonCard(), 0, 0, span: 4); // #285: no game database for now
         FrameworkElement[] list = [GoToCard(input), BeatenCard(), LatestCard(input), HandheldCard(input)];
         for (var i = 0; i < list.Length; i++) Place(page, list[i], i, 1);
         return page;
+    }
+
+    /// <summary>#285: where the suggestions were, while there's no game database to pick them from.</summary>
+    private FrameworkElement MoreSoonCard()
+    {
+        var body = new StackPanel { Spacing = 12, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 900, HorizontalAlignment = HorizontalAlignment.Left };
+        body.Children.Add(CardTitle("More here soon", 26));
+        body.Children.Add(Muted("Suggestions and upcoming games are taking a break. The cards below come from your own play on this handheld.", 19));
+        return Card(body);
     }
 
     // ------------------------------------------------------------------ You might like
@@ -221,8 +234,8 @@ public sealed partial class AnalyticsView
     }
 
     /// <summary>
-    /// The game's portrait poster from SteamGridDB; RAWG's landscape screenshot only when there's none (it's cropped
-    /// to fill). The demo's invented games keep their colour blocks.
+    /// The game's portrait poster from SteamGridDB, else the colour block (#285: no other source). The demo's invented
+    /// games keep their colour blocks.
     /// </summary>
     private static async Task LoadPoster(Image img, Candidate game, int decode)
     {
@@ -231,7 +244,6 @@ public sealed partial class AnalyticsView
         {
             try { src = await App.Services.Posters.PosterAsync(game.Title); } catch (Exception) { }
         }
-        src ??= game.Image;
         if (src is not null) await LoadInto(img, src, decode);
     }
 

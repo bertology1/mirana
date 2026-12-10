@@ -45,7 +45,6 @@ public sealed partial class HomeView : UserControl, IInputView
     private readonly DispatcherQueue _dispatcher;
     private IReadOnlyList<Game> _games = [];
     private IReadOnlyList<Game> _recent = [];
-    private GameDetails? _details;
     private int _index;
     private int _actionIndex;
     private Zone _zone = Zone.Row;
@@ -83,10 +82,6 @@ public sealed partial class HomeView : UserControl, IInputView
         _detailsTimer.Interval = TimeSpan.FromMilliseconds(150);
         _detailsTimer.IsRepeating = false;
         _detailsTimer.Tick += async (_, _) => await LoadDetailsAsync();
-        App.Services.Details.Updated += id => _dispatcher.TryEnqueue(() =>
-        {
-            if (id == Selected?.Id) { _detailsFor = null; _ = LoadDetailsAsync(); }
-        });
         SizeChanged += (_, _) => Layout();
         DetailsPanel.SizeChanged += (_, _) => { AnchorDetails(); PlaceScrim(); };
         // ~90 % near-black under the text, ~45 % at the panel's edge, clear well beyond it (times the 0.55–0.85 opacity).
@@ -482,14 +477,9 @@ public sealed partial class HomeView : UserControl, IInputView
         TitleText.Text = game?.Title ?? "";
         AutomationProperties.SetName(LogoImage, game?.Title ?? "");
         DescriptionText.Text = "";
-        if (game is null)
-        {
-            _details = null;
-            _detailsFor = null;
-        }
+        if (game is null) _detailsFor = null;
         else
         {
-            if (_detailsFor == game.Id) RenderDescription();
             _detailsTimer.Stop();
             _detailsTimer.Start();
         }
@@ -514,19 +504,12 @@ public sealed partial class HomeView : UserControl, IInputView
         UpdateHints();
     }
 
-    private async Task LoadDetailsAsync()
+    private Task LoadDetailsAsync()
     {
-        if (Selected is not { } game || _detailsFor == game.Id) return;
-        var details = await App.Services.Details.GetCachedAsync(game.Id);
-        if (Selected?.Id != game.Id) return; // moved on while reading
+        if (Selected is not { } game || _detailsFor == game.Id) return Task.CompletedTask;
         _detailsFor = game.Id;
-        _details = details is { Found: true } ? details : null;
-        RenderFacts();
-        RenderDescription();
+        return Task.CompletedTask;
     }
-
-    private void RenderDescription() =>
-        DescriptionText.Text = HomeFacts.Description(_details?.Description, title: Selected?.Title);
 
     /// <summary>
     /// #148: one row of icon chips: time played, last played, main genre, release year, the critic score and the
@@ -537,7 +520,6 @@ public sealed partial class HomeView : UserControl, IInputView
     {
         FactsBlock.Children.Clear();
         if (Selected is not { } game) return;
-        var details = _detailsFor == game.Id ? _details : null;
 
         if (HomeFacts.Playtime(game.PlaytimeMinutes) is { } played)
             FactsBlock.Children.Add(Chip(ClockGlyph, played, HomeFacts.PlaytimeName(game.PlaytimeMinutes)!));
@@ -546,11 +528,6 @@ public sealed partial class HomeView : UserControl, IInputView
             var ago = HomeFacts.PlayedAgo(last, DateTime.Now);
             FactsBlock.Children.Add(Chip(HistoryGlyph, ago, $"Last played {ago.ToLowerInvariant()}"));
         }
-        if (details?.Genres.FirstOrDefault() is { Length: > 0 } genre)
-            FactsBlock.Children.Add(Chip(GameGlyph, genre, $"Genre {genre}"));
-        if (details?.ReleaseYear is { } year)
-            FactsBlock.Children.Add(Chip(CalendarGlyph, year.ToString(), $"Released {year}"));
-        if (details?.Metacritic is { } score) FactsBlock.Children.Add(CriticScore(score));
         var logo = StoreIcons.Logo(game.Store, Math.Round(30 * _scale));
         logo.VerticalAlignment = VerticalAlignment.Center;
         logo.Margin = new Thickness(4, 0, 0, 0);
@@ -558,7 +535,7 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     // Segoe Fluent Icons / MDL2 line icons, 20 px (#148).
-    private const string ClockGlyph = "\uE121", HistoryGlyph = "\uE81C", GameGlyph = "\uE7FC", CalendarGlyph = "\uE787";
+    private const string ClockGlyph = "\uE121", HistoryGlyph = "\uE81C";
 
     /// <summary>A chip: 40 px tall, 20 px text, 14 px side padding, white 8 % fill with a 1 px inner outline (#148).</summary>
     private FrameworkElement Chip(string glyph, string text, string name)
@@ -601,34 +578,6 @@ public sealed partial class HomeView : UserControl, IInputView
         return chip;
     }
 
-    /// <summary>The critic score as a 40 px badge in its colour band, named in words for Narrator so it never relies on colour.</summary>
-    private FrameworkElement CriticScore(int score)
-    {
-        var size = Math.Round(40 * _scale);
-        var badge = new Border
-        {
-            MinWidth = size,
-            Height = size,
-            Padding = new Thickness(Math.Round(8 * _scale), 0, Math.Round(8 * _scale), 0),
-            CornerRadius = new CornerRadius(Math.Round(10 * _scale)),
-            Background = new SolidColorBrush(MetacriticColor(score)),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = score.ToString(),
-                FontFamily = TypeScale.UiFont,
-                FontSize = TypeScale.Scaled(20),
-                FontWeight = FontWeights.ExtraBold,
-                Foreground = new SolidColorBrush(Color.FromArgb(255, 0x06, 0x21, 0x0F)),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
-        AutomationProperties.SetName(badge, $"Critic score {score}");
-        ToolTipService.SetToolTip(badge, "Metacritic score");
-        return badge;
-    }
-
     internal static string LastPlayedText(DateTimeOffset when)
     {
         var days = (DateTime.Now.Date - when.ToLocalTime().Date).Days;
@@ -640,13 +589,6 @@ public sealed partial class HomeView : UserControl, IInputView
             _ => $"Played {when.ToLocalTime():d MMM yyyy}",
         };
     }
-
-    private static Color MetacriticColor(int score) => score switch
-    {
-        >= 75 => Color.FromArgb(255, 0x66, 0xCC, 0x33),
-        >= 50 => Color.FromArgb(255, 0xFF, 0xCC, 0x33),
-        _ => Color.FromArgb(255, 0xFF, 0x5A, 0x4E),
-    };
 
     /// <summary>
     /// #95: Home has no Play / Game options buttons any more; A and X in the hint bar are the only prompts, and the

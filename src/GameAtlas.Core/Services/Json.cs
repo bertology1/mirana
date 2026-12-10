@@ -13,7 +13,6 @@ namespace GameAtlas.Core.Services;
 [JsonSerializable(typeof(EpicScanner.EpicManifest))]
 [JsonSerializable(typeof(Dictionary<string, GameArt>))]
 [JsonSerializable(typeof(Dictionary<string, Art.AutoArt>))]
-[JsonSerializable(typeof(Details.GameDetails))]
 [JsonSerializable(typeof(Dictionary<string, int>))]
 [JsonSerializable(typeof(ForYou.CandidateCache))]
 internal sealed partial class GameAtlasJson : JsonSerializerContext;

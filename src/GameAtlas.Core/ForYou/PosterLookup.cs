@@ -5,7 +5,7 @@ using GameAtlas.Core.Art;
 namespace GameAtlas.Core.ForYou;
 
 /// <summary>
-/// Portrait posters for For You's catalogue games. RAWG only has landscape screenshots, which look wrong cropped
+/// Portrait posters for For You's catalogue games. Landscape screenshots look wrong cropped
 /// into a 2:3 poster, so the poster comes from SteamGridDB (600×900 grids), found by title. One lookup at a time,
 /// remembered in a file (no poster is remembered too), so each game is looked up once.
 /// </summary>

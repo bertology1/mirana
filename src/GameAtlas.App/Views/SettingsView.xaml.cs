@@ -595,11 +595,6 @@ public sealed partial class SettingsView : UserControl, IInputView
             Section = "Data sources",
             Detail = "Game Atlas's own curated list, shipped with the app: which achievements mark an ending or a chapter. Games not on it show estimates.",
         };
-        yield return new OptionRow("sourceRawg", "Game details and suggestions")
-        {
-            Section = "Data sources",
-            Detail = "Genres, studios, release dates and the catalogue suggestions are picked from come from RAWG.io. Only game names are sent, never your play history.",
-        };
         yield return new OptionRow("sourceBattery", "Battery")
         {
             Section = "Data sources",
@@ -746,11 +741,6 @@ public sealed partial class SettingsView : UserControl, IInputView
             Detail = $"Game Atlas {SystemIntegration.Version} · Game Atlas, Windows and driver updates",
             Activate = () => UpdatesRequested?.Invoke(),
         };
-        yield return new OptionRow("creditRawg", "Data from RAWG.io")
-        {
-            Section = "About",
-            Detail = "Game descriptions, genres, release dates and Metacritic scores come from RAWG.io.",
-        };
         yield return new OptionRow("creditSgdb", "Artwork from SteamGridDB")
         {
             Section = "About",
@@ -786,8 +776,6 @@ public sealed partial class SettingsView : UserControl, IInputView
         {
             (OnlineService.SteamGridDb, "SteamGridDB", ApiKeyVault.SteamGridDb, App.Services.Artwork.Client.LastStatus,
                 App.Services.Artwork.Client.IsAvailable, "artwork"),
-            (OnlineService.Rawg, "RAWG", ApiKeyVault.Rawg, App.Services.Details.Client.LastStatus,
-                App.Services.Details.Client.IsAvailable, "game details"),
         })
         {
             var detail = !available ? $"Not set up in this build: add your own free key to get {purpose}."

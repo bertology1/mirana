@@ -15,9 +15,6 @@ public sealed class ApiKeyVault(string resource, string builtInKey, string built
     public static ApiKeyVault SteamGridDb { get; } = new("GameAtlas.SteamGridDB",
         BuildSecrets.SteamGridDbApiKey, BuildSecrets.SteamGridDbProxyUrl, "STEAMGRIDDB_API_KEY", "STEAMGRIDDB_PROXY_URL");
 
-    public static ApiKeyVault Rawg { get; } = new("GameAtlas.RAWG",
-        BuildSecrets.RawgApiKey, BuildSecrets.RawgProxyUrl, "RAWGIO_API_KEY", "RAWG_PROXY_URL");
-
     public string? UserKey
     {
         get
@@ -61,4 +58,4 @@ public sealed class ApiKeyVault(string resource, string builtInKey, string built
         : null;
 }
 
-public enum OnlineService { SteamGridDb, Rawg }
+public enum OnlineService { SteamGridDb }
