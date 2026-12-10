@@ -97,7 +97,10 @@ public sealed partial class HintsBar : UserControl
         // #276: the icon's soft shadow, as on Home's tiles (a theme shadow lifted 16 px; static, no work per frame).
         ActivityFront.Shadow = new ThemeShadow();
         ActivityFront.Translation = new System.Numerics.Vector3(0, 0, 16);
-        ActivityTrack.SizeChanged += (_, _) => ShowActivity();
+        ActivityTrack.SizeChanged += (_, _) => { ActivityTrack.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, ActivityTrack.ActualWidth, ActivityTrack.ActualHeight) }; _sweepWidth = -1; ShowActivity(); };
+        ActivityText.SizeChanged += (_, _) => FitTitle();
+        ActivityMore.SizeChanged += (_, _) => FitTitle();
+        Unloaded += (_, _) => StopSweep();
         SizeChanged += (_, e) => ActivityPanel.Width = Math.Round(Math.Clamp(e.NewSize.Width * 0.32, 280, 620));
         ShowActivity();
     }
@@ -129,8 +132,56 @@ public sealed partial class HintsBar : UserControl
         ActivityDetail.Visibility = string.IsNullOrEmpty(first.Detail) ? Visibility.Collapsed : Visibility.Visible;
         ActivityMore.Visibility = more is null ? Visibility.Collapsed : Visibility.Visible;
         ActivityMoreText.Text = more ?? "";
-        ActivityTrack.Visibility = first.Progress is null ? Visibility.Collapsed : Visibility.Visible;
+        FitTitle();
+        // #282: installs and updates always have a bar; with no figure yet it's the moving segment.
+        var busy = first.Progress is null && first.Kind is ActivityKind.Install or ActivityKind.Update;
+        ActivityTrack.Visibility = first.Progress is null && !busy ? Visibility.Collapsed : Visibility.Visible;
         ActivityFill.Width = first.Progress is { } p ? Math.Max(0, ActivityTrack.ActualWidth * p) : 0;
+        if (busy) StartSweep(); else StopSweep();
+    }
+
+    /// <summary>#282: the title takes what's left beside "+N", so the chip sits right after it.</summary>
+    private void FitTitle()
+    {
+        var chip = ActivityMore.Visibility == Visibility.Visible ? ActivityMore.ActualWidth + 10 : 0;
+        ActivityTitle.MaxWidth = Math.Max(0, ActivityText.ActualWidth - chip);
+    }
+
+    private Microsoft.UI.Xaml.Media.Animation.Storyboard? _sweep;
+    private double _sweepWidth = -1;
+
+    /// <summary>
+    /// The moving segment: 96 px sliding across the track every 1.6 s, on the compositor (a render transform), and
+    /// still with Reduce motion (it's shown at the start of the track instead).
+    /// </summary>
+    private void StartSweep()
+    {
+        ActivitySweep.Visibility = Visibility.Visible;
+        var width = ActivityTrack.ActualWidth;
+        if (Motion.Reduced || width <= 0) { _sweep?.Stop(); _sweep = null; ActivitySweepMove.X = 0; return; }
+        if (_sweep is not null && width == _sweepWidth) return;
+        _sweep?.Stop();
+        _sweepWidth = width;
+        var move = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            From = -ActivitySweep.Width,
+            To = width,
+            Duration = new Duration(TimeSpan.FromSeconds(1.6)),
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.SineEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseInOut },
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(move, ActivitySweepMove);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(move, "X");
+        _sweep = new Microsoft.UI.Xaml.Media.Animation.Storyboard { RepeatBehavior = Microsoft.UI.Xaml.Media.Animation.RepeatBehavior.Forever };
+        _sweep.Children.Add(move);
+        _sweep.Begin();
+    }
+
+    private void StopSweep()
+    {
+        _sweep?.Stop();
+        _sweep = null;
+        _sweepWidth = -1;
+        ActivitySweep.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>#276: finds an activity's game (set by the main window), for its picture.</summary>

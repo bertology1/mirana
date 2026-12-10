@@ -89,10 +89,11 @@ public class ActivityTests
     [Fact]
     public void Steam_progress_uses_staging_and_never_freezes_at_zero()
     {
-        // Reported on 0.20: the bar sat at 0% for a whole install. No count yet: no percent, just "Downloading".
-        var none = SteamDownloads.Parse(Manifest(1026, 0, 100))!;
+        // Reported on 0.20: the bar sat at 0% for a whole install. No count yet: no percent, "Preparing…" (#282).
+        var none = SteamDownloads.Parse(Manifest(1026, 0, 3L << 30))!;
         Assert.Null(none.Progress);
-        Assert.Equal("Downloading", SteamDownloads.Describe(none, null).Detail);
+        Assert.Equal("Preparing… · 3 GB", SteamDownloads.Describe(none, null).Detail);
+        Assert.Equal("Preparing…", SteamDownloads.Describe(none, null, 0, null).Detail);
         // Staging moving while the download count stays put still shows progress.
         var staged = new SteamDownload("570", "Dota 2", InstallState.Installing, false, 0, 100, Staged: 300, ToStage: 1000);
         Assert.Equal(0.3, staged.Progress);
@@ -119,5 +120,39 @@ public class ActivityTests
         Game G(string id, InstallState s) => new() { Id = id, Store = StoreId.Steam, StoreGameId = id, Title = id, Launch = new UriLaunch("steam://"), Install = s };
         var shown = HomeRow.Pick([G("a", InstallState.Installed), G("b", InstallState.Installing), G("c", InstallState.NotInstalled)], [], [], 10);
         Assert.Equal(["a", "b"], shown.Select(g => g.Id));
+    }
+
+    [Fact]
+    public void Steam_content_log_gives_the_totals_when_the_manifest_has_none()
+    {
+        const string log = """
+            [2026-12-10 10:00:00] AppID 570 update started : download 0/1000, store 0/2000, reuse 0/0, delta 0/1000, stage 0/0
+            [2026-12-10 10:00:01] AppID 570 update changed : Running Update,Downloading,
+            [2026-12-10 10:05:00] AppID 1145350 update started : download 0/7456785312, store 0/9612345678, reuse 0/0, delta 0/0, stage 0/0
+            [2026-12-10 11:00:00] AppID 570 update started : download 0/4000, store 0/8000, reuse 0/0, delta 0/4000, stage 0/0
+            """;
+        var starts = SteamContentLog.Starts(log);
+        Assert.Equal(new SteamContentLog.Start(4000, 8000), starts["570"]); // the latest start wins
+        Assert.Equal(7456785312, starts["1145350"].DownloadTotal);
+
+        // #282: the manifest says nothing; the log's total and the download folder give the bar.
+        var d = new SteamDownload("570", "Dota 2", InstallState.Installing, false, 0, 0);
+        var gauge = new FolderGauge();
+        var ratio = gauge.Ratio(2000, SteamDownloads.DiskTotal(d, starts["570"]));
+        Assert.Equal(0.25, ratio);
+        var (progress, total) = SteamDownloads.Measure(d, starts["570"], ratio);
+        Assert.Equal((0.25, 4000L), (progress, total));
+        Assert.StartsWith("25%", SteamDownloads.Describe(d, progress, total, null).Detail);
+        Assert.Equal(0.99, gauge.Ratio(9000, 8000)); // never 100% before Steam says so
+    }
+
+    [Fact]
+    public void A_download_folder_already_full_size_is_ignored()
+    {
+        var gauge = new FolderGauge();
+        Assert.Null(gauge.Ratio(7900, 8000)); // preallocated: says nothing about progress
+        Assert.Null(gauge.Ratio(100, 8000));  // and stays ignored for this download
+        Assert.Null(new FolderGauge().Ratio(null, 8000));
+        Assert.Null(new FolderGauge().Ratio(100, 0));
     }
 }
