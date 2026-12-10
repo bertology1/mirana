@@ -100,6 +100,20 @@ public class ActivityTests
     }
 
     [Fact]
+    public void The_activity_picture_is_the_icon_then_square_art_then_the_cropped_cover()
+    {
+        Assert.Equal(("i.png", false), ActivityBoard.Picture(new GameArt(Cover: "c.jpg", Icon: "i.png", Square: "s.png")));
+        Assert.Equal(("s.png", false), ActivityBoard.Picture(new GameArt(Cover: "c.jpg", Square: "s.png")));
+        Assert.Equal(("c.jpg", true), ActivityBoard.Picture(new GameArt(Cover: "c.jpg")));
+        Assert.Null(ActivityBoard.Picture(new GameArt())); // the store's logo on a dark tile
+        var (first, second) = ActivityBoard.Front([
+            new ActivityItem("s", ActivityKind.Sync, "Syncing"),
+            new ActivityItem("b", ActivityKind.Install, "Installing B", GameId: "steam:2"),
+            new ActivityItem("a", ActivityKind.Update, "Updating A", GameId: "steam:1")]);
+        Assert.Equal(("b", "a"), (first!.Key, second!.Key));
+    }
+
+    [Fact]
     public void A_game_being_installed_is_on_Home()
     {
         Game G(string id, InstallState s) => new() { Id = id, Store = StoreId.Steam, StoreGameId = id, Title = id, Launch = new UriLaunch("steam://"), Install = s };

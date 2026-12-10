@@ -1,4 +1,5 @@
 using System.Globalization;
+using GameAtlas.Core.Models;
 
 namespace GameAtlas.Core.Activity;
 
@@ -24,6 +25,23 @@ public static class ActivityBoard
     {
         var ordered = Order(items);
         return (ordered.FirstOrDefault(), ordered.Count > 1 ? $"+{ordered.Count - 1}" : null);
+    }
+
+    /// <summary>
+    /// #276: the picture beside an activity: the game's square icon, else its square art, else its cover cropped square
+    /// from the top centre (<c>Crop</c>). Null: the store's logo on a dark tile. Never an empty box.
+    /// </summary>
+    public static (string Source, bool Crop)? Picture(GameArt? art) =>
+        art?.Icon is { Length: > 0 } icon ? (icon, false)
+        : art?.Square is { Length: > 0 } square ? (square, false)
+        : art?.Cover is { Length: > 0 } cover ? (cover, true)
+        : null;
+
+    /// <summary>#276: the two activities whose games are shown (the second peeks out behind the first), in order.</summary>
+    public static (ActivityItem? First, ActivityItem? Second) Front(IEnumerable<ActivityItem> items)
+    {
+        var ordered = Order(items);
+        return (ordered.ElementAtOrDefault(0), ordered.ElementAtOrDefault(1));
     }
 
     /// <summary>The bar's icon (Segoe Fluent Icons): ↓ install, ↻ update, the bin for uninstall, ☁ sync, ! problem.</summary>

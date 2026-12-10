@@ -90,6 +90,7 @@ public sealed partial class MainWindow : Window
         Home.LaunchRequested += Launch;
         Home.DockRequested += OnDock;
         Home.OptionsRequested += OpenGameOptions;
+        HintsBar.FindGame = id => AllGames.FirstOrDefault(g => g.Id == id); // #276: the activity's picture
         Home.SelectionChanged += game => { if (ReferenceEquals(_current, Home)) Backdrop.Show(game); };
         Home.ArtworkRequested += game => { ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
         TopBarFocus.Requested += EnterTopBar;
