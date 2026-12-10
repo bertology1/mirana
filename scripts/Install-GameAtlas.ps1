@@ -54,7 +54,7 @@ function Remove-LosslessTask {
 if ($Uninstall) {
   foreach ($package in @(Get-AppxPackage -Name 'mshroom.GameAtlas' -ErrorAction SilentlyContinue)) {
     Remove-AppxPackage -Package $package.PackageFullName
-    Write-Host "Removed GameAtlas $($package.Version)."
+    Write-Host "Removed Game Atlas $($package.Version)."
   }
   Remove-LosslessTask
   Pause-AndExit 0
@@ -79,7 +79,7 @@ try {
   $existing = Get-AppxPackage -Name 'mshroom.GameAtlas' -ErrorAction SilentlyContinue
   if ($existing -and $existing.SignatureKind -ne 'Developer') {
     Write-Host ''
-    Write-Host "GameAtlas $($existing.Version) from the Microsoft Store is installed." -ForegroundColor Yellow
+    Write-Host "Game Atlas $($existing.Version) from the Microsoft Store is installed." -ForegroundColor Yellow
     Write-Host 'A test build can only be installed after removing it. Your games are found again on the next sync,'
     Write-Host 'but Game Atlas settings and chosen artwork on this PC are reset.'
     $answer = Read-Host 'Remove the Store version and install the test build? (y/n)'
@@ -112,7 +112,7 @@ try {
       # (settings, chosen artwork, saved library), remove it, install this build and put the data back.
       $installed = Get-AppxPackage -Name 'mshroom.GameAtlas' -ErrorAction SilentlyContinue
       if (-not ($_.Exception.Message -match '0x80073CFB' -and $installed -and $installed.SignatureKind -eq 'Developer')) { throw }
-      Write-Host "GameAtlas $($installed.Version) is installed with the same version number. Replacing it and keeping your data..." -ForegroundColor Yellow
+      Write-Host "Game Atlas $($installed.Version) is installed with the same version number. Replacing it and keeping your data..." -ForegroundColor Yellow
       Get-Process -Name GameAtlas -ErrorAction SilentlyContinue | Stop-Process -Force
       $data = Join-Path $env:LOCALAPPDATA "Packages\$($installed.PackageFamilyName)\LocalState"
       $backup = Join-Path $env:TEMP "GameAtlas-LocalState-$(Get-Date -Format yyyyMMddHHmmss)"
@@ -146,27 +146,27 @@ try {
 
   $pkg = Get-AppxPackage -Name 'mshroom.GameAtlas'
   if (-not $pkg) { throw 'Windows reported success, but GameAtlas is not installed for this user. If you signed in as a different administrator to allow this, run the script again from your own account.' }
-  Write-Host "Installed GameAtlas $($pkg.Version). In the Start menu it's called 'GameAtlas'." -ForegroundColor Green
+  Write-Host "Installed Game Atlas $($pkg.Version). In the Start menu it's called 'Game Atlas'." -ForegroundColor Green
 
   # Start it once and check it stays up, so a startup problem shows here instead of the app just not appearing.
-  Write-Host 'Starting GameAtlas to check it opens...'
+  Write-Host 'Starting Game Atlas to check it opens...'
   $started = Get-Date
   Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!App"
   Start-Sleep -Seconds 10
   if (Get-Process -Name GameAtlas -ErrorAction SilentlyContinue) {
-    Write-Host 'GameAtlas is running.' -ForegroundColor Green
+    Write-Host 'Game Atlas is running.' -ForegroundColor Green
   } else {
-    Write-Host 'GameAtlas did not stay open.' -ForegroundColor Red
+    Write-Host 'Game Atlas did not stay open.' -ForegroundColor Red
   }
   $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
   if (Test-Path $crash) {
-    Write-Host "Errors GameAtlas logged ($crash):" -ForegroundColor Yellow
+    Write-Host "Errors Game Atlas logged ($crash):" -ForegroundColor Yellow
     Get-Content $crash -Tail 40
   }
   $events = Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $started.AddSeconds(-5) } -ErrorAction SilentlyContinue |
     Where-Object { $_.Message -match 'GameAtlas' -and $_.LevelDisplayName -eq 'Error' } | Select-Object -First 3
   foreach ($e in $events) { Write-Host "Windows event ($($e.ProviderName)):" -ForegroundColor Yellow; Write-Host $e.Message }
-  Write-Host 'To go back to the Store version later: uninstall it in Settings › Apps, then install GameAtlas from the Microsoft Store.'
+  Write-Host 'To go back to the Store version later: uninstall it in Settings › Apps, then install Game Atlas from the Microsoft Store.'
   Stop-Transcript | Out-Null
   Pause-AndExit 0
 } catch {

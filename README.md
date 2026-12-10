@@ -7,7 +7,7 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 
 ## Features
 
-- **One library from every store.** GameAtlas finds installed games from Steam, Xbox / PC Game Pass, Epic Games
+- **One library from every store.** Game Atlas finds installed games from Steam, Xbox / PC Game Pass, Epic Games
   and GOG, and launches each one through its own launcher.
 - **Console-style home screen.** Your 16 most recent games run along the top as square tiles (about 300 px at
   1080p); the row stops when the last tile reaches the right edge. Below it: the game's logo (or its title), a line
@@ -79,19 +79,19 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   read-only. Games with anti-cheat start as *Not recommended*. Before uninstalling Game Atlas, use *Settings › Frame
   Generation › Remove the Lossless Scaling setup*.
 - **Xbox full screen experience home app.** The package declares the `windows.gamingApp` extension,
-  so on Windows 11 24H2+ GameAtlas shows up under *Settings › Gaming › Full screen experience › Home app*
+  so on Windows 11 24H2+ Game Atlas shows up under *Settings › Gaming › Full screen experience › Home app*
   as soon as it's installed. No script and no Developer Mode needed.
 - **Start with Windows**, using a standard package startup task.
 - Works fully with a gamepad (Windows.Gaming.Input; D-pad or left stick with key repeat) or with the keyboard.
 
 ## Power use
 
-GameAtlas is built to cost nothing while you're playing:
+Game Atlas is built to cost nothing while you're playing:
 
 - Native WinUI 3 rendering. No browser engine and no Chromium processes.
-- Controller polling only runs while GameAtlas is the foreground window and a controller is connected, at 40 Hz.
+- Controller polling only runs while Game Atlas is the foreground window and a controller is connected, at 40 Hz.
   It stops completely when a game takes focus.
-- The clock ticks once a minute, only while GameAtlas is visible.
+- The clock ticks once a minute, only while Game Atlas is visible.
 - Nothing loops. There's no selection pulse and no live blur. Row slides and tile scaling run as compositor
   transitions, off the UI thread.
 - Ken Burns backdrop motion is one compositor pass per selection (22–29 s, scale 1.00 → 1.08 plus a small drift
@@ -121,7 +121,7 @@ GameAtlas is built to cost nothing while you're playing:
 
 Artwork comes from Steam's local `librarycache`, with the Steam CDN as a fallback, and from the Xbox games' own
 logos. Anything still missing (most Epic and GOG games) is filled in from SteamGridDB, and you can pick your own
-per game. Downloaded artwork is cached in GameAtlas's data folder and decoded at display size like the rest.
+per game. Downloaded artwork is cached in Game Atlas's data folder and decoded at display size like the rest.
 
 ### SteamGridDB and RAWG API keys
 
@@ -171,7 +171,7 @@ it ships.
 ## Distribution, signing and updates
 
 Any app downloaded from the internet needs to be signed, or SmartScreen and Windows' package installer will
-warn about it or refuse it. That's true whatever language the app is written in. GameAtlas avoids buying a
+warn about it or refuse it. That's true whatever language the app is written in. Game Atlas avoids buying a
 certificate by shipping through the **Microsoft Store**:
 
 - The Store signs the package. No certificate to buy or manage.
@@ -186,7 +186,7 @@ newer than the one before it. That lets a test build install over the previous o
 Store upload newer than the last. Major and minor come from `Version` in `Package.appxmanifest`: raise the minor
 for a feature release.
 
-> **Open question for Store submission:** GameAtlas declares the custom capability
+> **Open question for Store submission:** Game Atlas declares the custom capability
 > `Microsoft.appCategory.gamingHome_8wekyb3d8bbwe`, which is what makes the Full screen experience list it. The
 > included `CustomCapability.SCCD` only authorizes it on Developer Mode / sideloaded installs. Whether
 > the Store accepts it (or Microsoft has to approve it) needs checking during certification.
