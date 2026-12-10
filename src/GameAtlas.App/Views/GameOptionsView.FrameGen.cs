@@ -67,7 +67,7 @@ public sealed partial class GameOptionsView
         {
             Page.FrameGen => [("A", "Select"), ("◀▶", "Change"), ("Y", "Reset"), ("B", "Back")],
             Page.ExePick => [("A", "Select"), ("B", "Back")],
-            _ => [("◀▶", "Change"), ("B", "Close"), ("A", "Select")],
+            _ => MainHints, // #279
         };
         Hints.SetHints(hints);
         if (_game is { } game) ShowHeader(game);

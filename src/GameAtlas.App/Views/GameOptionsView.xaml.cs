@@ -11,8 +11,9 @@ namespace GameAtlas.App.Views;
 
 /// <summary>
 /// Game options (#62): X on a tile in Home or the Library opens this right-hand drawer over the screen, with Play
-/// focused first. Change artwork, Reset artwork, Favourite, Wrong game?, About this game and Hide
-/// from Home. B closes it and focus goes back to the same tile; nothing else takes input while it's open.
+/// focused first. #279: Play, then three groups (Game improvements, Library, Manage); Favourite and artwork are icon
+/// buttons on the art (▲ from Play), and Y toggles Favourite anywhere. B closes it and focus goes back to the same
+/// tile; nothing else takes input while it's open.
 /// </summary>
 public sealed partial class GameOptionsView : UserControl, IInputView
 {
@@ -52,7 +53,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         InitializeComponent();
         List.UseCompactLayout(); // plain full-width rows, like the Device drawer (#75)
         Visibility = Visibility.Collapsed;
-        Hints.SetHints(("◀▶", "Change"), ("B", "Close"), ("A", "Select"));
+        Hints.SetHints(MainHints);
         Panel.TranslationTransition = new Vector3Transition { Duration = Motion.Drawer };
         Panel.OpacityTransition = new ScalarTransition { Duration = Motion.Drawer };
         Scrim.OpacityTransition = new ScalarTransition { Duration = Motion.Drawer };
@@ -63,7 +64,11 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             Panel.Width = Math.Round(Math.Clamp(e.NewSize.Width / 3, 420, 640));
         };
         HeaderHost.Children.Add(_art);
+        SetupHeaderIcons(); // #279
     }
+
+    /// <summary>#279: the drawer's prompts, with ▲ for the icons on the art and Y for Favourite.</summary>
+    private static readonly (string, string)[] MainHints = [("▲", "Art & favourite"), ("Y", "Favourite"), ("B", "Close"), ("A", "Select")];
 
     internal Game? Game => _game;
 
@@ -98,11 +103,12 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         if (!IsOpen) return;
         IsOpen = false;
         CancelHold();
+        _iconFocus = null;
         if (_page != Page.Main)
         {
             var wasFrameGen = _page != Page.Main;
             _page = Page.Main;
-            Hints.SetHints(("◀▶", "Change"), ("B", "Close"), ("A", "Select"));
+            Hints.SetHints(MainHints);
             if (wasFrameGen) FrameGenDone?.Invoke();
         }
         Panel.Translation = new Vector3(Motion.Allowed ? 32 : 0, 0, 0);
@@ -147,6 +153,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public void OnAction(GameAction action)
     {
         if (_holdTimer is not null && action != GameAction.A) CancelHold();
+        if (HandleIconAction(action)) return; // #279: the icons on the art
         if (action == GameAction.Y && _game is { } g)
         {
             // Y in the panel: Reset to defaults. Y on the row of an untested LS version: check for a Game Atlas update.
@@ -157,10 +164,17 @@ public sealed partial class GameOptionsView : UserControl, IInputView
                 Change(g, info.Settings.ResetTuning());
                 return;
             }
-            if (Info(g) is { Status.Availability: LsAvailability.UnsupportedVersion })
+            if (_page == Page.Main && _iconFocus is null && List.Focused?.Key == "frameGen" && Info(g) is { Status.Availability: LsAvailability.UnsupportedVersion })
             {
                 App.Services.Sounds.Play(UiSound.Open);
                 UpdateCheckRequested?.Invoke();
+                return;
+            }
+            // #279: Y toggles Favourite from anywhere in the drawer (a toast says which way).
+            if (_page == Page.Main)
+            {
+                App.Services.Sounds.Play(UiSound.Confirm);
+                FavouriteToggled?.Invoke(g);
                 return;
             }
         }
@@ -199,80 +213,81 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         var settings = services.CurrentSettings;
         var favourite = settings.Favourites.Contains(game.Id);
         var hidden = settings.HiddenFromHome.Contains(game.Id);
+        if (_page != Page.Main) HideHeaderIcons(); // #279: the icons are for the main list only
         if (_page == Page.FrameGen) { List.SetRows(FrameGenPanelRows(game), resetFocus); return; }
         if (_page == Page.ExePick) { List.SetRows(ExePickRows(game), resetFocus); return; }
         if (_page == Page.ManualSetup) { List.SetRows(ManualSetupRows(game), resetFocus); return; }
-        if (NowPlaying is { } now && now.GameId == game.Id)
+        var nowPlaying = NowPlaying is { } now && now.GameId == game.Id;
+        var rows = new List<OptionRow>();
+        if (nowPlaying)
         {
-            // Now playing (#112): the running game's own rows first.
-            var played = now.Played.TotalHours >= 1 ? $"{(int)now.Played.TotalHours} h {now.Played.Minutes} m" : $"{Math.Max(1, now.Played.Minutes)} m";
-            var live = new List<OptionRow>
-            {
-                new("resume", "Resume game") { Glyph = "\uE768", Detail = $"Now playing · {played}", Activate = () => ResumeRequested?.Invoke(game) },
-                new("closeGame", "Close game") { Glyph = "\uE711", Detail = "Unsaved progress may be lost", Activate = () => CloseGameRequested?.Invoke(game) },
-            };
-            List.SetRows(live, resetFocus);
+            // Now playing (#112): Resume and Close first, then Game improvements so they can change mid-game (#279).
+            var played = NowPlaying!.Value.Played;
+            var playedText = played.TotalHours >= 1 ? $"{(int)played.TotalHours} h {played.Minutes} m" : $"{Math.Max(1, played.Minutes)} m";
+            rows.Add(new("resume", "Resume game") { Primary = true, Glyph = "\uE768", Detail = $"Now playing · {playedText}", Activate = () => ResumeRequested?.Invoke(game) });
+            rows.Add(new("closeGame", "Close game") { Glyph = "\uE711", Detail = "Unsaved progress may be lost", Activate = () => CloseGameRequested?.Invoke(game) });
+            rows.AddRange(Improvements(game));
+            HideHeaderIcons();
+            List.SetRows(rows, resetFocus);
             return;
         }
-        var rows = new List<OptionRow>
+        BuildHeaderIcons(game, favourite);
+        if (!game.IsInstalled)
         {
-            new("start", game.IsInstalled ? "Play" : "Install") { Glyph = game.IsInstalled ? "" : "", Activate = () => LaunchRequested?.Invoke(game) },
-        };
-        rows.AddRange(FrameGenRows(game)); // #128: Frame generation, below Play
-        rows.AddRange(new List<OptionRow>
-        {
-            new("art", "Change artwork")
-            {
-                Glyph = "", Opens = true, Detail = "Cover, poster, background, logo or icon",
-                Activate = () => ArtworkRequested?.Invoke(game),
-            },
-            new("resetArt", "Reset artwork")
-            {
-                Glyph = "",
-                Detail = _hasOverride ? "Back to the store artwork" : "Already the store artwork",
-                Activate = () => ResetArtworkRequested?.Invoke(game),
-            },
-            new("favourite", "Favourite")
-            {
-                Glyph = favourite ? "" : "", Detail = "Pin to the start of Home", Value = favourite ? "On" : "Off",
-                Activate = () => FavouriteToggled?.Invoke(game), Adjust = _ => FavouriteToggled?.Invoke(game),
-            },
-        });
-        rows.Add(new OptionRow("details", "Wrong game?")
-        {
-            Glyph = "", Opens = true, Detail = "Fix the title, details and art", Activate = () => DetailsRequested?.Invoke(game),
-        });
-        rows.Add(new OptionRow("about", "About this game")
-        {
-            Glyph = "", Opens = true, Detail = "Genres, release, developer, description", Activate = () => AboutRequested?.Invoke(game),
-        });
-        rows.Add(new OptionRow("tuning", "Tuning")
-        {
-            Glyph = "\uEC4A", Opens = true, Detail = "Find the sweet spot: power limit and frame cap", Activate = () => TuningRequested?.Invoke(game),
-        });
-        rows.Add(new OptionRow("hide", hidden ? "Show on Home" : "Hide from Home")
-        {
-            Glyph = hidden ? "" : "", Detail = hidden ? null : game.IsInstalled ? null : "Only installed games are on Home",
-            Activate = () => HideRequested?.Invoke(game),
-        });
-        rows.Add(new OptionRow("toApps", "Move to Apps")
-        {
-            Glyph = "\uE71D", Detail = "For programs that aren't games", Activate = () => MoveToAppsRequested?.Invoke(game),
-        });
-        if (game.IsInstalled)
-        {
-            // #238: the store does these; the store is shown by its logo.
-            rows.Add(new OptionRow("storeUpdates", "Check for updates")
-            {
-                Section = "Manage", Glyph = "\uE895", Detail = "The store updates the game",
-                Activate = () => StoreUpdatesRequested?.Invoke(game),
-            });
-            rows.Add(new OptionRow("uninstall", "Uninstall")
-            {
-                Section = "Manage", Store = game.Store, Detail = GameManage.RowDetail(game, InstallSizeOf?.Invoke(game)),
-                Activate = () => UninstallRequested?.Invoke(game),
-            });
+            // Not installed: Install, then Library (Wrong game?, Move to Apps). Nothing to improve or manage yet.
+            rows.Add(new("start", "Install") { Primary = true, Glyph = "\uE896", Detail = "The store installs it", Activate = () => LaunchRequested?.Invoke(game) });
+            rows.Add(WrongGame(game));
+            rows.Add(MoveToApps(game));
+            List.SetRows(rows, resetFocus);
+            return;
         }
+        rows.Add(new("start", "Play")
+        {
+            Primary = true, Glyph = "\uE768",
+            Detail = game.LastPlayed is { } when ? HomeView.LastPlayedText(when) : "Not played yet",
+            Activate = () => LaunchRequested?.Invoke(game),
+        });
+        rows.AddRange(Improvements(game));
+        rows.Add(new("hide", "Hide from Home")
+        {
+            Section = "Library", Glyph = hidden ? "\uE7B3" : "\uED1A", Value = hidden ? "On" : "Off",
+            Detail = hidden ? "Still in the Library" : null,
+            Activate = () => HideRequested?.Invoke(game), Adjust = _ => HideRequested?.Invoke(game),
+        });
+        rows.Add(MoveToApps(game));
+        rows.Add(WrongGame(game));
+        // #238: the store does these; the store is shown by its logo.
+        rows.Add(new OptionRow("storeUpdates", "Check for updates")
+        {
+            Section = "Manage", Glyph = "\uE895", Detail = "The store updates the game",
+            Activate = () => StoreUpdatesRequested?.Invoke(game),
+        });
+        rows.Add(new OptionRow("uninstall", "Uninstall")
+        {
+            Section = "Manage", Store = game.Store, Detail = GameManage.RowDetail(game, InstallSizeOf?.Invoke(game)),
+            Activate = () => UninstallRequested?.Invoke(game),
+        });
         List.SetRows(rows, resetFocus);
     }
+
+    /// <summary>#279: Game improvements: Frame generation (#128) and Tuning (#97).</summary>
+    private IEnumerable<OptionRow> Improvements(Game game)
+    {
+        foreach (var row in FrameGenRows(game)) yield return row with { Section = row.Section ?? "Game improvements" };
+        yield return new OptionRow("tuning", "Tuning")
+        {
+            Section = "Game improvements", Glyph = "\uEC4A", Opens = true, Detail = "Find the sweet spot: power limit and frame cap",
+            Activate = () => TuningRequested?.Invoke(game),
+        };
+    }
+
+    private OptionRow MoveToApps(Game game) => new("toApps", "Move to Apps")
+    {
+        Section = "Library", Glyph = "\uE71D", Detail = "For programs that aren't games", Activate = () => MoveToAppsRequested?.Invoke(game),
+    };
+
+    private OptionRow WrongGame(Game game) => new("details", "Wrong game?")
+    {
+        Section = "Library", Glyph = "\uE897", Opens = true, Detail = "Fix the title, details and art", Activate = () => DetailsRequested?.Invoke(game),
+    };
 }
