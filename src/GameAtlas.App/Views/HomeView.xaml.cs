@@ -71,6 +71,9 @@ public sealed partial class HomeView : UserControl, IInputView
     public event Action<Game?>? SelectionChanged;
     /// <summary>The profile picture in the top bar gained (true) or lost focus.</summary>
 
+    /// <summary>#277: true when the backdrop draws the bottom fade, so the bar's own scrim is hidden.</summary>
+    public bool BackdropShades { set => Hints.BackdropShades = value; }
+
     public HomeView()
     {
         InitializeComponent();
