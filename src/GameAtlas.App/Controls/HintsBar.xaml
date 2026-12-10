@@ -62,19 +62,30 @@
                         </Grid>
                     </Grid>
                 </Grid>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <TextBlock x:Name="ActivityTitle" FontSize="16" FontWeight="SemiBold" Foreground="#FFF4F7FA"
-                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <StackPanel x:Name="ActivityText" Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <!-- #282: "+N" sits right after the title (its MaxWidth leaves room for it), not at the panel's far right. -->
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock x:Name="ActivityTitle" FontSize="16" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <Border x:Name="ActivityMore" Height="22" Padding="8,0" CornerRadius="11" Background="#26FFFFFF"
+                                VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="ActivityMoreText" FontSize="13" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
+                        </Border>
+                    </StackPanel>
                     <TextBlock x:Name="ActivityDetail" FontSize="14" FontWeight="Medium" Foreground="#FFC9D2DC"
                                TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
                 </StackPanel>
-                <Border x:Name="ActivityMore" Grid.Column="2" Height="24" Padding="8,0" CornerRadius="12" Background="#26FFFFFF"
-                        VerticalAlignment="Center" Visibility="Collapsed">
-                    <TextBlock x:Name="ActivityMoreText" FontSize="14" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
-                </Border>
             </Grid>
+            <!-- #282: always shown while installing or updating; before Steam reports progress a short segment slides
+                 along it (ActivitySweep, clipped to the track) instead of no bar. -->
             <Grid x:Name="ActivityTrack" Grid.Row="1" Height="4" CornerRadius="2" Background="#26FFFFFF">
                 <Rectangle x:Name="ActivityFill" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="{StaticResource AccentFillBrush}" />
+                <Rectangle x:Name="ActivitySweep" HorizontalAlignment="Left" Width="96" RadiusX="2" RadiusY="2" Visibility="Collapsed"
+                           Fill="{StaticResource AccentFillBrush}">
+                    <Rectangle.RenderTransform>
+                        <TranslateTransform x:Name="ActivitySweepMove" />
+                    </Rectangle.RenderTransform>
+                </Rectangle>
             </Grid>
         </Grid>
         <!-- When the hints are wider than the room left (large text on a small screen, or an activity showing),

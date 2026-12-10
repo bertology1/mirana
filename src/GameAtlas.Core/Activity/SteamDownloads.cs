@@ -6,7 +6,7 @@ namespace GameAtlas.Core.Activity;
 
 /// <summary>A Steam download or update in progress, from its appmanifest (#237).</summary>
 public sealed record SteamDownload(string AppId, string Name, InstallState State, bool Paused, long Downloaded, long ToDownload,
-    long Staged = 0, long ToStage = 0)
+    long Staged = 0, long ToStage = 0, string? Library = null)
 {
     public string GameId => $"steam:{AppId}";
 
@@ -64,7 +64,7 @@ public static class SteamDownloads
                 string text;
                 try { text = File.ReadAllText(file); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
-                if (Parse(text) is { } d) result.Add(d);
+                if (Parse(text) is { } d) result.Add(d with { Library = folder });
             }
         }
         return result;
@@ -88,19 +88,138 @@ public static class SteamDownloads
         return new SteamDownload(appId, name, install, (flags & UpdatePaused) != 0, downloaded, toDownload, staged, toStage);
     }
 
-    /// <summary>The bottom bar's line for a download: install, update, or a paused one as a problem.</summary>
-    public static ActivityItem Describe(SteamDownload d, TimeSpan? left)
+    /// <summary>
+    /// #282: how far a download is and its size, from every source there is: the manifest's counts, the totals Steam
+    /// logs when the download starts (content_log.txt), and how much has landed in steamapps\downloading (Steam often
+    /// rewrites the manifest only when it pauses or finishes, so its counts can stay at 0 for a whole install).
+    /// Progress is null until one of them moves; Total is 0 until one is known.
+    /// </summary>
+    public static (double? Progress, long Total) Measure(SteamDownload d, SteamContentLog.Start? start, double? folderRatio)
+    {
+        var total = Math.Max(d.ToDownload, start?.DownloadTotal ?? 0);
+        if (total <= 0) total = Math.Max(d.ToStage, start?.StoreTotal ?? 0);
+        var progress = (d.Progress, folderRatio) switch
+        {
+            ({ } a, { } b) => Math.Max(a, b),
+            ({ } a, null) => a,
+            (null, { } b) => b,
+            _ => (double?)null,
+        };
+        return (progress, total);
+    }
+
+    /// <summary>The size on disk the download folder grows to: what Steam stages, else what it logged it would write.</summary>
+    public static long DiskTotal(SteamDownload d, SteamContentLog.Start? start) =>
+        d.ToStage > 0 ? d.ToStage
+        : start?.StoreTotal > 0 ? start.StoreTotal
+        : Math.Max(d.ToDownload, start?.DownloadTotal ?? 0);
+
+    /// <summary>
+    /// The bytes in this download's <c>steamapps\downloading\&lt;appid&gt;</c> folder, where Steam puts the files it
+    /// fetches before moving them into place; null when there's no such folder. Stops at 20,000 files.
+    /// </summary>
+    public static long? DownloadingBytes(SteamDownload d)
+    {
+        if (d.Library is null) return null;
+        var dir = Path.Combine(d.Library, "downloading", d.AppId);
+        try
+        {
+            if (!Directory.Exists(dir)) return null;
+            long sum = 0;
+            var n = 0;
+            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            foreach (var f in new DirectoryInfo(dir).EnumerateFiles("*", options))
+            {
+                sum += f.Length;
+                if (++n >= 20_000) break;
+            }
+            return sum;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>The bottom bar's line for a download from its manifest alone.</summary>
+    public static ActivityItem Describe(SteamDownload d, TimeSpan? left) =>
+        Describe(d, d.Progress, Math.Max(d.ToDownload, d.ToStage), left);
+
+    /// <summary>
+    /// The bottom bar's line for a download: install, update, or a paused one as a problem. "42% · 31.2 of 74 GB · 18 min
+    /// left"; before anything moves, "Preparing… · 74 GB" (or "Preparing…" without a size) with a moving bar (#282).
+    /// </summary>
+    public static ActivityItem Describe(SteamDownload d, double? progress, long total, TimeSpan? left)
     {
         if (d.Paused)
             return new ActivityItem($"steam:{d.AppId}", ActivityKind.Problem, $"Download paused: {d.Name}",
-                d.ToDownload > 0 ? $"{ActivityBoard.Bytes(d.Downloaded, d.ToDownload)} · resume it in Steam" : "Resume it in Steam", d.Progress, d.GameId);
+                total > 0 && progress is { } pp ? $"{ActivityBoard.Bytes((long)Math.Round(pp * total), total)} · resume it in Steam" : "Resume it in Steam",
+                progress, d.GameId);
         var install = d.State == InstallState.Installing;
-        // No count yet: "Downloading", not "0% · 0 B of 40 GB" frozen for the whole install.
-        var detail = d.Progress is { } p
-            ? ActivityBoard.DownloadDetail((long)Math.Round(p * Math.Max(d.ToDownload, d.ToStage)), Math.Max(d.ToDownload, d.ToStage), left)
-            : "Downloading";
+        var detail = progress is { } p && total > 0
+            ? ActivityBoard.DownloadDetail((long)Math.Round(p * total), total, left)
+            : progress is { } q ? $"{Math.Floor(100 * q)}%"
+            : total > 0 ? $"Preparing… · {ActivityBoard.Size(total)}" : "Preparing…";
         return new ActivityItem($"steam:{d.AppId}", install ? ActivityKind.Install : ActivityKind.Update,
             install ? $"Installing {d.Name}" : $"Updating {d.Name}",
-            install ? detail : (detail.Length > 0 ? $"Patch download · {detail}" : "Patch download"), d.Progress, d.GameId);
+            install ? detail : $"Patch download · {detail}", progress, d.GameId);
+    }
+}
+
+/// <summary>
+/// #282: the download folder's share of the total, as long as it can be trusted: if the folder is already (nearly) full
+/// size the first time it's seen, Steam preallocated it and its size says nothing about progress, so it's ignored for
+/// that download. Never more than 99% (the last 1% is Steam moving files into place). One per download.
+/// </summary>
+public sealed class FolderGauge
+{
+    private bool? _trusted;
+
+    public double? Ratio(long? bytes, long total)
+    {
+        if (bytes is not { } b || total <= 0) return null;
+        _trusted ??= b < total * 0.9;
+        if (_trusted != true || b <= 0) return null;
+        return Math.Min(b / (double)total, 0.99);
+    }
+}
+
+/// <summary>
+/// #282: the totals Steam logs in <c>logs\content_log.txt</c> when a download starts:
+/// "AppID 570 update started : download 0/63513627584, store 0/71000000000, reuse 0/0, delta 0/0, stage 0/0". Steam
+/// writes them there even when the manifest's own counts stay at 0. Only the end of the file is read.
+/// </summary>
+public static class SteamContentLog
+{
+    public sealed record Start(long DownloadTotal, long StoreTotal);
+
+    private static readonly System.Text.RegularExpressions.Regex StartLine = new(
+        @"AppID (\d+) update started\s*:\s*download (\d+)/(\d+),\s*store (\d+)/(\d+)",
+        System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    /// <summary>The latest start line of each app in the text; later lines replace earlier ones.</summary>
+    public static IReadOnlyDictionary<string, Start> Starts(string text)
+    {
+        var result = new Dictionary<string, Start>();
+        foreach (System.Text.RegularExpressions.Match m in StartLine.Matches(text))
+        {
+            _ = long.TryParse(m.Groups[3].Value, out var download);
+            _ = long.TryParse(m.Groups[5].Value, out var store);
+            result[m.Groups[1].Value] = new Start(download, store);
+        }
+        return result;
+    }
+
+    /// <summary>The start lines in Steam's content log (its last 512 KB); empty when there's no log.</summary>
+    public static IReadOnlyDictionary<string, Start> Read(string steamRoot)
+    {
+        var file = Path.Combine(steamRoot, "logs", "content_log.txt");
+        try
+        {
+            if (!File.Exists(file)) return new Dictionary<string, Start>();
+            using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            const int tail = 512 * 1024;
+            if (stream.Length > tail) stream.Seek(-tail, SeekOrigin.End);
+            using var reader = new StreamReader(stream);
+            return Starts(reader.ReadToEnd());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return new Dictionary<string, Start>(); }
     }
 }
