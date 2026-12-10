@@ -195,7 +195,8 @@ Send '{ESC}' 800
 
 Send 'x' 2500                    # X: Game options (Menu's game drawer is gone)
 Save-Screen '06-game-options-home'
-1..2 | ForEach-Object { Send '{DOWN}' 250 }    # Play, Frame generation, Change artwork (#56): the picker, then each type with RB
+Send '{UP}' 400                  # Up from Play: the icons on the art (#279)
+Send '{RIGHT}' 400               # Change artwork (#56): the picker, then each type with RB
 Send '~' 8000
 Save-Screen '22-art-picker'
 Assert-Chrome '22-art-picker' @('Use this', 'Full screen')
@@ -230,12 +231,12 @@ Save-Screen '11-library'
 Assert-Chrome '11-library' @('Game options', 'Play')
 Send 'x' 2500                    # X: Game options, the right drawer (#62)
 Save-Screen '36-game-options'
-1..6 | ForEach-Object { Send '{DOWN}' 250 }    # Play, Frame generation (#128), Change artwork, Reset, Favourite, Wrong game?, About this game
-Send '~' 2500                    # A: About this game, its own page
-Save-Screen '37-about-game'
-Send '{ESC}' 1200                # B: back to the Library, same tile
-Send 'x' 2500                    # Game options again
-1..7 | ForEach-Object { Send '{DOWN}' 250 }    # … About this game, Tuning (#97)
+Send '{UP}' 600                  # #279: Up from Play: Favourite, Change artwork, Reset artwork on the art
+Save-Screen '37-game-options-icons'
+Send '{RIGHT}' 600               # Change artwork, its label under it
+Save-Screen '37b-game-options-icon-label'
+Send '{DOWN}' 400                # back to Play
+1..2 | ForEach-Object { Send '{DOWN}' 250 }    # Play, Frame generation (#128), Tuning (#97)
 Send '~' 3000                    # A: Tuning, "Find the sweet spot" with the demo frame logs
 Save-Screen '55-tuning'
 Assert-Chrome '55-tuning' @('Show guide', 'Back')
@@ -642,7 +643,8 @@ try {
         Assert-Chrome '30-home-1280' @('Search', 'Play')
         Send 'x' 2500                    # X: Game options
         Save-Screen '31-game-options-1280'
-        1..2 | ForEach-Object { Send '{DOWN}' 250 }
+        Send '{UP}' 400              # the icons on the art (#279)
+        Send '{RIGHT}' 400           # Change artwork
         Send '~' 8000
         Save-Screen '34-art-picker-1280'
         Send '{ESC}' 1200

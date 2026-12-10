@@ -15,6 +15,8 @@ namespace GameAtlas.App.Controls;
 public sealed record OptionRow(string Key, string Label)
 {
     public string? Section { get; init; }
+    /// <summary>#279: the main action (Play, Install, Resume game): a full-width button in the fill accent.</summary>
+    public bool Primary { get; init; }
     public string? Detail { get; init; }
     /// <summary>Shown under the list while the row has focus.</summary>
     public string? Help { get; init; }
@@ -430,7 +432,9 @@ public sealed partial class OptionsList : UserControl
             BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
             Child = grid,
             ScaleTransition = new Vector3Transition { Duration = Motion.Focus },
+            Tag = row.Primary ? PrimaryTag : null,
         };
+        if (row.Primary) border.Margin = new Thickness(0, 0, 0, compact ? 10 : 12);
         border.SizeChanged += (_, e) => border.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
         var label = string.IsNullOrEmpty(row.Label) ? row.Store?.Display() ?? "" : row.Store is { } s ? $"{s.Display()}, {row.Label}" : row.Label;
         if (row.TrailingStore is { } spoken) label += " " + spoken.Display(); // the logo, read out by name
@@ -530,9 +534,22 @@ public sealed partial class OptionsList : UserControl
     }
 
     /// <summary>Focus (#18): a white 3 px ring, a lighter surface and 1.04 scale.</summary>
+    private const string PrimaryTag = "primary";
+
+    /// <summary>Which row has focus (0 is the first).</summary>
+    public int FocusedIndex => _index;
+
     private static void Highlight(Border b, bool selected, bool noGrow = false, bool compact = false)
     {
         b.BorderThickness = new Thickness(selected ? 3 : 0);
+        if (b.Tag is PrimaryTag)
+        {
+            // #279: the main action is always filled in the accent; focus adds the white ring and the grow.
+            b.Background = new SolidColorBrush(selected ? Accent.Fill : Accent.FillAt(0xD9));
+            if (b.ScaleTransition is { } pt) pt.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
+            b.Scale = selected && !noGrow ? new Vector3(1.02f, 1.02f, 1) : Vector3.One;
+            return;
+        }
         b.Background = new SolidColorBrush(compact
             ? selected ? Color.FromArgb(255, 0x1B, 0x26, 0x33) : Microsoft.UI.Colors.Transparent
             : selected ? Color.FromArgb(255, 0x2A, 0x30, 0x3C) : Color.FromArgb(255, 0x1C, 0x20, 0x29));
