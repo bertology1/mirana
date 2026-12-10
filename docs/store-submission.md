@@ -4,7 +4,9 @@ Copy-paste text for Partner Center.
 
 ## Properties
 
-The package display name is **GameAtlas**, matching the reserved product name used on the listing.
+The package display name is **Game Atlas** (with a space; it was GameAtlas until 0.20). Partner Center must have
+"Game Atlas" reserved for this app (Product management › Product identity › Reserve another name), or the upload
+is refused for a display name that doesn't match.
 
 - **Category:** Utilities & tools (subcategory: none). Games & entertainment is also accepted, but certification
   then tests it as a game.

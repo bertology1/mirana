@@ -1,7 +1,7 @@
 # What's in this build
 
 **First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.20.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed GameAtlas 0.20.x.0"). If it still says 0.19, the install didn't
+the same as the installer's last lines ("Installed Game Atlas 0.20.x.0"). If it still says 0.19, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
@@ -36,6 +36,13 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
   "Downloading" until Steam reports a count, then the percent and the bar grow. It should never sit at "0%" all along.
 - **Not visible:** log.txt records Steam's own counts whenever they change ("Activity: Steam <id> Installing: …
   downloaded, … staged"). If the bar still doesn't move, please send log.txt: it shows which numbers Steam writes.
+
+### F. The app is called "Game Atlas" everywhere in Windows
+- **Check:** after installing, the installer's last line says "Installed Game Atlas …". Open Start: the app is listed as
+  **Game Atlas** (with a space), not "GameAtlas". Same in Settings › Apps › Installed apps, in Settings › Apps ›
+  Startup, and in Settings › Gaming › Full screen experience › Home app.
+- **Not visible:** the package ID, the data folder and the process names stay "GameAtlas", so your settings, library
+  and Lossless Scaling profiles carry over.
 
 ## New in 0.20: uninstall inside Game Atlas, with hold A to confirm, and a crash reports test
 
