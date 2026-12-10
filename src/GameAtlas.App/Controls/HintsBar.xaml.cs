@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Activity;
+using GameAtlas.Core.Models;
 using Windows.UI;
 
 namespace GameAtlas.App.Controls;
@@ -93,6 +94,9 @@ public sealed partial class HintsBar : UserControl
         ActivityTitle.FontFamily = ActivityDetail.FontFamily = ActivityMoreText.FontFamily = TypeScale.UiFont;
         TypeScale.Tabular(ActivityDetail);
         ActivitiesChanged += ShowActivity;
+        // #276: the icon's soft shadow, as on Home's tiles (a theme shadow lifted 16 px; static, no work per frame).
+        ActivityFront.Shadow = new ThemeShadow();
+        ActivityFront.Translation = new System.Numerics.Vector3(0, 0, 16);
         ActivityTrack.SizeChanged += (_, _) => ShowActivity();
         SizeChanged += (_, e) => ActivityPanel.Width = Math.Round(Math.Clamp(e.NewSize.Width * 0.32, 280, 620));
         ShowActivity();
@@ -115,8 +119,11 @@ public sealed partial class HintsBar : UserControl
         }
         if (first is null) return;
         var problem = first.Kind == ActivityKind.Problem;
+        var amber = Color.FromArgb(255, 0xE8, 0xB9, 0x31);
         ActivityIcon.Glyph = ActivityBoard.Glyph(first.Kind);
-        ActivityIcon.Foreground = new SolidColorBrush(problem ? Color.FromArgb(255, 0xE8, 0xB9, 0x31) : Accent.Line);
+        ActivityIcon.Foreground = new SolidColorBrush(problem ? amber : Accent.Line);
+        ShowActivityArt(first, ActivityBoard.Front(Activities.Values).Second, problem ? amber : Accent.Fill);
+        ActivityTitle.Foreground = new SolidColorBrush(problem ? amber : Color.FromArgb(255, 0xF4, 0xF7, 0xFA));
         ActivityTitle.Text = first.Title;
         ActivityDetail.Text = first.Detail ?? "";
         ActivityDetail.Visibility = string.IsNullOrEmpty(first.Detail) ? Visibility.Collapsed : Visibility.Visible;
@@ -124,6 +131,45 @@ public sealed partial class HintsBar : UserControl
         ActivityMoreText.Text = more ?? "";
         ActivityTrack.Visibility = first.Progress is null ? Visibility.Collapsed : Visibility.Visible;
         ActivityFill.Width = first.Progress is { } p ? Math.Max(0, ActivityTrack.ActualWidth * p) : 0;
+    }
+
+    /// <summary>#276: finds an activity's game (set by the main window), for its picture.</summary>
+    public static Func<string, Game?>? FindGame { get; set; }
+
+    private string? _artKey;
+
+    /// <summary>
+    /// #276: the game's icon (or square art, or its cover cropped from the top, or the store's logo on a dark tile)
+    /// with a badge for the kind of activity, and the next game's icon behind it. Decoded once at 44 px (the loader
+    /// caches it); nothing animates. Library sync and other activities without a game keep the plain icon.
+    /// </summary>
+    private void ShowActivityArt(ActivityItem first, ActivityItem? second, Color badge)
+    {
+        var game = first.GameId is { } id ? FindGame?.Invoke(id) : null;
+        ActivityArt.Visibility = game is null ? Visibility.Collapsed : Visibility.Visible;
+        ActivityIcon.Visibility = game is null ? Visibility.Visible : Visibility.Collapsed;
+        if (game is null) { _artKey = null; return; }
+        ActivityBadge.Background = new SolidColorBrush(badge);
+        ActivityBadgeGlyph.Glyph = first.Kind == ActivityKind.Problem ? "\uE7BA" : ActivityBoard.Glyph(first.Kind);
+        var next = second?.GameId is { } id2 ? FindGame?.Invoke(id2) : null;
+        var key = $"{game.Id}|{game.Art.Icon}|{game.Art.Square}|{game.Art.Cover}|{next?.Id}";
+        if (key == _artKey) return;
+        _artKey = key;
+        ActivityStoreMark.Source = StoreIcons.Mark(game.Store);
+        _ = LoadPictureAsync(ActivityImage, game, key);
+        ActivityPeek.Visibility = next is null ? Visibility.Collapsed : Visibility.Visible;
+        ActivityPeekImage.Source = null;
+        if (next is not null) _ = LoadPictureAsync(ActivityPeekImage, next, key);
+    }
+
+    private async Task LoadPictureAsync(Image target, Game game, string key)
+    {
+        target.Source = null;
+        if (ActivityBoard.Picture(game.Art) is not { } picture) return; // the store's logo stays
+        target.VerticalAlignment = picture.Crop ? VerticalAlignment.Top : VerticalAlignment.Center;
+        var scale = XamlRoot?.RasterizationScale ?? 1.0;
+        var image = await ImageLoader.LoadAsync(picture.Source, (int)Math.Ceiling(44 * scale));
+        if (key == _artKey) target.Source = image;
     }
 
     public string Status

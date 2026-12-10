@@ -39,7 +39,29 @@
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <FontIcon x:Name="ActivityIcon" FontSize="18" VerticalAlignment="Center" Foreground="{StaticResource AccentLineBrush}" />
+                <!-- #276: the game's square icon (44 px, 8 px corners, a soft shadow) with a badge for the kind of activity;
+                     the next game's icon peeks out 18 px behind it at 55 %. Library sync (no game) keeps the plain icon. -->
+                <Grid VerticalAlignment="Center">
+                    <FontIcon x:Name="ActivityIcon" FontSize="18" VerticalAlignment="Center" Foreground="{StaticResource AccentLineBrush}" />
+                    <Grid x:Name="ActivityArt" Height="52" Visibility="Collapsed">
+                        <Border x:Name="ActivityPeek" Width="44" Height="44" CornerRadius="8" Margin="18,0,0,0" Opacity="0.55"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Background="#FF1A1F27" Visibility="Collapsed">
+                            <Image x:Name="ActivityPeekImage" Stretch="UniformToFill" VerticalAlignment="Top" />
+                        </Border>
+                        <Grid x:Name="ActivityFront" Width="44" Height="44" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Border x:Name="ActivityFace" CornerRadius="8" Background="#FF1A1F27">
+                                <Grid>
+                                    <Image x:Name="ActivityStoreMark" Width="24" Height="24" Stretch="Uniform" />
+                                    <Image x:Name="ActivityImage" Stretch="UniformToFill" VerticalAlignment="Top" />
+                                </Grid>
+                            </Border>
+                            <Border x:Name="ActivityBadge" Width="20" Height="20" CornerRadius="10" BorderThickness="2" BorderBrush="#FF0B0F14"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-6">
+                                <FontIcon x:Name="ActivityBadgeGlyph" FontSize="9" Foreground="#FF0B0F14" />
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Grid>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
                     <TextBlock x:Name="ActivityTitle" FontSize="16" FontWeight="SemiBold" Foreground="#FFF4F7FA"
                                TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
