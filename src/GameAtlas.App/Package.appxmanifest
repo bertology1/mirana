@@ -11,7 +11,7 @@
 
   <!-- From Partner Center (Product identity). The Store signs with this Publisher; CI test builds
        sign with a throwaway certificate whose subject is read from here. -->
-  <Identity Name="mshroom.GameAtlas" Publisher="CN=22D0AF92-BAA7-42DA-B545-D39B1E2FEDA5" Version="0.22.0.0" />
+  <Identity Name="mshroom.GameAtlas" Publisher="CN=22D0AF92-BAA7-42DA-B545-D39B1E2FEDA5" Version="0.23.0.0" />
 
   <Properties>
     <DisplayName>Game Atlas</DisplayName>
