@@ -133,9 +133,10 @@ public sealed partial class Backdrop : UserControl
             _ui.AnimationsEnabledChanged += (_, _) => dispatcher.TryEnqueue(UpdateMotion);
         }
         catch (Exception ex) { CrashLog.Write("Backdrop motion (animation setting)", ex); } // falls back to "allowed"
-        try { PowerManager.EnergySaverStatusChanged += (_, _) => dispatcher.TryEnqueue(UpdateMotion); }
+        try { PowerManager.EnergySaverStatusChanged += (_, _) => dispatcher.TryEnqueue(() => { UpdateMotion(); UpdateSmoke(); }); }
         catch (Exception ex) { CrashLog.Write("Backdrop motion (battery saver)", ex); }
         UpdateMotion();
+        SetupSmoke(); // #278
     }
 
     public BackdropMode Mode
@@ -147,6 +148,7 @@ public sealed partial class Backdrop : UserControl
             Visibility = value == BackdropMode.Off ? Visibility.Collapsed : Visibility.Visible;
             if (value == BackdropMode.Off) Clear();
             else ApplyOpacity();
+            UpdateSmoke();
         }
     }
 
@@ -492,6 +494,7 @@ public sealed partial class Backdrop : UserControl
     /// <summary>Pauses or resumes the running pass (it resumes where it left off, so nothing jumps).</summary>
     private void UpdateMotion()
     {
+        UpdateSmoke(); // #278: the smoke follows the same pauses (and stops on battery)
         if (_moving is not { } layer || !_motionSetUp || _motionBroken) return;
         try { UpdateMotion(layer); }
         catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion (pause)", ex); }

@@ -488,6 +488,22 @@ public sealed partial class SettingsView : UserControl, IInputView
             Adjust = _ => Change(s with { BackdropSoftFocus = !s.BackdropSoftFocus }),
         };
 
+        // #278: Home's bottom shadow: drifting smoke (default) or the plain fade.
+        BottomShadow[] shadows = [BottomShadow.Smoke, BottomShadow.Smooth];
+        var shadowIndex = Math.Max(0, Array.IndexOf(shadows, s.BottomShadow));
+        yield return new OptionRow("bottomShadow", "Bottom shadow")
+        {
+            Section = "Appearance",
+            Detail = s.BottomShadow == BottomShadow.Smooth
+                ? "A plain soft fade behind the button prompts on Home."
+                : "Soft smoke drifting slowly above the button prompts on Home. It only moves when plugged in.",
+            Choices = ["Smoke", "Smooth"],
+            ChoiceIndex = shadowIndex,
+            Enabled = s.Backdrop != BackdropMode.Off,
+            Adjust = d => Change(s with { BottomShadow = shadows[(shadowIndex + Math.Sign(d) + shadows.Length) % shadows.Length] }),
+            Activate = () => Change(s with { BottomShadow = shadows[(shadowIndex + 1) % shadows.Length] }),
+        };
+
         // Accessibility (#17, #25)
         double[] sizes = [1.0, 1.25, 1.5];
         var sizeIndex = Math.Max(0, Array.FindIndex(sizes, x => Math.Abs(x - s.TextScale) < 0.01));
