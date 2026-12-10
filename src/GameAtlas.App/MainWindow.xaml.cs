@@ -142,6 +142,7 @@ public sealed partial class MainWindow : Window
         // Game options (#62): the drawer closes before anything it opens, and B puts focus back on the same tile.
         GameOptions.BackRequested += CloseGameOptions;
         InitManage(); // #238
+        InitSteamInstall(); // #281
         GameOptions.LaunchRequested += game => { CloseGameOptions(); Launch(game); };
         GameOptions.ArtworkRequested += game => { CloseGameOptions(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
         GameOptions.ResetArtworkRequested += game => _ = ResetArtworkAsync(game);
@@ -314,6 +315,18 @@ public sealed partial class MainWindow : Window
             // CI screenshots of the hold-to-confirm dialog (#267); whatever is chosen, nothing is removed in the demo.
             _ = UninstallConfirm.AskAsync(GameAtlas.Core.Stores.UninstallConfirmModel.For(demoGame, 41_231_686_042L, inApp: true, storeRunning: true));
         }
+        if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-install", StringComparison.OrdinalIgnoreCase))
+            && games.FirstOrDefault(g => g.Store == StoreId.Steam) is { } installGame)
+        {
+            // CI screenshots of the install screen (#281): an internal SSD with room and a microSD without. Nothing is written.
+            const long gb = 1L << 30;
+            var libraries = new[]
+            {
+                new GameAtlas.Core.Stores.SteamLibrary(@"C:\Program Files (x86)\Steam", "Internal SSD (C:)", true, 476 * gb, 212 * gb),
+                new GameAtlas.Core.Stores.SteamLibrary(@"D:\SteamLibrary", "microSD (D:)", false, 238 * gb, 41 * gb),
+            };
+            _ = SteamInstall.AskAsync(installGame, new GameAtlas.Core.Stores.SteamInstallModel(installGame.Title, "0", 74 * gb, null, libraries));
+        }
         try
         {
             // Square tiles and descriptions, the same way a real sync fills them in.
@@ -416,7 +429,7 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (TermsOpen || UninstallConfirm.IsOpen) { if (_input.HandleKey(e.Key)) e.Handled = true; return; } // #261, #267
+        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen) { if (_input.HandleKey(e.Key)) e.Handled = true; return; } // #261, #267
         if (!_drawers.IsOpen && _current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
         if (_input.HandleKey(e.Key)) e.Handled = true;
     }
@@ -434,6 +447,11 @@ public sealed partial class MainWindow : Window
         if (TermsOpen)
         {
             Terms.OnAction(action); // #261: nothing else takes input until the player agrees or quits
+            return;
+        }
+        if (SteamInstall.IsOpen)
+        {
+            SteamInstall.OnAction(action); // #281: focus never leaves the install screen; B always closes it
             return;
         }
         if (UninstallConfirm.IsOpen)
@@ -955,6 +973,11 @@ public sealed partial class MainWindow : Window
     private async void Install(Game game)
     {
         _services.Sounds.Play(UiSound.Open);
+        if (game.Store == StoreId.Steam && !IsDemo)
+        {
+            await InstallSteamAsync(game); // #281: Game Atlas's own install screen; Steam stays hidden
+            return;
+        }
         ShowToast($"Opening the store to install {game.Title}…", game.Store);
         try
         {

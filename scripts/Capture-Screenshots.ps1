@@ -585,6 +585,21 @@ if ($process) {
 }
 else { Write-Warning 'Game Atlas exited before the uninstall screenshot'; Show-WhyExited }
 
+# The install screen (#281): Game Atlas's own, Steam stays hidden. Nothing is written in the demo.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-install')
+Start-Sleep 12
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 2
+    Save-Screen '98-install'
+    Send '{DOWN}' 600       # the microSD: not enough space, in amber
+    Save-Screen '98-install-no-room'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the install screenshot'; Show-WhyExited }
+
 # The library sync progress on the hint bar (#64), frozen part-way with --demo-sync.
 Start-Sleep 2
 $appPid = [GaActivator]::Start($aumid, '--demo --demo-sync')

@@ -2,8 +2,11 @@ using System.Text;
 
 namespace GameAtlas.Core.Stores;
 
-/// <summary>An app in Steam's appinfo cache: its name and type ("game", "tool", "dlc", ...).</summary>
-public sealed record SteamAppInfoEntry(uint AppId, string Name, string Type);
+/// <summary>
+/// An app in Steam's appinfo cache: its name and type ("game", "tool", "dlc", ...), and for the install screen (#281)
+/// its folder name under steamapps\common and the download and disk sizes of its Windows depots, when Steam lists them.
+/// </summary>
+public sealed record SteamAppInfoEntry(uint AppId, string Name, string Type, string? InstallDir = null, long? DownloadBytes = null, long? DiskBytes = null);
 
 /// <summary>
 /// Reads names and types from Steam's binary app cache (appcache\appinfo.vdf, formats 27 to 29), only for the apps
@@ -49,11 +52,53 @@ public static class SteamAppInfo
             var common = (root.GetValueOrDefault("appinfo") as Dictionary<string, object>)?.GetValueOrDefault("common") as Dictionary<string, object>
                 ?? root.GetValueOrDefault("common") as Dictionary<string, object>;
             if (common?.GetValueOrDefault("name") is string name)
-                result[appId] = new SteamAppInfoEntry(appId, name, common.GetValueOrDefault("type") as string ?? "");
+            {
+                var appinfo = root.GetValueOrDefault("appinfo") as Dictionary<string, object> ?? root;
+                var config = appinfo.GetValueOrDefault("config") as Dictionary<string, object>;
+                var (download, disk) = Sizes(appinfo.GetValueOrDefault("depots") as Dictionary<string, object>);
+                result[appId] = new SteamAppInfoEntry(appId, name, common.GetValueOrDefault("type") as string ?? "",
+                    config?.GetValueOrDefault("installdir") as string, download, disk);
+            }
             stream.Position = end;
         }
         return result;
     }
+
+    /// <summary>
+    /// #281: the sum over the app's own depots for Windows (or any OS) of the public manifest's "download" and "size".
+    /// DLC depots, shared installs and other systems' depots are left out. Null when no depot lists a size.
+    /// </summary>
+    internal static (long? Download, long? Disk) Sizes(Dictionary<string, object>? depots)
+    {
+        if (depots is null) return (null, null);
+        long download = 0, disk = 0;
+        var any = false;
+        foreach (var (key, value) in depots)
+        {
+            if (!key.All(char.IsDigit) || value is not Dictionary<string, object> depot) continue;
+            if (depot.ContainsKey("dlcappid") || depot.ContainsKey("sharedinstall") || depot.ContainsKey("depotfromapp")) continue;
+            if (depot.GetValueOrDefault("config") is Dictionary<string, object> config
+                && config.GetValueOrDefault("oslist") is string os && os.Length > 0
+                && !os.Contains("windows", StringComparison.OrdinalIgnoreCase)) continue;
+            if ((depot.GetValueOrDefault("manifests") as Dictionary<string, object>)?.GetValueOrDefault("public") is not Dictionary<string, object> pub) continue;
+            var d = Number(pub.GetValueOrDefault("download"));
+            var s = Number(pub.GetValueOrDefault("size"));
+            if (d is null && s is null) continue;
+            any = true;
+            download += d ?? s ?? 0;
+            disk += s ?? d ?? 0;
+        }
+        return any ? (download, disk) : (null, null);
+    }
+
+    private static long? Number(object? v) => v switch
+    {
+        string str when long.TryParse(str, out var n) => n,
+        int i => i,
+        long l => l,
+        ulong u when u <= long.MaxValue => (long)u,
+        _ => null,
+    };
 
     private static Dictionary<string, object> ReadMap(BinaryReader r, string[]? strings)
     {
