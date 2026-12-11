@@ -63,4 +63,13 @@ public class InputModeTests
         Assert.True(t.MouseAt(107, 100)); // 7 px
         Assert.Equal(InputMode.KeyboardMouse, t.Mode);
     }
+
+    [Fact]
+    public void Pinned_tracker_keeps_its_set()
+    {
+        var t = new GameAtlas.Core.Input.InputModeTracker(GameAtlas.Core.Input.InputMode.Controller) { Pinned = true };
+        t.Key();
+        t.Click();
+        Assert.Equal(GameAtlas.Core.Input.InputMode.Controller, t.Mode);
+    }
 }

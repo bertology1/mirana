@@ -193,7 +193,7 @@ Save-Screen '05-power'
 Send '{ESC}' 600
 Send '{ESC}' 800
 
-Send 'x' 2500                    # X: Game options (Menu's game drawer is gone)
+Send 'f' 2500                    # X (F): Game options (Menu's game drawer is gone)
 Save-Screen '06-game-options-home'
 Send '{UP}' 400                  # Up from Play: the icons on the art (#279)
 Send '{RIGHT}' 400               # Change artwork (#56): the picker, then each type with RB
@@ -206,7 +206,7 @@ Send 'e' 5000
 Save-Screen '24-art-picker-background'
 Send 'e' 5000
 Save-Screen '25-art-picker-logo'
-Send 'x' 3000                    # X: full screen
+Send 'f' 3000                    # X (F): full screen
 Save-Screen '26-art-picker-full'
 Send '{ESC}' 800
 Send '{ESC}' 1200
@@ -229,7 +229,7 @@ Send '{ESC}' 600
 Send 'e' 3000                    # RB: the Library section (#20): store posters on the 224/32 grid (#61, #63)
 Save-Screen '11-library'
 Assert-Chrome '11-library' @('Game options', 'Play')
-Send 'x' 2500                    # X: Game options, the right drawer (#62)
+Send 'f' 2500                    # X (F): Game options, the right drawer (#62)
 Save-Screen '36-game-options'
 Send '{UP}' 600                  # #279: Up from Play: Favourite, Change artwork, Reset artwork on the art
 Save-Screen '37-game-options-icons'
@@ -242,7 +242,7 @@ Save-Screen '55-tuning'
 Assert-Chrome '55-tuning' @('Show guide', 'Back')
 Send 'e' 1500                    # RB: goal Best performance
 Save-Screen '56-tuning-best-performance'
-Send 'y' 1500                    # Y: the guide (where to set the power limit and frame cap)
+Send '/' 1500                    # Y (/): the guide (where to set the power limit and frame cap)
 Save-Screen '57-tuning-guide'
 Send '{ESC}' 800                 # B: closes the guide
 Send '{ESC}' 1200                # B: back to the Library, same tile
@@ -252,11 +252,11 @@ Send '{RIGHT}' 800               # Right: the profile picture
 Save-Screen '38b-library-profile-focus'
 Send '{ESC}' 800                 # B: back to the same tile
 Send 'q' 1500                    # LB: back to Home
-Send 'x' 2500                    # X on Home: the same drawer
+Send 'f' 2500                    # X (F) on Home: the same drawer
 Save-Screen '39-home-game-options'
 Send '{ESC}' 1200
 
-Send 'y' 1500                    # Y: Search
+Send '/' 1500                    # Y (/): Search
 Send 'ha' 2500                   # typed on a keyboard; a controller uses the on-screen keys
 Save-Screen '12-search'
 Send '{ESC}' 1000
@@ -363,10 +363,10 @@ Save-Screen '76-settings-frame-gen-damaged'
 Send '{RIGHT}' 1000              # back to Ready for the rest of the run
 Send '{ESC}' 800                 # B: back to the categories
 Send '{ESC}' 1000                # B: leave Settings
-Send 'x' 2500                    # X: Game options, with Frame generation under Play (#128)
+Send 'f' 2500                    # X (F): Game options, with Frame generation under Play (#128)
 Send '{DOWN}' 600                # the Frame generation row: Off
 Save-Screen '77-game-options-frame-gen-off'
-Send 'x' 1500                    # X: quick toggle, On · 2x
+Send 'f' 1500                    # X (F): quick toggle, On · 2x
 Save-Screen '78-game-options-frame-gen-on'
 Send '~' 1800                    # A: the Frame generation panel
 Save-Screen '79-frame-gen-panel'
@@ -378,7 +378,7 @@ Save-Screen '81-frame-gen-exe-row'
 Send '~' 1500                    # A: the game exe list
 Save-Screen '82-frame-gen-exe-list'
 Send '{ESC}' 1000                # B: back to the panel
-Send 'y' 1200                    # Y: Reset to defaults (Fixed 2x)
+Send '/' 1200                    # Y (/): Reset to defaults (Fixed 2x)
 Save-Screen '83-frame-gen-reset'
 Send '{ESC}' 1200                # B: back to Game options, on the Frame generation row
 Save-Screen '84-game-options-after-panel'
@@ -392,7 +392,7 @@ Save-Screen '14-library-not-installed'
 Send 'e' 3000                    # RB: Apps (#73, #74): Steam's apps and the Microsoft Store, then Add app
 Save-Screen '40-apps'
 Assert-Chrome '40-apps' @('Options', 'Open')
-Send 'x' 2000                    # X: the app's options
+Send 'f' 2000                    # X (F): the app's options
 Save-Screen '41-apps-options'
 Send '{ESC}' 800
 1..3 | ForEach-Object { Send '{RIGHT}' 250 }   # to the Add app tile
@@ -402,19 +402,19 @@ Send '{ESC}' 1000                # B: closes, focus back on Add app
 Send 'e' 3500                    # RB: For You (#76): Highlights, on the first suggestion
 Save-Screen '46-for-you-highlights'
 Assert-Chrome '46-for-you-highlights' @('View in store', 'Why this?')
-Send 'y' 2000                    # Y: Why this?
+Send '/' 2000                    # Y (/): Why this?
 Save-Screen '53-for-you-why'
 Send '{ESC}' 1000                # B: close it
 1..5 | ForEach-Object { Send '{RIGHT}' 250 }   # past the last poster to Coming soon
-Send 'x' 1500                    # X: remind me on release day
+Send 'f' 1500                    # X (F): remind me on release day
 Save-Screen '54-for-you-reminder'
-Send 'x' 1000                    # X: reminder off again
+Send 'f' 1000                    # X (F): reminder off again
 Send '{LEFT}' 300                # back to the shelf
 Send '{DOWN}' 300                # down to the cards
 Send '{LEFT}' 300
 Send '{LEFT}' 300                # Latest unlock (the cards: go-to, beaten, latest, handheld)
 Send '{RIGHT}' 300
-Send 'y' 2500                    # Y: Share your progress (#81)
+Send '/' 2500                    # Y (/): Share your progress (#81)
 Save-Screen '47-share-sheet'
 Send '~' 3000                    # A: Send to my phone, the QR code
 Save-Screen '48-share-qr'
@@ -488,7 +488,7 @@ try {
         Save-Screen '88-terms-first-run'   # #261: a fresh install opens on the Beta Terms
         Send '~' 1200           # Let's go is off until the box is ticked: A ticks it
         Save-Screen '88-terms-ticked'
-        Send 'y' 1500           # Y: the full terms, with the QR code
+        Send '/' 1500           # Y (/): the full terms, with the QR code
         Save-Screen '89-terms-read'
         Send '{ESC}' 1200       # B: back to the box
         Send '{RIGHT}' 600
@@ -551,7 +551,7 @@ if ($process) {
     [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
     Start-Sleep 1
     Save-Screen '20-crash-report'
-    Send 'y' 1500                # Y: exactly what would be sent
+    Send '/' 1500                # Y (/): exactly what would be sent
     Save-Screen '21-crash-report-view'
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 }
@@ -615,6 +615,38 @@ if ($process) {
 }
 else { Write-Warning 'Game Atlas exited before the sync progress screenshots'; Show-WhyExited }
 
+# The Microsoft Store listing (store-*.png): the demo without its test tiles, with the controller's glyphs although
+# the keys drive it (--demo-store). 1920x1080, the size the Store asks for.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-store')
+Start-Sleep 35
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    Save-Screen 'store-01-home'
+    Send '{RIGHT}' 5000
+    Save-Screen 'store-02-home-elden-ring'
+    Send '{RIGHT}' 400
+    Send '{RIGHT}' 5000
+    Save-Screen 'store-03-home-celeste'
+    Send 'f' 2500                    # X: Game options
+    Save-Screen 'store-04-game-options'
+    Send '{ESC}' 1200
+    Send 'e' 3000                    # RB: Library
+    Save-Screen 'store-05-library'
+    1..4 | ForEach-Object { Send '{RIGHT}' 200 }
+    Send '{DOWN}' 2500               # the second row: the owned games that aren't installed
+    Save-Screen 'store-06-library-install'
+    Send 'e' 3000                    # RB: Apps
+    Send 'e' 4000                    # RB: For You
+    Save-Screen 'store-07-for-you'
+    Send '`' 3000                    # View: the Device drawer
+    Save-Screen 'store-08-device-drawer'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the store screenshots'; Show-WhyExited }
+
 # The same screens at 150 % display scaling, as on most handhelds (#34): smaller tiles, owned games in the Library.
 $scale = [Dpi]::Set(150)
 Write-Host "Display scale 150 %: $scale"
@@ -656,7 +688,7 @@ try {
         Start-Sleep 1
         Save-Screen '30-home-1280'
         Assert-Chrome '30-home-1280' @('Search', 'Play')
-        Send 'x' 2500                    # X: Game options
+        Send 'f' 2500                    # X (F): Game options
         Save-Screen '31-game-options-1280'
         Send '{UP}' 400              # the icons on the art (#279)
         Send '{RIGHT}' 400           # Change artwork
@@ -679,7 +711,7 @@ try {
         Send 'e' 3000
         Save-Screen '34-library-1280'
         Assert-Chrome '34-library-1280' @('Game options', 'Play')
-        Send 'x' 2500                    # Game options drawer (#62)
+        Send 'f' 2500                    # X (F): Game options drawer (#62)
         Save-Screen '40-game-options-1280'
         Send '{ESC}' 1200
         Send 'q' 2500
@@ -705,7 +737,7 @@ try {
             [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
             Start-Sleep 1
             Save-Screen '37-terms-1280'
-            Send 'y' 1500
+            Send '/' 1500   # Y (/)
             Save-Screen '37-terms-read-1280'
             Stop-Process -Id $appPid -ErrorAction SilentlyContinue
         }

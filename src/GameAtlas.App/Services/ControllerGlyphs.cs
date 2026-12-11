@@ -28,7 +28,8 @@ public static class ControllerGlyphs
     public static InputMode Mode => Tracker.Mode;
     public static bool Keyboard => Tracker.Mode == InputMode.KeyboardMouse;
 
-    public static void Start(DispatcherQueue dispatcher)
+    /// <param name="pinController">--demo-store: the controller's glyphs, though the screenshots are driven by keys.</param>
+    public static void Start(DispatcherQueue dispatcher, bool pinController = false)
     {
         void Refresh() => dispatcher.TryEnqueue(Detect);
         RawGameController.RawGameControllerAdded += (_, _) => Refresh();
@@ -36,7 +37,7 @@ public static class ControllerGlyphs
         bool connected;
         try { connected = Gamepad.Gamepads.Count > 0 || RawGameController.RawGameControllers.Count > 0; }
         catch (Exception) { connected = true; }
-        Tracker = new InputModeTracker(InputModeTracker.AtStart(connected));
+        Tracker = new InputModeTracker(pinController ? InputMode.Controller : InputModeTracker.AtStart(connected)) { Pinned = pinController };
         Tracker.Changed += mode =>
         {
             Changed?.Invoke();

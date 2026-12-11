@@ -64,6 +64,9 @@ public sealed class InputModeTracker(InputMode start)
 
     public InputMode Mode { get; private set; } = start;
 
+    /// <summary>Keeps the current set whatever input arrives (store screenshots, driven by keys, show the controller's).</summary>
+    public bool Pinned { get; set; }
+
     /// <summary>Raised when the set changes.</summary>
     public event Action<InputMode>? Changed;
 
@@ -98,7 +101,7 @@ public sealed class InputModeTracker(InputMode start)
 
     private void Set(InputMode mode)
     {
-        if (mode == Mode) return;
+        if (mode == Mode || Pinned) return;
         Mode = mode;
         Changed?.Invoke(mode);
     }
