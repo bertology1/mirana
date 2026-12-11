@@ -63,6 +63,41 @@ public class SteamInstallerTests
     }
 
     [Fact]
+    public void An_old_download_folder_is_not_steam_starting()
+    {
+        // #296: a folder left from an earlier try made the dialog close at once, and Preparing never moved.
+        using var dir = new TempDir();
+        var apps = Path.Combine(dir.Path, "steamapps");
+        Directory.CreateDirectory(SteamInstaller.DownloadFolder(apps, "570"));
+        var written = SteamInstaller.Write(apps, "570", "Dota 2", "dota 2 beta")!;
+        Assert.Equal(InstallPickup.Waiting, SteamInstaller.Pickup(apps, "570", written, folderWasThere: true));
+        Assert.Equal(InstallPickup.Started, SteamInstaller.Pickup(apps, "570", written, folderWasThere: false));
+    }
+
+    [Fact]
+    public void Taken_is_not_moving_until_bytes_arrive()
+    {
+        const string queued = "\"AppState\"\n{\n\t\"appid\"\t\t\"570\"\n\t\"StateFlags\"\t\t\"1026\"\n\t\"BytesToDownload\"\t\t\"1000\"\n\t\"BytesDownloaded\"\t\t\"0\"\n}\n";
+        Assert.False(SteamInstaller.Moving(queued, null));
+        Assert.False(SteamInstaller.Moving(queued, 0));
+        Assert.True(SteamInstaller.Moving(queued, 4096));
+        Assert.True(SteamInstaller.Moving(queued.Replace("\"BytesDownloaded\"\t\t\"0\"", "\"BytesDownloaded\"\t\t\"12\""), null));
+        Assert.False(SteamInstaller.Moving(null, null));
+        Assert.Equal("StateFlags 1026 · downloaded 0 of 1000 · staged - of - · 4 fields", SteamInstaller.Describe(queued));
+        Assert.Equal("no manifest", SteamInstaller.Describe(null));
+    }
+
+    [Fact]
+    public void Waiting_for_steam_replaces_an_endless_preparing()
+    {
+        var d = new GameAtlas.Core.Activity.SteamDownload("98765", "Game", GameAtlas.Core.Models.InstallState.Installing, false, 0, 0);
+        Assert.Equal("Preparing…", GameAtlas.Core.Activity.SteamDownloads.Describe(d, null, 0, null).Detail);
+        GameAtlas.Core.Activity.SteamDownloads.Waiting["98765"] = true;
+        try { Assert.StartsWith("Waiting for Steam", GameAtlas.Core.Activity.SteamDownloads.Describe(d, null, 0, null).Detail); }
+        finally { GameAtlas.Core.Activity.SteamDownloads.Waiting.TryRemove("98765", out _); }
+    }
+
+    [Fact]
     public void Libraries_say_the_space_after_and_a_full_drive_cant_be_chosen()
     {
         var libs = SteamInstaller.Libraries(@"C:\Program Files (x86)\Steam", [@"C:\Program Files (x86)\Steam", @"D:\SteamLibrary", @"E:\Gone"],

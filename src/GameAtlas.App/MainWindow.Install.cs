@@ -98,41 +98,35 @@ public sealed partial class MainWindow
     {
         var appId = game.StoreGameId!;
         _steamRetry = (root, library, installDir);
+        SteamDownloads.Waiting.TryRemove(appId, out _);
         try
         {
-            if (!GameUninstaller.SteamRunning())
-            {
-                // Started hidden (-silent: no window over Game Atlas), and given up to a minute to sign in.
-                GameUninstaller.StartSteam(root);
-                var up = false;
-                for (var i = 0; i < 60 && !up; i++)
-                {
-                    await Task.Delay(1000);
-                    up = GameUninstaller.SteamRunning() && SteamSignedIn();
-                }
-                if (!up)
-                {
-                    SteamInstall.Close();
-                    CrashLog.Note("Install", $"{game.Title}: Steam didn't sign in");
-                    ShowToast(new Toast("Sign in to Steam to install", ToastKind.Attention, Store: StoreId.Steam, HasAction: true), ShowSteam);
-                    return;
-                }
-                await Task.Delay(3000); // Steam reads its libraries once it's signed in
-            }
-
-            // #291: watched for up to 30 s, then written once more (Steam may still have been starting). Steam's own
-            // install window is never opened from here: only if the player chooses Open in Steam.
+            // #296: Steam reads new manifests most reliably as it starts, so when it isn't running the manifest is
+            // written first and Steam started (hidden) after.
+            var startSteam = !GameUninstaller.SteamRunning();
+            // #291: watched for up to 30 s, then written once more. Steam's own install window is never opened from
+            // here: only if the player chooses Open in Steam.
             for (var attempt = 1; attempt <= SteamInstaller.Attempts; attempt++)
             {
+                // #296: a download folder left from an earlier try says nothing about this one.
+                var folderWasThere = Directory.Exists(SteamInstaller.DownloadFolder(library.Steamapps, appId));
                 var written = await Task.Run(() => SteamInstaller.Write(library.Steamapps, appId, game.Title, installDir));
                 if (written is null)
                 {
                     var existing = SteamInstaller.ExistingManifest([library.Steamapps], appId) is not null;
                     CrashLog.Note("Install", $"{game.Title}: manifest not written ({(existing ? "one exists" : "folder not writable")})");
-                    if (existing) { SteamInstall.Close(); StartActivityPolling(); return; }
+                    if (existing) { SteamInstall.Close(); StartActivityPolling(); _ = WatchDownloadAsync(game, library.Steamapps, appId); return; }
                     break;
                 }
-                CrashLog.Note("Install", $"{game.Title}: manifest written to {library.Root} (try {attempt} of {SteamInstaller.Attempts})");
+                CrashLog.Note("Install", $"{game.Title}: manifest written to {library.Root} (try {attempt} of {SteamInstaller.Attempts}; Steam {(startSteam ? "not running" : "running")}{(folderWasThere ? "; an old download folder is there" : "")})");
+                if (startSteam && attempt == 1 && !await StartSteamHiddenAsync(root))
+                {
+                    await Task.Run(() => SteamInstaller.RemoveIfUntouched(library.Steamapps, appId, written));
+                    SteamInstall.Close();
+                    CrashLog.Note("Install", $"{game.Title}: Steam didn't sign in");
+                    ShowToast(new Toast("Sign in to Steam to install", ToastKind.Attention, Store: StoreId.Steam, HasAction: true), ShowSteam);
+                    return;
+                }
                 StartActivityPolling();
 
                 // Steam takes it when it rewrites the manifest or starts the download folder (usually 2–5 s).
@@ -140,24 +134,95 @@ public sealed partial class MainWindow
                 while (DateTime.UtcNow < until)
                 {
                     await Task.Delay(500);
-                    if (await Task.Run(() => SteamInstaller.Pickup(library.Steamapps, appId, written)) == InstallPickup.Started)
+                    if (await Task.Run(() => SteamInstaller.Pickup(library.Steamapps, appId, written, folderWasThere)) == InstallPickup.Started)
                     {
-                        CrashLog.Note("Install", $"{game.Title}: Steam started the download");
+                        CrashLog.Note("Install", $"{game.Title}: Steam took the install ({await Task.Run(() => ManifestState(library.Steamapps, appId))})");
                         SteamInstall.Close();
                         Shell.Focus(FocusState.Programmatic);
                         StartActivityPolling();
                         if (!_syncing) _ = SyncAsync(announce: false); // the tile shows as installing
+                        _ = WatchDownloadAsync(game, library.Steamapps, appId);
                         return;
                     }
                 }
                 var removed = await Task.Run(() => SteamInstaller.RemoveIfUntouched(library.Steamapps, appId, written));
                 CrashLog.Note("Install", $"{game.Title}: Steam didn't pick it up in {SteamInstaller.PickupWait.TotalSeconds:0} s; manifest {(removed ? "removed" : "kept (Steam changed it)")}");
-                if (!removed) { SteamInstall.Close(); StartActivityPolling(); return; } // Steam has it after all
+                if (!removed) { SteamInstall.Close(); StartActivityPolling(); _ = WatchDownloadAsync(game, library.Steamapps, appId); return; } // Steam has it after all
                 if (attempt < SteamInstaller.Attempts) await Task.Delay(1000);
             }
         }
         catch (Exception ex) { CrashLog.Write("Install", ex); }
         InstallFailed(game, model);
+    }
+
+    /// <summary>Starts Steam hidden (-silent: no window over Game Atlas) and gives it up to a minute to sign in.</summary>
+    private static async Task<bool> StartSteamHiddenAsync(string root)
+    {
+        GameUninstaller.StartSteam(root);
+        for (var i = 0; i < 60; i++)
+        {
+            await Task.Delay(1000);
+            if (GameUninstaller.SteamRunning() && SteamSignedIn()) return true;
+        }
+        return false;
+    }
+
+    private static string ManifestState(string steamapps, string appId)
+    {
+        try { return SteamInstaller.Describe(File.ReadAllText(SteamInstaller.ManifestPath(steamapps, appId))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return "manifest busy"; }
+    }
+
+    /// <summary>
+    /// #296: Steam taking the install isn't the download starting (it can queue it and wait). For two minutes this
+    /// looks for bytes moving, noting the manifest's state in the log every 30 s. If nothing moves, the bottom bar says
+    /// "Waiting for Steam to start" and a toast offers Steam's Downloads page, as the player's choice (#291).
+    /// </summary>
+    private async Task WatchDownloadAsync(Game game, string steamapps, string appId)
+    {
+        var started = DateTime.UtcNow;
+        var lastNote = DateTime.MinValue;
+        while (DateTime.UtcNow - started < TimeSpan.FromMinutes(2))
+        {
+            await Task.Delay(5000);
+            var (manifest, folder) = await Task.Run(() =>
+            {
+                string? text = null;
+                try { text = File.ReadAllText(SteamInstaller.ManifestPath(steamapps, appId)); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+                long? bytes = SteamDownloads.DownloadingBytes(new SteamDownload(appId, game.Title, InstallState.Installing, false, 0, 0, Library: steamapps));
+                return (text, bytes);
+            });
+            if (manifest is null && !Directory.Exists(SteamInstaller.DownloadFolder(steamapps, appId)) &&
+                SteamInstaller.ExistingManifest([steamapps], appId) is null)
+            {
+                CrashLog.Note("Install", $"{game.Title}: the manifest is gone (cancelled in Steam?)");
+                return;
+            }
+            if (SteamInstaller.Moving(manifest, folder))
+            {
+                CrashLog.Note("Install", $"{game.Title}: downloading ({SteamInstaller.Describe(manifest)}; folder {folder ?? 0} bytes)");
+                SteamDownloads.Waiting.TryRemove(appId, out _);
+                return;
+            }
+            if (DateTime.UtcNow - lastNote >= TimeSpan.FromSeconds(30))
+            {
+                lastNote = DateTime.UtcNow;
+                CrashLog.Note("Install", $"{game.Title}: not moving yet ({SteamInstaller.Describe(manifest)}; Steam {(GameUninstaller.SteamRunning() ? "running" : "not running")})");
+            }
+        }
+        CrashLog.Note("Install", $"{game.Title}: nothing downloaded in 2 minutes; Waiting for Steam shown");
+        SteamDownloads.Waiting[appId] = true;
+        StartActivityPolling();
+        ShowToast(new Toast("Steam hasn’t started the download", ToastKind.Attention, Detail: game.Title, Store: StoreId.Steam, HasAction: true),
+            ShowSteamDownloads);
+    }
+
+    /// <summary>#296: Steam's Downloads page, where a queued download can be started. Only when the player asks.</summary>
+    private void ShowSteamDownloads()
+    {
+        try { _ = Windows.System.Launcher.LaunchUriAsync(new Uri("steam://open/downloads")); }
+        catch (Exception ex) { CrashLog.Write("Install", ex); }
     }
 
     /// <summary>#291: "Steam didn't start the download", with Try again; Steam's window only if the player picks it.</summary>

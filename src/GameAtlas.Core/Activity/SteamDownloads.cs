@@ -138,6 +138,9 @@ public static class SteamDownloads
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
     }
 
+    /// <summary>#296: installs Game Atlas asked for that Steam took but hasn't started (by app id).</summary>
+    public static readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> Waiting = new();
+
     /// <summary>The bottom bar's line for a download from its manifest alone.</summary>
     public static ActivityItem Describe(SteamDownload d, TimeSpan? left) =>
         Describe(d, d.Progress, Math.Max(d.ToDownload, d.ToStage), left);
@@ -156,6 +159,7 @@ public static class SteamDownloads
         var detail = progress is { } p && total > 0
             ? ActivityBoard.DownloadDetail((long)Math.Round(p * total), total, left)
             : progress is { } q ? $"{Math.Floor(100 * q)}%"
+            : Waiting.ContainsKey(d.AppId) ? "Waiting for Steam to start · hold View" // #296: not an endless Preparing
             : total > 0 ? $"Preparing… · {ActivityBoard.Size(total)}" : "Preparing…";
         return new ActivityItem($"steam:{d.AppId}", install ? ActivityKind.Install : ActivityKind.Update,
             install ? $"Installing {d.Name}" : $"Updating {d.Name}",

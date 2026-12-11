@@ -8,6 +8,26 @@ one and keeps your settings.
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
 
+## Fixes in this build (reported on 0.25.674.0)
+
+### V. Steam installs don't stay on Preparing (#296)
+- **Check:** in the Library, press Install on a Steam game that isn't installed, pick a drive, press **A**. Within about
+  a minute the bottom bar shows a percentage and sizes for it. Steam's window never appears.
+- **Check with Steam closed:** exit Steam (Steam › Exit), then install the same way. Steam starts hidden, the dialog
+  waits ("Starting the download…") and then closes, and the download shows in the bottom bar.
+- **Check when Steam only queues it:** if nothing downloads for 2 minutes, the bottom bar says "Waiting for Steam to
+  start · hold View" instead of an endless "Preparing…", and a toast says "Steam hasn't started the download".
+  **Hold View**: Steam's Downloads page opens, where the download can be started. Steam never opens by itself.
+- **Not visible:** a download folder left from an earlier try no longer counts as "started", and the log now notes
+  what Steam did with the install every 30 s ("Install: … not moving yet (StateFlags …)"). If it still sticks, send
+  the log (Settings › About).
+
+### W. No crash notice after restarting the device (#297)
+- **Check:** with Game Atlas open, restart the Ally X (Start › Power › Restart). When Game Atlas opens again there is
+  no "Game Atlas closed unexpectedly last time" notice. Do the same with Shut down and power on.
+- **Not visible:** a session Windows ended by shutting down or restarting is no longer counted as a crash; a real crash
+  before a restart is still offered as a report.
+
 ## New in 0.25: keyboard and mouse, dialogs over a dimmed page, and fixes for 0.24
 
 ### P. The Beta Terms stay agreed after a restart (#289, reported on 0.24)
