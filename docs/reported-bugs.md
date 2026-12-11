@@ -5,6 +5,8 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-11 | 0.25.674.0 | After restarting the device, Game Atlas starts with "the app was closed unexpectedly" (the crash notice), even though it wasn't closed by the user. | Open |
+| 2026-12-11 | 0.25.674.0 | Installing a Steam game doesn't progress: the activity goes to "Preparing" and never moves beyond it. | Open |
 | 2026-12-11 | 0.24 | Installing a Steam game: after choosing the install location in Game Atlas's install dialog, Steam's own install window appeared a few seconds later and asked for the location again. Expected: Steam uses the drive chosen in Game Atlas and its window never appears (#281). | #291 |
 | 2026-12-11 | 0.24 | The onboarding page shows again every time the device restarts. It should show only once, until the user agrees to the terms, and never again after that. | #289 |
 | 2026-12-10 | 0.22 | RAWG game details are failing (no details from RAWG). | #285 (RAWG removed for now) |
