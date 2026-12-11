@@ -11,6 +11,8 @@ public static class OnceMarker
 {
     public const string InGameControls = "in-game-controls";
     public const string LsSetup = "ls-setup";
+    /// <summary>#289: the Beta Terms agreed to, kept beside settings.json so a settings file that lost it gets it back.</summary>
+    public const string BetaTerms = "beta-terms";
 
     private static string PathOf(string dataDir, string key) => Path.Combine(dataDir, "once", key);
 

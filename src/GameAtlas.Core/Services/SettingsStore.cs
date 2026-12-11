@@ -40,6 +40,17 @@ public sealed class SettingsStore(string file)
             }
         }
         _stamp = stamp;
+        if (saved is null && await ReadBackupAsync() is { } backup)
+        {
+            // #289: the last file that saved and read back fine, rather than the defaults (which ask for the Beta Terms
+            // again and lose every choice).
+            if (File.Exists(file))
+            {
+                try { File.Copy(file, file + ".unreadable", overwrite: true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+            }
+            Log?.Invoke($"settings.json {(File.Exists(file) ? "couldn't be read" : "was missing")}; using the last good copy (settings.json.bak)");
+            saved = backup;
+        }
         if (saved is null)
         {
             // There but unreadable: keep a copy to look at, rather than lose every answer without a trace (#211).
@@ -70,6 +81,7 @@ public sealed class SettingsStore(string file)
         {
             await Json.WriteAsync(file, settings, GameAtlasJson.Default.GameAtlasSettings);
             _stamp = Stamp();
+            Backup();
         }
         catch (Exception ex)
         {
@@ -106,6 +118,7 @@ public sealed class SettingsStore(string file)
             await Json.WriteAsync(file, next, GameAtlasJson.Default.GameAtlasSettings);
             _value = next;
             _stamp = Stamp();
+            Backup();
             return next;
         }
         catch (Exception ex)
@@ -114,6 +127,21 @@ public sealed class SettingsStore(string file)
             throw;
         }
         finally { _gate.Release(); }
+    }
+
+    private string BackupFile => file + ".bak";
+
+    /// <summary>#289: a copy of the file just saved, kept as the last good one. A copy that fails is skipped.</summary>
+    private void Backup()
+    {
+        try { File.Copy(file, BackupFile, overwrite: true); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
+    }
+
+    private async Task<GameAtlasSettings?> ReadBackupAsync()
+    {
+        try { return await Json.ReadAsync(BackupFile, GameAtlasJson.Default.GameAtlasSettings); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
     }
 
     private DateTime Stamp()
