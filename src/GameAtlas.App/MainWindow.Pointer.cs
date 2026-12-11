@@ -1,4 +1,5 @@
 using GameAtlas.App.Services;
+using GameAtlas.App.Views;
 using Microsoft.UI.Input;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
