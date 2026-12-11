@@ -21,7 +21,7 @@ namespace GameAtlas.App.Views;
 public sealed partial class SteamInstallView : UserControl
 {
     private static readonly Color Card = C(0x161A25), Text = C(0xF2F4F7), Text2 = C(0xC4CAD6), Text3 = C(0x8C94A6), RowFill = C(0x1F2432),
-        Dark = C(0x10131C), GreenA = C(0x5DC21E), RedB = C(0xE5534B), Amber = C(0xE8B931), Track = C(0x323849), Used = C(0x6B7387);
+        Dark = C(0x10131C), GreenA = C(0x5DC21E), RedB = C(0xE5534B), Amber = C(0xE8B931), BlueX = C(0x3D8BFF), Track = C(0x323849), Used = C(0x6B7387);
 
     private readonly Grid _root = new();
     private SteamInstallModel? _model;
@@ -34,6 +34,12 @@ public sealed partial class SteamInstallView : UserControl
 
     /// <summary>B while starting: the screen hides, the install carries on.</summary>
     public event Action? Hidden;
+
+    /// <summary>#291: A on "Steam didn't start the download": write the manifest again.</summary>
+    public event Action<Game, SteamInstallModel>? RetryRequested;
+
+    /// <summary>#291: X on that message: the player chose Steam's own install window.</summary>
+    public event Action<Game>? OpenInSteamRequested;
 
     public SteamInstallView()
     {
@@ -59,7 +65,24 @@ public sealed partial class SteamInstallView : UserControl
         return _answer.Task;
     }
 
-    /// <summary>Closes it (the download started, or it fell back to Steam).</summary>
+    /// <summary>
+    /// #291: Steam didn't start the download. The screen shows the message (opening again if it was hidden), with
+    /// A Try again, X Open in Steam and B Close. Steam's window never opens unless the player presses X.
+    /// </summary>
+    public void ShowFailed(Game game, SteamInstallModel model)
+    {
+        _answer?.TrySetResult(null);
+        _answer = null;
+        if (_game != game) { _art = null; _ = LoadArtAsync(game); }
+        _game = game;
+        _model = model;
+        model.Fail();
+        Visibility = Visibility.Visible;
+        Render();
+        TypeScale.Sync(this, force: true);
+    }
+
+    /// <summary>Closes it (the download started, or the player closed it).</summary>
     public void Close()
     {
         _answer?.TrySetResult(null);
@@ -71,6 +94,33 @@ public sealed partial class SteamInstallView : UserControl
     public void OnAction(GameAction action)
     {
         if (_model is not { } m) return;
+        if (m.Failed)
+        {
+            switch (action)
+            {
+                case GameAction.A when _game is { } g:
+                    Sound?.Invoke(UiSound.Confirm);
+                    m.Retry();
+                    Render();
+                    RetryRequested?.Invoke(g, m);
+                    break;
+                case GameAction.X when _game is { } g:
+                    Sound?.Invoke(UiSound.Confirm);
+                    Close();
+                    Hidden?.Invoke();
+                    OpenInSteamRequested?.Invoke(g);
+                    break;
+                case GameAction.B:
+                    Sound?.Invoke(UiSound.Back);
+                    Close();
+                    Hidden?.Invoke();
+                    break;
+                default:
+                    Sound?.Invoke(UiSound.Bump); // focus stays on the screen
+                    break;
+            }
+            return;
+        }
         if (m.Starting)
         {
             if (action == GameAction.B) { Sound?.Invoke(UiSound.Back); Close(); Hidden?.Invoke(); }
@@ -140,7 +190,20 @@ public sealed partial class SteamInstallView : UserControl
         chips.Children.Add(Chip(StoreIcons.Logo(game.Store, 20)));
         body.Children.Add(chips);
 
-        if (m.Starting)
+        if (m.Failed)
+        {
+            var failed = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Margin = new Thickness(0, 12, 0, 8) };
+            failed.Children.Add(new FontIcon { Glyph = "\uE7BA", FontSize = 32, Foreground = new SolidColorBrush(Amber), VerticalAlignment = VerticalAlignment.Center });
+            var lines = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
+            lines.Children.Add(Words("Steam didn’t start the download", 22, Text, FontWeights.SemiBold));
+            lines.Children.Add(Words("Nothing was installed. Try again, or open the game in Steam.", 18, Text2, FontWeights.Normal));
+            failed.Children.Add(lines);
+            AutomationProperties.SetName(failed, "Steam didn't start the download. Nothing was installed. Try again, or open the game in Steam.");
+            AutomationProperties.SetLiveSetting(failed, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
+            body.Children.Add(failed);
+            body.Children.Add(Hints(("A", GreenA, "Try again"), ("X", BlueX, "Open in Steam"), ("B", RedB, "Close")));
+        }
+        else if (m.Starting)
         {
             var starting = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 18, Margin = new Thickness(0, 12, 0, 8) };
             starting.Children.Add(new ProgressRing { IsActive = true, Width = 36, Height = 36, Foreground = new SolidColorBrush(Accent.Line) });

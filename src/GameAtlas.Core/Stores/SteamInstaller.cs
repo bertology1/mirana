@@ -29,6 +29,10 @@ public static class SteamInstaller
 {
     public const int StateFlags = 1026;
 
+    /// <summary>#291: how long to watch for Steam to take a manifest, and how many times to write it (once, then one retry).</summary>
+    public static readonly TimeSpan PickupWait = TimeSpan.FromSeconds(30);
+    public const int Attempts = 2;
+
     /// <summary>The manifest Game Atlas writes: the fewest fields Steam needs to queue the install.</summary>
     public static string Manifest(string appId, string name, string installDir)
     {
@@ -188,6 +192,21 @@ public sealed class SteamInstallModel(string title, string appId, long? download
     public int Focus { get; private set; } = SteamInstaller.FirstFocus(libraries, diskBytes ?? downloadBytes);
     public bool Starting { get; private set; }
 
+    /// <summary>#291: Steam didn't start the download (Try again, or Open in Steam if the player chooses it).</summary>
+    public bool Failed { get; private set; }
+
+    /// <summary>Steam didn't take it: the screen shows the message and Try again.</summary>
+    public void Fail() { Starting = false; Failed = true; }
+
+    /// <summary>Try again: back to "Starting the download…" with the same library. False unless it had failed.</summary>
+    public bool Retry()
+    {
+        if (!Failed) return false;
+        Failed = false;
+        Starting = true;
+        return true;
+    }
+
     public InstallFit FitOf(SteamLibrary library) => SteamInstaller.Fit(library, NeedBytes);
 
     /// <summary>"74 GB download", or null when Steam doesn't list a size.</summary>
@@ -196,7 +215,7 @@ public sealed class SteamInstallModel(string title, string appId, long? download
     /// <summary>Moves the focus up or down; false at either end (focus stays on the screen).</summary>
     public bool Move(int delta)
     {
-        if (Starting) return false;
+        if (Starting || Failed) return false;
         var next = Focus + delta;
         if (next < 0 || next >= Libraries.Count) return false;
         Focus = next;
@@ -206,7 +225,7 @@ public sealed class SteamInstallModel(string title, string appId, long? download
     /// <summary>The library to install to, or null when the focused one hasn't room (or it's already starting).</summary>
     public SteamLibrary? PressA()
     {
-        if (Starting || Libraries.Count == 0) return null;
+        if (Starting || Failed || Libraries.Count == 0) return null;
         var library = Libraries[Focus];
         if (!FitOf(library).Fits) return null;
         Starting = true;
