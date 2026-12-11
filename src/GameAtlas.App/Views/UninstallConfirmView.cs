@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Stores;
@@ -21,7 +22,7 @@ public sealed partial class UninstallConfirmView : UserControl
     private static readonly Color Card = C(0x161A25), Text = C(0xF2F4F7), Text2 = C(0xC4CAD6), ButtonFill = C(0x2A3142),
         Dark = C(0x10131C), GreenA = C(0x5DC21E), RedB = C(0xE5534B), Danger = C(0xC8453E);
 
-    private readonly Grid _root = new();
+    private readonly DialogChrome _chrome; // #290: dim layer and shadow, shared with every dialog over a page
     private UninstallConfirmModel? _model;
     private TaskCompletionSource<UninstallChoice>? _answer;
     private DispatcherTimer? _holdTimer;
@@ -32,12 +33,10 @@ public sealed partial class UninstallConfirmView : UserControl
 
     public UninstallConfirmView()
     {
-        Content = _root;
-        Visibility = Visibility.Collapsed;
-        _root.Background = new SolidColorBrush(Color.FromArgb(0xB8, 0, 0, 0));
+        _chrome = new DialogChrome(this, 16, () => OnAction(GameAction.B));
     }
 
-    public bool IsOpen => Visibility == Visibility.Visible;
+    public bool IsOpen => _chrome.IsOpen;
 
     /// <summary>Shows the dialog; the task ends with the player's choice (Cancel when it's closed another way).</summary>
     public Task<UninstallChoice> AskAsync(UninstallConfirmModel model)
@@ -45,7 +44,7 @@ public sealed partial class UninstallConfirmView : UserControl
         _answer?.TrySetResult(UninstallChoice.Cancel);
         _model = model;
         _answer = new TaskCompletionSource<UninstallChoice>();
-        Visibility = Visibility.Visible;
+        _chrome.Show();
         Render();
         TypeScale.Sync(this, force: true);
         return _answer.Task;
@@ -100,7 +99,7 @@ public sealed partial class UninstallConfirmView : UserControl
     {
         StopTimer();
         if (choice != UninstallChoice.Cancel) Sound?.Invoke(UiSound.Confirm);
-        Visibility = Visibility.Collapsed;
+        _chrome.Hide();
         _model = null;
         var answer = _answer;
         _answer = null;
@@ -109,7 +108,7 @@ public sealed partial class UninstallConfirmView : UserControl
 
     private void Render()
     {
-        _root.Children.Clear();
+        _chrome.SetCard(null);
         if (_model is not { } m) return;
 
         var panel = new StackPanel { Spacing = 18 };
@@ -136,7 +135,7 @@ public sealed partial class UninstallConfirmView : UserControl
         hints.Children.Add(Hint("B", RedB, "Cancel"));
         panel.Children.Add(hints);
 
-        _root.Children.Add(new Border
+        _chrome.SetCard(new Border
         {
             Background = new SolidColorBrush(Card), CornerRadius = new CornerRadius(16), Padding = new Thickness(40, 36, 40, 32),
             MaxWidth = 760, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = panel,

@@ -4,6 +4,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
+using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Stores;
@@ -23,7 +24,7 @@ public sealed partial class SteamInstallView : UserControl
     private static readonly Color Card = C(0x161A25), Text = C(0xF2F4F7), Text2 = C(0xC4CAD6), Text3 = C(0x8C94A6), RowFill = C(0x1F2432),
         Dark = C(0x10131C), GreenA = C(0x5DC21E), RedB = C(0xE5534B), Amber = C(0xE8B931), BlueX = C(0x3D8BFF), Track = C(0x323849), Used = C(0x6B7387);
 
-    private readonly Grid _root = new();
+    private readonly DialogChrome _chrome; // #290: dim layer and shadow, shared with every dialog over a page
     private SteamInstallModel? _model;
     private Game? _game;
     private ImageSource? _art;
@@ -43,12 +44,10 @@ public sealed partial class SteamInstallView : UserControl
 
     public SteamInstallView()
     {
-        Content = _root;
-        Visibility = Visibility.Collapsed;
-        _root.Background = new SolidColorBrush(Color.FromArgb(0xB8, 0, 0, 0));
+        _chrome = new DialogChrome(this, 16, () => OnAction(GameAction.B));
     }
 
-    public bool IsOpen => Visibility == Visibility.Visible;
+    public bool IsOpen => _chrome.IsOpen;
 
     /// <summary>Shows the screen; the task ends with the chosen library, or null when cancelled.</summary>
     public Task<SteamLibrary?> AskAsync(Game game, SteamInstallModel model)
@@ -58,7 +57,7 @@ public sealed partial class SteamInstallView : UserControl
         _model = model;
         _art = null;
         _answer = new TaskCompletionSource<SteamLibrary?>();
-        Visibility = Visibility.Visible;
+        _chrome.Show();
         Render();
         TypeScale.Sync(this, force: true);
         _ = LoadArtAsync(game);
@@ -77,7 +76,7 @@ public sealed partial class SteamInstallView : UserControl
         _game = game;
         _model = model;
         model.Fail();
-        Visibility = Visibility.Visible;
+        _chrome.Show();
         Render();
         TypeScale.Sync(this, force: true);
     }
@@ -88,7 +87,7 @@ public sealed partial class SteamInstallView : UserControl
         _answer?.TrySetResult(null);
         _answer = null;
         _model = null;
-        Visibility = Visibility.Collapsed;
+        _chrome.Hide();
     }
 
     public void OnAction(GameAction action)
@@ -162,7 +161,7 @@ public sealed partial class SteamInstallView : UserControl
 
     private void Render()
     {
-        _root.Children.Clear();
+        _chrome.SetCard(null);
         if (_model is not { } m || _game is not { } game) return;
 
         var card = new StackPanel();
@@ -226,7 +225,7 @@ public sealed partial class SteamInstallView : UserControl
         }
         card.Children.Add(body);
 
-        _root.Children.Add(new Border
+        _chrome.SetCard(new Border
         {
             Background = new SolidColorBrush(Card), CornerRadius = new CornerRadius(16), Width = 860, MaxWidth = 860,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = card,
