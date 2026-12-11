@@ -1,14 +1,77 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.24.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed Game Atlas 0.24.x.0"). If it still says 0.23, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.25.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed Game Atlas 0.25.x.0"). If it still says 0.24, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
 
-## New in 0.24: posters on Home, square artwork as a setting
+## New in 0.25: keyboard and mouse, dialogs over a dimmed page, and fixes for 0.24
+
+### P. The Beta Terms stay agreed after a restart (#289, reported on 0.24)
+- **Check:** if the terms screen shows after installing, agree (A). Restart the Ally X (Start › Power › Restart),
+  then open Game Atlas: it goes straight to Home. Close Game Atlas and open it again: Home again.
+- **Check not agreeing:** this only shows on a PC that never agreed. There, press **B** on the terms screen (Game
+  Atlas closes), open it again: the terms screen shows again.
+- **Not visible:** agreeing now also writes a small marker beside the settings file, and the settings file keeps a
+  last good copy (settings.json.bak). If the settings file is ever lost or unreadable, the agreement and every other
+  choice come back from them. The log (Settings › About › log) says where the agreement was found at start
+  ("Terms: Loaded: agreed to beta-1.0 …").
+
+### Q. Installing a Steam game never brings up Steam's window (#291, reported on 0.24)
+- **Check:** in the Library, pick a Steam game that isn't installed, press **A** (Install), pick a drive, press
+  **A**. Steam's window never appears. Within about 30 seconds the dialog closes and the bottom bar shows the
+  download.
+- **Check the microSD:** do the same and pick the microSD: the game downloads there (Steam › Storage shows it there).
+- **Check when Steam doesn't take it** (hard to force; most likely with Steam just started): after up to a minute the
+  dialog shows "Steam didn't start the download. Nothing was installed." with **Ⓐ Try again**, **Ⓧ Open in Steam**
+  and **Ⓑ Close**. A tries again; only X opens Steam's own window.
+- **Not visible:** it now waits 30 s for Steam (it was 10 s), writes the install request once more, and never opens
+  Steam's install window by itself.
+
+### R. Dialogs over a dimmed page with a soft shadow (#290)
+- **Check:** press Install on a Steam game that isn't installed: the dialog sits over a darker Home (the bottom bar
+  too) with a soft shadow under it. The darkening fades in quickly; closing it (B) fades it out.
+- **Check the uninstall dialog:** Game options › Uninstall: the same dim and shadow.
+- **Check tapping outside:** tap the dimmed area (touch screen): the dialog closes, as B does.
+- **Check Reduce motion:** with Settings › Accessibility › Reduce motion on, the dim appears and goes at once.
+
+### S. Menu (☰) does nothing any more; Reset to store art is a button (#294)
+- **Check:** press **☰ Menu** on Home, Library, Apps, Settings, Updates and Change artwork: nothing happens. No
+  screen shows a ☰ hint.
+- **Check Reset:** Game options › Change artwork for a game whose art you changed: after the style chips (All styles
+  … Animated) there is a **↺ Reset to store art** chip. Press **Up** to reach the chips, move **Right** to it and
+  press **A**: the art goes back to the store's and the chip disappears. For a game with no changes the chip isn't
+  there.
+
+### T. Keyboard and mouse (#292)
+- **Check the keys** (plug in a keyboard): **Q** / **E** switch sections, arrows or **W A S D** move, **Enter** or
+  **Space** select, **Esc** or **Backspace** go back, **F** on a game opens Game options, **Ctrl+F** or **/** opens
+  Search, **Z** / **C** switch the Library views, **`** (backquote) opens the Device drawer, **Ctrl+,** opens
+  Settings, **Page Up** / **Page Down** scroll Settings and long lists. **X**, **Y** and **Tab** do nothing.
+- **Check Search:** open Search (Ctrl+F) and type "fez": it types fez (F doesn't open Game options). Backspace deletes.
+- **Check the mouse:** move the mouse over a tile on Home or in the Library: the focus moves to it. Left-click the
+  focused tile: it plays. Right-click a tile: Game options for that game. The mouse's back button goes back. The
+  wheel moves along Home's row and scrolls lists. Settings rows take the focus when the mouse is over them; click to
+  change them. Tabs, view pills and the cog can be clicked.
+- **Check the focus doesn't jump:** leave the mouse still over the row and move with the arrow keys: the focus
+  follows the keys, not the pointer.
+
+### U. Hints follow the input: controller, or keyboard and mouse (#293)
+- **Check:** on Home with the controller, the hints show the controller's buttons (Ⓨ Ⓧ Ⓐ). Press **Enter** on a
+  keyboard: they fade to keycaps: **Ctrl+F** Search, **F** + right-click mouse Game options, **Enter** + left-click
+  mouse Play. The LB/RB beside the sections read Q/E.
+- **Check mouse and keyboard together:** type, then move the mouse: the hints don't change.
+- **Check back to the controller:** press **A** or push a stick: controller buttons again. A resting stick never
+  switches.
+- **Check the cursor:** moving the mouse shows the cursor; pressing a key or the controller hides it.
+- **Check the dialogs:** the install and uninstall dialogs show keycaps too while you use the keyboard.
+- **Check at start:** start Game Atlas with no controller connected (a desktop PC): keycaps from the start.
+- **Not visible:** screen readers read a hint as the action and the key ("Play, Enter or left click").
+
+## Earlier in 0.24: posters on Home, square artwork as a setting
 
 ### N. Home tiles are posters by default (#287)
 - **Check Home:** the row shows tall 2:3 posters (the same art as the Library), not squares. No poster sits inside a
