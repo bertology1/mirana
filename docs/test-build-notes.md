@@ -28,6 +28,17 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Not visible:** a session Windows ended by shutting down or restarting is no longer counted as a crash; a real crash
   before a restart is still offered as a report.
 
+### AB. The Game Bar widget is never blank (#301)
+- **Check:** start a game, press the Xbox button for Game Bar and open the Game Atlas widget. It shows the game with
+  Frame generation (or "Starting Game Atlas…" for a moment first). Close Game Bar, open Game Atlas itself, then open
+  the widget again: it still shows its content. Restart the device and repeat once.
+- **If it is still blank:** send `widget.log` and `broker.log` from
+  `%LOCALAPPDATA%\Packages\mshroom.GameAtlas_*\LocalState`: the widget now logs each Game Bar activation and any
+  drawing error.
+- **Not visible:** a Game Bar activation that arrives when the widget's process is already running now makes the widget
+  (before, the panel stayed empty); a connected helper answers at once; a drawing error shows "Game Atlas couldn't
+  show this" with Try again instead of nothing.
+
 ### AA. No crash notice after a restart, for real this time (#300)
 - **Check:** with Game Atlas open on Home, restart the Ally X (Start › Power › Restart). When Game Atlas opens again
   there is no "closed unexpectedly" / crash report prompt. Repeat once with a toast on screen (for example right
