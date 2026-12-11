@@ -5,6 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-11 | 0.24 | Installing a Steam game: after choosing the install location in Game Atlas's install dialog, Steam's own install window appeared a few seconds later and asked for the location again. Expected: Steam uses the drive chosen in Game Atlas and its window never appears (#281). | Waiting |
 | 2026-12-11 | 0.24 | The onboarding page shows again every time the device restarts. It should show only once, until the user agrees to the terms, and never again after that. | #289 |
 | 2026-12-10 | 0.22 | RAWG game details are failing (no details from RAWG). | #285 (RAWG removed for now) |
 | 2026-12-10 | 0.21 | Bottom-bar activity while installing Hades II: it shows the icon, "Installing Hades II" and "Downloading", but no percentage, sizes, time left or progress bar, so there's no sign of how far along it is. The "+1" chip sits far to the right, away from the text. (Probably the same cause as #274.) | #282 |
