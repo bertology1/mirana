@@ -63,6 +63,8 @@ Paste into the submission's *What's new in this version* field:
 • Dialogs sit over a dimmed page with a soft shadow; tap outside to close.
 • Installing a Steam game never opens Steam's window on its own; if Steam doesn't start the download, Game Atlas says so with Try again.
 • Agreeing to the Beta Terms is remembered after a restart; Change artwork has a Reset to store art button.
+• Uninstalling a game never closes the store, and hold to confirm works with Enter or the mouse too.
+• Fixed: restarting the device no longer shows a crash notice, and Steam installs no longer sit on "Preparing".
 
 ## What's new in 0.24.0
 
