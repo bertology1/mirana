@@ -131,7 +131,34 @@ public sealed partial class WidgetPage : UserControl
 
     // ---- Drawing ----
 
+    /// <summary>
+    /// #301: draws the view; if drawing fails, a plain message with Try again instead of an empty panel, and the log
+    /// says why.
+    /// </summary>
     private void Render()
+    {
+        try { RenderView(); }
+        catch (Exception ex)
+        {
+            WidgetLog.Write($"Render failed ({_view?.State ?? "no view"}): {ex}");
+            try
+            {
+                _body.Children.Clear();
+                _targets.Clear();
+                _body.Children.Add(new TextBlock
+                {
+                    Text = "Game Atlas couldn't show this", FontFamily = Outfit, FontSize = TitleSize, FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Text), TextWrapping = TextWrapping.WrapWholeWords,
+                });
+                var retry = new Button { Content = "Try again", HorizontalAlignment = HorizontalAlignment.Stretch, MinHeight = ButtonHeight };
+                retry.Click += (_, _) => _app.RetryStart();
+                _body.Children.Add(retry);
+            }
+            catch (Exception inner) { WidgetLog.Write($"Fallback failed: {inner.GetType().Name}: {inner.Message}"); }
+        }
+    }
+
+    private void RenderView()
     {
         // #240: the same row keeps focus across updates, if focus was in the widget (never taken from Game Bar's header).
         var hadFocus = _targets.Count == 0 || _targets.Any(t => t.Button.FocusState != FocusState.Unfocused);

@@ -82,8 +82,12 @@ public sealed partial class App : Application
         {
             if (args.Kind == ActivationKind.Protocol && uri?.Scheme == "ms-gamebarwidget" && WidgetArgs(args) is { } w)
             {
-                WidgetLog.Write($"Game Bar activation, first: {w.IsLaunchActivation}");
-                if (w.IsLaunchActivation && _widget is null) StartInGameBar(w);
+                WidgetLog.Write($"Game Bar activation, first: {w.IsLaunchActivation}, widget {(_widget is null ? "not made yet" : "made")}");
+                // #301: the first Game Bar activation in this process makes the widget, whether or not Game Bar marks
+                // it as the launch: the process may already be running (the broker's App Service, an earlier
+                // standalone window), and returning then left Game Bar's panel blank.
+                if (_widget is null) StartInGameBar(w);
+                else Window.Current.Activate();
                 return;
             }
         }
@@ -120,6 +124,7 @@ public sealed partial class App : Application
     private Frame CreatePage()
     {
         _dispatcher = Window.Current.Dispatcher;
+        // #301: one page per window; a Game Bar window after a standalone one gets its own page.
         _page = new WidgetPage(this);
         var frame = new Frame { Content = _page };
         Window.Current.Content = frame;
@@ -187,6 +192,13 @@ public sealed partial class App : Application
     /// <summary>Starts the broker (or asks the running one to connect again) and shows "Starting…" until it does.</summary>
     private async Task StartBrokerAsync()
     {
+        // #301: the broker may already be connected (it started this process): ask it for the view at once.
+        if (_broker is not null)
+        {
+            WidgetLog.Write("Broker already connected");
+            await SendAsync(WidgetProtocol.Open);
+            return;
+        }
         _page?.ShowStarting();
         _launchedAt = DateTime.UtcNow;
         try
