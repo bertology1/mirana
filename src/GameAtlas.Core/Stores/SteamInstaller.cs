@@ -95,17 +95,43 @@ public static class SteamInstaller
     }
 
     /// <summary>
-    /// Whether Steam has taken the install: it rewrote the manifest (more fields, a byte count or other StateFlags),
-    /// or the game's download folder exists.
+    /// Whether Steam has taken the install: it rewrote the manifest (more fields, a byte count or other StateFlags), or
+    /// the game's download folder appeared. #296: a download folder that was already there before Game Atlas wrote the
+    /// manifest (left from an earlier try) isn't evidence, and a manifest that can't be read for a moment is still
+    /// waiting, not started.
     /// </summary>
-    public static InstallPickup Pickup(string steamapps, string appId, string written)
+    public static InstallPickup Pickup(string steamapps, string appId, string written, bool folderWasThere = false)
     {
-        if (Directory.Exists(Path.Combine(steamapps, "downloading", appId))) return InstallPickup.Started;
+        if (!folderWasThere && Directory.Exists(DownloadFolder(steamapps, appId))) return InstallPickup.Started;
         string now;
         try { now = File.ReadAllText(ManifestPath(steamapps, appId)); }
         catch (FileNotFoundException) { return InstallPickup.Waiting; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return InstallPickup.Started; } // Steam has it open
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return InstallPickup.Waiting; } // look again
         return Touched(now, written) ? InstallPickup.Started : InstallPickup.Waiting;
+    }
+
+    public static string DownloadFolder(string steamapps, string appId) => Path.Combine(steamapps, "downloading", appId);
+
+    /// <summary>
+    /// #296: whether the download is really moving: the manifest counts downloaded or staged bytes, or the download
+    /// folder holds data. Taking the install isn't enough; Steam can queue it and not start.
+    /// </summary>
+    public static bool Moving(string? manifest, long? folderBytes)
+    {
+        if (folderBytes > 0) return true;
+        if (manifest is null || VdfNode.Parse(manifest)["AppState"] is not { } state) return false;
+        _ = long.TryParse(state.GetString("BytesDownloaded"), out var downloaded);
+        _ = long.TryParse(state.GetString("BytesStaged"), out var staged);
+        return downloaded > 0 || staged > 0;
+    }
+
+    /// <summary>#296: the manifest's install fields for the log (no paths or names): "StateFlags 1026 · 0 of 74 GB".</summary>
+    public static string Describe(string? manifest)
+    {
+        if (manifest is null) return "no manifest";
+        if (VdfNode.Parse(manifest)["AppState"] is not { } state) return "unreadable manifest";
+        string F(string key) => state.GetString(key) ?? "-";
+        return $"StateFlags {F("StateFlags")} · downloaded {F("BytesDownloaded")} of {F("BytesToDownload")} · staged {F("BytesStaged")} of {F("BytesToStage")} · {state.Children.Count()} fields";
     }
 
     /// <summary>True when the manifest isn't the one Game Atlas wrote any more.</summary>
