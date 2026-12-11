@@ -55,9 +55,16 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.24.0)
+## What's new in this version (0.25.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Use Game Atlas with a keyboard and mouse: every action has a key, the mouse moves the focus and right-click opens Game options, and the button hints switch to keys as soon as you type.
+• Dialogs sit over a dimmed page with a soft shadow; tap outside to close.
+• Installing a Steam game never opens Steam's window on its own; if Steam doesn't start the download, Game Atlas says so with Try again.
+• Agreeing to the Beta Terms is remembered after a restart; Change artwork has a Reset to store art button.
+
+## What's new in 0.24.0
 
 • Home shows your games as tall posters, the same art as the Library.
 • Prefer square tiles? Turn on Settings › Appearance › Square artwork on Home: Game Atlas gets square art for every installed game first, then switches Home over all at once.
