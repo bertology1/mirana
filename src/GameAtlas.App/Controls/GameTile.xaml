@@ -9,8 +9,8 @@
         <Border x:Name="ShadowHost" IsHitTestVisible="False" />
         <Border x:Name="Card" CornerRadius="14" Background="{StaticResource PanelBrush}">
             <Grid>
-                <!-- Square art fills the tile. Other shapes are shown whole over a blurred copy, never cropped. The blurred
-                     sides are darkened (about 45 % below the art) so neighbouring tiles stay apart (#41). -->
+                <!-- Square art fills the tile; other shapes are cropped to fill it (#287). The blurred copy is no longer used
+                     on tiles and stays empty. -->
                 <Image x:Name="BlurImage" Stretch="UniformToFill" Opacity="0.33" />
                 <Image x:Name="CoverImage" Stretch="UniformToFill" />
                 <!-- No art: the title in the display face on the title's own colour (#21). -->

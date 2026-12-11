@@ -59,6 +59,20 @@ public sealed partial class SettingsView : UserControl, IInputView
     public event Action? UpdatesRequested;
     /// <summary>Opens the Font style page (#82).</summary>
     public event Action? FontStyleRequested;
+    /// <summary>#287: A on Square artwork on Home: start its sync, cancel it, or turn it off.</summary>
+    public event Action? SquareArtRequested;
+
+    /// <summary>#287: the square-art sync: running (with its count), or stopped short (Failed). Null when idle.</summary>
+    public sealed record SquareArtState(bool Running, int Done, int Total, bool Failed);
+
+    private SquareArtState? _squareArt;
+
+    /// <summary>#287: set by the main window as the sync moves; redraws the row.</summary>
+    public SquareArtState? SquareArt
+    {
+        get => _squareArt;
+        set { if (_squareArt == value) return; _squareArt = value; Rebuild(); }
+    }
     /// <summary>Demo only (CI screenshots): Game options as it opens when you come back mid-game (#112).</summary>
     public event Action? NowPlayingPreviewRequested;
     /// <summary>Settings › Notifications › Show test notifications (#110).</summary>
@@ -502,6 +516,29 @@ public sealed partial class SettingsView : UserControl, IInputView
             Enabled = s.Backdrop != BackdropMode.Off,
             Adjust = d => Change(s with { BottomShadow = shadows[(shadowIndex + Math.Sign(d) + shadows.Length) % shadows.Length] }),
             Activate = () => Change(s with { BottomShadow = shadows[(shadowIndex + 1) % shadows.Length] }),
+        };
+
+        // #287: square artwork on Home: off by default, saved as On only once its sync has finished.
+        var hasKey = App.Services.Artwork.Client.IsAvailable;
+        var sq = _squareArt;
+        yield return new OptionRow("squareTiles", "Square artwork on Home")
+        {
+            Section = "Appearance",
+            Detail = sq switch
+            {
+                { Running: true } => sq.Total > 0
+                    ? $"Getting square artwork · {sq.Done} of {sq.Total} {(sq.Total == 1 ? "game" : "games")}. Turns on when every game is done. Ⓐ Cancel"
+                    : "Getting square artwork. Turns on when every game is done. Ⓐ Cancel",
+                { Failed: true } => $"Couldn't finish: {sq.Done} of {sq.Total} · Ⓐ Try again",
+                _ => "Square tiles from SteamGridDB for installed games. Library keeps posters.",
+            },
+            Value = sq is { Running: true } ? null : OnOff(s.Artwork.SquareTiles),
+            Busy = sq is { Running: true },
+            Pending = sq is { Running: true },
+            Enabled = hasKey || s.Artwork.SquareTiles || sq is { Running: true },
+            Reason = hasKey || s.Artwork.SquareTiles || sq is { Running: true } ? null : "Needs SteamGridDB. Add a key in Online services.",
+            Activate = () => SquareArtRequested?.Invoke(),
+            Adjust = _ => SquareArtRequested?.Invoke(),
         };
 
         // Accessibility (#17, #25)
