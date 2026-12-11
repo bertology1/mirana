@@ -1,14 +1,45 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.23.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed Game Atlas 0.23.x.0"). If it still says 0.22, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.24.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed Game Atlas 0.24.x.0"). If it still says 0.23, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
 
-## New in 0.23: Your sessions on Home, and RAWG removed for now
+## New in 0.24: posters on Home, square artwork as a setting
+
+### N. Home tiles are posters by default (#287)
+- **Check Home:** the row shows tall 2:3 posters (the same art as the Library), not squares. No poster sits inside a
+  square on a blurred background.
+- **Check the details still fit:** the logo, chips and Your sessions sit above the button prompts with room to
+  spare. Then set Settings › Accessibility › Text size to 150% and look again: the posters get a little smaller and
+  nothing runs into the prompts.
+- **Not visible:** with the setting off, Game Atlas asks SteamGridDB for no square art at all.
+
+### O. Square artwork on Home (#287)
+- **Check the row:** Settings › Appearance › **Square artwork on Home**, Off, "Square tiles from SteamGridDB for
+  installed games. Library keeps posters." Without a SteamGridDB key it's greyed with "Needs SteamGridDB. Add a key
+  in Online services."
+- **Check the sync:** press **A**. The row gets a spinner and a dashed purple outline, and reads "Getting square
+  artwork · 3 of 48 games. Turns on when every game is done. Ⓐ Cancel"; the count goes up about one game a second.
+  The bottom bar shows "Getting square artwork · 3 of 48 games" with "SteamGridDB" under it and a grid icon.
+- **Check Home during the sync:** press **B** to leave Settings (the sync carries on) and look at Home: still posters,
+  never a mix.
+- **Check the switch:** when the last game is done, Home changes to square tiles all at once (a quick fade) and a
+  toast says "Square artwork is on". A game SteamGridDB has no square art for shows its poster cropped from the
+  top, filling the square.
+- **Check Cancel:** turn it off (A), then A again to start, then **A** once more during the sync: it stops, the row
+  says Off, Home keeps posters.
+- **Check going offline:** start the sync and turn Wi-Fi off. The row reads "Couldn't finish: 12 of 48 · Ⓐ Try
+  again" and stays Off. Turn Wi-Fi on and press **A**: it carries on from where it stopped.
+- **Check turning it off and on:** with it On, press **A**: Home is posters again at once. Press **A** again: it
+  finishes within a second or two (everything is saved on the PC) and Home is square again.
+- **Check after a restart:** a setting that never finished is still Off after restarting Game Atlas.
+- **Check the Library:** always posters, whatever the setting.
+
+## Earlier in 0.23: Your sessions on Home, and RAWG removed for now
 
 ### L. Your sessions in place of the description (#284)
 - **Check a game you've played in Game Atlas:** on Home, move to a game you've launched from Game Atlas before and
