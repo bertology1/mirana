@@ -115,28 +115,7 @@ public static class GameUninstaller
         try { return Process.GetProcessesByName("steam").Length > 0; } catch (Exception) { return false; }
     }
 
-    /// <summary>Asks Steam to shut down and waits (up to a minute) until steam.exe has exited.</summary>
-    public static async Task<bool> CloseSteamAsync(string root)
-    {
-        try
-        {
-            var exe = Path.Combine(root, "steam.exe");
-            if (File.Exists(exe)) Process.Start(new ProcessStartInfo(exe, "-shutdown") { UseShellExecute = false, WorkingDirectory = root });
-            else await Windows.System.Launcher.LaunchUriAsync(new Uri("steam://exit"));
-        }
-        catch (Exception ex) { CrashLog.Write("Uninstall", ex); }
-        for (var i = 0; i < 60; i++)
-        {
-            if (!SteamRunning()) return true;
-            await Task.Delay(1000);
-        }
-        return !SteamRunning();
-    }
-
-    /// <summary>
-    /// Starts Steam again after an uninstall closed it, in the background (-silent: no window over Game Atlas), so the
-    /// store is left running as it was (reported on 0.20: Steam stayed closed).
-    /// </summary>
+    /// <summary>Starts Steam in the background (-silent: no window over Game Atlas) when it isn't running.</summary>
     public static void StartSteam(string root)
     {
         try
@@ -154,7 +133,6 @@ public static class GameUninstaller
     /// </summary>
     public static Task<UninstallOutcome> RemoveSteamAsync(Game game, string root, IProgress<double> progress) => Task.Run(() =>
     {
-        if (SteamRunning()) return new UninstallOutcome(false, "The store is open. Close it and try again", OfferStore: true);
         var r = SteamUninstall.Resolve(root, game.StoreGameId);
         if (r is null) return new(false, "Couldn't find this game in the store's libraries", OfferStore: true);
         var guard = Protected();

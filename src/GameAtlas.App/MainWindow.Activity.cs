@@ -218,20 +218,11 @@ public sealed partial class MainWindow
                 await RunUninstallAsync(game, p => GameUninstaller.RemoveXboxAsync(game, package!, p), package);
                 break;
             case StoreId.Steam:
-                if (choice == UninstallChoice.CloseStoreAndUninstall)
-                {
-                    SetUninstallActivity(game, "Closing the store", null);
-                    var closed = await GameUninstaller.CloseSteamAsync(steamRoot!);
-                    if (!closed)
-                    {
-                        HintsBar.SetActivity($"uninstall:{game.Id}", null);
-                        ShowToast("The store didn't close. Nothing was removed", game.Store);
-                        return;
-                    }
-                }
+                // #298: Steam is never closed or restarted. The manifest goes first, so a running Steam drops the game
+                // from its installed list; then the folder.
+                var manifest = GameAtlas.Core.Stores.SteamUninstall.Resolve(steamRoot!, game.StoreGameId)?.Manifest;
                 await RunUninstallAsync(game, p => GameUninstaller.RemoveSteamAsync(game, steamRoot!, p), null);
-                // Steam was open before: start it again so it's left running, and it reads its libraries afresh.
-                if (choice == UninstallChoice.CloseStoreAndUninstall) GameUninstaller.StartSteam(steamRoot!);
+                if (storeOpen && manifest is not null) _ = CheckSteamManifestGoneAsync(game, manifest);
                 break;
             case StoreId.Gog:
                 if (!GameUninstaller.StartGogUninstaller(game))
@@ -246,6 +237,19 @@ public sealed partial class MainWindow
                 StartActivityPolling();
                 break;
         }
+    }
+
+    /// <summary>
+    /// #298: Steam stayed open during the uninstall. If it wrote the game's manifest back, it still lists the game as
+    /// installed: the manifest is removed once more, and the log says so. Steam itself is never closed.
+    /// </summary>
+    private async Task CheckSteamManifestGoneAsync(Game game, string manifest)
+    {
+        await Task.Delay(TimeSpan.FromSeconds(10));
+        if (!File.Exists(manifest)) { CrashLog.Note("Uninstall", $"{game.Title}: the store dropped it while open"); return; }
+        CrashLog.Note("Uninstall", $"{game.Title}: the store wrote its manifest back; removing it again");
+        try { File.Delete(manifest); }
+        catch (Exception ex) { CrashLog.Write("Uninstall", ex); }
     }
 
     private void SetUninstallActivity(Game game, string detail, double? progress) =>

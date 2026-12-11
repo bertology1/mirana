@@ -276,18 +276,33 @@ public sealed class UninstallSafetyTests : IDisposable
     }
 
     [Fact]
-    public void Steam_open_offers_closing_it_or_its_own_dialog()
+    public void Steam_open_is_never_closed_and_its_own_dialog_is_offered()
     {
         var m = UninstallConfirmModel.For(Dota, null, inApp: true, storeRunning: true);
-        Assert.Equal("Uninstall", m.Buttons[1].Label); // the store restarts around it and is left running
-        Assert.Contains("stays open", m.Body);
-        Assert.Equal([UninstallChoice.Cancel, UninstallChoice.CloseStoreAndUninstall, UninstallChoice.UseStoreDialog], m.Buttons.Select(b => b.Choice));
+        Assert.Equal("Uninstall", m.Buttons[1].Label);
+        Assert.DoesNotContain("restart", m.Body, StringComparison.OrdinalIgnoreCase); // #298: the store stays as it is
+        Assert.DoesNotContain("clos", m.Body, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal([UninstallChoice.Cancel, UninstallChoice.Uninstall, UninstallChoice.UseStoreDialog], m.Buttons.Select(b => b.Choice));
         m.Move(2);
         Assert.Equal(UninstallChoice.UseStoreDialog, m.PressA()); // the store's dialog asks again itself
         m.Move(-1);
         Assert.Null(m.PressA());
         m.Move(-1); // moving away cancels the hold
         Assert.Null(m.HoldProgress);
+    }
+
+    [Fact]
+    public void A_repeating_key_keeps_the_hold_filling()
+    {
+        // #299: a held Enter repeats; each repeat is another A press, which must not restart the fill.
+        var m = UninstallConfirmModel.For(Dota, null, inApp: true);
+        m.Move(1);
+        Assert.Null(m.PressA());
+        Assert.Null(m.Tick(TimeSpan.FromSeconds(0.6), aDown: true));
+        Assert.Null(m.PressA()); // the key repeats
+        Assert.Equal(0.5, m.HoldProgress!.Value, 2);
+        Assert.Equal(UninstallChoice.Uninstall, m.Tick(UninstallConfirmModel.HoldFor, aDown: true));
+        Assert.Equal("Hold Enter to uninstall", m.HintFor(m.Focused, "Enter"));
     }
 
     private sealed class FakeProbe(string linkAt) : IPathProbe
