@@ -55,9 +55,15 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.23.0)
+## What's new in this version (0.24.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Home shows your games as tall posters, the same art as the Library.
+• Prefer square tiles? Turn on Settings › Appearance › Square artwork on Home: Game Atlas gets square art for every installed game first, then switches Home over all at once.
+• Home shows Your sessions for each game: your last session, total time, how long you usually play, and a chart of the last seven sessions.
+
+## What's new in 0.23.0
 
 • Home shows Your sessions for each game: your last session, total time, how long you usually play, and a chart of the last seven sessions.
 • Games played only in their store show when you last played and their total time; new installs show when and where they were installed.
