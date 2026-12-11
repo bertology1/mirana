@@ -91,6 +91,17 @@ public class SteamInstallerTests
         Assert.True(model.Starting);
         Assert.Null(model.PressA());
 
+        // #291: Steam didn't take it: the message with Try again, the same library, nothing else chosen.
+        Assert.False(model.Retry());
+        model.Fail();
+        Assert.True(model.Failed);
+        Assert.False(model.Starting);
+        Assert.False(model.Move(1));
+        Assert.Null(model.PressA());
+        Assert.True(model.Retry());
+        Assert.True(model.Starting);
+        Assert.False(model.Failed);
+
         // The default without room: the first that fits is focused.
         var full = new[] { libs[1] with { IsDefault = true }, libs[0] with { IsDefault = false } };
         Assert.Equal(1, SteamInstaller.FirstFocus(full, 74 * GB));
