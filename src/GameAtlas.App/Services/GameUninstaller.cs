@@ -134,7 +134,7 @@ public static class GameUninstaller
     public static Task<UninstallOutcome> RemoveSteamAsync(Game game, string root, IProgress<double> progress) => Task.Run(() =>
     {
         var r = SteamUninstall.Resolve(root, game.StoreGameId);
-        if (r is null) return new(false, "Couldn't find this game in the store's libraries", OfferStore: true);
+        if (r is null) return new UninstallOutcome(false, "Couldn't find this game in the store's libraries", OfferStore: true);
         var guard = Protected();
         var dir = UninstallSafety.CheckFolder(r.GameDir, [r.Common], guard, DiskProbe.Instance);
         var manifest = UninstallSafety.CheckFile(r.Manifest, [r.SteamApps], guard, DiskProbe.Instance);
