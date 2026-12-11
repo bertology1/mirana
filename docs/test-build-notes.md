@@ -28,6 +28,18 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Not visible:** a session Windows ended by shutting down or restarting is no longer counted as a crash; a real crash
   before a restart is still offered as a report.
 
+### Y. Uninstall never closes the store (#298)
+- **Check:** with Steam open, choose a small installed Steam game › X (Game options) › Uninstall. The dialog has Cancel,
+  Uninstall and the store's dialog button, and says nothing about closing or restarting the store. Hold A on Uninstall.
+- **Look for:** the bottom bar shows "Removing files", never "Closing the store". Steam stays open the whole time,
+  and the game shows as not installed in Steam and in Game Atlas.
+
+### Z. Hold to uninstall works with the keyboard and the mouse (#299)
+- **Check (keyboard):** open the uninstall dialog, press → to Uninstall and hold Enter. The hint reads "Hold Enter to
+  uninstall", and the fill runs all the way across, then the game is removed. Let go early: the fill resets.
+- **Check (mouse):** open the dialog again and press and hold the left mouse button on Uninstall. The fill runs to the
+  end. Let go early: it resets. Esc, or a click on the dimmed page, closes the dialog.
+
 ### X. Store listing screenshots (not visible in the app)
 
 Nothing changes on the device. The CI screenshots (the GameAtlas-screenshots artifact) now include `store-01` to

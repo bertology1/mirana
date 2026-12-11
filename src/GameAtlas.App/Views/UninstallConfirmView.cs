@@ -27,6 +27,13 @@ public sealed partial class UninstallConfirmView : UserControl
     private TaskCompletionSource<UninstallChoice>? _answer;
     private DispatcherTimer? _holdTimer;
     private DateTime _holdStarted;
+    private bool _holdByMouse; // #299: the hold started with the mouse button on the uninstall button
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern short GetKeyState(int key);
+    private const int VkLButton = 0x01;
+
+    /// <summary>The primary mouse button is down (the swapped-buttons setting is respected).</summary>
+    private static bool MouseDown() => (GetKeyState(VkLButton) & 0x8000) != 0;
 
     /// <summary>A sound for a move or an answer (the window plays it).</summary>
     public event Action<UiSound>? Sound;
@@ -62,8 +69,10 @@ public sealed partial class UninstallConfirmView : UserControl
                 if (_model.Move(action == GameAction.Left ? -1 : 1)) { StopTimer(); Sound?.Invoke(UiSound.Move); Render(); }
                 break;
             case GameAction.A:
+                // #299: a held key repeats; while the fill runs, a repeat is not a new press.
+                if (_model.Holding) break;
                 if (_model.PressA() is { } choice) Answer(choice);
-                else StartHold();
+                else StartHold(mouse: false);
                 break;
             case GameAction.B:
                 Sound?.Invoke(UiSound.Back);
@@ -72,15 +81,16 @@ public sealed partial class UninstallConfirmView : UserControl
         }
     }
 
-    private void StartHold()
+    private void StartHold(bool mouse)
     {
         StopTimer();
+        _holdByMouse = mouse;
         _holdStarted = DateTime.UtcNow;
         _holdTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(33) };
         _holdTimer.Tick += (_, _) =>
         {
             if (_model is null) { StopTimer(); return; }
-            var down = InputRouter.Current?.IsDown(GameAction.A) ?? false;
+            var down = _holdByMouse ? MouseDown() : InputRouter.Current?.IsDown(GameAction.A) ?? false;
             var done = _model.Tick(DateTime.UtcNow - _holdStarted, down);
             if (done is { } choice) { Answer(choice); return; }
             if (_model.HoldProgress is null) StopTimer();
@@ -132,7 +142,7 @@ public sealed partial class UninstallConfirmView : UserControl
         panel.Children.Add(buttons);
 
         var hints = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, Margin = new Thickness(0, 6, 0, 0) };
-        hints.Children.Add(Hint("A", GreenA, m.Focused.Hold ? m.HintFor(m.Focused) : "Select"));
+        hints.Children.Add(Hint("A", GreenA, m.Focused.Hold ? m.HintFor(m.Focused, ControllerGlyphs.Label("A")) : "Select"));
         hints.Children.Add(Hint("B", RedB, "Cancel"));
         panel.Children.Add(hints);
 
@@ -162,7 +172,7 @@ public sealed partial class UninstallConfirmView : UserControl
             Child = grid, CornerRadius = new CornerRadius(13), BorderThickness = new Thickness(3),
             BorderBrush = new SolidColorBrush(focused ? Colors.White : Colors.Transparent),
         };
-        AutomationProperties.SetName(frame, b.Hold ? $"{b.Label}. Hold A to confirm" : b.Label);
+        AutomationProperties.SetName(frame, b.Hold ? $"{b.Label}. Hold {ControllerGlyphs.Spoken("A")} to confirm" : b.Label);
         frame.Tapped += (_, _) =>
         {
             // Touch: a tap focuses; the hold is the controller's (or a long press on the button).
@@ -173,6 +183,16 @@ public sealed partial class UninstallConfirmView : UserControl
         frame.Holding += (_, e) =>
         {
             if (b.Hold && e.HoldingState == Microsoft.UI.Input.HoldingState.Completed) Answer(b.Choice);
+        };
+        frame.PointerPressed += (_, e) =>
+        {
+            // #299: the mouse: press and hold the left button on Uninstall; letting go early resets the fill.
+            if (!b.Hold || e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse) return;
+            if (!e.GetCurrentPoint(frame).Properties.IsLeftButtonPressed || m.Holding) return;
+            var index = m.Buttons.ToList().IndexOf(b);
+            if (index != m.Focus) m.Move(index - m.Focus);
+            if (m.PressA() is null) StartHold(mouse: true);
+            e.Handled = true;
         };
         return frame;
     }
