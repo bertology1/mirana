@@ -69,6 +69,16 @@ public static class BetaTerms
     /// <summary>True until the player has agreed once; never again after that, whatever the app or terms version.</summary>
     public static bool NeedsConsent(GameAtlasSettings settings) => string.IsNullOrWhiteSpace(settings.TermsAcceptedVersion);
 
+    /// <summary>
+    /// #289: the agreement put back from the marker kept beside settings.json, for a settings file that lost it. The
+    /// time is the marker's (when known); the app version that agreed isn't known any more, so it stays as it is.
+    /// </summary>
+    public static GameAtlasSettings Restore(GameAtlasSettings settings, DateTimeOffset? agreedAt) => settings with
+    {
+        TermsAcceptedVersion = Version,
+        TermsAcceptedAt = agreedAt is { } at && at != DateTimeOffset.MinValue ? at.ToUniversalTime() : settings.TermsAcceptedAt,
+    };
+
     /// <summary>The settings with this agreement recorded: the terms version, when (UTC) and the app version.</summary>
     /// <summary>The crash reports question on the first-run screen: off until the player ticks it.</summary>
     public const string CrashReportsText = "Send crash reports automatically";

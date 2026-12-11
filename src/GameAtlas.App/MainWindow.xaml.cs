@@ -244,6 +244,7 @@ public sealed partial class MainWindow : Window
         _foreground.TakeForeground(); // #33: at sign-in Windows may not hand over the foreground on the first try
         _settings = await _services.Settings.LoadAsync();
         RestoreInGameControls(); // #214
+        RestoreTermsConsent(); // #289
         _settingsLoaded = true;
         if (!_settings.AppsSeeded)
         {
