@@ -9,8 +9,8 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 
 - **One library from every store.** Game Atlas finds installed games from Steam, Xbox / PC Game Pass, Epic Games
   and GOG, and launches each one through its own launcher.
-- **Console-style home screen.** Your 16 most recent games run along the top as square tiles (about 300 px at
-  1080p); the row stops when the last tile reaches the right edge. Below it: the game's logo (or its title), a line
+- **Console-style home screen.** Your 16 most recent games run along the top as 2:3 posters (the
+  same store art as the Library; about 216 × 324 px at 1080p); the row stops when the last tile reaches the right edge. Below it: the game's logo (or its title), a line
   of play facts (play time, last played, store, critic score), genre and year, a three-line description, and **Play**
   and **Game options**. Everything is sized from the window, so it reads the same on a 7" handheld and a TV.
 - **Sections in the top bar.** LB / RB switch between **Home** and **Library**, with a teal underline that glides to
@@ -44,8 +44,9 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   available* or *Not installed*. Steam games mid-update now stay in the library.
 - **Readable on any art.** A soft dark area sits behind the game's details. Its strength follows how bright the art is
   behind them, measured once per image, and it stays on even with the vignette off.
-- **Square covers.** Tiles prefer square art: when a game's cover isn't square, Game Atlas fetches a square grid
-  from SteamGridDB (official styles first). Without one, the cover is shown whole over a blurred copy of itself.
+- **Square artwork on Home (optional).** Settings › Appearance › Square artwork on Home fetches SteamGridDB's
+  square art for every installed game first, and only then switches Home to square tiles, all at once. A game
+  with no square art shows its poster cropped from the top. Library always keeps posters.
 - **Your sessions.** Under each game on Home: your last session, total time, how long you usually play and a
   small chart of your last seven sessions, from Game Atlas's own session log on the device. No online service.
 - **Library.** Every game in a grid, with the count and how many are installed. X cycles the filter (All,

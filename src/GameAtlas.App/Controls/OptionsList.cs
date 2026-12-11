@@ -52,6 +52,8 @@ public sealed record OptionRow(string Key, string Label)
     public double? HoldProgress { get; init; }
     /// <summary>A spinner on the right while something is being saved (#128).</summary>
     public bool Busy { get; init; }
+    /// <summary>#287: a dashed accent outline round the row while a change waits on work in the background.</summary>
+    public bool Pending { get; init; }
     /// <summary>A store's logo at the end of the label, in place of its name (#129: "…sold separately on [logo]").</summary>
     public StoreId? TrailingStore { get; init; }
 }
@@ -435,6 +437,25 @@ public sealed partial class OptionsList : UserControl
             Tag = row.Primary ? PrimaryTag : null,
         };
         if (row.Primary) border.Margin = new Thickness(0, 0, 0, compact ? 10 : 12);
+        if (row.Pending)
+        {
+            // The outline sits on the row's own edge, under the focus ring, so the padding moves inside it.
+            var inner = border.Padding;
+            border.Padding = new Thickness(0);
+            grid.Margin = inner;
+            border.Child = null;
+            var radius = border.CornerRadius.TopLeft;
+            var holder = new Grid();
+            holder.Children.Add(new Rectangle
+            {
+                RadiusX = radius, RadiusY = radius,
+                Stroke = new SolidColorBrush(Accent.Fill), StrokeThickness = 2,
+                StrokeDashArray = new DoubleCollection { 4, 3 },
+                IsHitTestVisible = false,
+            });
+            holder.Children.Add(grid);
+            border.Child = holder;
+        }
         border.SizeChanged += (_, e) => border.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
         var label = string.IsNullOrEmpty(row.Label) ? row.Store?.Display() ?? "" : row.Store is { } s ? $"{s.Display()}, {row.Label}" : row.Label;
         if (row.TrailingStore is { } spoken) label += " " + spoken.Display(); // the logo, read out by name

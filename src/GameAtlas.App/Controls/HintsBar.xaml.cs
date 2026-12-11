@@ -123,7 +123,7 @@ public sealed partial class HintsBar : UserControl
         if (first is null) return;
         var problem = first.Kind == ActivityKind.Problem;
         var amber = Color.FromArgb(255, 0xE8, 0xB9, 0x31);
-        ActivityIcon.Glyph = ActivityBoard.Glyph(first.Kind);
+        ActivityIcon.Glyph = first.Glyph ?? ActivityBoard.Glyph(first.Kind);
         ActivityIcon.Foreground = new SolidColorBrush(problem ? amber : Accent.Line);
         ShowActivityArt(first, ActivityBoard.Front(Activities.Values).Second, problem ? amber : Accent.Fill);
         ActivityTitle.Foreground = new SolidColorBrush(problem ? amber : Color.FromArgb(255, 0xF4, 0xF7, 0xFA));

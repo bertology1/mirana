@@ -50,6 +50,13 @@ public sealed partial class HomeView : UserControl, IInputView
     private bool _syncing;
     private bool _covered;
     private double _tile = 300;
+    /// <summary>#287: the tile height: 1.5 × the width for posters (the default), the width for square artwork.</summary>
+    private double _tileH = 450;
+    /// <summary>#287: Settings › Square artwork on Home, once its sync has finished. Posters otherwise.</summary>
+    private bool _square;
+    /// <summary>What <see cref="_square"/> is becoming (during the cross-fade it's already the new value).</summary>
+    private bool _squareTarget;
+    private bool _shapeKnown;
     private double _left = 80;
     private double _scale = 1; // viewport factor for display sizes (logo box, title): 1 at 1080p
     private string? _logoSource;
@@ -121,6 +128,12 @@ public sealed partial class HomeView : UserControl, IInputView
         // Home is for playing: games you own but haven't installed live in the Library (#27). Favourites lead and
         // games hidden from Home are left out (#62).
         var s = App.Services.CurrentSettings;
+        // #287: the saved setting at start-up; later changes come through SetSquare (with its cross-fade).
+        if (!_shapeKnown)
+        {
+            _shapeKnown = true;
+            if (s.Artwork.SquareTiles != _square) { _squareTarget = _square = s.Artwork.SquareTiles; Layout(); }
+        }
         _recent = GameAtlas.Core.Navigation.HomeRow.Pick(games, s.Favourites, s.HiddenFromHome, RecentCount);
 
         Track.Children.Clear();
@@ -135,6 +148,42 @@ public sealed partial class HomeView : UserControl, IInputView
         UpdateEmpty();
         Layout();
         UpdateSelection();
+    }
+
+    /// <summary>
+    /// #287: posters or square artwork. Turning square on (its sync done) cross-fades the whole row in 250 ms, so a
+    /// mix of shapes is never seen; turning it off (or Reduce motion) switches at once.
+    /// </summary>
+    public void SetSquare(bool square, bool animate)
+    {
+        _shapeKnown = true;
+        if (square == _squareTarget) return;
+        _squareTarget = square;
+        if (!animate || !Motion.Allowed || _tiles.Count == 0)
+        {
+            ApplyShape(square);
+            return;
+        }
+        Track.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(125) };
+        Track.Opacity = 0;
+        var timer = _dispatcher.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(125);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            Track.Opacity = 1;
+            if (_squareTarget != square) return; // changed again meanwhile; that change applied itself
+            ApplyShape(square);
+        };
+        timer.Start();
+    }
+
+    private void ApplyShape(bool square)
+    {
+        _square = square;
+        foreach (var t in _tiles) t.Shape = square ? TileShape.Square : TileShape.Poster;
+        Layout();
     }
 
     /// <summary>Re-renders the actions after a settings change.</summary>
@@ -314,7 +363,11 @@ public sealed partial class HomeView : UserControl, IInputView
     private void AddTile(Game game)
     {
         var index = _tiles.Count;
-        var tile = new GameTile { FocusScale = FocusScale, Width = _tile, Height = _tile, DecodeWidth = (int)_tile };
+        var tile = new GameTile
+        {
+            FocusScale = FocusScale, Width = _tile, Height = _tileH, DecodeWidth = (int)_tile,
+            Shape = _square ? TileShape.Square : TileShape.Poster,
+        };
         tile.TranslationTransition = new Vector3Transition { Duration = Motion.Focus };
         tile.SetGame(game);
         tile.Tapped += (_, _) =>
@@ -351,14 +404,26 @@ public sealed partial class HomeView : UserControl, IInputView
         var vh = XamlRoot.Size.Height;
         PageLayout.Update(vh);
         _scale = Math.Clamp(vh / 1080, 0.7, 1.4);
-        _tile = Math.Round(Math.Clamp(Math.Min(vh * 0.28, vw * 0.16), 140, 380));
+        if (_square)
+        {
+            _tile = Math.Round(Math.Clamp(Math.Min(vh * 0.28, vw * 0.16), 140, 380));
+            _tileH = _tile;
+        }
+        else
+        {
+            // #287: 2:3 posters, a little taller than the squares were; a little smaller at large text sizes, so the
+            // details (logo, chips, Your sessions) still fit above the hint bar.
+            var share = TypeScale.Factor > 1.2 ? 0.27 : 0.30;
+            _tileH = Math.Round(Math.Clamp(Math.Min(vh * share, vw * 0.24), 180, 440));
+            _tile = Math.Round(_tileH / 1.5);
+        }
         _left = Inset(vw);
         // Room round the tile for the focus scale, the ring and the soft glow (28 px blur + 2 px spread, #94), so the
         // row and the top bar never cut the glow off.
-        var grow = Math.Ceiling(_tile * (FocusScale - 1) / 2) + Math.Round((TileGrid.Glow + TileGrid.GlowSpread) * _scale);
+        var grow = Math.Ceiling(_tileH * (FocusScale - 1) / 2) + Math.Round((TileGrid.Glow + TileGrid.GlowSpread) * _scale);
         // Room below the row for the tiles' shadows (offset 8 + blur up to 28, #72), so nothing under the row covers them.
         var shadow = Math.Round(32 * _scale);
-        CarouselHost.Height = _tile + 2 * grow + shadow;
+        CarouselHost.Height = _tileH + 2 * grow + shadow;
         // #152: the tiles start where every page's content starts (164 px from the top at 1080p); the room for the
         // focus growth and glow sits above that line.
         CarouselHost.Margin = new Thickness(0, Math.Max(0, PageLayout.ContentY - grow), 0, 0);
@@ -366,7 +431,8 @@ public sealed partial class HomeView : UserControl, IInputView
         Track.Spacing = Math.Round(32 * _scale); // 32 px at 1080p (#94)
         foreach (var t in _tiles)
         {
-            t.Width = t.Height = _tile;
+            t.Width = _tile;
+            t.Height = _tileH;
             t.SetDecodeWidth((int)Math.Round(_tile * FocusScale));
         }
 

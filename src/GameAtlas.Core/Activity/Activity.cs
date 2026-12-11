@@ -12,7 +12,9 @@ public enum ActivityKind { Problem, Install, Update, Uninstall, Sync }
 /// with "42% · 31.2 of 74 GB · 18 min left" and a bar. <see cref="Progress"/> is 0–1, or null when there's no figure
 /// (a sync takes a few seconds). <see cref="GameId"/> ties it to a tile.
 /// </summary>
-public sealed record ActivityItem(string Key, ActivityKind Kind, string Title, string? Detail = null, double? Progress = null, string? GameId = null);
+/// <remarks><see cref="Glyph"/>: an icon of its own in place of the kind's (#287: ▣ while square art is fetched).</remarks>
+public sealed record ActivityItem(string Key, ActivityKind Kind, string Title, string? Detail = null, double? Progress = null, string? GameId = null,
+    string? Glyph = null);
 
 public static class ActivityBoard
 {

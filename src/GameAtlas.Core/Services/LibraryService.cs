@@ -134,6 +134,14 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
         await SetAsync(_library with { Games = games }, ct);
     }
 
+    /// <summary>#287: new artwork for many games at once (the square-art sync), saved in one write.</summary>
+    public async Task UpdateArtAsync(IReadOnlyList<Game> updated, CancellationToken ct = default)
+    {
+        var byId = updated.GroupBy(g => g.Id).ToDictionary(x => x.Key, x => x.First());
+        var games = _library.Games.Select(g => byId.TryGetValue(g.Id, out var u) ? g with { Art = u.Art, DefaultArt = u.DefaultArt } : g).ToList();
+        await SetAsync(_library with { Games = games }, ct);
+    }
+
     /// <summary>Records a launch so the game moves to the front of the home screen.</summary>
     public async Task MarkPlayedAsync(string id, CancellationToken ct = default)
     {

@@ -126,6 +126,7 @@ public sealed partial class MainWindow : Window
         Settings.Toast += ShowToast;
         Settings.ApiKeyRequested += service => _ = AskForApiKeyAsync(service);
         Settings.UpdatesRequested += () => Open(Updates);
+        Settings.SquareArtRequested += OnSquareArtRequested; // #287
         Settings.FontStyleRequested += () => { FontStylePage.SetApplied(_settings.FontStyle); Open(FontStylePage); };
         FontStylePage.BackRequested += GoBack;
         FontStylePage.StyleChosen += id =>
@@ -731,6 +732,7 @@ public sealed partial class MainWindow : Window
         Toasts.Position = next.NotificationPosition;
         ApplyLook(next);
         if (profileChanged) _ = RefreshProfileAsync();
+        Home.SetSquare(next.Artwork.SquareTiles, animate: false); // #287: turning it off switches at once
         Home.RefreshTiles();
         RefreshSettings();
         if (GameOptions.IsOpen) GameOptions.Refresh(null);

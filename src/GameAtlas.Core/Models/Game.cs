@@ -168,6 +168,11 @@ public sealed record ArtworkSettings
     public bool AutoFill { get; set; } = true;
     /// <summary>Hide images SteamGridDB flags as NSFW, humor or epilepsy-triggering.</summary>
     public bool HideFlagged { get; set; } = true;
+    /// <summary>
+    /// #287: Settings › Appearance › Square artwork on Home. Off by default (Home shows 2:3 posters); saved as On only
+    /// once its square-art sync has finished for every installed game.
+    /// </summary>
+    public bool SquareTiles { get; set; }
 }
 
 // Settings use { get; set; } rather than init: the source-generated serializer sets init-only

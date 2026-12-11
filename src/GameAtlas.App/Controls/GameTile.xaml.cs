@@ -46,6 +46,7 @@ public sealed partial class GameTile : UserControl
             BottomShade.Height = Math.Round(e.NewSize.Height * 0.3);
             SizeBadges(e.NewSize.Width);
             SizeShadow(e.NewSize);
+            PlaceCrop();
             UpdateProgress();
         };
         Loaded += (_, _) => SetupShadow();
@@ -317,6 +318,8 @@ public sealed partial class GameTile : UserControl
         CoverImage.Source = null;
         BlurImage.Source = null;
         CoverImage.Visibility = Visibility.Visible;
+        _cropAspect = null;
+        PlaceCrop();
         // Posters (#63): the user's pick, then the store's poster (Steam's own on this PC first), never SteamGridDB's
         // square art. Squares (Home): the square version when there is one, otherwise the cover.
         var source = _shape == TileShape.Poster ? game.Art.Cover : game.Art.Tile;
@@ -361,7 +364,7 @@ public sealed partial class GameTile : UserControl
         if (_focus == TileFocus.Focused && _shadow is not null) _shadow.Color = _accent ?? DefaultGlow;
     }
 
-    /// <summary>Fills the tile with square art; shows portrait or landscape art whole, over a blurred copy of itself.</summary>
+    /// <summary>Fills the tile with square art; crops portrait art from the top and landscape art from the centre (#287).</summary>
     private async Task FitAsync(Microsoft.UI.Xaml.Media.Imaging.BitmapImage art, string? source, Game game, int render)
     {
         if (render != _render || !ReferenceEquals(game, _game) || art.PixelHeight == 0) return;
@@ -379,16 +382,34 @@ public sealed partial class GameTile : UserControl
             FallbackTitle.Visibility = Visibility.Visible;
             return;
         }
-        if (GameAtlas.Core.Art.ImageSize.IsSquare(aspect))
+        // #287: a square tile is always filled, never letterboxed on a backdrop. Portrait art (a poster) is cropped from
+        // the top centre, where titles and faces usually are; landscape art from the centre.
+        BlurImage.Source = null;
+        CoverImage.Stretch = Stretch.UniformToFill;
+        _cropAspect = GameAtlas.Core.Art.ImageSize.IsSquare(aspect) ? null : aspect;
+        PlaceCrop();
+    }
+
+    /// <summary>#287: portrait art's aspect while a square tile crops it from the top; null otherwise.</summary>
+    private double? _cropAspect;
+
+    /// <summary>Sizes the image so a portrait crop keeps its top edge: as wide as the tile, its own height, top-aligned.</summary>
+    private void PlaceCrop()
+    {
+        var width = double.IsFinite(Width) ? Width : ActualWidth;
+        if (_cropAspect is { } a && a < 1 && width > 0)
         {
-            CoverImage.Stretch = Stretch.UniformToFill;
-            BlurImage.Source = null;
-            return;
+            CoverImage.Stretch = Stretch.Uniform;
+            CoverImage.Width = width;
+            CoverImage.Height = Math.Ceiling(width / a);
+            CoverImage.VerticalAlignment = VerticalAlignment.Top;
         }
-        CoverImage.Stretch = Stretch.Uniform;
-        // A tiny decode stretched to fill looks blurred, without any live blur effect.
-        var blur = await ImageLoader.LoadAsync(source, 24);
-        if (render == _render) BlurImage.Source = blur;
+        else
+        {
+            CoverImage.Width = double.NaN;
+            CoverImage.Height = double.NaN;
+            CoverImage.VerticalAlignment = VerticalAlignment.Stretch;
+        }
     }
 
     /// <summary>2:3 within a little: Steam's 600 × 900, Epic's tall box art and GOG's vertical covers.</summary>
