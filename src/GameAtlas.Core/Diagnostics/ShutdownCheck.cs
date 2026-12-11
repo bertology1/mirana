@@ -21,6 +21,18 @@ public static class ShutdownCheck
     }
 
     /// <summary>
+    /// #300: errors written while Windows was ending the session (the minutes before a shutdown or restart, up to this
+    /// boot) aren't a crash, even when the app closed cleanly: Windows closes the window at a restart, so the session
+    /// ends clean, and work still running then (a toast's animation) fails with "Access is denied". Entries from this
+    /// boot, and from well before the shutdown, are kept.
+    /// </summary>
+    public static IReadOnlyList<CrashLogEntry> DropNearShutdown(IReadOnlyList<CrashLogEntry> entries, DateTimeOffset bootTime, DateTimeOffset? shutdownLogged)
+    {
+        var cut = shutdownLogged is { } s && s < bootTime ? s : bootTime;
+        return entries.Where(e => e.Time >= bootTime || e.Time < cut - ShutdownWindow).ToList();
+    }
+
+    /// <summary>
     /// The previous session's evidence once a shutdown is taken into account: an unclean session ended by Windows is
     /// clean, and a Windows error counts only if it came well before the shutdown (a real crash, then a restart).
     /// </summary>
