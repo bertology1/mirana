@@ -511,6 +511,32 @@ public class DemoLibraryTests
     }
 }
 
+public class DemoStoreTests
+{
+    private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
+
+    [Fact]
+    public void Store_demo_has_no_test_tiles()
+    {
+        var lib = GameAtlas.Core.Demo.DemoLibrary.Create(Now, testTiles: false);
+        Assert.DoesNotContain(lib.Games, g => g.Store == StoreId.Gog);
+        Assert.All(lib.Games, g => Assert.StartsWith("https://", g.Art.Cover));
+        Assert.True(GameAtlas.Core.Demo.DemoLibrary.Create(Now).Games.Count(g => g.Store == StoreId.Gog) == 2);
+    }
+
+    [Fact]
+    public void Each_played_games_last_session_ends_when_it_was_last_played()
+    {
+        var games = GameAtlas.Core.Demo.DemoLibrary.Create(Now).Games;
+        var sessions = GameAtlas.Core.Demo.DemoAnalytics.Create(games, Now).Sessions;
+        foreach (var id in sessions.Select(s => s.GameId).Distinct())
+        {
+            var last = games.Single(g => g.Id == id).LastPlayed;
+            Assert.Equal(last, sessions.Where(s => s.GameId == id).Max(s => s.End));
+        }
+    }
+}
+
 public class ReadabilityTests
 {
     private static byte[] Solid(int w, int h, byte r, byte g, byte b)

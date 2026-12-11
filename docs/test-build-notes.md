@@ -28,6 +28,13 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Not visible:** a session Windows ended by shutting down or restarting is no longer counted as a crash; a real crash
   before a restart is still offered as a report.
 
+### X. Store listing screenshots (not visible in the app)
+
+Nothing changes on the device. The CI screenshots (the GameAtlas-screenshots artifact) now include `store-01` to
+`store-08`: 1920x1080 shots for the Microsoft Store listing, without the two test tiles and with controller buttons
+in the hints. The other CI screenshots open Game options, Search and the other X and Y screens again (since 0.25
+those keys are F and /). The demo's last-session line now matches its last-played chip.
+
 ## New in 0.25: keyboard and mouse, dialogs over a dimmed page, and fixes for 0.24
 
 ### P. The Beta Terms stay agreed after a restart (#289, reported on 0.24)

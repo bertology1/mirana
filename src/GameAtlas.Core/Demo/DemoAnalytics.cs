@@ -34,6 +34,15 @@ public static class DemoAnalytics
                 sessions.Add(new PlaySession(played[g], startAt, startAt + length, onBattery, startPct, onBattery ? Math.Max(5, startPct - used) : startPct, mode[g]));
             }
         }
+        // Each played game's last session ends when the library says it was last played, so Home's "Last session" and
+        // its last-played chip agree in the screenshots.
+        for (var g = 0; g < played.Length; g++)
+        {
+            if (games.FirstOrDefault(x => x.Id == played[g])?.LastPlayed is not { } last || last > now) continue;
+            sessions.RemoveAll(s => s.GameId == played[g] && s.End > last);
+            var length = TimeSpan.FromMinutes(48 + g * 13);
+            sessions.Add(new PlaySession(played[g], last - length, last, true, 88, Math.Max(5, 88 - (int)Math.Round(drain[g] * length.TotalHours)), mode[g]));
+        }
         // One long night for the recap's longest session.
         var longStart = new DateTimeOffset(now.Date.AddDays(-12).AddHours(21).AddMinutes(30), now.Offset);
         sessions.Add(new PlaySession(played[0], longStart, longStart.AddHours(4).AddMinutes(12), false, 100, 100, mode[0]));

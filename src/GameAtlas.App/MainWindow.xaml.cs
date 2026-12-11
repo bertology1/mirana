@@ -61,7 +61,7 @@ public sealed partial class MainWindow : Window
         Shell.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(TypeScale.Primary);
         _input = new InputRouter(_dispatcher);
         InitNowPlaying();
-        ControllerGlyphs.Start(_dispatcher);
+        ControllerGlyphs.Start(_dispatcher, IsDemoStore);
         _input.ActionRaised += OnAction;
         InitPointer(); // #292, #293
 
@@ -301,9 +301,15 @@ public sealed partial class MainWindow : Window
     private static bool IsDemo =>
         Environment.GetCommandLineArgs().Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// --demo-store: the demo for the Microsoft Store listing's screenshots: no test tiles, and the controller's glyphs.
+    /// </summary>
+    private static bool IsDemoStore =>
+        Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-store", StringComparison.OrdinalIgnoreCase));
+
     private async Task StartDemoAsync()
     {
-        _demoLibrary = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now);
+        _demoLibrary = GameAtlas.Core.Demo.DemoLibrary.Create(DateTimeOffset.Now, testTiles: !IsDemoStore);
         _services.Analytics.Demo = list => GameAtlas.Core.Demo.DemoAnalytics.Create(list, DateTimeOffset.Now); // #76-#81 screenshots
         var games = _demoLibrary.Games;
         var demoSessions = GameAtlas.Core.Demo.DemoAnalytics.Create(games, DateTimeOffset.Now).Sessions;

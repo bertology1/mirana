@@ -27,7 +27,10 @@ public static class DemoLibrary
     /// <summary>Steam "Application" types (#73): they go to the Apps tab, not Home or the Library.</summary>
     private static readonly (string Id, string Title)[] Apps = [("431960", "Wallpaper Engine"), ("1905180", "OBS Studio")];
 
-    public static GameLibrary Create(DateTimeOffset now) => new()
+    /// <param name="testTiles">
+    /// The two GOG test games (no artwork, art that doesn't load). Off for the store listing's screenshots (--demo-store).
+    /// </param>
+    public static GameLibrary Create(DateTimeOffset now, bool testTiles = true) => new()
     {
         SyncedAt = now,
         Games = Games.Select(g => new Game
@@ -73,7 +76,7 @@ public static class DemoLibrary
             Launch = new UriLaunch("goggalaxy://openGameView/demo-broken-art"),
             Art = new GameArt(Cover: "https://cdn.cloudflare.steamstatic.com/steam/apps/0/library_600x900.jpg"),
             Install = InstallState.Installed,
-        }).Concat(Apps.Select(a => new Game
+        }).Where(g => testTiles || g.Store != StoreId.Gog).Concat(Apps.Select(a => new Game
         {
             Id = $"steam:{a.Id}",
             Store = StoreId.Steam,
@@ -89,7 +92,7 @@ public static class DemoLibrary
         Accounts = Services.LibraryService.Accounts(
         [
             new StoreAccount(StoreId.Steam, AccountState.Connected, "Player One", Games.Length + Owned.Length),
-            new StoreAccount(StoreId.Gog, AccountState.Connected, "GOG Galaxy", 2),
+            new StoreAccount(StoreId.Gog, AccountState.Connected, "GOG Galaxy", testTiles ? 2 : 0),
         ]),
     };
 
