@@ -376,6 +376,23 @@ public sealed partial class HomeView : UserControl, IInputView
             if (index == _index && _zone == Zone.Row) LaunchRequested?.Invoke(game);
             else { _index = index; _zone = Zone.Row; UpdateSelection(); }
         };
+        // #292: the mouse moves the focus (only after it moved, never as the row slides under a still pointer);
+        // right-click opens Game options for that game.
+        tile.PointerEntered += (_, e) =>
+        {
+            if (e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse || !PointerCursor.MovedLast) return;
+            if (index == _index && _zone == Zone.Row) return;
+            _index = index;
+            _zone = Zone.Row;
+            UpdateSelection();
+        };
+        tile.RightTapped += (_, e) =>
+        {
+            e.Handled = true;
+            if (index != _index || _zone != Zone.Row) { _index = index; _zone = Zone.Row; UpdateSelection(); }
+            App.Services.Sounds.Play(UiSound.Open);
+            OptionsRequested?.Invoke(game);
+        };
         _tiles.Add(tile);
         Track.Children.Add(tile);
     }
@@ -642,8 +659,9 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     /// <summary>The controller button that also does this, inside the button (#22).</summary>
-    private static Border ButtonGlyph(string button, bool onAccent)
+    private static FrameworkElement ButtonGlyph(string button, bool onAccent)
     {
+        if (ControllerGlyphs.Keyboard) return HintsBar.ButtonGlyph(button); // #293: the keycap (and mouse button)
         var size = Math.Round(30 * Math.Max(1, TypeScale.Factor * 0.9));
         var ps = ControllerGlyphs.Kind == ControllerKind.PlayStation;
         var (fill, ink) = onAccent

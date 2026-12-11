@@ -37,6 +37,12 @@ public sealed class InputRouter
 
     public event Action<GameAction>? ActionRaised;
 
+    /// <summary>#292: Ctrl+, opens Settings (the cog in the top bar).</summary>
+    public event Action? SettingsRequested;
+
+    /// <summary>#292: Page Up (-1) and Page Down (+1) scroll the page.</summary>
+    public event Action<int>? ScrollRequested;
+
     /// <summary>A button (not a direction) held for 600 ms, raised once per press: Hold View opens a toast (#110).</summary>
     public event Action<GameAction>? Held;
     private const int HoldMs = 600;
@@ -96,6 +102,16 @@ public sealed class InputRouter
             if (r.LeftThumbstickY < -Deadzone) pressed.Add(GameAction.Down);
             if (r.LeftTrigger > 0.5) pressed.Add(GameAction.LT);
             if (r.RightTrigger > 0.5) pressed.Add(GameAction.RT);
+            // #293: the controller's glyphs on any button or a stick past the dead zone (drift inside it never switches).
+            if (r.Buttons != GamepadButtons.None || r.LeftTrigger > 0.5 || r.RightTrigger > 0.5)
+            {
+                ControllerGlyphs.Tracker.Button();
+                PointerCursor.KeyOrButton();
+            }
+            var stickBefore = ControllerGlyphs.Mode;
+            ControllerGlyphs.Tracker.Stick(r.LeftThumbstickX, r.LeftThumbstickY, Deadzone);
+            ControllerGlyphs.Tracker.Stick(r.RightThumbstickX, r.RightThumbstickY, Deadzone);
+            if (stickBefore != ControllerGlyphs.Mode) PointerCursor.KeyOrButton();
         }
 
         var now = _clock.ElapsedMilliseconds;
@@ -126,33 +142,56 @@ public sealed class InputRouter
         }
     }
 
-    /// <summary>Keyboard fallback. Returns true when the key was handled.</summary>
+    /// <summary>
+    /// #292: the keyboard. Arrows or WASD move; Enter or Space = A; Esc or Backspace = B; F = X (Game options);
+    /// Ctrl+F or / = Y (Search); Q/E = LB/RB; Z/C = LT/RT; the backquote key = View; Ctrl+, = Settings; Page Up and
+    /// Page Down scroll. The X and Y letter keys and Tab do nothing. Returns true when the key was handled.
+    /// </summary>
     public bool HandleKey(VirtualKey key)
     {
         // XAML may also translate controller buttons into Gamepad* keys; those are already polled.
         if (key is >= VirtualKey.GamepadA and <= VirtualKey.GamepadRightThumbstickLeft) return true;
-        GameAction? action = key switch
+        NoteKey(key);
+        var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        if (ctrl)
         {
-            VirtualKey.Up or VirtualKey.W => GameAction.Up,
-            VirtualKey.Down or VirtualKey.S => GameAction.Down,
-            VirtualKey.Left or VirtualKey.A => GameAction.Left,
-            VirtualKey.Right or VirtualKey.D => GameAction.Right,
-            VirtualKey.Enter or VirtualKey.Space => GameAction.A,
-            VirtualKey.Escape => GameAction.B,
-            // ` and Backspace open the Device drawer, like View on a controller.
-            VirtualKey.Back or (VirtualKey)192 => GameAction.View,
-            VirtualKey.X => GameAction.X,
-            VirtualKey.Y => GameAction.Y,
-            VirtualKey.Q => GameAction.LB,
-            VirtualKey.E => GameAction.RB,
-            VirtualKey.PageUp => GameAction.LT,
-            VirtualKey.PageDown => GameAction.RT,
-            _ => null,
-        };
-        if (action is null) return false;
-        Raise(action.Value);
+            if (key == VirtualKey.F) { Raise(GameAction.Y); return true; }
+            if (key == (VirtualKey)188) { SettingsRequested?.Invoke(); return true; } // ,
+            return false;
+        }
+        if (key is VirtualKey.PageUp or VirtualKey.PageDown) { ScrollRequested?.Invoke(key == VirtualKey.PageUp ? -1 : 1); return true; }
+        if (Action(key) is not { } action) return false;
+        Raise(action);
         return true;
     }
+
+    /// <summary>#293: any key (not a controller's) picks the keyboard and mouse glyphs and hides the cursor.</summary>
+    public static void NoteKey(VirtualKey key)
+    {
+        if (key is >= VirtualKey.GamepadA and <= VirtualKey.GamepadRightThumbstickLeft) return;
+        ControllerGlyphs.Tracker.Key();
+        PointerCursor.KeyOrButton();
+    }
+
+    /// <summary>The action a key does without Ctrl (#292), or null.</summary>
+    public static GameAction? Action(VirtualKey key) => key switch
+    {
+        VirtualKey.Up or VirtualKey.W => GameAction.Up,
+        VirtualKey.Down or VirtualKey.S => GameAction.Down,
+        VirtualKey.Left or VirtualKey.A => GameAction.Left,
+        VirtualKey.Right or VirtualKey.D => GameAction.Right,
+        VirtualKey.Enter or VirtualKey.Space => GameAction.A,
+        VirtualKey.Escape or VirtualKey.Back => GameAction.B,
+        VirtualKey.F => GameAction.X,
+        (VirtualKey)191 => GameAction.Y, // /
+        VirtualKey.Q => GameAction.LB,
+        VirtualKey.E => GameAction.RB,
+        VirtualKey.Z => GameAction.LT,
+        VirtualKey.C => GameAction.RT,
+        (VirtualKey)192 => GameAction.View, // `
+        _ => null,
+    };
 
     private void Raise(GameAction action) => ActionRaised?.Invoke(action);
 

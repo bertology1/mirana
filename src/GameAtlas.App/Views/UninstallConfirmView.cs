@@ -34,6 +34,7 @@ public sealed partial class UninstallConfirmView : UserControl
     public UninstallConfirmView()
     {
         _chrome = new DialogChrome(this, 16, () => OnAction(GameAction.B));
+        ControllerGlyphs.Changed += () => { if (IsOpen) Render(); }; // #293: keycaps with keyboard and mouse
     }
 
     public bool IsOpen => _chrome.IsOpen;
@@ -179,7 +180,8 @@ public sealed partial class UninstallConfirmView : UserControl
     private static FrameworkElement Hint(string glyph, Color colour, string label)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        row.Children.Add(new Border
+        if (ControllerGlyphs.Keyboard) row.Children.Add(HintsBar.ButtonGlyph(glyph)); // #293
+        else row.Children.Add(new Border
         {
             Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(colour),
             Child = Words(ControllerGlyphs.Label(glyph), 15, Dark, FontWeights.Bold, center: true),

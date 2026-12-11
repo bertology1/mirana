@@ -63,6 +63,7 @@ public sealed partial class MainWindow : Window
         InitNowPlaying();
         ControllerGlyphs.Start(_dispatcher);
         _input.ActionRaised += OnAction;
+        InitPointer(); // #292, #293
 
         _clock = _dispatcher.CreateTimer();
         _clock.Tick += (_, _) => UpdateClock();
@@ -420,6 +421,7 @@ public sealed partial class MainWindow : Window
 
     private void Shell_KeyDown(object sender, KeyRoutedEventArgs e)
     {
+        InputRouter.NoteKey(e.Key); // #293: keycaps in the hints, the cursor hidden
         if (_dialog is not null) return; // let the dialog's text box have the keys
         if (e.Key == Windows.System.VirtualKey.Escape && _drawers.IsOpen)
         {

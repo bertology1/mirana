@@ -202,6 +202,12 @@ public sealed partial class OptionsList : UserControl
             var element = CreateRow(row, _compact);
             var index = _items.Count;
             element.Tapped += (_, _) => { Select(index); if (row.Enabled) row.Activate?.Invoke(); };
+            // #292: the mouse moves the focus to the row under it (only after the mouse moved).
+            element.PointerEntered += (_, e) =>
+            {
+                if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse && PointerCursor.MovedLast && index != _index)
+                    Select(index, scroll: false);
+            };
             _items.Add((row, element));
             _rows.Children.Add(element);
         }

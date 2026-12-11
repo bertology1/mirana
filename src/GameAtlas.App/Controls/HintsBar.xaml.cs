@@ -90,6 +90,7 @@ public sealed partial class HintsBar : UserControl
         LeftText.FontFamily = TypeScale.UiFont;
         TypeScale.Tabular(LeftText);
         ControllerGlyphs.Changed += Render;
+        ControllerGlyphs.ModeChanged += _ => CrossFade();
         TypeScale.Changed += Render;
         ActivityTitle.FontFamily = ActivityDetail.FontFamily = ActivityMoreText.FontFamily = TypeScale.UiFont;
         TypeScale.Tabular(ActivityDetail);
@@ -252,15 +253,93 @@ public sealed partial class HintsBar : UserControl
         foreach (var (button, label) in _hints)
         {
             var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            item.Children.Add(Glyph(button));
+            item.Children.Add(ButtonGlyph(button));
             item.Children.Add(TypeScale.Text(label, TypeScale.HintToken));
             ((TextBlock)item.Children[1]).VerticalAlignment = VerticalAlignment.Center;
-            AutomationProperties.SetName(item, $"{ControllerGlyphs.Spoken(button)}: {label}");
+            // #293: "Play, Enter" with keyboard and mouse; the controller's as before.
+            AutomationProperties.SetName(item, ControllerGlyphs.Keyboard ? $"{label}, {ControllerGlyphs.Spoken(button)}" : $"{ControllerGlyphs.Spoken(button)}: {label}");
             Hints.Children.Add(item);
         }
     }
 
-    /// <summary>A 30 px button: a filled circle for face buttons, a pill for bumpers, View, Menu and the d-pad.</summary>
+    /// <summary>#293: when the glyph set changes, the hints come in over 120 ms (at once with Reduce motion).</summary>
+    private void CrossFade()
+    {
+        if (!Motion.Allowed) return;
+        try
+        {
+            var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(Hints);
+            var c = visual.Compositor;
+            var fade = c.CreateScalarKeyFrameAnimation();
+            fade.InsertKeyFrame(0f, 0f);
+            fade.InsertKeyFrame(1f, 1f, Motion.Ease(c));
+            fade.Duration = TimeSpan.FromMilliseconds(120);
+            visual.StartAnimation("Opacity", fade);
+        }
+        catch (Exception ex) { CrashLog.Write("Hint fade", ex); }
+    }
+
+    /// <summary>
+    /// The glyph for a button in the set in use (#293): the controller's, or with keyboard and mouse its keycap, plus
+    /// the mouse button when the action has one (Enter + left click, F + right-click). For every screen's hints.
+    /// </summary>
+    public static FrameworkElement ButtonGlyph(string button)
+    {
+        if (!ControllerGlyphs.Keyboard) return Glyph(button);
+        var size = Math.Round(30 * Math.Max(1, TypeScale.Factor * 0.9));
+        var keycap = new Border
+        {
+            MinWidth = size, Height = size, Padding = new Thickness(9, 0, 9, 0), CornerRadius = new CornerRadius(7),
+            Background = new SolidColorBrush(Color.FromArgb(255, 0x1E, 0x23, 0x2C)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(255, 0xC9, 0xD0, 0xDA)),
+            BorderThickness = new Thickness(1.5, 1.5, 1.5, 3.5), // the heavier bottom edge of a key
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = GameAtlas.Core.Input.KeyboardGlyphs.Key(button), FontFamily = TypeScale.UiFont, FontSize = Math.Round(size * 0.46),
+                FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromArgb(255, 0xF4, 0xF7, 0xFA)),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1),
+            },
+        };
+        if (GameAtlas.Core.Input.KeyboardGlyphs.Mouse(button) is var mouse && mouse == GameAtlas.Core.Input.MouseButton.None) return keycap;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(keycap);
+        row.Children.Add(MouseGlyph(size, mouse == GameAtlas.Core.Input.MouseButton.Left));
+        return row;
+    }
+
+    /// <summary>A mouse outline the glyph's height with its left or right button filled.</summary>
+    private static FrameworkElement MouseGlyph(double height, bool left)
+    {
+        var width = Math.Round(height * 0.68);
+        var ink = Color.FromArgb(255, 0xC9, 0xD0, 0xDA);
+        var body = new Grid { Width = width, Height = height, VerticalAlignment = VerticalAlignment.Center };
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.45, GridUnitType.Star) });
+        body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(0.55, GridUnitType.Star) });
+        body.ColumnDefinitions.Add(new ColumnDefinition());
+        body.ColumnDefinitions.Add(new ColumnDefinition());
+        var radius = width / 2;
+        var button = new Border
+        {
+            Background = new SolidColorBrush(ink), Margin = new Thickness(left ? 1.5 : 0.75, 1.5, left ? 0.75 : 1.5, 0.75),
+            CornerRadius = left ? new CornerRadius(radius - 1.5, 0, 0, 0) : new CornerRadius(0, radius - 1.5, 0, 0),
+        };
+        Grid.SetColumn(button, left ? 0 : 1);
+        body.Children.Add(button);
+        var outline = new Border
+        {
+            BorderBrush = new SolidColorBrush(ink), BorderThickness = new Thickness(1.5), CornerRadius = new CornerRadius(radius),
+        };
+        Grid.SetRowSpan(outline, 2);
+        Grid.SetColumnSpan(outline, 2);
+        body.Children.Add(outline);
+        var split = new Border { Width = 1.5, Background = new SolidColorBrush(ink), HorizontalAlignment = HorizontalAlignment.Center };
+        Grid.SetColumnSpan(split, 2);
+        body.Children.Add(split);
+        return body;
+    }
+
+    /// <summary>A 30 px button: a filled circle for face buttons, a pill for bumpers, View and the d-pad.</summary>
     private static Border Glyph(string button)
     {
         var face = button is "A" or "B" or "X" or "Y";

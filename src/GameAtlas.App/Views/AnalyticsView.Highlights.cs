@@ -319,7 +319,7 @@ public sealed partial class AnalyticsView
         body.Children.Add(list);
         if (Soon.Count > 0)
         {
-            var glyph = ControllerGlyphs.Kind == ControllerKind.PlayStation ? ControllerGlyphs.Label("X") : "Ⓧ";
+            var glyph = ControllerGlyphs.Keyboard || ControllerGlyphs.Kind == ControllerKind.PlayStation ? ControllerGlyphs.Label("X") : "Ⓧ";
             var foot = OneLine($"{glyph} Remind me on release", 16, FontWeights.Medium, Note);
             foot.VerticalAlignment = VerticalAlignment.Bottom;
             Grid.SetRow(foot, 1);

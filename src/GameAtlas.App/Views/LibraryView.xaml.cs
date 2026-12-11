@@ -242,6 +242,29 @@ public sealed partial class LibraryView : UserControl, IInputView
         tile.FocusLevel = FocusFor(index == _index);
         tile.Tapped -= OnTileTapped;
         tile.Tapped += OnTileTapped;
+        tile.PointerEntered -= OnTileHovered;
+        tile.PointerEntered += OnTileHovered;
+        tile.RightTapped -= OnTileRightTapped;
+        tile.RightTapped += OnTileRightTapped;
+    }
+
+    /// <summary>#292: the mouse moves the focus (only after it moved, never as the grid scrolls under a still pointer).</summary>
+    private void OnTileHovered(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        if (e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse || !PointerCursor.MovedLast) return;
+        var index = Repeater.GetElementIndex((UIElement)sender);
+        if (index >= 0 && index != _index) Select(index, scroll: false);
+    }
+
+    /// <summary>#292: right-click opens Game options for that game.</summary>
+    private void OnTileRightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e)
+    {
+        var index = Repeater.GetElementIndex((UIElement)sender);
+        if (index < 0 || index >= _shown.Count) return;
+        e.Handled = true;
+        if (index != _index) Select(index, scroll: false);
+        App.Services.Sounds.Play(UiSound.Open);
+        OptionsRequested?.Invoke(_shown[index]);
     }
 
     private void OnTileTapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e)

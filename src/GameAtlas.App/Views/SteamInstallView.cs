@@ -45,6 +45,7 @@ public sealed partial class SteamInstallView : UserControl
     public SteamInstallView()
     {
         _chrome = new DialogChrome(this, 16, () => OnAction(GameAction.B));
+        ControllerGlyphs.Changed += () => { if (IsOpen) Render(); }; // #293: keycaps with keyboard and mouse
     }
 
     public bool IsOpen => _chrome.IsOpen;
@@ -303,7 +304,8 @@ public sealed partial class SteamInstallView : UserControl
         foreach (var (glyph, colour, label) in hints)
         {
             var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            hint.Children.Add(new Border
+            if (ControllerGlyphs.Keyboard) hint.Children.Add(HintsBar.ButtonGlyph(glyph)); // #293
+            else hint.Children.Add(new Border
             {
                 Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(colour),
                 Child = Words(ControllerGlyphs.Label(glyph), 15, Dark, FontWeights.Bold, center: true),
