@@ -150,12 +150,6 @@ public sealed partial class SettingsView : UserControl, IInputView
             ShowCategory((_category + (action == GameAction.RB ? 1 : -1) + Categories.Length) % Categories.Length);
             return;
         }
-        if (action == GameAction.Menu)
-        {
-            sounds.Play(UiSound.Back);
-            BackRequested?.Invoke();
-            return;
-        }
         if (!_inPane)
         {
             switch (action)

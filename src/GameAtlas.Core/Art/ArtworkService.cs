@@ -431,6 +431,16 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
 
     public async Task<bool> HasOverrideAsync(string gameId) => (await store.OverridesAsync()).ContainsKey(gameId);
 
+    /// <summary>
+    /// #294: whether the player changed this slot (what <see cref="ResetAsync"/> with the same kind puts back). The
+    /// cover counts the square art too, as resetting the cover resets both.
+    /// </summary>
+    public async Task<bool> HasOverrideAsync(string gameId, ArtKind kind)
+    {
+        if ((await store.OverridesAsync()).GetValueOrDefault(gameId) is not { } art) return false;
+        return art.Get(kind) is not null || (kind == ArtKind.Cover && art.Get(ArtKind.Square) is not null);
+    }
+
     private static Game Compose(Game g, IReadOnlyDictionary<string, AutoArt> auto, IReadOnlyDictionary<string, GameArt> overrides)
     {
         var defaults = StoreArt(g).Overlay(auto.GetValueOrDefault(g.Id)?.Art);
