@@ -45,3 +45,35 @@ public class ShutdownCheckTests
         Assert.Equal(((DateTimeOffset?)Start, crash), ShutdownCheck.Adjust(Start, crash, null));
     }
 }
+
+public class ShutdownErrorsTests
+{
+    private static readonly DateTimeOffset Boot = DateTimeOffset.Parse("2026-12-11T09:05:00Z");
+
+    private static CrashLogEntry E(DateTimeOffset at, string where = "UI") => new(at, where, "System.UnauthorizedAccessException: Access is denied.");
+
+    [Fact]
+    public void Errors_while_Windows_restarted_are_dropped_after_a_clean_exit()
+    {
+        // #300: the app closed cleanly at the restart, then its toast failed with Access is denied.
+        var shutdown = Boot.AddMinutes(-1);
+        var entries = new[] { E(shutdown.AddSeconds(5)), E(shutdown.AddSeconds(6), "Toast"), E(shutdown.AddSeconds(-30)) };
+        Assert.Empty(ShutdownCheck.DropNearShutdown(entries, Boot, shutdown));
+    }
+
+    [Fact]
+    public void Errors_long_before_the_restart_and_from_this_boot_are_kept()
+    {
+        var shutdown = Boot.AddMinutes(-1);
+        var early = E(shutdown.AddHours(-2));
+        var now = E(Boot.AddMinutes(3));
+        Assert.Equal([early, now], ShutdownCheck.DropNearShutdown([early, E(shutdown.AddSeconds(2)), now], Boot, shutdown));
+    }
+
+    [Fact]
+    public void Without_a_logged_shutdown_the_boot_marks_it()
+    {
+        var entries = new[] { E(Boot.AddSeconds(-40)), E(Boot.AddMinutes(-30)) };
+        Assert.Equal([entries[1]], ShutdownCheck.DropNearShutdown(entries, Boot, null));
+    }
+}

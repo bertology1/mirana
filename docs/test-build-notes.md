@@ -28,6 +28,14 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Not visible:** a session Windows ended by shutting down or restarting is no longer counted as a crash; a real crash
   before a restart is still offered as a report.
 
+### AA. No crash notice after a restart, for real this time (#300)
+- **Check:** with Game Atlas open on Home, restart the Ally X (Start › Power › Restart). When Game Atlas opens again
+  there is no "closed unexpectedly" / crash report prompt. Repeat once with a toast on screen (for example right
+  after a library sync finishes) and once with Shut down and power on.
+- **Not visible:** errors written in the minutes before a restart or shutdown are left out of crash reports even when
+  the app closed cleanly (Windows closes it at a restart). A toast that can't play because the desktop isn't available
+  (shutting down, locked, asleep) is noted in log.txt instead of being reported as a crash (Sentry MIRANA-8).
+
 ### Y. Uninstall never closes the store (#298)
 - **Check:** with Steam open, choose a small installed Steam game › X (Game options) › Uninstall. The dialog has Cancel,
   Uninstall and the store's dialog button, and says nothing about closing or restarting the store. Hold A on Uninstall.

@@ -69,13 +69,21 @@ public static class CrashReporter
         if (!CanSend || settings.CrashReports == CrashReportMode.Never) return null;
         try
         {
-            var (entries, end) = CrashLogReader.ReadSince(CrashPath, settings.CrashLogReportedUpTo);
+            var (read, end) = CrashLogReader.ReadSince(CrashPath, settings.CrashLogReportedUpTo);
+            var entries = read;
             var unclean = PreviousUncleanStart;
             var windowsError = unclean is { } since ? ReadWindowsError(since) : null;
+            var boot = DateTimeOffset.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
+            // #300: errors from the minutes before a restart or shutdown, whether or not the app closed cleanly.
+            if (entries.Count > 0 && entries.Min(x => x.Time) < boot)
+            {
+                var before = entries.Count;
+                entries = ShutdownCheck.DropNearShutdown(entries, boot, ReadShutdown(entries.Min(x => x.Time)));
+                if (entries.Count < before) CrashLog.Note("Crash report", $"{before - entries.Count} errors from while Windows was shutting down left out");
+            }
             // #297: Windows shutting down or restarting ends the app without a clean exit: not a crash.
             if (unclean is { } started)
             {
-                var boot = DateTimeOffset.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
                 var ended = ShutdownCheck.EndedBy(started, boot, ReadShutdown(started));
                 (unclean, windowsError) = ShutdownCheck.Adjust(unclean, windowsError, ended);
                 // Errors written while Windows was ending the app aren't a crash either.

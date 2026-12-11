@@ -111,6 +111,9 @@ public sealed class ToastHost : Grid
             while (_queue.Next(_gameRunning) is { } toast)
             {
                 try { await PlayAsync(toast); }
+                // #300: "Access is denied" from the compositor while the desktop isn't ours (Windows shutting down,
+                // restarting, locked or asleep): not an error in the app. Noted, never reported as a crash.
+                catch (UnauthorizedAccessException) { CrashLog.Note("Toast", "not shown: the desktop isn't available (Access is denied)"); }
                 catch (Exception ex) { CrashLog.Write("Toast", ex); }
                 _pill.Visibility = Visibility.Collapsed;
                 _queue.Finished();
