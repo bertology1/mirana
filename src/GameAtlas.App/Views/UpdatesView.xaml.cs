@@ -61,7 +61,7 @@ public sealed partial class UpdatesView : UserControl, IInputView
         switch (action)
         {
             case GameAction.X when !_checking: App.Services.Sounds.Play(UiSound.Confirm); _ = CheckAsync(); break;
-            case GameAction.B or GameAction.Menu: App.Services.Sounds.Play(UiSound.Back); BackRequested?.Invoke(); break;
+            case GameAction.B: App.Services.Sounds.Play(UiSound.Back); BackRequested?.Invoke(); break;
         }
     }
 

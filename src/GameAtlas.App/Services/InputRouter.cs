@@ -5,7 +5,7 @@ using VirtualKey = Windows.System.VirtualKey;
 
 namespace GameAtlas.App.Services;
 
-public enum GameAction { Up, Down, Left, Right, A, B, X, Y, LB, RB, Menu, View, LT, RT }
+public enum GameAction { Up, Down, Left, Right, A, B, X, Y, LB, RB, View, LT, RT } // #294: no Menu: ☰ does nothing
 
 /// <summary>
 /// Turns gamepad and keyboard input into <see cref="GameAction"/>s.
@@ -24,7 +24,7 @@ public sealed class InputRouter
         (GamepadButtons.A, GameAction.A), (GamepadButtons.B, GameAction.B),
         (GamepadButtons.X, GameAction.X), (GamepadButtons.Y, GameAction.Y),
         (GamepadButtons.LeftShoulder, GameAction.LB), (GamepadButtons.RightShoulder, GameAction.RB),
-        (GamepadButtons.Menu, GameAction.Menu), (GamepadButtons.View, GameAction.View),
+        (GamepadButtons.View, GameAction.View),
         (GamepadButtons.DPadUp, GameAction.Up), (GamepadButtons.DPadDown, GameAction.Down),
         (GamepadButtons.DPadLeft, GameAction.Left), (GamepadButtons.DPadRight, GameAction.Right),
     ];
@@ -145,7 +145,6 @@ public sealed class InputRouter
             VirtualKey.Y => GameAction.Y,
             VirtualKey.Q => GameAction.LB,
             VirtualKey.E => GameAction.RB,
-            VirtualKey.Tab => GameAction.Menu,
             VirtualKey.PageUp => GameAction.LT,
             VirtualKey.PageDown => GameAction.RT,
             _ => null,

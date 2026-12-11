@@ -52,7 +52,6 @@ public static class ControllerGlyphs
         (ControllerKind.PlayStation, "X") => "Square",
         (ControllerKind.PlayStation, "Y") => "Triangle",
         (_, "⧉") => "View",
-        (_, "☰" or "≡") => "Menu",
         (_, "◀▶") => "Left or right",
         _ => button,
     };

@@ -380,8 +380,11 @@ public class SquareArtTests
         var choices = await service.ChoicesAsync(game, SgdbCategory.PortraitGrid, null);
         var picked = await service.ApplyAsync(game, SgdbCategory.PortraitGrid, choices[0]);
         Assert.Equal(picked!.Art.Cover, picked.Art.Tile);
+        Assert.False(await service.HasOverrideAsync(game.Id, ArtKind.Hero)); // #294: Reset shows only on the changed tab
+        Assert.True(await service.HasOverrideAsync(game.Id, ArtKind.Cover));
         var reset = await service.ResetAsync(picked, ArtKind.Cover);
         Assert.Equal("auto-square", reset.Art.Tile);
+        Assert.False(await service.HasOverrideAsync(game.Id, ArtKind.Cover));
     }
 }
 

@@ -91,6 +91,22 @@ public sealed partial class ArtPickerView : UserControl, IInputView
 
     private PickerType Type => Types[_type];
     private int ChipCount => Type.Styles.Length + 2;
+
+    /// <summary>#294: the player changed this tab's art: "Reset to store art" shows after the chips.</summary>
+    private bool _changed;
+    private bool ResetFocused => _changed && _zone == Zone.Chips && _chipFocus == ChipCount;
+
+    private async Task RefreshChangedAsync()
+    {
+        if (_game is not { } game) return;
+        var slot = Type.Slot == ArtKind.Square ? ArtKind.Cover : Type.Slot;
+        var changed = await App.Services.Artwork.HasOverrideAsync(game.Id, slot);
+        if (_game != game || changed == _changed) return;
+        _changed = changed;
+        if (!changed && _chipFocus >= ChipCount) _chipFocus = _chip;
+        BuildChips();
+        UpdateHints();
+    }
     private bool AnimatedChip => _chip == ChipCount - 1;
     private string? StyleFilter => _chip > 0 && !AnimatedChip ? Type.Styles[_chip - 1].Style : null;
 
@@ -98,6 +114,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
     {
         _game = game;
         _type = 0;
+        _changed = false;
         _chip = 0;
         _zone = Zone.Grid;
         _sgdbGameId = null;
@@ -143,7 +160,6 @@ public sealed partial class ArtPickerView : UserControl, IInputView
                 BackRequested?.Invoke();
                 return;
             case GameAction.Y: sounds.Play(UiSound.Page); _ = OpenMatchAsync(); return;
-            case GameAction.Menu: sounds.Play(UiSound.Confirm); _ = ResetAsync(); return;
         }
 
         if (_zone == Zone.Chips)
@@ -152,7 +168,11 @@ public sealed partial class ArtPickerView : UserControl, IInputView
             {
                 case GameAction.Left: MoveChip(_chipFocus - 1); break;
                 case GameAction.Right: MoveChip(_chipFocus + 1); break;
-                case GameAction.Down: _zone = Zone.Grid; sounds.Play(UiSound.Move); BuildChips(); Select(_index); break;
+                case GameAction.Down: _zone = Zone.Grid; sounds.Play(UiSound.Move); BuildChips(); Select(_index); UpdateHints(); break;
+                case GameAction.A when ResetFocused: // #294: Reset to store art
+                    sounds.Play(UiSound.Confirm);
+                    _ = ResetAsync();
+                    break;
                 case GameAction.A when _chipFocus != _chip:
                     sounds.Play(UiSound.Confirm);
                     _chip = _chipFocus;
@@ -203,10 +223,11 @@ public sealed partial class ArtPickerView : UserControl, IInputView
 
     private void MoveChip(int index)
     {
-        var next = Math.Clamp(index, 0, ChipCount - 1);
+        var next = Math.Clamp(index, 0, ChipCount - (_changed ? 0 : 1)); // past the styles: Reset to store art (#294)
         App.Services.Sounds.Play(next == _chipFocus ? UiSound.Bump : UiSound.Move);
         _chipFocus = next;
         BuildChips();
+        UpdateHints();
     }
 
     // ---- loading ----------------------------------------------------------------------------------------------
@@ -226,6 +247,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         _index = 0;
         BuildTabs();
         BuildChips();
+        _ = RefreshChangedAsync(); // #294: this tab's Reset to store art
         UpdatePreviewFrame();
         UpdateHints();
         SizeCells();
@@ -322,6 +344,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         Toast?.Invoke($"{Type.Label} updated for {game.Title}");
         RefreshBadges();
         UpdatePreview();
+        await RefreshChangedAsync();
     }
 
     private async Task ResetAsync()
@@ -334,6 +357,7 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         Toast?.Invoke($"{Type.Label} reset to the store's art for {game.Title}");
         RefreshBadges();
         UpdatePreview();
+        await RefreshChangedAsync();
     }
 
     private async Task ShowFullAsync(SgdbImage image)
@@ -672,6 +696,30 @@ public sealed partial class ArtPickerView : UserControl, IInputView
             chip.Tapped += (_, _) => { if (index != _chip) { _chip = _chipFocus = index; _zone = Zone.Grid; App.Services.Sounds.Play(UiSound.Confirm); _ = LoadAsync(); } };
             Chips.Children.Add(chip);
         }
+        if (_changed) Chips.Children.Add(ResetChip());
+    }
+
+    /// <summary>#294: "↺ Reset to store art", after the style chips; shown only when this art was changed. A resets it.</summary>
+    private Border ResetChip()
+    {
+        var focused = ResetFocused;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        row.Children.Add(new FontIcon { Glyph = "\uE7A7", FontSize = 16, Foreground = new SolidColorBrush(Ink), VerticalAlignment = VerticalAlignment.Center });
+        row.Children.Add(new TextBlock
+        {
+            Text = "Reset to store art", FontSize = 16, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Ink), VerticalAlignment = VerticalAlignment.Center,
+        });
+        var chip = new Border
+        {
+            Height = 38, Padding = new Thickness(14, 0, 16, 0), Margin = new Thickness(12, 0, 0, 0), CornerRadius = new CornerRadius(19),
+            Background = new SolidColorBrush(Color.FromArgb(255, 0x1C, 0x1F, 0x23)),
+            BorderBrush = new SolidColorBrush(focused ? Violet : Color.FromArgb(255, 0x3C, 0x3F, 0x41)),
+            BorderThickness = new Thickness(focused ? 3 : 1), Child = row,
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, "Reset to store art");
+        chip.Tapped += (_, _) => { App.Services.Sounds.Play(UiSound.Confirm); _ = ResetAsync(); };
+        return chip;
     }
 
     private void ShowStatus(string? text, string? detail = null)
@@ -684,8 +732,9 @@ public sealed partial class ArtPickerView : UserControl, IInputView
 
     private void UpdateHints()
     {
-        if (_retry) Hints.SetHints(("≡", "Reset to store art"), ("Y", "Wrong game?"), ("B", "Back"), ("A", "Retry"));
-        else if (_images.Count == 0) Hints.SetHints(("≡", "Reset to store art"), ("Y", "Wrong game?"), ("B", "Back"));
-        else Hints.SetHints(("≡", "Reset to store art"), ("Y", "Wrong game?"), ("X", "Full screen"), ("B", "Back"), ("A", "Use this"));
+        if (ResetFocused) Hints.SetHints(("Y", "Wrong game?"), ("B", "Back"), ("A", "Reset to store art"));
+        else if (_retry) Hints.SetHints(("Y", "Wrong game?"), ("B", "Back"), ("A", "Retry"));
+        else if (_images.Count == 0) Hints.SetHints(("Y", "Wrong game?"), ("B", "Back"));
+        else Hints.SetHints(("Y", "Wrong game?"), ("X", "Full screen"), ("B", "Back"), ("A", "Use this"));
     }
 }
