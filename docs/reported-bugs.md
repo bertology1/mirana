@@ -5,6 +5,8 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-11 | 0.25.680.0 or later | Uninstalling a game: the dialog says it is closing the store. Why close the store to uninstall? | |
+| 2026-12-11 | 0.25.680.0 or later | Uninstalling a game with keyboard or mouse: the hold-to-confirm only fills halfway, so the game can't be deleted and the user is stuck in the dialog. | |
 | 2026-12-11 | 0.25.674.0 | After restarting the device, Game Atlas starts with "the app was closed unexpectedly" (the crash notice), even though it wasn't closed by the user. | #297 |
 | 2026-12-11 | 0.25.674.0 | Installing a Steam game doesn't progress: the activity goes to "Preparing" and never moves beyond it. | #296 |
 | 2026-12-11 | 0.24 | Installing a Steam game: after choosing the install location in Game Atlas's install dialog, Steam's own install window appeared a few seconds later and asked for the location again. Expected: Steam uses the drive chosen in Game Atlas and its window never appears (#281). | #291 |
