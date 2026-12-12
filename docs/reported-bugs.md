@@ -5,6 +5,8 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-12 | 0.25 | Square artwork on Home doesn't persist: after a restart, Home goes back to posters (#287). | Waiting |
+| 2026-12-12 | 0.25 | The drifting smoke at the bottom of Home doesn't move any more (#278). | Waiting |
 | 2026-12-11 | 0.25.700.0 or earlier | The Game Bar widget shows blank (nothing in it). | #301 |
 | 2026-12-11 | 0.25.680 | Still shows the crash notice after the device restarts (#297 not fixed). Sentry MIRANA-8 (issue 7893209956): "System.UnauthorizedAccessException in Toast: Access is denied", 5 times; breadcrumbs view CrashReport › action A › view Home; tag closed_the_app: no; ROG Xbox Ally X, Windows 10.0.26300. | #300 |
 | 2026-12-11 | 0.25.680.0 or later | Uninstalling a game: the dialog says it is closing the store. Why close the store to uninstall? | #298 |
