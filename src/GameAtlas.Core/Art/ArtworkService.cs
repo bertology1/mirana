@@ -18,6 +18,24 @@ namespace GameAtlas.Core.Art;
 /// <summary>Progress of the artwork pass of a sync (#64), for the hint bar.</summary>
 public sealed record ArtSyncProgress(string? Game, int Done, int Total, int NewArtworks, bool Finished);
 
+/// <summary>#287: how far the square-art sync is: installed games checked so far, of all of them.</summary>
+public sealed record SquareSyncProgress(int Done, int Total, string? Game);
+
+/// <summary>#287: how a square-art sync ended.</summary>
+public enum SquareSyncOutcome
+{
+    /// <summary>Every installed game has square art, or SteamGridDB has none for it (it shows its poster cropped).</summary>
+    Complete,
+    /// <summary>The player cancelled.</summary>
+    Cancelled,
+    /// <summary>Offline, rate-limited, a SteamGridDB error or a failed download. What was found so far stays cached.</summary>
+    Interrupted,
+    /// <summary>No SteamGridDB key.</summary>
+    NoKey,
+}
+
+public sealed record SquareSyncResult(SquareSyncOutcome Outcome, int Done, int Total, IReadOnlyList<Game>? Games);
+
 public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtStore store, Func<ArtworkSettings> settings,
     bool autoLookups = true, TimeSpan? pace = null)
     : ILibraryEnricher
@@ -40,6 +58,14 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
     public int LastNewArtworks { get; private set; }
 
     private DateTimeOffset _lastRequest = DateTimeOffset.MinValue;
+
+    /// <summary>
+    /// #287: true while the square-art sync runs (the setting is pending: not saved yet). With the setting itself, the
+    /// only times a sync looks up square art; posters (the default) never ask SteamGridDB for squares.
+    /// </summary>
+    public bool SquarePending { get; set; }
+
+    private bool WantsSquare => settings().SquareTiles || SquarePending;
 
     public SteamGridDbClient Client => sgdb;
 
@@ -111,6 +137,7 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
 
     public async Task<IReadOnlyList<Game>> ApplyKnownAsync(IReadOnlyList<Game> games, CancellationToken ct)
     {
+        await store.FixNonPosterCoversAsync(MeasureLocal);
         var auto = await store.AutoAsync();
         var overrides = await store.OverridesAsync();
         return games.Select(g => Compose(g, auto, overrides)).ToList();
@@ -133,7 +160,7 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
         // Pass 2 (#64): installed games only, the most recently played first, one at a time.
         var todo = games.Where(g => g.IsInstalled)
             .OrderByDescending(g => g.LastPlayed ?? DateTimeOffset.MinValue)
-            .Where(g => NeedsLookup(g, auto.GetValueOrDefault(g.Id), now)).Take(MaxLookupsPerSync).ToList();
+            .Where(g => NeedsLookup(g, auto.GetValueOrDefault(g.Id), now, WantsSquare)).Take(MaxLookupsPerSync).ToList();
         if (todo.Count == 0) { LastReport = ["SteamGridDB: nothing to look up"]; return null; }
 
         var saved = 0;
@@ -151,6 +178,7 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
                 var before = Count(art);
                 double? aspect = previous?.CoverAspect;
                 var squareNote = "not needed";
+                var squareChecked = previous?.SquareChecked == true;
 
                 var missing = Missing(StoreArt(game)).ToList();
                 if (missing.Count > 0 && (gameId ??= await ResolveAsync(game, ct, paced: true)) is { } id)
@@ -161,28 +189,27 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
                         {
                             ArtKind.Hero => SgdbCategory.Hero,
                             ArtKind.Logo => SgdbCategory.Logo,
-                            _ => SgdbCategory.SquareGrid,
+                            // The Cover slot is the Library's 2:3 poster (#92): never square art, which goes to Square.
+                            _ => SgdbCategory.PortraitGrid,
                         };
                         await PaceAsync(ct);
                         var images = await sgdb.ImagesAsync(id, category, hideFlagged: settings().HideFlagged, ct: ct);
-                        if (images.Count == 0 && kind == ArtKind.Cover && sgdb.LastStatus == SgdbStatus.Ok)
-                        {
-                            await PaceAsync(ct);
-                            images = await sgdb.ImagesAsync(id, SgdbCategory.PortraitGrid, hideFlagged: settings().HideFlagged, ct: ct);
-                        }
                         if (sgdb.LastStatus != SgdbStatus.Ok) break;
                         if (images.Count == 0) continue;
                         await PaceAsync(ct);
                         var local = await cache.GetAsync(Pick(images).Url, ct);
-                        if (local is not null) art = art.With(kind, local);
-                        else complete = false;
+                        if (local is null) { complete = false; continue; }
+                        if (kind == ArtKind.Cover && MeasureLocal(local) is { } got && !ImageSize.IsPoster(got)) continue; // not 2:3
+                        art = art.With(kind, local);
                     }
                 }
 
-                // Home tiles are square: a portrait or landscape cover gets a square version when SteamGridDB has one.
+                // #287: only with square artwork on Home (or turning on): a portrait or landscape cover gets a square
+                // version when SteamGridDB has one.
                 var merged = StoreArt(game).Overlay(art);
-                if (sgdb.LastStatus == SgdbStatus.Ok && merged.Cover is { } cover && merged.Square is null)
+                if (WantsSquare && sgdb.LastStatus == SgdbStatus.Ok && merged.Cover is { } cover && merged.Square is null)
                 {
+                    squareChecked = true;
                     aspect ??= await CoverAspectAsync(cover, ct);
                     if (aspect is { } a && !ImageSize.IsSquare(a) && (gameId ??= await ResolveAsync(game, ct, paced: true)) is { } sid)
                     {
@@ -209,7 +236,7 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
                 // Saved game by game, so an interrupted sync (or a restart) carries on where it stopped (#64).
                 await store.SetAutoAsync(new Dictionary<string, AutoArt>
                 {
-                    [game.Id] = new AutoArt { Art = art, SgdbGameId = gameId, CheckedAt = now, CoverAspect = aspect, SquareChecked = true },
+                    [game.Id] = new AutoArt { Art = art, SgdbGameId = gameId, CheckedAt = now, CoverAspect = aspect, SquareChecked = squareChecked },
                 });
                 saved++;
                 LastNewArtworks += Math.Max(0, Count(art) - before);
@@ -224,19 +251,88 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
         return await ApplyKnownAsync(games, ct);
     }
 
+    /// <summary>
+    /// #287: Settings › Square artwork on Home. Checks every installed game for a square version, one at a time and
+    /// paced as in a sync, and saves each find at once (so a retry or a later turn-on carries on from the cache). A game
+    /// already done (square art, or SteamGridDB checked and had none) costs no request. <paramref name="games"/> are
+    /// the games as shown (store + found + picked art).
+    /// </summary>
+    public async Task<SquareSyncResult> SquareSyncAsync(IReadOnlyList<Game> games, IProgress<SquareSyncProgress>? progress, CancellationToken ct)
+    {
+        var installed = games.Where(g => g.IsInstalled).OrderByDescending(g => g.LastPlayed ?? DateTimeOffset.MinValue).ToList();
+        var total = installed.Count;
+        var done = 0;
+        var auto = await store.AutoAsync();
+        bool Done(Game g) => g.Art.Square is not null || auto.GetValueOrDefault(g.Id)?.SquareChecked == true;
+        var todo = installed.Where(g => !Done(g)).ToList();
+        done = total - todo.Count;
+        progress?.Report(new SquareSyncProgress(done, total, null));
+        if (todo.Count == 0) return new SquareSyncResult(SquareSyncOutcome.Complete, done, total, null);
+        if (!sgdb.IsAvailable) return new SquareSyncResult(SquareSyncOutcome.NoKey, done, total, null);
+
+        try
+        {
+            foreach (var game in todo)
+            {
+                ct.ThrowIfCancellationRequested();
+                progress?.Report(new SquareSyncProgress(done, total, game.Title));
+                var previous = auto.GetValueOrDefault(game.Id);
+                // A new entry is dated long ago, so the next sync still fills any other missing art straight away.
+                var entry = previous ?? new AutoArt { CheckedAt = DateTimeOffset.MinValue };
+                var art = entry.Art;
+                var aspect = entry.CoverAspect;
+                var gameId = entry.SgdbGameId;
+                if (game.Art.Cover is { } cover)
+                {
+                    aspect ??= await CoverAspectAsync(cover, ct);
+                    if (aspect is not { } a || !ImageSize.IsSquare(a))
+                    {
+                        gameId ??= await ResolveAsync(game, ct, paced: true);
+                        if (sgdb.LastStatus != SgdbStatus.Ok) return new SquareSyncResult(SquareSyncOutcome.Interrupted, done, total, null);
+                        if (gameId is { } sid)
+                        {
+                            await PaceAsync(ct);
+                            var squares = await sgdb.ImagesAsync(sid, SgdbCategory.SquareGrid, hideFlagged: settings().HideFlagged, ct: ct);
+                            if (sgdb.LastStatus != SgdbStatus.Ok) return new SquareSyncResult(SquareSyncOutcome.Interrupted, done, total, null);
+                            if (squares.Count > 0)
+                            {
+                                await PaceAsync(ct);
+                                var square = await cache.GetAsync(Pick(squares).Url, ct);
+                                if (square is null) return new SquareSyncResult(SquareSyncOutcome.Interrupted, done, total, null);
+                                art = art.With(ArtKind.Square, square);
+                            }
+                        }
+                    }
+                }
+                await store.SetAutoAsync(new Dictionary<string, AutoArt>
+                {
+                    [game.Id] = entry with { Art = art, SgdbGameId = gameId, CoverAspect = aspect, SquareChecked = true },
+                });
+                done++;
+                progress?.Report(new SquareSyncProgress(done, total, game.Title));
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            return new SquareSyncResult(SquareSyncOutcome.Cancelled, done, total, null);
+        }
+        return new SquareSyncResult(SquareSyncOutcome.Complete, done, total, await ApplyKnownAsync(games, CancellationToken.None));
+    }
+
     private static int Count(GameArt a) =>
         (a.Cover is null ? 0 : 1) + (a.Hero is null ? 0 : 1) + (a.Logo is null ? 0 : 1) + (a.Icon is null ? 0 : 1) + (a.Square is null ? 0 : 1);
 
     /// <summary>
-    /// Whether a game needs a SteamGridDB lookup: missing art, or a cover whose shape isn't known yet or isn't square
-    /// with no square version found. Games SteamGridDB had nothing for are retried after <see cref="RecheckAfter"/>.
+    /// Whether a game needs a SteamGridDB lookup: missing art, or (with <paramref name="square"/>, #287) a cover whose
+    /// shape isn't known yet or isn't square with no square version found. Games SteamGridDB had nothing for are
+    /// retried after <see cref="RecheckAfter"/>.
     /// </summary>
-    public static bool NeedsLookup(Game g, AutoArt? auto, DateTimeOffset now)
+    public static bool NeedsLookup(Game g, AutoArt? auto, DateTimeOffset now, bool square = true)
     {
-        if (auto is null) return Missing(StoreArt(g)).Any() || StoreArt(g).Square is null && StoreArt(g).Cover is not null;
+        if (auto is null) return Missing(StoreArt(g)).Any() || square && StoreArt(g).Square is null && StoreArt(g).Cover is not null;
         var merged = StoreArt(g).Overlay(auto.Art);
-        if (merged.Square is null && merged.Cover is not null && !auto.SquareChecked) return true; // shape never checked
-        var wantsSquare = merged.Square is null && auto.CoverAspect is { } a && !ImageSize.IsSquare(a);
+        if (square && merged.Square is null && merged.Cover is not null && !auto.SquareChecked) return true; // shape never checked
+        var wantsSquare = square && merged.Square is null && auto.CoverAspect is { } a && !ImageSize.IsSquare(a);
         return (Missing(merged).Any() || wantsSquare) && now - auto.CheckedAt > RecheckAfter;
     }
 
@@ -247,6 +343,10 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
         var local = cover.StartsWith("http", StringComparison.OrdinalIgnoreCase) ? await cache.GetAsync(cover, ct) : cover;
         return local is null ? null : ImageSize.Aspect(local);
     }
+
+    /// <summary>Width / height of a local image file, or null for a web address or an unreadable file.</summary>
+    private static double? MeasureLocal(string path) =>
+        path.StartsWith("http", StringComparison.OrdinalIgnoreCase) || !File.Exists(path) ? null : ImageSize.Aspect(path);
 
     private static string Size(string path) => ImageSize.Read(path) is { } sz ? $"{sz.Width}x{sz.Height}" : "?";
 
@@ -330,6 +430,16 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
     }
 
     public async Task<bool> HasOverrideAsync(string gameId) => (await store.OverridesAsync()).ContainsKey(gameId);
+
+    /// <summary>
+    /// #294: whether the player changed this slot (what <see cref="ResetAsync"/> with the same kind puts back). The
+    /// cover counts the square art too, as resetting the cover resets both.
+    /// </summary>
+    public async Task<bool> HasOverrideAsync(string gameId, ArtKind kind)
+    {
+        if ((await store.OverridesAsync()).GetValueOrDefault(gameId) is not { } art) return false;
+        return art.Get(kind) is not null || (kind == ArtKind.Cover && art.Get(ArtKind.Square) is not null);
+    }
 
     private static Game Compose(Game g, IReadOnlyDictionary<string, AutoArt> auto, IReadOnlyDictionary<string, GameArt> overrides)
     {

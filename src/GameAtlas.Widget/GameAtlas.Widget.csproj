@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The Game Atlas widget for Xbox Game Bar (#163, #170). A .NET UWP app (Windows.UI.Xaml), compiled ahead of time to
+    one exe, and shipped inside the Game Atlas package under Widget\ (GameAtlas.App publishes it; this project is not
+    packaged on its own). It is a thin renderer: it hosts the in-process App Service the Atlas Broker connects to,
+    sends button presses, and draws the view the broker sends back. Code-only UI, no XAML files.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <UseUwp>true</UseUwp>
+    <RootNamespace>GameAtlas.Widget</RootNamespace>
+    <AssemblyName>GameAtlas.Widget</AssemblyName>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <PublishAot>true</PublishAot>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <CsWinRTIncludes>Microsoft.Gaming.XboxGameBar</CsWinRTIncludes>
+    <CsWinRTExcludes>Microsoft.Gaming.XboxGameBar.Private</CsWinRTExcludes>
+    <!-- Game Atlas's package has its own manifest; this project only makes the exe. -->
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <GenerateAppxPackageOnBuild>false</GenerateAppxPackageOnBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Gaming.XboxGameBar" Version="7.3.2607010" GeneratePathProperty="true" />
+    <PackageReference Include="Microsoft.Windows.CsWinRT" Version="2.2.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <CsWinRTInputs Include="$(PkgMicrosoft_Gaming_XboxGameBar)\lib\uap10.0\Microsoft.Gaming.XboxGameBar.winmd" />
+    <!-- The protocol is shared with the broker; it has no other Core dependency. -->
+    <Compile Include="..\GameAtlas.Core\FrameGen\WidgetProtocol.cs" Link="WidgetProtocol.cs" />
+  </ItemGroup>
+</Project>

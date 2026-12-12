@@ -43,16 +43,14 @@
   </ItemGroup>
 
   <!--
-    SteamGridDB and RAWG access, injected at build time and never committed. CI sets STEAMGRIDDB_API_KEY from a
-    repository secret, and RAWGIO_API_KEY likewise (optionally STEAMGRIDDB_PROXY_URL / RAWG_PROXY_URL for a proxy that holds the key instead).
+    SteamGridDB access, injected at build time and never committed. CI sets STEAMGRIDDB_API_KEY from a repository
+    secret (optionally STEAMGRIDDB_PROXY_URL for a proxy that holds the key instead).
     SENTRY_DSN (a secret too) is where crash reports go, only with the user's consent (#36); without it none are offered.
     The generated file lives in obj/, which is gitignored; its contents are never written to the log.
   -->
   <PropertyGroup>
     <SteamGridDbApiKey Condition="'$(SteamGridDbApiKey)' == ''">$(STEAMGRIDDB_API_KEY)</SteamGridDbApiKey>
     <SteamGridDbProxyUrl Condition="'$(SteamGridDbProxyUrl)' == ''">$(STEAMGRIDDB_PROXY_URL)</SteamGridDbProxyUrl>
-    <RawgApiKey Condition="'$(RawgApiKey)' == ''">$(RAWGIO_API_KEY)</RawgApiKey>
-    <RawgProxyUrl Condition="'$(RawgProxyUrl)' == ''">$(RAWG_PROXY_URL)</RawgProxyUrl>
     <SentryDsn Condition="'$(SentryDsn)' == ''">$(SENTRY_DSN)</SentryDsn>
   </PropertyGroup>
   <Target Name="GenerateBuildSecrets" BeforeTargets="CoreCompile;XamlPreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
@@ -60,16 +58,12 @@
       <BuildSecretsFile>$(IntermediateOutputPath)BuildSecrets.g.cs</BuildSecretsFile>
       <_SgdbKey>$([System.Text.RegularExpressions.Regex]::Replace('$(SteamGridDbApiKey)', '[^A-Za-z0-9_\-]', ''))</_SgdbKey>
       <_SgdbProxy>$([System.Text.RegularExpressions.Regex]::Replace('$(SteamGridDbProxyUrl)', '[^A-Za-z0-9_:/\.\-]', ''))</_SgdbProxy>
-      <_RawgKey>$([System.Text.RegularExpressions.Regex]::Replace('$(RawgApiKey)', '[^A-Za-z0-9_\-]', ''))</_RawgKey>
-      <_RawgProxy>$([System.Text.RegularExpressions.Regex]::Replace('$(RawgProxyUrl)', '[^A-Za-z0-9_:/\.\-]', ''))</_RawgProxy>
       <_SentryDsn>$([System.Text.RegularExpressions.Regex]::Replace('$(SentryDsn)', '[^A-Za-z0-9_:/@\.\-]', ''))</_SentryDsn>
       <_BuildSecretsText>namespace GameAtlas.App%3B
 internal static class BuildSecrets
 {
     public const string SteamGridDbApiKey = "$(_SgdbKey)"%3B
     public const string SteamGridDbProxyUrl = "$(_SgdbProxy)"%3B
-    public const string RawgApiKey = "$(_RawgKey)"%3B
-    public const string RawgProxyUrl = "$(_RawgProxy)"%3B
     public const string SentryDsn = "$(_SentryDsn)"%3B
 }
 </_BuildSecretsText>
@@ -85,6 +79,50 @@ internal static class BuildSecrets
   <ItemGroup>
     <ProjectReference Include="..\GameAtlas.Core\GameAtlas.Core.csproj" />
   </ItemGroup>
+
+  <!--
+    Xbox Game Bar widget and Atlas Broker (#163, #170): one package. Before packaging, publish the widget (a .NET UWP
+    app, Native AOT, one exe) into Widget\ and the broker next to GameAtlas.exe (it uses the same self-contained
+    runtime files, so only its own three files are added). The Game Bar SDK's dll and winmds go at the package root,
+    where the manifest's activatable classes and proxy stub point. Set SkipGameBarWidget=true to build without them, or
+    GameBarPrebuilt=true when CI has already run dotnet publish for both into obj\widget and obj\broker.
+  -->
+  <PropertyGroup>
+    <GameBarSdkVersion>7.3.2607010</GameBarSdkVersion>
+    <GameBarSdkRid Condition="'$(RuntimeIdentifier)' == 'win-arm64'">win10-arm64</GameBarSdkRid>
+    <GameBarSdkRid Condition="'$(RuntimeIdentifier)' != 'win-arm64'">win10-x64</GameBarSdkRid>
+    <WidgetPlatform Condition="'$(RuntimeIdentifier)' == 'win-arm64'">ARM64</WidgetPlatform>
+    <WidgetPlatform Condition="'$(RuntimeIdentifier)' != 'win-arm64'">x64</WidgetPlatform>
+    <WidgetPublishDir>$(MSBuildProjectDirectory)\obj\widget\$(RuntimeIdentifier)\</WidgetPublishDir>
+    <BrokerPublishDir>$(MSBuildProjectDirectory)\obj\broker\$(RuntimeIdentifier)\</BrokerPublishDir>
+  </PropertyGroup>
+  <Target Name="PublishGameBarWidget" BeforeTargets="AssignTargetPaths"
+          Condition="'$(DesignTimeBuild)' != 'true' and '$(SkipGameBarWidget)' != 'true'">
+    <PropertyGroup>
+      <_WidgetProps>Configuration=$(Configuration);Platform=$(WidgetPlatform);RuntimeIdentifier=$(RuntimeIdentifier);PublishDir=$(WidgetPublishDir)</_WidgetProps>
+      <_BrokerProps>Configuration=$(Configuration);Platform=$(WidgetPlatform);RuntimeIdentifier=$(RuntimeIdentifier);SelfContained=true;PublishDir=$(BrokerPublishDir)</_BrokerProps>
+    </PropertyGroup>
+    <MSBuild Condition="'$(GameBarPrebuilt)' != 'true'" Projects="..\GameAtlas.Widget\GameAtlas.Widget.csproj" Targets="Restore" Properties="$(_WidgetProps);_RestoreSession=$([System.Guid]::NewGuid())" />
+    <MSBuild Condition="'$(GameBarPrebuilt)' != 'true'" Projects="..\GameAtlas.Widget\GameAtlas.Widget.csproj" Targets="Publish" Properties="$(_WidgetProps)" />
+    <MSBuild Condition="'$(GameBarPrebuilt)' != 'true'" Projects="..\GameAtlas.Broker\GameAtlas.Broker.csproj" Targets="Restore" Properties="$(_BrokerProps);_RestoreSession=$([System.Guid]::NewGuid())" />
+    <MSBuild Condition="'$(GameBarPrebuilt)' != 'true'" Projects="..\GameAtlas.Broker\GameAtlas.Broker.csproj" Targets="Publish" Properties="$(_BrokerProps)" />
+    <PropertyGroup>
+      <_GameBarSdk>$(NuGetPackageRoot)microsoft.gaming.xboxgamebar\$(GameBarSdkVersion)\</_GameBarSdk>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(WidgetPublishDir)GameAtlas.Widget.exe')" Text="The Game Bar widget didn't publish to $(WidgetPublishDir)" />
+    <Error Condition="!Exists('$(BrokerPublishDir)GameAtlas.Broker.exe')" Text="The Atlas Broker didn't publish to $(BrokerPublishDir)" />
+    <Error Condition="!Exists('$(_GameBarSdk)lib\uap10.0\Microsoft.Gaming.XboxGameBar.winmd')" Text="The Game Bar SDK isn't in $(_GameBarSdk)" />
+    <!-- No %(…) metadata in these: inside a target it would batch over every Content item. -->
+    <ItemGroup>
+      <Content Include="$(WidgetPublishDir)GameAtlas.Widget.exe" Link="Widget\GameAtlas.Widget.exe" />
+      <Content Include="$(BrokerPublishDir)GameAtlas.Broker.exe" Link="GameAtlas.Broker.exe" />
+      <Content Include="$(BrokerPublishDir)GameAtlas.Broker.dll" Link="GameAtlas.Broker.dll" />
+      <Content Include="$(BrokerPublishDir)GameAtlas.Broker.runtimeconfig.json" Link="GameAtlas.Broker.runtimeconfig.json" />
+      <Content Include="$(_GameBarSdk)runtimes\$(GameBarSdkRid)\native\Microsoft.Gaming.XboxGameBar.dll" Link="Microsoft.Gaming.XboxGameBar.dll" />
+      <Content Include="$(_GameBarSdk)lib\uap10.0\Microsoft.Gaming.XboxGameBar.winmd" Link="Microsoft.Gaming.XboxGameBar.winmd" />
+      <Content Include="$(_GameBarSdk)private\Microsoft.Gaming.XboxGameBar.Private.winmd" Link="Microsoft.Gaming.XboxGameBar.Private.winmd" />
+    </ItemGroup>
+  </Target>
 
   <!-- Lets Visual Studio show "Package and Publish" and deploy the MSIX on F5. -->
   <ItemGroup Condition="'$(DisableMsixProjectCapabilityAddedByProject)' != 'true' and '$(EnableMsixTooling)' == 'true'">

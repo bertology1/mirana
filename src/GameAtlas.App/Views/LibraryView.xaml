@@ -7,33 +7,27 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- #26: "All games" with counts; the sort on the right (Y). -->
-        <Grid x:Name="Header" Margin="80,6,80,0">
-            <!-- #35: the count sits beside the title, on its baseline (the bottom margin is set from the type sizes). -->
-            <StackPanel Orientation="Horizontal" Spacing="16">
-                <TextBlock x:Name="TitleText" Text="All games" VerticalAlignment="Bottom" />
-                <TextBlock x:Name="MetaText" VerticalAlignment="Bottom" />
-            </StackPanel>
-            <StackPanel x:Name="SortPanel" Orientation="Horizontal" Spacing="10" HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+        <!-- #152: the view pills (LT/RT) at the shared spot, 24 px under the tabs. No page title: the tab and the pill
+             say where you are; the sort (Y) is in the hint bar. -->
+        <Grid x:Name="PillRow" Margin="64,24,64,0">
+            <controls:ViewPills x:Name="Pills" />
         </Grid>
 
-        <!-- Filters with counts (X, shown in the hint bar). -->
-        <StackPanel x:Name="FilterRow" Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="80,18,80,4" />
-
+        <!-- #117: the grid starts 24 px under the pills, at 164 px from the top (#152), and fades through an opacity mask (EdgeFade): no solid strip
+             over it, so the backdrop shows through the fade. -->
         <!-- ItemsRepeater virtualizes: only visible tiles exist and decode artwork. -->
         <!-- The space around the grid is the repeater's margin, not the scroller's padding: the scroller clips at its
              padding, which cut off the focused tile's ring and glow at the edges. The top and bottom keep at least the
              grid rule's 16 px focus padding (#61). -->
-        <ScrollViewer x:Name="Scroller" Grid.Row="2"
+        <ScrollViewer x:Name="Scroller" Grid.Row="1"
                       VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-            <ItemsRepeater x:Name="Repeater" Margin="80,22,80,32" ElementPrepared="Repeater_ElementPrepared">
+            <ItemsRepeater x:Name="Repeater" Margin="64,24,64,32" ElementPrepared="Repeater_ElementPrepared">
                 <ItemsRepeater.Layout>
-                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="32" MinColumnSpacing="32"
+                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="48" MinColumnSpacing="40"
                                        ItemsStretch="None" MaximumRowsOrColumns="7" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
@@ -43,9 +37,9 @@
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
         </ScrollViewer>
-        <TextBlock x:Name="EmptyText" Grid.Row="2" Text="No games here." HorizontalAlignment="Center"
+        <TextBlock x:Name="EmptyText" Grid.Row="1" Text="No games here." HorizontalAlignment="Center"
                    VerticalAlignment="Center" Visibility="Collapsed" />
 
-        <controls:HintsBar x:Name="Hints" Grid.Row="3" />
+        <controls:HintsBar x:Name="Hints" Grid.Row="2" HidesWhenCovered="True" />
     </Grid>
 </UserControl>

@@ -37,8 +37,8 @@ public sealed partial class Backdrop : UserControl
     private static readonly TimeSpan MinLeg = TimeSpan.FromSeconds(25), MaxLeg = TimeSpan.FromSeconds(45);
     /// <summary>No input for this long: the pan eases to a stop until the next input (#42).</summary>
     private static readonly TimeSpan IdleAfter = TimeSpan.FromSeconds(90);
-    /// <summary>#25: the hero crossfades over 320 ms once the selection has rested for 120 ms.</summary>
-    private static readonly TimeSpan Fade = Motion.HeroFade;
+    /// <summary>#25, #121: the hero crossfades over 300 ms once the selection has rested for 120 ms.</summary>
+    private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(300);
 
     private readonly DispatcherQueueTimer _debounce;
     private UISettings? _ui;
@@ -48,6 +48,8 @@ public sealed partial class Backdrop : UserControl
     private string? _shownId;
     private bool _useA = true;
     private BackdropMode _mode = BackdropMode.On;
+    private BackdropStyle _style = BackdropStyle.GameDuotone;
+    private Game? _lastGame;
     private bool _motionSetting = true;
     private bool _active = true;
     private bool _dimmed;
@@ -76,6 +78,8 @@ public sealed partial class Backdrop : UserControl
             PlaceLayer(LayerB);
             if (_moving is { } moving && _shownId is not null && moving.Opacity > 0) StartMotion(moving, _shownId, delay: false);
         };
+        BottomShadeLayer.Fill = ShadeBrush();
+        BottomShadeLayer.OpacityTransition = new ScalarTransition { Duration = Fade };
         LayerA.OpacityTransition = new ScalarTransition { Duration = Fade };
         LayerB.OpacityTransition = new ScalarTransition { Duration = Fade };
         Tint.OpacityTransition = new ScalarTransition { Duration = Fade };
@@ -90,6 +94,27 @@ public sealed partial class Backdrop : UserControl
     }
 
     private bool _motionSetUp;
+
+    /// <summary>#277: the static copy of Home's bottom fade, smootherstep in 16 stops (no banding), #0B0F14.</summary>
+    private static LinearGradientBrush ShadeBrush()
+    {
+        var brush = new LinearGradientBrush { StartPoint = new Windows.Foundation.Point(0.5, 0), EndPoint = new Windows.Foundation.Point(0.5, 1) };
+        const int stops = 16;
+        for (var i = 0; i <= stops; i++)
+        {
+            var offset = i / (double)stops;
+            var alpha = GameAtlas.Core.Art.BottomShade.AlphaAt((1 - offset) * GameAtlas.Core.Art.BottomShade.Height);
+            brush.GradientStops.Add(new GradientStop
+            {
+                Offset = offset,
+                Color = Color.FromArgb((byte)Math.Round(alpha * 255), GameAtlas.Core.Art.BottomShade.R, GameAtlas.Core.Art.BottomShade.G, GameAtlas.Core.Art.BottomShade.B),
+            });
+        }
+        return brush;
+    }
+
+    /// <summary>#277: the shown art has the bottom fade baked in, so the static copy is hidden.</summary>
+    private void SetShadeBaked(bool baked) => BottomShadeLayer.Opacity = baked ? 0 : 1;
 
     private void SetupMotion()
     {
@@ -108,9 +133,10 @@ public sealed partial class Backdrop : UserControl
             _ui.AnimationsEnabledChanged += (_, _) => dispatcher.TryEnqueue(UpdateMotion);
         }
         catch (Exception ex) { CrashLog.Write("Backdrop motion (animation setting)", ex); } // falls back to "allowed"
-        try { PowerManager.EnergySaverStatusChanged += (_, _) => dispatcher.TryEnqueue(UpdateMotion); }
+        try { PowerManager.EnergySaverStatusChanged += (_, _) => dispatcher.TryEnqueue(() => { UpdateMotion(); UpdateSmoke(); }); }
         catch (Exception ex) { CrashLog.Write("Backdrop motion (battery saver)", ex); }
         UpdateMotion();
+        SetupSmoke(); // #278
     }
 
     public BackdropMode Mode
@@ -122,6 +148,58 @@ public sealed partial class Backdrop : UserControl
             Visibility = value == BackdropMode.Off ? Visibility.Collapsed : Visibility.Visible;
             if (value == BackdropMode.Off) Clear();
             else ApplyOpacity();
+            UpdateSmoke();
+        }
+    }
+
+    /// <summary>
+    /// The colour treatment (#121): Game duotone (default), Atlas duotone, Duotone + grain or the original art.
+    /// Changing it re-shows the current game in the new style.
+    /// </summary>
+    public BackdropStyle Style
+    {
+        get => _style;
+        set
+        {
+            if (_style == value) return;
+            _style = value;
+            if (_shownKey is not null) { _shownKey = null; _ = LoadAsync(_lastGame); }
+        }
+    }
+
+    private bool _grainSetting = true;
+
+    /// <summary>
+    /// Settings › Appearance › Film grain (#205): on by default with the duotone styles. The grain is baked into the
+    /// duotone (#210), so changing it re-shows the current game; both versions stay cached.
+    /// </summary>
+    /// <summary>#225: the art lightly blurred, baked into the cached duotone; the focus band is lighter with it.</summary>
+    public bool SoftFocus
+    {
+        get => _softFocus;
+        set
+        {
+            if (_softFocus == value) return;
+            _softFocus = value;
+            UpdateFocusBand();
+            if (_shownKey is not null && _style != BackdropStyle.Original) { _shownKey = null; _ = LoadAsync(_lastGame); }
+        }
+    }
+
+    private bool _softFocus;
+
+    /// <summary>#224: the focus band shows on Home only (pages full of text have PageDim instead).</summary>
+    private void UpdateFocusBand() =>
+        FocusBand.Opacity = _dimmed ? 0 : GameAtlas.Core.Art.SoftFocus.BandOpacity(_softFocus);
+
+    public bool GrainEnabled
+    {
+        get => _grainSetting;
+        set
+        {
+            if (_grainSetting == value) return;
+            _grainSetting = value;
+            if (_shownKey is not null && _style != BackdropStyle.Original) { _shownKey = null; _ = LoadAsync(_lastGame); }
         }
     }
 
@@ -136,6 +214,7 @@ public sealed partial class Backdrop : UserControl
     public void SetActive(bool active)
     {
         _active = active;
+        if (active && _motionSetUp) NoteInput(); // #303: back in front counts as input: idle ends
         UpdateMotion();
     }
 
@@ -147,6 +226,7 @@ public sealed partial class Backdrop : UserControl
         {
             _dimmed = value;
             PageDim.Opacity = value ? 0.72 : 0;
+            UpdateFocusBand();
             UpdateMotion();
         }
     }
@@ -235,7 +315,7 @@ public sealed partial class Backdrop : UserControl
     {
         var w = ActualWidth; var h = ActualHeight;
         if (w <= 0 || h <= 0) return;
-        if (layer.Source is BitmapImage { PixelWidth: > 0, PixelHeight: > 0 } bitmap)
+        if (layer.Source is BitmapSource { PixelWidth: > 0, PixelHeight: > 0 } bitmap)
         {
             var fill = Math.Max(w / bitmap.PixelWidth, h / bitmap.PixelHeight);
             layer.Stretch = Stretch.Fill;
@@ -260,20 +340,38 @@ public sealed partial class Backdrop : UserControl
         _shownKey = key;
 
         if (game is null) { Clear(); return; }
+        _lastGame = game;
 
         var width = (int)Math.Clamp(ActualWidth > 0 ? ActualWidth : 1280, 640, 2560);
-        BitmapImage? image = await ImageLoader.LoadAsync(game.Art.Hero, width);
+        BitmapSource? image = null;
         var blurred = false;
-        if (image is null && game.Art.Cover is not null)
+        double? duoLuminance = null;
+        var shadeBaked = false;
+        if (_style != BackdropStyle.Original)
         {
-            image = await ImageLoader.LoadAsync(game.Art.Cover, FallbackDecodeWidth);
-            blurred = image is not null;
+            // #121: the duotone, made once per game and kept; any failure falls back to the original art.
+            DuotoneArt.Result? duo = null;
+            var view = (ActualWidth, ActualHeight, XamlRoot?.RasterizationScale ?? 1.0);
+            try { duo = await DuotoneArt.LoadAsync(game, width, _style, FilmGrain.ShowsOn(_style, _grainSetting), view, _softFocus); }
+            catch (Exception ex) { CrashLog.Write("Backdrop duotone", ex); }
+            if (duo is not null) { image = duo.Image; blurred = duo.Blurred; duoLuminance = duo.Luminance; shadeBaked = duo.ShadeBaked; }
+        }
+        if (image is null)
+        {
+            image = await ImageLoader.LoadAsync(game.Art.Hero, width);
+            if (image is null && game.Art.Cover is not null)
+            {
+                image = await ImageLoader.LoadAsync(game.Art.Cover, FallbackDecodeWidth);
+                blurred = image is not null;
+            }
         }
         if (key != _shownKey) return; // the selection moved on while loading
 
         Tint.Fill = StoreGradient(game.Store);
+        SetShadeBaked(image is not null && shadeBaked);
         var (show, hide) = _useA ? (LayerA, LayerB) : (LayerB, LayerA);
-        _ = MeasureAsync(image is null ? null : blurred ? game.Art.Cover : game.Art.Hero, key);
+        if (duoLuminance is { } measured) BrightnessChanged?.Invoke(measured);
+        else _ = MeasureAsync(image is null ? null : blurred ? game.Art.Cover : game.Art.Hero, key);
         if (image is null)
         {
             show.Opacity = hide.Opacity = 0;
@@ -287,8 +385,8 @@ public sealed partial class Backdrop : UserControl
         show.Source = image;
         show.Tag = blurred;
         PlaceLayer(show);
-        if (image.PixelWidth <= 0)
-            image.ImageOpened += (_, _) =>
+        if (image is BitmapImage { PixelWidth: <= 0 } pending)
+            pending.ImageOpened += (_, _) =>
             {
                 PlaceLayer(show);
                 if (key == _shownKey && ReferenceEquals(_moving, show)) StartMotion(show, game.Id, delay: false);
@@ -302,7 +400,7 @@ public sealed partial class Backdrop : UserControl
         StartMotion(show, game.Id);
 
         // A remote image that fails (e.g. a Steam CDN hero that doesn't exist) falls back to the tint.
-        image.ImageFailed += (_, _) =>
+        if (image is BitmapImage remote) remote.ImageFailed += (_, _) =>
         {
             if (key != _shownKey) return;
             show.Opacity = 0;
@@ -397,6 +495,7 @@ public sealed partial class Backdrop : UserControl
     /// <summary>Pauses or resumes the running pass (it resumes where it left off, so nothing jumps).</summary>
     private void UpdateMotion()
     {
+        UpdateSmoke(); // #278: the smoke follows the same pauses (and stops on battery)
         if (_moving is not { } layer || !_motionSetUp || _motionBroken) return;
         try { UpdateMotion(layer); }
         catch (Exception ex) { _motionBroken = true; CrashLog.Write("Backdrop motion (pause)", ex); }

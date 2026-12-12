@@ -22,18 +22,23 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel>
-                <StackPanel x:Name="Rail" Spacing="4" />
-                <StackPanel x:Name="RailHint" Orientation="Horizontal" Spacing="10" Margin="18,14,0,0">
-                    <Border Height="24" Padding="6,0" CornerRadius="5" Background="#FFC9D2DC">
-                        <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF0B0F14" VerticalAlignment="Center" />
-                    </Border>
-                    <Border Height="24" Padding="6,0" CornerRadius="5" Background="#FFC9D2DC">
-                        <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF0B0F14" VerticalAlignment="Center" />
-                    </Border>
-                    <TextBlock x:Name="RailHintText" Text="Switch category" FontSize="15" Foreground="#FF9AA6B5" VerticalAlignment="Center" />
+            <!-- #236: the categories scroll, so the last ones stay reachable at 150 % text size or on a short window.
+                 The chosen one is always brought into view; the LB/RB hint follows the list. -->
+            <ScrollViewer x:Name="RailScroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled"
+                          VerticalScrollMode="Enabled" IsTabStop="False">
+                <StackPanel Padding="0,4,0,24">
+                    <StackPanel x:Name="Rail" Spacing="4" />
+                    <StackPanel x:Name="RailHint" Orientation="Horizontal" Spacing="10" Margin="18,14,0,0">
+                        <Border Height="24" Padding="6,0" CornerRadius="5" Background="#FFC9D2DC">
+                            <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF0B0F14" VerticalAlignment="Center" />
+                        </Border>
+                        <Border Height="24" Padding="6,0" CornerRadius="5" Background="#FFC9D2DC">
+                            <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF0B0F14" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock x:Name="RailHintText" Text="Switch category" FontSize="15" Foreground="#FF9AA6B5" VerticalAlignment="Center" />
+                    </StackPanel>
                 </StackPanel>
-            </StackPanel>
+            </ScrollViewer>
 
             <Grid Grid.Column="2">
                 <Grid.RowDefinitions>
@@ -41,8 +46,8 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
                 <StackPanel Orientation="Horizontal" Spacing="18" Margin="0,0,0,26">
-                    <Border x:Name="PaneIconBox" Width="60" Height="60" CornerRadius="14" Background="#2E3DDBC4" VerticalAlignment="Center">
-                        <FontIcon x:Name="PaneIcon" FontSize="28" Foreground="#FF3DDBC4" />
+                    <Border x:Name="PaneIconBox" Width="60" Height="60" CornerRadius="14" Background="#2E7A5CFF" VerticalAlignment="Center">
+                        <FontIcon x:Name="PaneIcon" FontSize="28" Foreground="{StaticResource AccentLineBrush}" />
                     </Border>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="PaneTitle" FontSize="32" FontWeight="Bold" Foreground="#FFF4F7FA" />

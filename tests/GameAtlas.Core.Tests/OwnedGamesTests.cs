@@ -256,7 +256,7 @@ public class OwnedGamesInTheLibraryTests
         Assert.False(bare.IsInstalled);
 
         var filters = GameAtlas.Core.Navigation.LibraryGrid.Filters(games);
-        Assert.Contains(filters, f => f.Filter.Store == StoreId.Gog && f.Count == 1);
+        Assert.Contains(filters, f => f.Filter.Store == StoreId.Gog && f.Count == 2);
         foreach (var sort in Enum.GetValues<GameAtlas.Core.Navigation.LibrarySort>())
         foreach (var (filter, count) in filters)
             Assert.Equal(count, GameAtlas.Core.Navigation.LibraryGrid.Apply(games, filter, sort).Count);

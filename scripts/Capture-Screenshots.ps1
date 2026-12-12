@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   CI only: installs the test package, starts Game Atlas with its demo library and saves screenshots of the
-  main screens (home, the Device and Game drawers) to the given folder.
+  main screens (home, the Device drawer, Game options) to the given folder.
 .DESCRIPTION
   Runs on a GitHub-hosted Windows runner. Input is sent as key presses, the same ones a keyboard user would press.
   Never fails the build: problems are reported as warnings.
@@ -9,6 +9,7 @@
 param(
     [Parameter(Mandatory)] [string] $Package,
     [Parameter(Mandatory)] [string] $Certificate,
+    [string[]] $Dependencies = @(),
     [string] $Out = 'screenshots'
 )
 
@@ -144,7 +145,7 @@ try { Set-DisplayResolution -Width 1920 -Height 1080 -Force -ErrorAction Stop; S
 catch { Write-Host "Display resolution unchanged: $($_.Exception.Message)" }
 
 Import-Certificate -FilePath $Certificate -CertStoreLocation Cert:\LocalMachine\TrustedPeople | Out-Null
-Add-AppxPackage -Path $Package
+if ($Dependencies) { Add-AppxPackage -Path $Package -DependencyPath $Dependencies } else { Add-AppxPackage -Path $Package }
 $pkg = Get-AppxPackage -Name 'mshroom.GameAtlas'
 $aumid = "$($pkg.PackageFamilyName)!App"
 Write-Host "Installed $($pkg.PackageFullName)"
@@ -157,6 +158,8 @@ $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
 if (-not $process) {
     $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
     if (Test-Path $crash) { Get-Content $crash | Write-Host }
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', '.NET Runtime'; StartTime = (Get-Date).AddMinutes(-5) } -ErrorAction SilentlyContinue |
+        Select-Object -First 4 | ForEach-Object { Write-Host "[$($_.ProviderName)] $(($_.Message -split "`n" | Select-Object -First 25) -join "`n")" }
     throw 'Game Atlas exited before the screenshots'
 }
 [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
@@ -190,9 +193,10 @@ Save-Screen '05-power'
 Send '{ESC}' 600
 Send '{ESC}' 800
 
-Send '{TAB}' 2500                # Menu: Game drawer
-Save-Screen '06-game-drawer'
-Send '{DOWN}' 400                # Change artwork (#56): the picker, then each type with RB
+Send 'f' 2500                    # X (F): Game options (Menu's game drawer is gone)
+Save-Screen '06-game-options-home'
+Send '{UP}' 400                  # Up from Play: the icons on the art (#279)
+Send '{RIGHT}' 400               # Change artwork (#56): the picker, then each type with RB
 Send '~' 8000
 Save-Screen '22-art-picker'
 Assert-Chrome '22-art-picker' @('Use this', 'Full screen')
@@ -202,7 +206,7 @@ Send 'e' 5000
 Save-Screen '24-art-picker-background'
 Send 'e' 5000
 Save-Screen '25-art-picker-logo'
-Send 'x' 3000                    # X: full screen
+Send 'f' 3000                    # X (F): full screen
 Save-Screen '26-art-picker-full'
 Send '{ESC}' 800
 Send '{ESC}' 1200
@@ -225,21 +229,34 @@ Send '{ESC}' 600
 Send 'e' 3000                    # RB: the Library section (#20): store posters on the 224/32 grid (#61, #63)
 Save-Screen '11-library'
 Assert-Chrome '11-library' @('Game options', 'Play')
-Send 'x' 2500                    # X: Game options, the right drawer (#62)
+Send 'f' 2500                    # X (F): Game options, the right drawer (#62)
 Save-Screen '36-game-options'
-1..5 | ForEach-Object { Send '{DOWN}' 250 }    # Play, Change artwork, Reset, Favourite, Wrong game?, About this game
-Send '~' 2500                    # A: About this game, its own page
-Save-Screen '37-about-game'
+Send '{UP}' 600                  # #279: Up from Play: Favourite, Change artwork, Reset artwork on the art
+Save-Screen '37-game-options-icons'
+Send '{RIGHT}' 600               # Change artwork, its label under it
+Save-Screen '37b-game-options-icon-label'
+Send '{DOWN}' 400                # back to Play
+1..2 | ForEach-Object { Send '{DOWN}' 250 }    # Play, Frame generation (#128), Tuning (#97)
+Send '~' 3000                    # A: Tuning, "Find the sweet spot" with the demo frame logs
+Save-Screen '55-tuning'
+Assert-Chrome '55-tuning' @('Show guide', 'Back')
+Send 'e' 1500                    # RB: goal Best performance
+Save-Screen '56-tuning-best-performance'
+Send '/' 1500                    # Y (/): the guide (where to set the power limit and frame cap)
+Save-Screen '57-tuning-guide'
+Send '{ESC}' 800                 # B: closes the guide
 Send '{ESC}' 1200                # B: back to the Library, same tile
-Send '{UP}' 1200                 # Up from the top row: the filter pills (#63)
-Save-Screen '38-library-filters'
-Send '{ESC}' 800
+Send '{UP}' 1200                 # Up from the top row: the settings cog in the top bar (#164)
+Save-Screen '38-library-settings-cog'
+Send '{RIGHT}' 800               # Right: the profile picture
+Save-Screen '38b-library-profile-focus'
+Send '{ESC}' 800                 # B: back to the same tile
 Send 'q' 1500                    # LB: back to Home
-Send 'x' 2500                    # X on Home: the same drawer
+Send 'f' 2500                    # X (F) on Home: the same drawer
 Save-Screen '39-home-game-options'
 Send '{ESC}' 1200
 
-Send 'y' 1500                    # Y: Search
+Send '/' 1500                    # Y (/): Search
 Send 'ha' 2500                   # typed on a keyboard; a controller uses the on-screen keys
 Save-Screen '12-search'
 Send '{ESC}' 1000
@@ -258,13 +275,163 @@ Save-Screen '13-settings-accounts'
 Assert-Chrome '13-settings-accounts' @('Categories', 'Select')
 Send 'e' 1500                    # RB: the next category, Library
 Save-Screen '27-settings-library'
+Send 'e' 1500                    # RB: Home screen
+Send 'e' 1500                    # RB: Appearance, down to Font style (#82)
+1..12 | ForEach-Object { Send '{DOWN}' 150 }
+Send '{UP}' 300
+Send '{UP}' 300
+Send '{UP}' 300                  # past Backdrop style (#121)
+Send '~' 2000                    # A: the Font style page, Atlas in use
+Save-Screen '43-font-style'
+Assert-Chrome '43-font-style' @('Apply', 'Back')
+Send '{RIGHT}' 400
+Send '{RIGHT}' 400
+Send '~' 2500                    # A: Arcade, the whole app restyles
+Save-Screen '44-font-style-arcade'
+Send '{ESC}' 1500                # B: Settings in the Arcade style
+Save-Screen '45-settings-arcade'
+Send '~' 2000                    # back to Font style and put Atlas back for the rest of the run
+Send '{LEFT}' 400
+Send '{LEFT}' 400
+Send '~' 2500
+Send '{ESC}' 1500
+Send 'e' 1500                    # RB: For You settings: content rating, Not for me, reminders, data sources (#76, #78)
+Save-Screen '52-settings-for-you'
+Send 'e' 1200                    # RB: Artwork
+Send 'e' 1200                    # RB: Sounds
+Send 'e' 1500                    # RB: Notifications (#110): Position, Chime, Show test notifications
+Save-Screen '58-settings-notifications'
+Send '{DOWN}' 300
+Send '{DOWN}' 300
+Send '~' 1000                    # A: Show test notifications; the first toast pops and expands into a pill
+Save-Screen '59-toast-done'
+Start-Sleep -Milliseconds 5300   # the next one: attention (amber)
+Save-Screen '60-toast-attention'
+Start-Sleep -Milliseconds 11800  # the fourth: a big moment with an action ("Hold View to open")
+Save-Screen '61-toast-big'
+Start-Sleep 8                    # the toast has gone; the Device drawer keeps the latest one with an action
+Send '{ESC}' 800                 # B: back to the categories
+Send '{ESC}' 1500                # B: leave Settings (the Device drawer opens from Home and the Library)
+Send '`' 2000
+Save-Screen '62-device-latest-toast'
+Send '{ESC}' 1200
+Send '`' 2500                    # back into Settings the same way as before
+1..10 | ForEach-Object { Send '{DOWN}' 150 }
+Send '{UP}' 400
+Send '~' 1500
+Send '~' 2500                    # Settings opens on the rail
+1..12 | ForEach-Object { Send '{UP}' 150 }   # Settings reopens on the last category: go to the top first
+1..3 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to Appearance (#121)
+Send '{RIGHT}' 1200              # into the pane: Font style, then Backdrop style
+Send '{DOWN}' 400                # Backdrop style: Game duotone (the default)
+Save-Screen '70-settings-backdrop-style'
+Send '{RIGHT}' 400
+Send '{RIGHT}' 2500              # Duotone + grain: the dimmed backdrop behind Settings takes the still grain
+Save-Screen '71-settings-duotone-grain'
+Send '{LEFT}' 400
+Send '{LEFT}' 1500               # back to Game duotone for the rest of the run
+Send '{ESC}' 800                 # B: back to the categories
+1..5 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to Controller (#120)
+Send '{RIGHT}' 1200              # Buttons: what each button does in Game Atlas (#164: no handheld button bindings)
+Save-Screen '66-settings-controller'
+Send '{ESC}' 800                 # B: back to the categories
+Send '{DOWN}' 250                # down the rail to Game improvements (#171)
+Send '{RIGHT}' 1500              # into the pane: In-game controls, Off
+Save-Screen '85-settings-game-improvements'
+Send '{DOWN}' 300
+Send '{DOWN}' 300                # "Preview: Turn on in-game controls?" (demo only)
+Send '~' 2000                    # A: the card over Settings, Turn on focused
+Save-Screen '86-in-game-controls-ask'
+Send '~' 2000                    # A: Turn on (the demo skips Windows' permission prompt): In-game controls are on
+Save-Screen '87-in-game-controls-on'
+Send '~' 1500                    # A: Got it, back to Settings: In-game controls now On
+1..3 | ForEach-Object { Send '{UP}' 250 }
+Save-Screen '88-settings-in-game-controls-on'
+Send '{ESC}' 800                 # B: back to the categories
+Send '{DOWN}' 250                # down the rail to Frame Generation (#129, #136)
+Send '{RIGHT}' 1500              # into the pane: the demo shows Lossless Scaling as ready
+Save-Screen '72-settings-frame-gen-ready'
+1..3 | ForEach-Object { Send '{DOWN}' 250 }  # to "Preview: Lossless Scaling state" (demo only)
+Send '{RIGHT}' 1200              # Not installed: the card with the Steam logo
+Save-Screen '73-settings-frame-gen-not-installed'
+Send '{RIGHT}' 1200              # Setup needed
+Save-Screen '74-settings-frame-gen-setup'
+Send '{RIGHT}' 1200              # An untested LS version: read-only
+Save-Screen '75-settings-frame-gen-untested'
+Send '{RIGHT}' 1200              # A damaged Settings.xml: restore the copy
+Save-Screen '76-settings-frame-gen-damaged'
+Send '{RIGHT}' 1000              # back to Ready for the rest of the run
 Send '{ESC}' 800                 # B: back to the categories
 Send '{ESC}' 1000                # B: leave Settings
+Send 'f' 2500                    # X (F): Game options, with Frame generation under Play (#128)
+Send '{DOWN}' 600                # the Frame generation row: Off
+Save-Screen '77-game-options-frame-gen-off'
+Send 'f' 1500                    # X (F): quick toggle, On · 2x
+Save-Screen '78-game-options-frame-gen-on'
+Send '~' 1800                    # A: the Frame generation panel
+Save-Screen '79-frame-gen-panel'
+Send '{DOWN}' 400                # Mode
+Send '{RIGHT}' 1200              # Adaptive: Target fps replaces Multiplier
+Save-Screen '80-frame-gen-adaptive'
+1..5 | ForEach-Object { Send '{DOWN}' 300 }  # down to Game exe
+Save-Screen '81-frame-gen-exe-row'
+Send '~' 1500                    # A: the game exe list
+Save-Screen '82-frame-gen-exe-list'
+Send '{ESC}' 1000                # B: back to the panel
+Send '/' 1200                    # Y (/): Reset to defaults (Fixed 2x)
+Save-Screen '83-frame-gen-reset'
+Send '{ESC}' 1200                # B: back to Game options, on the Frame generation row
+Save-Screen '84-game-options-after-panel'
+Send '{ESC}' 1500                # B: close Game options
 
 Send 'e' 2500                    # Library, scrolled to the owned games that aren't installed (#27)
 1..12 | ForEach-Object { Send '{DOWN}' 200 }
 Start-Sleep 2
 Save-Screen '14-library-not-installed'
+
+Send 'e' 3000                    # RB: Apps (#73, #74): Steam's apps and the Microsoft Store, then Add app
+Save-Screen '40-apps'
+Assert-Chrome '40-apps' @('Options', 'Open')
+Send 'f' 2000                    # X (F): the app's options
+Save-Screen '41-apps-options'
+Send '{ESC}' 800
+1..3 | ForEach-Object { Send '{RIGHT}' 250 }   # to the Add app tile
+Send '~' 6000                    # A: Add an app, the Start menu's apps with their icons
+Save-Screen '42-add-app'
+Send '{ESC}' 1000                # B: closes, focus back on Add app
+Send 'e' 3500                    # RB: For You (#76): Highlights, on the first suggestion
+Save-Screen '46-for-you-highlights'
+Assert-Chrome '46-for-you-highlights' @('View in store', 'Why this?')
+Send '/' 2000                    # Y (/): Why this?
+Save-Screen '53-for-you-why'
+Send '{ESC}' 1000                # B: close it
+1..5 | ForEach-Object { Send '{RIGHT}' 250 }   # past the last poster to Coming soon
+Send 'f' 1500                    # X (F): remind me on release day
+Save-Screen '54-for-you-reminder'
+Send 'f' 1000                    # X (F): reminder off again
+Send '{LEFT}' 300                # back to the shelf
+Send '{DOWN}' 300                # down to the cards
+Send '{LEFT}' 300
+Send '{LEFT}' 300                # Latest unlock (the cards: go-to, beaten, latest, handheld)
+Send '{RIGHT}' 300
+Send '/' 2500                    # Y (/): Share your progress (#81)
+Save-Screen '47-share-sheet'
+Send '~' 3000                    # A: Send to my phone, the QR code
+Save-Screen '48-share-qr'
+Send '{ESC}' 800                 # B: back to the card
+Send '{ESC}' 1000                # B: close the sheet
+Send '{PGDN}' 2500               # RT: Your games (#77)
+Save-Screen '49-analytics-games'
+Send '{PGDN}' 2500               # RT: Your handheld (#79)
+Save-Screen '50-analytics-health'
+Send '{PGDN}' 2500               # RT: Expedition (#80)
+Send '~' 2500                    # A: the recap
+Send '~' 2500                    # A: next card, the most explored world
+Save-Screen '51-expedition'
+Send '{ESC}' 1000                # B: exit the recap
+Send '{ESC}' 1000                # B: back to Highlights
+Send 'q' 2000                    # LB: Apps
+Send 'q' 2000                    # LB: back to the Library
 
 Send 'q' 2500                    # back to Home
 Send '~' 1600                    # A: the tile flies into the splash cover (#32)
@@ -278,6 +445,103 @@ if (Test-Path $crashFile) { Write-Host '--- crash.txt ---'; Get-Content $crashFi
 
 Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 
+# ---- Real start and the widget (#163, #170) -------------------------------------------------------------------------
+# Everything above runs the demo library. These start Game Atlas for real, with a stand-in Lossless Scaling "install"
+# (a Steam library with LS's manifest and a placeholder exe), then the widget app on its own, and report whether each
+# stays running, with the logs and any Windows crash records. Reported as warnings, never thrown.
+$state = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState"
+function Show-Logs([string[]] $names) {
+    foreach ($n in $names) {
+        $f = Join-Path $state $n
+        if (Test-Path $f) { Write-Host "--- $n ---"; Get-Content $f -Tail 40 | Write-Host }
+    }
+}
+function Show-CrashRecords {
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error', '.NET Runtime', 'Windows Error Reporting'; StartTime = $smokeStart } -ErrorAction SilentlyContinue |
+        Where-Object { $_.Message -match 'GameAtlas' } | Select-Object -First 6 |
+        ForEach-Object { Write-Host "::warning::Windows recorded a crash ($($_.ProviderName)):"; Write-Host ($_.Message -split "`n" | Select-Object -First 20 | Out-String) }
+}
+function Show-WhyExited {
+    Write-Host "Game Atlas processes now: $((Get-Process -Name 'GameAtlas*' -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name) $($_.Id)" }) -join ', ')"
+    Show-Logs 'crash.txt', 'log.txt', 'exceptions.txt'
+    Show-CrashRecords
+}
+$smokeStart = Get-Date
+try {
+    Get-ChildItem $state -Force -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    $steam = Join-Path $env:RUNNER_TEMP 'StandInSteam'
+    $ls = Join-Path $steam 'steamapps\common\Lossless Scaling'
+    New-Item -ItemType Directory -Force $ls | Out-Null
+    Copy-Item "$env:WINDIR\System32\where.exe" (Join-Path $ls 'LosslessScaling.exe')
+    Set-Content (Join-Path $steam 'steamapps\appmanifest_993090.acf') "`"AppState`"`n{`n`t`"appid`"`t`t`"993090`"`n`t`"installdir`"`t`t`"Lossless Scaling`"`n`t`"buildid`"`t`t`"1`"`n}"
+    New-Item -Path 'HKCU:\Software\Valve\Steam' -Force | Out-Null
+    Set-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -Name SteamPath -Value $steam
+
+    $appPid = [GaActivator]::Start($aumid, '')
+    Write-Host "Started Game Atlas for real (pid $appPid), with a stand-in Lossless Scaling"
+    Start-Sleep 40
+    $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+    if ($process) {
+        Write-Host 'Real start: Game Atlas is still running after 40 s'
+        [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+        Start-Sleep 1
+        Save-Screen '88-terms-first-run'   # #261: a fresh install opens on the Beta Terms
+        Send '~' 1200           # Let's go is off until the box is ticked: A ticks it
+        Save-Screen '88-terms-ticked'
+        Send '/' 1500           # Y (/): the full terms, with the QR code
+        Save-Screen '89-terms-read'
+        Send '{ESC}' 1200       # B: back to the box
+        Send '{RIGHT}' 600
+        Send '~' 3000           # A on Let's go: agreed, Home
+        Save-Screen '90-real-start'
+        Send '{ESC}' 1500        # B: Not now, if the in-game controls card is up
+        Save-Screen '91-real-start-not-now'
+        Send '`' 2500           # View: the Device drawer, with the version
+        Save-Screen '92-real-start-device'
+        Send '{ESC}' 1000
+        if (-not (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) { Write-Host '::warning::Real start: Game Atlas exited after Not now' }
+    }
+    else { Write-Host '::warning::Real start: Game Atlas exited within 40 s' }
+    Show-Logs 'crash.txt', 'log.txt'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+    Start-Sleep 2
+
+    $widgetPid = 0
+    try {
+        $widgetPid = [GaActivator]::Start("$($pkg.PackageFamilyName)!Widget", '')
+        Write-Host "Started the widget on its own (pid $widgetPid)"
+    }
+    catch { Write-Host "::warning::Widget: Windows couldn't start it: $($_.Exception.Message)" }
+    Start-Sleep 25
+    $widget = if ($widgetPid) { Get-Process -Id $widgetPid -ErrorAction SilentlyContinue } else { Get-Process -Name 'GameAtlas.Widget' -ErrorAction SilentlyContinue | Select-Object -First 1 }
+    if ($widget) {
+        Write-Host 'Widget: still running after 25 s'
+        Save-Screen '93-widget-standalone'
+    }
+    else { Write-Host '::warning::Widget: exited within 25 s' }
+    $broker = Get-Process -Name 'GameAtlas.Broker' -ErrorAction SilentlyContinue
+    Write-Host "Broker: $(if ($broker) { "running (pid $($broker.Id -join ', '))" } else { 'not running' })"
+    Show-Logs 'widget.log', 'broker.log'
+    Show-CrashRecords
+    # Why Windows didn't start it: the app model's own logs.
+    foreach ($logName in 'Microsoft-Windows-AppModel-Runtime/Admin', 'Microsoft-Windows-TWinUI/Operational', 'Microsoft-Windows-Immersive-Shell/Operational') {
+        # A log this Windows doesn't have throws ("The parameter is incorrect") even with SilentlyContinue: skip it.
+        try {
+            Get-WinEvent -FilterHashtable @{ LogName = $logName; StartTime = $smokeStart } -ErrorAction Stop |
+                Where-Object { $_.Message -match 'GameAtlas|Widget' -or $_.LevelDisplayName -in 'Error', 'Warning' } | Select-Object -First 8 |
+                ForEach-Object { Write-Host "[$logName $($_.Id) $($_.LevelDisplayName)] $(($_.Message -split "`n" | Select-Object -First 6) -join ' ')" }
+        }
+        catch { }
+    }
+}
+catch { Write-Host "::warning::Real start and widget checks: $($_.Exception.Message)" }
+finally {
+    Remove-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -Name SteamPath -ErrorAction SilentlyContinue
+    # Nothing from these checks may stay running: the demo screenshots below start Game Atlas again.
+    Get-Process -Name 'GameAtlas', 'GameAtlas.App', 'GameAtlas.Widget', 'GameAtlas.Broker' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep 2
+}
+
 # The crash report prompt (#36), with a made-up crash; nothing is sent.
 Start-Sleep 2
 $appPid = [GaActivator]::Start($aumid, '--demo --demo-crash-report')
@@ -287,11 +551,54 @@ if ($process) {
     [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
     Start-Sleep 1
     Save-Screen '20-crash-report'
-    Send 'y' 1500                # Y: exactly what would be sent
+    Send '/' 1500                # Y (/): exactly what would be sent
     Save-Screen '21-crash-report-view'
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 }
-else { Write-Warning 'Game Atlas exited before the crash report screenshots' }
+else { Write-Warning 'Game Atlas exited before the crash report screenshots'; Show-WhyExited }
+
+# The first-run Beta Terms (#261) over the demo library; agreeing in the demo saves nothing.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-terms')
+Start-Sleep 12
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    Save-Screen '22-terms'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the terms screenshot'; Show-WhyExited }
+
+# The uninstall dialog (#267): hold A to confirm, with the store open (#265). Nothing is removed in the demo.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-uninstall')
+Start-Sleep 12
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    Save-Screen '96-uninstall'
+    Send '{RIGHT}' 600      # focus "Uninstall" (Steam restarts around it)
+    Save-Screen '96-uninstall-hold-button'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the uninstall screenshot'; Show-WhyExited }
+
+# The install screen (#281): Game Atlas's own, Steam stays hidden. Nothing is written in the demo.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-install')
+Start-Sleep 12
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 2
+    Save-Screen '98-install'
+    Send '{DOWN}' 600       # the microSD: not enough space, in amber
+    Save-Screen '98-install-no-room'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the install screenshot'; Show-WhyExited }
 
 # The library sync progress on the hint bar (#64), frozen part-way with --demo-sync.
 Start-Sleep 2
@@ -306,7 +613,39 @@ if ($process) {
     Save-Screen '42-sync-progress-library'
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 }
-else { Write-Warning 'Game Atlas exited before the sync progress screenshots' }
+else { Write-Warning 'Game Atlas exited before the sync progress screenshots'; Show-WhyExited }
+
+# The Microsoft Store listing (store-*.png): the demo without its test tiles, with the controller's glyphs although
+# the keys drive it (--demo-store). 1920x1080, the size the Store asks for.
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-store')
+Start-Sleep 35
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    Save-Screen 'store-01-home'
+    Send '{RIGHT}' 5000
+    Save-Screen 'store-02-home-elden-ring'
+    Send '{RIGHT}' 400
+    Send '{RIGHT}' 5000
+    Save-Screen 'store-03-home-celeste'
+    Send 'f' 2500                    # X: Game options
+    Save-Screen 'store-04-game-options'
+    Send '{ESC}' 1200
+    Send 'e' 3000                    # RB: Library
+    Save-Screen 'store-05-library'
+    1..4 | ForEach-Object { Send '{RIGHT}' 200 }
+    Send '{DOWN}' 2500               # the second row: the owned games that aren't installed
+    Save-Screen 'store-06-library-install'
+    Send 'e' 3000                    # RB: Apps
+    Send 'e' 4000                    # RB: For You
+    Save-Screen 'store-07-for-you'
+    Send '`' 3000                    # View: the Device drawer
+    Save-Screen 'store-08-device-drawer'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before the store screenshots'; Show-WhyExited }
 
 # The same screens at 150 % display scaling, as on most handhelds (#34): smaller tiles, owned games in the Library.
 $scale = [Dpi]::Set(150)
@@ -349,14 +688,13 @@ try {
         Start-Sleep 1
         Save-Screen '30-home-1280'
         Assert-Chrome '30-home-1280' @('Search', 'Play')
-        Send '{TAB}' 2500                # Menu: Game drawer
-        Save-Screen '31-game-drawer-1280'
-        Send '{DOWN}' 400
+        Send 'f' 2500                    # X (F): Game options
+        Save-Screen '31-game-options-1280'
+        Send '{UP}' 400              # the icons on the art (#279)
+        Send '{RIGHT}' 400           # Change artwork
         Send '~' 8000
         Save-Screen '34-art-picker-1280'
         Send '{ESC}' 1200
-        Send '{TAB}' 2000
-        Send '{ESC}' 800
         Send '`' 3000                    # View: Device drawer
         Save-Screen '32-device-drawer-1280'
         1..10 | ForEach-Object { Send '{DOWN}' 150 }
@@ -373,7 +711,7 @@ try {
         Send 'e' 3000
         Save-Screen '34-library-1280'
         Assert-Chrome '34-library-1280' @('Game options', 'Play')
-        Send 'x' 2500                    # Game options drawer (#62)
+        Send 'f' 2500                    # X (F): Game options drawer (#62)
         Save-Screen '40-game-options-1280'
         Send '{ESC}' 1200
         Send 'q' 2500
@@ -389,6 +727,28 @@ try {
             [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
             Start-Sleep 1
             Save-Screen '36-crash-report-1280'
+            Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+        }
+        Start-Sleep 2
+        $appPid = [GaActivator]::Start($aumid, '--demo --demo-terms')
+        Start-Sleep 12
+        $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+        if ($process) {
+            [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+            Start-Sleep 1
+            Save-Screen '37-terms-1280'
+            Send '/' 1500   # Y (/)
+            Save-Screen '37-terms-read-1280'
+            Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+        }
+        Start-Sleep 2
+        $appPid = [GaActivator]::Start($aumid, '--demo --demo-uninstall')
+        Start-Sleep 12
+        $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+        if ($process) {
+            [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+            Start-Sleep 1
+            Save-Screen '97-uninstall-1280'
             Stop-Process -Id $appPid -ErrorAction SilentlyContinue
         }
         Start-Sleep 2

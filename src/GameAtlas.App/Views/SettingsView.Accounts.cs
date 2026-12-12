@@ -19,7 +19,7 @@ namespace GameAtlas.App.Views;
 /// </summary>
 public sealed partial class SettingsView
 {
-    private static readonly Color Teal = Color.FromArgb(255, 0x3D, 0xDB, 0xC4);
+    private static readonly Color Violet = Accent.Line; // #232
     private static readonly Color Muted = Color.FromArgb(255, 0xAE, 0xB8, 0xC4);
     private static readonly Color Amber = Color.FromArgb(255, 0xE8, 0xB9, 0x31);
     private static readonly Color Card = Color.FromArgb(255, 0x12, 0x1A, 0x23);
@@ -122,7 +122,7 @@ public sealed partial class SettingsView
         var identity = new Grid { MinHeight = 84, Padding = new Thickness(24, 12, 24, 12), ColumnSpacing = 18 };
         identity.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         identity.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var avatar = OptionsList.Avatar(_profile?.ImagePath, _profile?.Initials, 56);
+        var avatar = OptionsList.Avatar(_profile?.ImagePath, null, 56, blank: true);
         avatar.VerticalAlignment = VerticalAlignment.Center;
         identity.Children.Add(avatar);
         var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Spacing = 2 };
@@ -141,12 +141,7 @@ public sealed partial class SettingsView
         void Step(int d) => Change(s with { Profile = p with { Source = options[(current + Math.Sign(d) + options.Count) % options.Count] } });
         rows.Children.Add(Inset(PaneRow("profile-picture", "", "Profile picture", Choice(PictureName(options[current]), true),
             PickProfilePicture, Step, null, "Choose a picture", Color.FromArgb(0, 0, 0, 0),
-            detail: "Automatic tries your Windows picture, then your store profile, then your initials.")));
-        rows.Children.Add(Divider());
-
-        void Flip() => Change(s with { Profile = p with { ShowName = !p.ShowName } });
-        rows.Children.Add(Inset(PaneRow("profile-name", "", "Show my name on the Home screen", Choice(OnOff(p.ShowName), true),
-            Flip, _ => Flip(), null, null, Color.FromArgb(0, 0, 0, 0))));
+            detail: "Automatic tries Windows, then Steam, then the standard user image.")));
 
         return Section("Profile", "", new Border { CornerRadius = new CornerRadius(16), Background = new SolidColorBrush(Card), Child = rows });
     }
@@ -155,6 +150,11 @@ public sealed partial class SettingsView
     private FrameworkElement PictureFrom()
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+        if (_profile?.ImagePath is null)
+        {
+            line.Children.Add(Text("No Windows or Steam picture found, so the standard user image is shown", 16, 400, Muted));
+            return line;
+        }
         line.Children.Add(Text("Picture from:", 16, 400, Muted));
         switch (_profile?.ImagePath is null ? null : _profile.Source)
         {
@@ -166,7 +166,7 @@ public sealed partial class SettingsView
                 line.Children.Add(logo);
                 line.Children.Add(Text("profile", 16, 400, Muted));
                 break;
-            default: line.Children.Add(Text("your initials", 16, 400, Muted)); break;
+            default: line.Children.Add(Text("the standard user image", 16, 400, Muted)); break;
         }
         return line;
     }
@@ -329,8 +329,8 @@ public sealed partial class SettingsView
     private static StackPanel Connected()
     {
         var p = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        p.Children.Add(new FontIcon { Glyph = "", FontSize = 16, Foreground = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Center });
-        p.Children.Add(Text("Connected", 16, 600, Teal));
+        p.Children.Add(new FontIcon { Glyph = "", FontSize = 16, Foreground = new SolidColorBrush(Violet), VerticalAlignment = VerticalAlignment.Center });
+        p.Children.Add(Text("Connected", 16, 600, Violet));
         return p;
     }
 

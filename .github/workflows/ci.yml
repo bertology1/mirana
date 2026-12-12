@@ -72,14 +72,20 @@ jobs:
           $manifest.Save((Resolve-Path $path))
           Write-Host "Build version: $($manifest.Package.Identity.Version)"
 
+      # The Game Bar widget (Native AOT) and the Atlas Broker ship inside the same package (#170).
+      - name: Publish the Game Bar widget and broker (x64)
+        shell: pwsh
+        run: |
+          dotnet publish src/GameAtlas.Widget/GameAtlas.Widget.csproj -c Release -r win-x64 -p:Platform=x64 -o src/GameAtlas.App/obj/widget/win-x64
+          dotnet publish src/GameAtlas.Broker/GameAtlas.Broker.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained -o src/GameAtlas.App/obj/broker/win-x64
+          Get-ChildItem src/GameAtlas.App/obj/widget/win-x64, src/GameAtlas.App/obj/broker/win-x64 -Filter GameAtlas.* | ForEach-Object { Write-Host "$($_.Name) $($_.Length)" }
+
       - name: Build MSIX (x64)
         shell: pwsh
         env:
           # Built into the app; never printed. Empty (artwork features off) when the secret isn't set, e.g. on forks.
           STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
-          RAWGIO_API_KEY: ${{ secrets.RAWGIO_API_KEY }}
-          RAWG_PROXY_URL: ${{ vars.RAWG_PROXY_URL }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal
@@ -88,6 +94,7 @@ jobs:
           /p:AppxPackageDir="$PWD\artifacts\"
           /p:AppxPackageSigningEnabled=true
           /p:PackageCertificateThumbprint=$env:CERT_THUMBPRINT
+          /p:GameBarPrebuilt=true
 
       - name: Check online services are built in
         shell: pwsh
@@ -97,10 +104,41 @@ jobs:
           $text = Get-Content $file.FullName -Raw
           if ($text -match 'SteamGridDbApiKey = "[A-Za-z0-9_-]+"') { Write-Host 'SteamGridDB key: built in' }
           else { Write-Host '::warning::No STEAMGRIDDB_API_KEY secret: artwork features need a user key in this build' }
-          if ($text -match 'RawgApiKey = "[A-Za-z0-9_-]+"') { Write-Host 'RAWG key: built in' }
-          else { Write-Host '::warning::No RAWGIO_API_KEY secret: game details need a user key in this build' }
           if ($text -match 'SentryDsn = "https://[^"]+@[^"]+/\d+"') { Write-Host 'Crash reports: built in' }
           else { Write-Host '::warning::No SENTRY_DSN secret: crash reports are off in this build' }
+
+
+      - name: Check crash reports reach Sentry
+        # One test event per build (environment "ci", tag test=yes), the same envelope the app sends. Never prints the DSN.
+        shell: pwsh
+        env:
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+        run: |
+          if (-not $env:SENTRY_DSN) { Write-Host '::warning::Crash reports: no SENTRY_DSN secret, so the Sentry pipeline is not tested (and is off in this build)'; exit 0 }
+          $u = $null
+          if (-not [Uri]::TryCreate($env:SENTRY_DSN.Trim(), 'Absolute', [ref]$u) -or -not $u.UserInfo) { Write-Host '::warning::Crash reports: SENTRY_DSN is not a DSN (https://<key>@<host>/<project>)'; exit 0 }
+          $key = $u.UserInfo.Split(':')[0]
+          $path = $u.AbsolutePath.Trim('/')
+          $project = $path.Substring($path.LastIndexOf('/') + 1)
+          $prefix = if ($path.Contains('/')) { '/' + $path.Substring(0, $path.LastIndexOf('/')) } else { '' }
+          $endpoint = "https://$($u.Authority)$prefix/api/$project/envelope/"
+          [xml]$manifest = Get-Content 'src\GameAtlas.App\Package.appxmanifest'
+          $version = $manifest.Package.Identity.Version
+          $id = [guid]::NewGuid().ToString('N')
+          $now = [DateTime]::UtcNow.ToString('o')
+          $evt = @{ event_id = $id; timestamp = $now; platform = 'csharp'; level = 'info'; environment = 'ci'
+                    release = "game-atlas@$version"; message = @{ formatted = "CI check: crash report pipeline (run $env:GITHUB_RUN_NUMBER)" }
+                    tags = @{ test = 'yes'; source = 'ci' } } | ConvertTo-Json -Compress -Depth 5
+          $body = "{`"event_id`":`"$id`",`"sent_at`":`"$now`"}`n{`"type`":`"event`",`"length`":$([Text.Encoding]::UTF8.GetByteCount($evt))}`n$evt`n"
+          try {
+            $r = Invoke-WebRequest -Uri $endpoint -Method Post -Body ([Text.Encoding]::UTF8.GetBytes($body)) -ContentType 'application/x-sentry-envelope' `
+              -Headers @{ 'X-Sentry-Auth' = "Sentry sentry_version=7, sentry_client=game-atlas-ci/1, sentry_key=$key" } -UseBasicParsing -TimeoutSec 20
+            Write-Host "Crash reports: Sentry accepted the CI test event (HTTP $($r.StatusCode), event $($id.Substring(0,8)), project $project)"
+          }
+          catch {
+            $code = $_.Exception.Response.StatusCode.value__
+            Write-Host "::warning::Crash reports: Sentry did not accept the CI test event (HTTP $code). Check the SENTRY_DSN secret."
+          }
 
       - name: Check the package is signed
         shell: pwsh
@@ -110,9 +148,54 @@ jobs:
           Write-Host "$($msix.Name): $($sig.Status) by $($sig.SignerCertificate.Subject)"
           if (-not $sig.SignerCertificate) { throw "$($msix.Name) is not signed" }
 
+      # #204: the Game Bar widget's grey icon (#177) must be in the package and in its resource index, with the manifest
+      # pointing at it; otherwise Windows falls back to another logo.
+      - name: Check the widget icon is packaged
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem artifacts -Recurse -Filter *.msix | Select-Object -First 1
+          $dir = Join-Path $env:RUNNER_TEMP 'msix-check'
+          Remove-Item $dir -Recurse -Force -ErrorAction SilentlyContinue
+          Copy-Item $msix.FullName "$dir.zip" -Force
+          Expand-Archive -LiteralPath "$dir.zip" -DestinationPath $dir -Force
+          [xml]$manifest = Get-Content "$dir\AppxManifest.xml"
+          $ns = New-Object Xml.XmlNamespaceManager $manifest.NameTable
+          $ns.AddNamespace('m', 'http://schemas.microsoft.com/appx/manifest/foundation/windows10')
+          $ns.AddNamespace('uap', 'http://schemas.microsoft.com/appx/manifest/uap/windows10')
+          $widget = $manifest.SelectSingleNode("//m:Application[@Id='Widget']/uap:VisualElements", $ns)
+          Write-Host "Widget logos: $($widget.Square44x44Logo), $($widget.Square150x150Logo)"
+          if ($widget.Square44x44Logo -notlike 'Assets\Widget\*') { throw 'The widget does not use its own icon' }
+          $files = Get-ChildItem "$dir\Assets\Widget" -Filter *.png | ForEach-Object Name
+          Write-Host "Widget icon files in the package: $($files.Count)"
+          if ($files.Count -lt 20) { throw 'The widget icon files are missing from the package' }
+          $makepri = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter makepri.exe |
+            Where-Object FullName -like '*x64*' | Sort-Object FullName -Descending | Select-Object -First 1
+          & $makepri.FullName dump /if "$dir\resources.pri" /of "$dir\pri.xml" /dt detailed /o | Out-Null
+          $pri = Get-Content "$dir\pri.xml" -Raw
+          $indexed = ([regex]::Matches($pri, 'Assets\\Widget\\Square44x44Logo[^<"]*\.png')).Value | Sort-Object -Unique
+          Write-Host "In resources.pri: $($indexed.Count) widget icon variants"
+          $indexed | Select-Object -First 8 | ForEach-Object { Write-Host "  $_" }
+          if ($indexed.Count -lt 10) { Write-Host '::warning::The widget icon variants were not found in resources.pri' }
+
+      # The Lossless Scaling task's script (#123), run for real with a stand-in exe: starts and minimises, then stops.
+      - name: Lossless Scaling task script
+        shell: pwsh
+        run: dotnet test --project tests/GameAtlas.Core.Tests --filter "FullyQualifiedName~LsTaskScriptWindowsTests"
+
+      - name: Check no Lossless Scaling files ship (#136)
+        shell: pwsh
+        run: .\scripts\Check-NoLosslessFiles.ps1
+
       - name: Add install script
         shell: pwsh
-        run: Copy-Item scripts\Install-GameAtlas.ps1 artifacts\
+        run: |
+          Copy-Item scripts\Install-GameAtlas.ps1, scripts\Collect-GameAtlasLogs.ps1 artifacts\
+          # The Game Bar SDK needs the app-container C++ runtime (#170); Install-GameAtlas.ps1 installs it if missing.
+          $vclibs = "${env:ProgramFiles(x86)}\Microsoft SDKs\Windows Kits\10\ExtensionSDKs\Microsoft.VCLibs\14.0\Appx\Retail\x64\Microsoft.VCLibs.x64.14.00.appx"
+          if (-not (Test-Path $vclibs)) { throw "No VCLibs package at $vclibs" }
+          New-Item -ItemType Directory -Force artifacts\Dependencies | Out-Null
+          Copy-Item $vclibs artifacts\Dependencies\
+          Copy-Item docs\test-build-notes.md artifacts\WHATS-NEW.md
 
       # Screenshots of the main screens with a demo library, so UI changes can be reviewed without a Windows PC.
       - name: Capture screenshots
@@ -121,7 +204,7 @@ jobs:
         shell: pwsh
         run: |
           $msix = Get-ChildItem artifacts -Recurse -Filter *.msix | Select-Object -First 1
-          ./scripts/Capture-Screenshots.ps1 -Package $msix.FullName -Certificate artifacts\GameAtlas-Test.cer -Out screenshots
+          ./scripts/Capture-Screenshots.ps1 -Package $msix.FullName -Certificate artifacts\GameAtlas-Test.cer -Dependencies (Get-ChildItem artifacts\Dependencies -Filter *.appx).FullName -Out screenshots
 
       - uses: actions/upload-artifact@v5
         if: always() && steps.shots.outcome != 'skipped'
@@ -155,6 +238,16 @@ jobs:
             artifacts/**/*.msix
             artifacts/*.cer
             artifacts/Install-GameAtlas.ps1
+            artifacts/Dependencies/*.appx
+            artifacts/WHATS-NEW.md
+
+      # #227: every screen follows the font style (Famicom, Bitcount, Easy-read text). After the test package is
+      # uploaded, so a failure here still leaves a build to install; the run fails, naming each text left behind.
+      - name: Check font styles reach every screen
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem artifacts -Recurse -Filter *.msix | Select-Object -First 1
+          ./scripts/Check-Fonts.ps1 -Package $msix.FullName -Certificate artifacts\GameAtlas-Test.cer -Dependencies (Get-ChildItem artifacts\Dependencies -Filter *.appx).FullName
 
   store:
     name: Store upload package (x64 + ARM64)
@@ -197,14 +290,22 @@ jobs:
           $manifest.Save((Resolve-Path $path))
           Write-Host "Build version: $($manifest.Package.Identity.Version)"
 
+      - name: Publish the Game Bar widget and broker (x64 + ARM64)
+        shell: pwsh
+        run: |
+          foreach ($p in @(@{ Rid = 'win-x64'; Platform = 'x64' }, @{ Rid = 'win-arm64'; Platform = 'ARM64' })) {
+            dotnet publish src/GameAtlas.Widget/GameAtlas.Widget.csproj -c Release -r $p.Rid "-p:Platform=$($p.Platform)" -o "src/GameAtlas.App/obj/widget/$($p.Rid)"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            dotnet publish src/GameAtlas.Broker/GameAtlas.Broker.csproj -c Release -r $p.Rid "-p:Platform=$($p.Platform)" --self-contained -o "src/GameAtlas.App/obj/broker/$($p.Rid)"
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          }
+
       # Unsigned on purpose: the Store signs the package after certification.
       - name: Build .msixupload
         shell: pwsh
         env:
           STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
-          RAWGIO_API_KEY: ${{ secrets.RAWGIO_API_KEY }}
-          RAWG_PROXY_URL: ${{ vars.RAWG_PROXY_URL }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal
@@ -213,6 +314,7 @@ jobs:
           /p:AppxBundle=Always /p:AppxBundlePlatforms="x64|ARM64"
           /p:AppxPackageSigningEnabled=false
           /p:AppxPackageDir="$PWD\store\"
+          /p:GameBarPrebuilt=true
 
       - name: Check the upload package
         shell: pwsh
@@ -220,6 +322,15 @@ jobs:
           $upload = Get-ChildItem store -Recurse -Filter *.msixupload | Select-Object -First 1
           if (-not $upload) { throw 'No .msixupload was produced' }
           Write-Host "$($upload.Name) ($([math]::Round($upload.Length / 1MB)) MB)"
+
+      # The Lossless Scaling task's script (#123), run for real with a stand-in exe: starts and minimises, then stops.
+      - name: Lossless Scaling task script
+        shell: pwsh
+        run: dotnet test --project tests/GameAtlas.Core.Tests --filter "FullyQualifiedName~LsTaskScriptWindowsTests"
+
+      - name: Check no Lossless Scaling files ship (#136)
+        shell: pwsh
+        run: .\scripts\Check-NoLosslessFiles.ps1
 
       - uses: actions/upload-artifact@v5
         with:

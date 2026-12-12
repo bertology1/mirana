@@ -1,0 +1,444 @@
+# What's in this build
+
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.26.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed Game Atlas 0.25.x.0"). If it still says 0.25, the install didn't
+take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
+one and keeps your settings.
+
+**Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
+Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
+
+## New in 0.26
+
+### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
+- **Check:** start a borderless game, press the Xbox button and open the Game Atlas widget. At the top is a tab row:
+  **LT · Lossless Scaling | Image · RT**, the active tab a white pill. Focus starts on Frame generation as before.
+- **Check LT/RT:** press **RT**: the Image tab opens, focus on its first row. Press **LT**: back to Lossless Scaling,
+  focus on Frame generation. LB and RB still switch Game Bar's widgets.
+- **Check the tab row:** press Up from the first row to reach the tab row; **Left/Right** there switch tabs and focus
+  stays on the row; Up again leaves the widget to Game Bar's header. Tap a tab with a finger: it opens.
+- **Check it remembers:** leave it on Image, close Game Bar and open the widget again: it opens on Image.
+- **Check X/Y:** on Image, X and Y do nothing (Save profile and undo belong to Lossless Scaling).
+- **On an Intel handheld (MSI Claw):** no tab row; the widget works as before.
+
+### AF. Image tab: Saturation and Radeon Image Sharpening (#305)
+- **Check:** on the Image tab: "Every game and the desktop · changes apply straight away", then **Colour ›
+  Saturation 100%**, **Sharpening › Image sharpening** and **Sharpening strength**, and **Reset to driver defaults**.
+- **Check saturation:** Right on Saturation a few times (5% a press): colours get stronger in the game straight away.
+  Close the game: the desktop keeps the new saturation.
+- **Check sharpening:** A on Image sharpening turns it On (edges sharpen, also in a borderless game: Sharpen Desktop is
+  turned on with it). Sharpening strength is dimmed while sharpening is off and changes it with Left/Right.
+- **Check the note:** in Lossless Scaling, set Scaling type to **FSR** or **LS1**, go to Image and turn on Image
+  sharpening: an amber note says "Lossless Scaling is also sharpening <game> (FSR)…". It goes when either is off.
+- **Check reset:** Reset to driver defaults: Saturation back to 100%, Image sharpening off ("Driver defaults restored").
+- **Check AMD Software:** change saturation in AMD Software, then open the widget: Image shows the new value.
+- **Not visible:** the values are read from and written to AMD's driver by Game Atlas's background helper (ADLX);
+  broker.log lists what the driver supports ("Image: saturation …, sharpening …") and every change.
+
+## Fixes in this build (reported on 0.25.674.0)
+
+### V. Steam installs don't stay on Preparing (#296)
+- **Check:** in the Library, press Install on a Steam game that isn't installed, pick a drive, press **A**. Within about
+  a minute the bottom bar shows a percentage and sizes for it. Steam's window never appears.
+- **Check with Steam closed:** exit Steam (Steam › Exit), then install the same way. Steam starts hidden, the dialog
+  waits ("Starting the download…") and then closes, and the download shows in the bottom bar.
+- **Check when Steam only queues it:** if nothing downloads for 2 minutes, the bottom bar says "Waiting for Steam to
+  start · hold View" instead of an endless "Preparing…", and a toast says "Steam hasn't started the download".
+  **Hold View**: Steam's Downloads page opens, where the download can be started. Steam never opens by itself.
+- **Not visible:** a download folder left from an earlier try no longer counts as "started", and the log now notes
+  what Steam did with the install every 30 s ("Install: … not moving yet (StateFlags …)"). If it still sticks, send
+  the log (Settings › About).
+
+### W. No crash notice after restarting the device (#297)
+- **Check:** with Game Atlas open, restart the Ally X (Start › Power › Restart). When Game Atlas opens again there is
+  no "Game Atlas closed unexpectedly last time" notice. Do the same with Shut down and power on.
+- **Not visible:** a session Windows ended by shutting down or restarting is no longer counted as a crash; a real crash
+  before a restart is still offered as a report.
+
+### AC. Square artwork on Home stays on after a restart (#302)
+- **Check:** Settings › Appearance › Square artwork on Home: press **A** and wait until Home switches to square tiles
+  ("Square artwork is on"). Restart the Ally X and open Game Atlas: Home opens with square tiles, and the bottom bar
+  shows no "Getting square artwork". Close Game Atlas (Device drawer › Close) and open it again: still square.
+- **Check off:** turn it off (Home goes back to posters at once), restart: Home opens with posters.
+- **Not visible:** the choice is now also kept in a small file of its own (`once\square-tiles.choice`) the moment it
+  changes; if settings.json comes back without it, Game Atlas puts it back. log.txt says "Square artwork: Loaded: …"
+  at every start, and "The settings file had lost the choice" when it had to put it back: send the log if it resets.
+
+### AD. The smoke on Home drifts again (#303)
+- **Check:** plug in the Ally X, open Home with Reduce motion off and Settings › Appearance › Bottom shadow on Smoke.
+  The smoke just above the button prompts drifts slowly to the left (one loop every 40 s).
+- **Check after a game:** launch a game, quit it: back on Home the smoke drifts again. Same after opening and closing
+  Settings, opening and closing a drawer, and after sleep (press power, wait, wake it).
+- **Check the charger:** unplug: the smoke stops within a second. Plug in again: it drifts again without leaving Home.
+- **Still on purpose:** on battery, with Reduce motion, with Windows energy saver on or Windows animation effects off,
+  and after 90 s with no input (any button starts it again).
+- **Not visible:** a paused drift is now started afresh where it stopped instead of resumed (the resume could leave it
+  stuck after sleep or a game), and coming back to Game Atlas ends the idle pause. log.txt says "Smoke: Drifting" or
+  "Smoke: Still: <why>" each time it starts or stops: send it if the smoke doesn't move.
+
+### AB. The Game Bar widget is never blank (#301)
+- **Check:** start a game, press the Xbox button for Game Bar and open the Game Atlas widget. It shows the game with
+  Frame generation (or "Starting Game Atlas…" for a moment first). Close Game Bar, open Game Atlas itself, then open
+  the widget again: it still shows its content. Restart the device and repeat once.
+- **If it is still blank:** send `widget.log` and `broker.log` from
+  `%LOCALAPPDATA%\Packages\mshroom.GameAtlas_*\LocalState`: the widget now logs each Game Bar activation and any
+  drawing error.
+- **Not visible:** a Game Bar activation that arrives when the widget's process is already running now makes the widget
+  (before, the panel stayed empty); a connected helper answers at once; a drawing error shows "Game Atlas couldn't
+  show this" with Try again instead of nothing.
+
+### AA. No crash notice after a restart, for real this time (#300)
+- **Check:** with Game Atlas open on Home, restart the Ally X (Start › Power › Restart). When Game Atlas opens again
+  there is no "closed unexpectedly" / crash report prompt. Repeat once with a toast on screen (for example right
+  after a library sync finishes) and once with Shut down and power on.
+- **Not visible:** errors written in the minutes before a restart or shutdown are left out of crash reports even when
+  the app closed cleanly (Windows closes it at a restart). A toast that can't play because the desktop isn't available
+  (shutting down, locked, asleep) is noted in log.txt instead of being reported as a crash (Sentry MIRANA-8).
+
+### Y. Uninstall never closes the store (#298)
+- **Check:** with Steam open, choose a small installed Steam game › X (Game options) › Uninstall. The dialog has Cancel,
+  Uninstall and the store's dialog button, and says nothing about closing or restarting the store. Hold A on Uninstall.
+- **Look for:** the bottom bar shows "Removing files", never "Closing the store". Steam stays open the whole time,
+  and the game shows as not installed in Steam and in Game Atlas.
+
+### Z. Hold to uninstall works with the keyboard and the mouse (#299)
+- **Check (keyboard):** open the uninstall dialog, press → to Uninstall and hold Enter. The hint reads "Hold Enter to
+  uninstall", and the fill runs all the way across, then the game is removed. Let go early: the fill resets.
+- **Check (mouse):** open the dialog again and press and hold the left mouse button on Uninstall. The fill runs to the
+  end. Let go early: it resets. Esc, or a click on the dimmed page, closes the dialog.
+
+### X. Store listing screenshots (not visible in the app)
+
+Nothing changes on the device. The CI screenshots (the GameAtlas-screenshots artifact) now include `store-01` to
+`store-08`: 1920x1080 shots for the Microsoft Store listing, without the two test tiles and with controller buttons
+in the hints. The other CI screenshots open Game options, Search and the other X and Y screens again (since 0.25
+those keys are F and /). The demo's last-session line now matches its last-played chip.
+
+## New in 0.25: keyboard and mouse, dialogs over a dimmed page, and fixes for 0.24
+
+### P. The Beta Terms stay agreed after a restart (#289, reported on 0.24)
+- **Check:** if the terms screen shows after installing, agree (A). Restart the Ally X (Start › Power › Restart),
+  then open Game Atlas: it goes straight to Home. Close Game Atlas and open it again: Home again.
+- **Check not agreeing:** this only shows on a PC that never agreed. There, press **B** on the terms screen (Game
+  Atlas closes), open it again: the terms screen shows again.
+- **Not visible:** agreeing now also writes a small marker beside the settings file, and the settings file keeps a
+  last good copy (settings.json.bak). If the settings file is ever lost or unreadable, the agreement and every other
+  choice come back from them. The log (Settings › About › log) says where the agreement was found at start
+  ("Terms: Loaded: agreed to beta-1.0 …").
+
+### Q. Installing a Steam game never brings up Steam's window (#291, reported on 0.24)
+- **Check:** in the Library, pick a Steam game that isn't installed, press **A** (Install), pick a drive, press
+  **A**. Steam's window never appears. Within about 30 seconds the dialog closes and the bottom bar shows the
+  download.
+- **Check the microSD:** do the same and pick the microSD: the game downloads there (Steam › Storage shows it there).
+- **Check when Steam doesn't take it** (hard to force; most likely with Steam just started): after up to a minute the
+  dialog shows "Steam didn't start the download. Nothing was installed." with **Ⓐ Try again**, **Ⓧ Open in Steam**
+  and **Ⓑ Close**. A tries again; only X opens Steam's own window.
+- **Not visible:** it now waits 30 s for Steam (it was 10 s), writes the install request once more, and never opens
+  Steam's install window by itself.
+
+### R. Dialogs over a dimmed page with a soft shadow (#290)
+- **Check:** press Install on a Steam game that isn't installed: the dialog sits over a darker Home (the bottom bar
+  too) with a soft shadow under it. The darkening fades in quickly; closing it (B) fades it out.
+- **Check the uninstall dialog:** Game options › Uninstall: the same dim and shadow.
+- **Check tapping outside:** tap the dimmed area (touch screen): the dialog closes, as B does.
+- **Check Reduce motion:** with Settings › Accessibility › Reduce motion on, the dim appears and goes at once.
+
+### S. Menu (☰) does nothing any more; Reset to store art is a button (#294)
+- **Check:** press **☰ Menu** on Home, Library, Apps, Settings, Updates and Change artwork: nothing happens. No
+  screen shows a ☰ hint.
+- **Check Reset:** Game options › Change artwork for a game whose art you changed: after the style chips (All styles
+  … Animated) there is a **↺ Reset to store art** chip. Press **Up** to reach the chips, move **Right** to it and
+  press **A**: the art goes back to the store's and the chip disappears. For a game with no changes the chip isn't
+  there.
+
+### T. Keyboard and mouse (#292)
+- **Check the keys** (plug in a keyboard): **Q** / **E** switch sections, arrows or **W A S D** move, **Enter** or
+  **Space** select, **Esc** or **Backspace** go back, **F** on a game opens Game options, **Ctrl+F** or **/** opens
+  Search, **Z** / **C** switch the Library views, **`** (backquote) opens the Device drawer, **Ctrl+,** opens
+  Settings, **Page Up** / **Page Down** scroll Settings and long lists. **X**, **Y** and **Tab** do nothing.
+- **Check Search:** open Search (Ctrl+F) and type "fez": it types fez (F doesn't open Game options). Backspace deletes.
+- **Check the mouse:** move the mouse over a tile on Home or in the Library: the focus moves to it. Left-click the
+  focused tile: it plays. Right-click a tile: Game options for that game. The mouse's back button goes back. The
+  wheel moves along Home's row and scrolls lists. Settings rows take the focus when the mouse is over them; click to
+  change them. Tabs, view pills and the cog can be clicked.
+- **Check the focus doesn't jump:** leave the mouse still over the row and move with the arrow keys: the focus
+  follows the keys, not the pointer.
+
+### U. Hints follow the input: controller, or keyboard and mouse (#293)
+- **Check:** on Home with the controller, the hints show the controller's buttons (Ⓨ Ⓧ Ⓐ). Press **Enter** on a
+  keyboard: they fade to keycaps: **Ctrl+F** Search, **F** + right-click mouse Game options, **Enter** + left-click
+  mouse Play. The LB/RB beside the sections read Q/E.
+- **Check mouse and keyboard together:** type, then move the mouse: the hints don't change.
+- **Check back to the controller:** press **A** or push a stick: controller buttons again. A resting stick never
+  switches.
+- **Check the cursor:** moving the mouse shows the cursor; pressing a key or the controller hides it.
+- **Check the dialogs:** the install and uninstall dialogs show keycaps too while you use the keyboard.
+- **Check at start:** start Game Atlas with no controller connected (a desktop PC): keycaps from the start.
+- **Not visible:** screen readers read a hint as the action and the key ("Play, Enter or left click").
+
+## Earlier in 0.24: posters on Home, square artwork as a setting
+
+### N. Home tiles are posters by default (#287)
+- **Check Home:** the row shows tall 2:3 posters (the same art as the Library), not squares. No poster sits inside a
+  square on a blurred background.
+- **Check the details still fit:** the logo, chips and Your sessions sit above the button prompts with room to
+  spare. Then set Settings › Accessibility › Text size to 150% and look again: the posters get a little smaller and
+  nothing runs into the prompts.
+- **Not visible:** with the setting off, Game Atlas asks SteamGridDB for no square art at all.
+
+### O. Square artwork on Home (#287)
+- **Check the row:** Settings › Appearance › **Square artwork on Home**, Off, "Square tiles from SteamGridDB for
+  installed games. Library keeps posters." Without a SteamGridDB key it's greyed with "Needs SteamGridDB. Add a key
+  in Online services."
+- **Check the sync:** press **A**. The row gets a spinner and a dashed purple outline, and reads "Getting square
+  artwork · 3 of 48 games. Turns on when every game is done. Ⓐ Cancel"; the count goes up about one game a second.
+  The bottom bar shows "Getting square artwork · 3 of 48 games" with "SteamGridDB" under it and a grid icon.
+- **Check Home during the sync:** press **B** to leave Settings (the sync carries on) and look at Home: still posters,
+  never a mix.
+- **Check the switch:** when the last game is done, Home changes to square tiles all at once (a quick fade) and a
+  toast says "Square artwork is on". A game SteamGridDB has no square art for shows its poster cropped from the
+  top, filling the square.
+- **Check Cancel:** turn it off (A), then A again to start, then **A** once more during the sync: it stops, the row
+  says Off, Home keeps posters.
+- **Check going offline:** start the sync and turn Wi-Fi off. The row reads "Couldn't finish: 12 of 48 · Ⓐ Try
+  again" and stays Off. Turn Wi-Fi on and press **A**: it carries on from where it stopped.
+- **Check turning it off and on:** with it On, press **A**: Home is posters again at once. Press **A** again: it
+  finishes within a second or two (everything is saved on the PC) and Home is square again.
+- **Check after a restart:** a setting that never finished is still Off after restarting Game Atlas.
+- **Check the Library:** always posters, whatever the setting.
+
+## Earlier in 0.23: Your sessions on Home, and RAWG removed for now
+
+### L. Your sessions in place of the description (#284)
+- **Check a game you've played in Game Atlas:** on Home, move to a game you've launched from Game Atlas before and
+  let go of the D-pad. Under the chips, where the description used to be, you see **"Last session: 1 h 12 m,
+  yesterday evening"** (your own numbers), a second line like **"7 h total · 9 sessions · usually about 45 min"**
+  ("usually" only from 3 sessions), a row of 7 small bars and a caption **"last 7 sessions"** (or "3 of last 7").
+  The newest bar is purple with a soft glow; the others are grey; empty slots are dashed outlines.
+- **Check the animation:** after a short pause on a game, the two lines rise in and their numbers count up from 0,
+  then the bars grow up from the bottom one after another, then the glow and caption fade in (under a second).
+  It plays once per game: moving away and back plays it again; nothing else replays it.
+- **Check holding the D-pad:** hold **Right** along the row. The panel shows each game's final numbers at once, with
+  no counting and no growing bars, and the game you stop on also shows its final numbers straight away. Tap once
+  more after a pause: that one animates.
+- **Check a game played only in its store:** a game with store play time but never launched from Game Atlas shows
+  **"Last played 3 weeks ago, on"** followed by the store's **logo**, "N h total on" + logo, 7 dashed slots and
+  **"Your sessions show here after you play"**.
+- **Check a game never played:** an installed game with no play time shows **"Not played yet"**, then (after a moment)
+  **"Installed 3 days ago · 38.4 GB on <drive>"**, dashed slots and **"Play to start your history"**.
+- **Check a game not installed and never played:** no panel; just the chips.
+- **Check Reduce motion:** Settings › Accessibility › Reduce motion on: every game shows its final state at once.
+- **Check after playing:** play a game for more than 2 minutes and come back: its newest bar and "Last session" are
+  that session. Sessions under 2 minutes don't count.
+
+### M. RAWG is gone for now (#285)
+- **Check Home:** no description text, and no genre, year or critic-score chips: only time played, last played and
+  the store logo.
+- **Check Settings › Online services:** only SteamGridDB is listed; no RAWG row and no RAWG credit.
+- **Check Wrong game?:** on a game, **X** › **Wrong game?** opens the artwork picker's **Show images for** search
+  (pick the right game for its art). **B** goes back to Game options.
+- **Check For You** (Analytics): where the suggestions and upcoming games were, one card says **"More here soon"**;
+  the four cards from your own play follow as before.
+- **Not visible:** the RAWG key is no longer built into the app and nothing is sent to RAWG.
+
+## Earlier in 0.22: install Steam games without Steam's window, and real install progress
+
+Use a small Steam game you own but haven't installed. Keep Steam signed in.
+
+### J. Game Atlas's own install screen (#281)
+- **Check:** on a Steam game that isn't installed, press **A** (or **X** › **Install**). Game Atlas's install screen
+  opens over the page: the game's art, **INSTALL**, its name, the download size (when Steam lists it) and the Steam
+  logo. Under **Install to** there is one row per Steam library: drive name and letter, "Steam library · default"
+  on Steam's own, a bar (used space, then this game in purple) and "212 GB free → 138 GB after".
+- **Check focus:** the default library has the white ring. **Up/Down** move between libraries and stop at the ends;
+  the ring never leaves the screen. **B** closes it from anywhere and nothing is installed.
+- **Check a full drive:** a library without room is greyed and says **"Not enough space: needs … GB"** in amber.
+  **A** on it does nothing (a bump sound).
+- **Check the install:** with Steam running in the tray, pick the internal SSD and press **A**. The screen shows a
+  spinner, "Starting the download…" and "Steam is running in the background", then closes by itself within a few
+  seconds. **No Steam window appears.** The bottom bar shows "Installing <Game>" (see K) and the tile shows as
+  installing. **B** during the spinner hides the screen; the install carries on.
+- **Check with Steam closed:** exit Steam (tray icon › Exit), then install. The spinner stays a little longer while
+  Steam starts hidden; the download starts, and Steam is **still running** afterwards (tray icon).
+- **Check the microSD:** if you have a second library, install there: the game's folder appears in that library.
+- **If Steam doesn't take it** within 10 s: Steam's own install window comes to the front and a toast says **"Finish
+  installing in Steam"** (hold View: Show Steam). Please note when this happens: it means Steam ignored the request.
+- **Not signed in to Steam:** a toast says "Sign in to Steam to install"; nothing is written.
+- **Not visible:** Game Atlas writes a small appmanifest_<id>.acf in the library; it never overwrites one and removes
+  only one Steam never touched. log.txt notes "Install: <Game>: manifest written …" and "Steam started the download"
+  or "didn't pick it up". No Steam password or token is read.
+
+### K. Install progress that moves (#282, reported on 0.21)
+- **Check:** during a Steam install, the bottom-left shows **"Installing <Game>"** and a second line
+  **"42% · 31.2 of 74 GB · 18 min left"**, with the % rising about once a second and the thin bar filling. The tile's
+  bar matches.
+- **Check the start:** before Steam knows how far it is, the line says **"Preparing… · 74 GB"** (or "Preparing…") and
+  a short purple segment slides along the bar instead of no bar.
+- **Check two at once:** with two installs, **"+1"** sits right after the title, not at the far right.
+- **Not visible:** besides the manifest, Game Atlas now reads the total Steam logs when a download starts
+  (logs\content_log.txt) and the size of steamapps\downloading\<id>. log.txt records all of them ("Activity: Steam
+  <id> Installing: … log …, folder …"). If the % still doesn't move, please send log.txt.
+
+## Earlier in 0.21: Home's bottom edge, the activity picture, and a regrouped Game options
+
+### G. Game options: Play first, sections, and icons over the art (#279)
+- **Check:** on Home press **X** on an installed game. The first row is a purple **Play** button, slightly larger,
+  with "Last played …" (or "Not played yet") under it. Below it, under headings: **Game improvements** (Frame
+  generation, Tuning), **Library** (Hide from Home with On/Off, Move to Apps, Wrong game?) and **Manage** (Check for
+  updates, Uninstall). There is no "About this game", "Change artwork", "Reset artwork" or "Favourite" row any more.
+- **Check the icons:** top right, over the art, are a **heart** (Favourite) and a **pencil** (Change artwork), plus
+  a **reset** icon if you changed this game's art before. From Play press **Up**: the white ring moves to the heart and
+  its name shows under the icons. **Left/Right** move between them, **A** uses one, **Down** goes back to Play. The
+  list has no ring while you are on the icons.
+- **Check Y:** **Y** anywhere on the main page favourites or un-favourites the game: a toast says so and the heart
+  fills (purple) or empties. The bottom bar shows **▲ Art & favourite · Y Favourite · B Close · A Select**.
+- **Check the other states:** a game that isn't installed shows **Install** as the purple button, then Wrong game?
+  and Move to Apps. While a game is running, its Game options show **Resume** (purple), Close game, then the
+  improvements, and no icons.
+- **Check B:** B on the icons or on the list closes Game options, as before.
+
+### H. The bottom bar shows the game's own picture for downloads and installs (#276)
+- **Check:** start an install or update (Steam is easiest). The bottom bar shows the **game's icon** (or a crop of its
+  art) where the plain icon was, with a small round **badge** at its corner showing what's happening (download,
+  install, update) and a soft shadow. A game with no art shows its store's logo on a dark tile. With two
+  things going on at once, a second, faded picture peeks out behind the first.
+- **Check a problem:** if a download stops with an error, the badge turns **amber** with a warning sign and the title
+  is amber.
+- A game Game Atlas doesn't know (not in the library), and library syncs, keep the plain icon, as before.
+
+### I. Home's bottom edge: one soft fade, and drifting smoke (#277, #278)
+- **Check:** on Home, look at the bottom of the screen behind the button hints. The art darkens smoothly into the
+  bottom bar, with no visible band or second darker strip where the bar starts. The hints stay easy to read on
+  bright art too.
+- **Check the smoke:** with the device **plugged in**, watch the bottom of Home for half a minute: a faint smoke
+  slowly drifts sideways over the fade. It's subtle on purpose.
+- **Check it stops:** unplug the device (or turn on Energy saver, or Settings › Accessibility › Reduce motion): the
+  smoke stays but no longer moves. It also stops on other pages, while a game is running and when Home is idle.
+- **Check the setting:** Settings › Appearance › **Bottom shadow**: **Smoke** (default) or **Smooth** (the fade
+  without smoke). With Backdrop Off there is no fade or smoke.
+- **Not visible:** the fade is now drawn into the art itself under its film grain, so it matches the grain; when the
+  art can't reach the bottom edge (some very wide art), a plain fade is drawn instead.
+
+## Fixes in this build (the bugs reported on 0.20)
+
+### A. No Menu on Home, Library or Apps (#270)
+- **Check:** on Home the bottom bar shows **Y Search · X Game options · A Play**, with no Menu. Same in the Library
+  (no Menu) and on the Apps tab.
+- **Check:** press **Menu** on Home and in the Library: nothing opens. **X** opens Game options, which has everything the
+  old drawer had (Play, Wrong game?, and the art and favourite icons over the art, see G).
+- **Touch:** swiping in from the right edge on Home opens Game options for the highlighted game.
+
+### B. Steam is left running after an uninstall (#271)
+- **Check:** with Steam open, Uninstall a Steam game. The dialog's buttons are **Cancel**, **Uninstall** (hold A) and
+  **Use the store's dialog**; the text says the store restarts and stays open. Hold A on Uninstall: the bottom bar says
+  "Closing the store", the game is removed, then Steam starts again in the background (its tray icon comes back,
+  no window over Game Atlas). Open Steam: the game shows as not installed.
+
+### C. No thick shadow beside the right-most tile on Home (#272)
+- **Check:** on Home, move through the row from the first game to the last. The tile at the right screen edge fades
+  softly with a normal soft shadow, never a thick black band. Check at the start, the middle and the end of the row.
+
+### D. The splash keeps the art's drop shadow (#273)
+- **Check:** press **A** on a game on Home. The art flies to the splash card with a soft drop shadow under it, like on
+  Home but bigger. Also from the Library.
+
+### E. Install progress (#274)
+- **Check:** start a Steam install from Game Atlas (or in Steam). The bottom bar says **"Installing <Game>"** with
+  "Downloading" until Steam reports a count, then the percent and the bar grow. It should never sit at "0%" all along.
+- **Not visible:** log.txt records Steam's own counts whenever they change ("Activity: Steam <id> Installing: …
+  downloaded, … staged"). If the bar still doesn't move, please send log.txt: it shows which numbers Steam writes.
+
+### F. The app is called "Game Atlas" everywhere in Windows
+- **Check:** after installing, the installer's last line says "Installed Game Atlas …". Open Start: the app is listed as
+  **Game Atlas** (with a space), not "GameAtlas". Same in Settings › Apps › Installed apps, in Settings › Apps ›
+  Startup, and in Settings › Gaming › Full screen experience › Home app.
+- **Not visible:** the package ID, the data folder and the process names stay "GameAtlas", so your settings, library
+  and Lossless Scaling profiles carry over.
+
+## New in 0.20: uninstall inside Game Atlas, with hold A to confirm, and a crash reports test
+
+Don't uninstall Game Atlas itself: that deletes its settings and library. Use a small game you can download again
+for the uninstall checks.
+
+### 1. The uninstall dialog: hold A (#267)
+- **Check:** on an installed game press **X** (Game options) › Manage › **Uninstall**. A dialog opens over the
+  screen: the store's **logo** beside **"Uninstall <Game>?"** (no store name anywhere), **"Frees …"** with the size,
+  and "Saves in the cloud stay. Saves stored only in the game's folder will be deleted."
+- **Check focus:** the white ring starts on **Cancel**. **A** on Cancel closes it; **B** closes it from anywhere.
+- **Check the hold:** **Right** to **Uninstall** (red). Press **A** once and let go: the button starts to fill and
+  empties again; nothing happens. **Hold A** for about a second: the fill reaches the end and the uninstall starts.
+  Moving **Left** while holding stops it.
+- **Check after:** the bottom bar shows **"Uninstalling <Game>…"** with progress, then a toast with the store's logo
+  says "<Game> was uninstalled". The tile becomes not installed and leaves Home's installed shelves; its artwork and
+  play time stay in the Library.
+- **Not visible:** log.txt lists what was removed ("Uninstall: <Game>: removed N files (… GB) …"). Game Atlas only
+  deletes inside the store's own library folder; a folder outside it, a drive root, your user folder, Program Files,
+  Windows or Game Atlas's own folders, or anything reached through a link, is refused and nothing is deleted.
+
+### 2. Xbox / Game Pass games uninstall without Windows Settings (#264, fix #263)
+- **Before (0.19):** Uninstall on an Xbox game opened Windows Settings on **Game Atlas's own page**, where Uninstall
+  would have removed Game Atlas.
+- **Check:** Uninstall on a Game Pass game, hold A. No Settings page and no store window open; the bottom bar shows
+  the progress and the game is removed. Windows' Installed apps no longer lists it.
+- **Check the safety:** if Game Atlas can't find the game's own package, it says "Couldn't find this game in Windows'
+  apps" and opens nothing. It never opens Game Atlas's own page.
+- **If Windows refuses** (the game is running, or a policy): the reason shows, then "Uninstall <Game> in the store?"
+  › **Open the store** opens the game's own page in Windows Settings (never Game Atlas's).
+
+### 3. Steam games uninstall without Steam's touch-only dialog (#265)
+- **Check with Steam closed:** fully exit Steam (tray icon › Exit). Uninstall a Steam game, hold A. The files go,
+  the tile shows not installed. Open Steam: the game shows as **not installed**, with no "verify files" or repair
+  prompt (please check this one in particular).
+- **Check with Steam open:** see B above: **Uninstall** (hold A) closes Steam, removes the game and starts Steam again.
+  Everything with the controller only.
+- **Use the store's dialog:** **A** opens Steam's own uninstall dialog, as in 0.19.
+- **Not visible:** the game's workshop content (steamapps\workshop\content\<id>) goes too.
+
+### 4. GOG games uninstall with their own uninstaller (#266)
+- **Check:** Uninstall a GOG game, hold A. No installer window shows (Windows may ask for permission if the game is
+  in Program Files). The bottom bar says "The game's uninstaller is running"; when it's done the tile shows not
+  installed and a toast says so.
+- **Check the fallback:** a GOG game without an uninstaller in its folder opens GOG Galaxy's page for the game with a
+  toast "This game has no uninstaller: finish in the store".
+
+### 5. Crash reports are asked on the first-run screen
+- **To see it:** the screen shows only before you've agreed to the Beta Terms. On a device that already agreed, it
+  won't show again: uninstalling Game Atlas resets it but also deletes its settings and library, so only do that on
+  a test device.
+- **Check:** under **"I agree to the Beta Terms and Privacy Policy"** there is a second box, **"Send crash reports
+  automatically"**, unticked, with "No names, accounts, game titles, folders or keys. You can change this in
+  Settings."
+- **Check the controller:** from "I agree", **Down** moves the white ring to the crash reports box and **Up** moves it
+  back. **A** ticks or unticks it, and the ring stays there. **Right** goes to **Let's go** once "I agree" is ticked.
+- **Check the answer is kept:** tick both boxes, **Let's go**, then Settings › System › **Crash reports** shows
+  **Always send**. Leave the crash box unticked and it shows **Never**. You can still change it there.
+- **Removed:** the Settings › System rows **Test crash reports** and **Close with a test crash** are gone (Sentry
+  received the test reports, so they're no longer needed).
+- **Not visible:** each CI build still sends one test event to Sentry and prints whether it was accepted.
+
+## Earlier in 0.19: the Beta Terms, agreed once on first launch
+
+No permission prompt. Don't uninstall Game Atlas: that deletes its settings and library.
+
+#### 1. Welcome to the Game Atlas beta (#261)
+- **Check:** open Game Atlas after installing. Before Home, a full screen says **"Welcome to the Game Atlas beta"**,
+  with four cards (It's still in beta, Works with your other apps, Their rules still apply, You're in control of
+  your data), each with a large faint icon in its corner. You see it once because you haven't agreed yet; a new
+  install sees it the same way.
+- **Check the box comes first:** the white ring is on **"I agree to the Beta Terms and Privacy Policy"**, unticked.
+  **Let's go** is grey. **Right** doesn't reach it.
+- **Check A:** **A** ticks the box (purple, ✓) and moves the ring to **Let's go**, now purple. **Left**, **A**
+  unticks it and Let's go is grey again.
+- **Check Y:** **Y** opens the full Beta Terms. **Down/Up** scroll, **LB/RB** a page at a time. A QR code on the right
+  opens the terms on your phone (scan it with the camera). **B** comes back with the ring on the box.
+- **Check B:** **B** on the screen closes Game Atlas without agreeing. Open it again: the screen is back.
+- **Check Let's go:** tick the box, **A** on Let's go: Home opens. Nothing else (Game options, drawers, Settings)
+  opens before that, and the in-game controls card or a crash report prompt only shows after it.
+- **Check it stays agreed:** close and reopen Game Atlas, restart the device, sleep and wake it: the screen never
+  shows again. It won't show after the next update either.
+- **Touch:** tapping the box, Let's go, Y Read the terms and B Quit works; tapping **Beta Terms** or **Privacy
+  Policy** opens them in the browser (without ticking the box).
+- **Not visible:** settings.json now has TermsAcceptedVersion "beta-1.0", the time you agreed (UTC) and the Game
+  Atlas version; log.txt notes "Terms: Agreed to beta-1.0".
+

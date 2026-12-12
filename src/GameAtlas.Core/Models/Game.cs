@@ -77,6 +77,26 @@ public sealed record GameArt(string? Cover = null, string? Hero = null, string? 
 [JsonConverter(typeof(JsonStringEnumConverter<ArtKind>))]
 public enum ArtKind { Cover, Hero, Logo, Icon, Square }
 
+/// <summary>
+/// A game, or a program that isn't one (#73): Steam items whose type is Application (Wallpaper Engine, OBS Studio) and
+/// Epic's "applications" go to the Apps tab instead of the Library and Home.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<GameKind>))]
+public enum GameKind { Game, App }
+
+/// <summary>An app the user added to Apps (#74), or that was added for them (Microsoft Store).</summary>
+public sealed record UserApp
+{
+    /// <summary>Stable id: "user:&lt;aumid or path&gt;".</summary>
+    public required string Id { get; init; }
+    public required string Name { get; init; }
+    public required LaunchTarget Launch { get; init; }
+    /// <summary>A cached icon (local PNG) or null for a generic one.</summary>
+    public string? Icon { get; init; }
+    /// <summary>Added by Game Atlas on first run (Microsoft Store), shown with an "Added for you" badge.</summary>
+    public bool AddedForYou { get; init; }
+}
+
 /// <summary>Where a game stands on this PC (tile status badge, #21).</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<InstallState>))]
 public enum InstallState { Installed, UpdateAvailable, Updating, Installing, NotInstalled }
@@ -100,6 +120,8 @@ public sealed record Game
     public InstallState Install { get; init; } = InstallState.Installed;
     /// <summary>0–1 while <see cref="Install"/> is Updating or Installing, when the store reports it.</summary>
     public double? InstallProgress { get; init; }
+    /// <summary>Game or App, as the store classifies it (#73). The user can override it per game.</summary>
+    public GameKind Kind { get; init; } = GameKind.Game;
     /// <summary>The game's files are on this PC and it can be started (the store finishes a pending update itself).</summary>
     public bool IsInstalled => Install is InstallState.Installed or InstallState.UpdateAvailable or InstallState.Updating;
 }
@@ -126,6 +148,10 @@ public sealed record GameLibrary
 [JsonConverter(typeof(JsonStringEnumConverter<BackdropMode>))]
 public enum BackdropMode { On, Dimmed, Off }
 
+/// <summary>#278: Home's bottom shadow above the prompts: drifting smoke (default) or the plain fade only.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<BottomShadow>))]
+public enum BottomShadow { Smoke, Smooth }
+
 [JsonConverter(typeof(JsonStringEnumConverter<VignetteStrength>))]
 public enum VignetteStrength { Off, Subtle, Strong }
 
@@ -142,6 +168,11 @@ public sealed record ArtworkSettings
     public bool AutoFill { get; set; } = true;
     /// <summary>Hide images SteamGridDB flags as NSFW, humor or epilepsy-triggering.</summary>
     public bool HideFlagged { get; set; } = true;
+    /// <summary>
+    /// #287: Settings › Appearance › Square artwork on Home. Off by default (Home shows 2:3 posters); saved as On only
+    /// once its square-art sync has finished for every installed game.
+    /// </summary>
+    public bool SquareTiles { get; set; }
 }
 
 // Settings use { get; set; } rather than init: the source-generated serializer sets init-only
@@ -159,10 +190,68 @@ public sealed record GameAtlasSettings
     public BackdropMode Backdrop { get; set; } = BackdropMode.On;
     /// <summary>Slow pan and zoom (Ken Burns) on the backdrop.</summary>
     public bool BackdropMotion { get; set; } = true;
+    /// <summary>The backdrop's colour treatment (#121): Game duotone by default.</summary>
+    public Art.BackdropStyle BackdropStyle { get; set; } = Art.BackdropStyle.GameDuotone;
+    /// <summary>Film grain over the duotone backdrop (#205): on by default.</summary>
+    public bool BackdropGrain { get; set; } = true;
+    /// <summary>
+    /// #225: the Home backdrop lightly blurred (baked once per game). #234: on by default, for new installs and files
+    /// without the key; a saved Off stays off.
+    /// </summary>
+    public bool BackdropSoftFocus { get; set; } = true;
+    /// <summary>#278: Settings › Appearance › Bottom shadow. Smoke by default.</summary>
+    public BottomShadow BottomShadow { get; set; } = BottomShadow.Smoke;
+    /// <summary>Unused since #164 removed the device maker's button bindings; kept so older settings files still load.</summary>
+    public bool HandheldButtonsSetUp { get; set; }
+    /// <summary>Each game's real exe (#127), by game id: guessed from the store's files, then learned at launch.</summary>
+    public Dictionary<string, FrameGen.ResolvedExe> GameExes { get; set; } = [];
+    /// <summary>Extra exe names (wildcards allowed) never taken for a game, on top of the built-in launchers and overlays.</summary>
+    public List<string> ExeSkipList { get; set; } = [];
+    /// <summary>Each game's frame generation settings (#126), by game id. A game with none is Off.</summary>
+    public Dictionary<string, FrameGen.FrameGenSettings> FrameGenByGame { get; set; } = [];
+    /// <summary>The title Game Atlas last gave each game's LS profile (#126), by game id: finds it if LS drops the ga:id marker.</summary>
+    public Dictionary<string, string> LsProfileTitles { get; set; } = [];
+    /// <summary>Changes that couldn't be written to LS yet, by game id (#128: "Your change is saved and will retry").</summary>
+    public List<string> LsPendingGames { get; set; } = [];
+    /// <summary>The LS setup Game Atlas has done (#123): 0 none, 1 the hidden scheduled task and tray settings.</summary>
+    public int LsSetupVersion { get; set; }
+    /// <summary>Game Atlas has shown the Lossless Scaling setup (Windows' permission prompt) on its own once: it never
+    /// does again; from then on setup runs only when the player asks (Settings › Frame Generation › Set up).</summary>
+    public bool LsSetupPromptShown { get; set; }
+    /// <summary>#251: games on the old 5 s auto-scale delay were moved to the new default (once).</summary>
+    public bool LsDelayLowered { get; set; }
+    /// <summary>The old integration's "GameAtlas: …" profiles were removed (#126, once).</summary>
+    public bool LsLegacyCleaned { get; set; }
+    /// <summary>Hidden developer setting (#124): write LS settings on an untested LS version.</summary>
+    public bool LsAllowUntested { get; set; }
+    /// <summary>In-game controls: the Game Bar widget may change frame generation (#171). Off until the player says yes.</summary>
+    public bool InGameControlsEnabled { get; set; }
+    /// <summary>"Turn on in-game controls?" was shown and answered (#171): never asked again.</summary>
+    public bool InGameControlsAsked { get; set; }
+    /// <summary>
+    /// #261: the Beta Terms version the player agreed to on first launch (e.g. "beta-1.0"). Once set, the first-run
+    /// screen never shows again: not after updates, restarts or resume.
+    /// </summary>
+    public string? TermsAcceptedVersion { get; set; }
+    /// <summary>#261: when the player agreed (UTC).</summary>
+    public DateTimeOffset? TermsAcceptedAt { get; set; }
+    /// <summary>#261: the Game Atlas version the player agreed in.</summary>
+    public string? TermsAcceptedAppVersion { get; set; }
+    /// <summary>The widget's one-time tip about getting it back once closed was dismissed (#169).</summary>
+    public bool WidgetTipShown { get; set; }
+    /// <summary>#304: the widget's tab used last ("ls" or "image"); it opens there next time.</summary>
+    public string? WidgetTab { get; set; }
     /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
     public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
     /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>
     public double TextScale { get; set; } = 1.0;
+    /// <summary>
+    /// Font style (#82, #221). #233: Bitcount is the default, for new installs and files without the key. Every build
+    /// writes the key, so a style already chosen (Atlas included) is kept.
+    /// </summary>
+    public FontStyleId FontStyle { get; set; } = FontStyles.Default;
+    /// <summary>Accessibility › Easy-read text (#221): Atkinson Hyperlegible Next for all text, over any font style.</summary>
+    public bool EasyReadText { get; set; }
     /// <summary>Turns off fades, slides, scaling and the backdrop's Ken Burns (#25). Windows' own setting also applies.</summary>
     public bool ReduceMotion { get; set; }
     public Profile.ProfileSettings Profile { get; set; } = new();
@@ -170,7 +259,16 @@ public sealed record GameAtlasSettings
     public bool LaunchSplash { get; set; } = true;
     public SoundSettings Sounds { get; set; } = new();
     public ArtworkSettings Artwork { get; set; } = new();
-    public LosslessScaling.LosslessSettings Lossless { get; set; } = new();
+    /// <summary>For You (#76): "Not for me", release reminders and the content-rating filter. Kept on the device.</summary>
+    public ForYou.ForYouSettings ForYou { get; set; } = new();
+    /// <summary>Game Tuning profiles (#97), by "gameId|battery" or "gameId|plugged": battery and plugged in are separate.</summary>
+    public Dictionary<string, Tuning.TuningProfile> Tuning { get; set; } = [];
+    /// <summary>Where toasts appear (#110). Always above the hint bar.</summary>
+    public Notifications.ToastPosition NotificationPosition { get; set; } = Notifications.ToastPosition.BottomCentre;
+    /// <summary>A short chime with big moments (a release you asked to be reminded of) (#110).</summary>
+    public bool NotificationChime { get; set; } = true;
+    /// <summary>Frame-rate logging while you play (#98). Needs Performance Log Users membership or admin to work.</summary>
+    public bool FrameLogging { get; set; } = true;
 
     /// <summary>Show games the user owns but hasn't installed (#27). Steam and GOG only for now.</summary>
     public Dictionary<StoreId, bool> OwnedGames { get; set; } = new()
@@ -183,6 +281,17 @@ public sealed record GameAtlasSettings
     public List<string> Favourites { get; set; } = [];
     /// <summary>Games left off Home (Game options › Hide from Home, #62). They stay in the Library.</summary>
     public List<string> HiddenFromHome { get; set; } = [];
+
+    /// <summary>"Move to Apps" / "Move to Games" (#73), per game id; kept across syncs.</summary>
+    public Dictionary<string, GameKind> KindOverrides { get; set; } = [];
+    /// <summary>Apps the user added (#74), in the order they were added.</summary>
+    public List<UserApp> UserApps { get; set; } = [];
+    /// <summary>Microsoft Store has been added to Apps once (first run, #74); removing it afterwards sticks.</summary>
+    public bool AppsSeeded { get; set; }
+    /// <summary>Statuses you set yourself in Analytics › Games (#77): Abandoned, or Playing again.</summary>
+    public Dictionary<string, Analytics.PlayStatus> StatusOverrides { get; set; } = [];
+    /// <summary>Multiplayer-only games you chose to track anyway (#77).</summary>
+    public List<string> TrackAnyway { get; set; } = [];
 
     /// <summary>Crash reports (#36): Ask (default), Always send or Never.</summary>
     public Diagnostics.CrashReportMode CrashReports { get; set; } = Diagnostics.CrashReportMode.Ask;

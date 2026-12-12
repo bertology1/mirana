@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Input;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.App.Views;
-using GameAtlas.Core.LosslessScaling;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Navigation;
 using Windows.Devices.Radios;
@@ -14,19 +13,15 @@ using Windows.System;
 namespace GameAtlas.App;
 
 /// <summary>
-/// The two drawers that replaced the home dock: View opens the Device drawer on the left (device settings and
-/// power), Menu opens the Game drawer on the right (the selected game's options and Lossless Scaling).
-/// B goes back a level and then closes, Esc closes, and only one is open at a time. Device values are read
+/// The drawer that replaced the home dock: View opens the Device drawer on the left (device settings and power).
+/// Menu's game drawer on the right is gone; a game's options are in Game options (X).
+/// B goes back a level and then closes, Esc closes. Device values are read
 /// when a page opens and after each change; nothing polls.
 /// </summary>
 public sealed partial class MainWindow
 {
     private readonly DrawerState _drawers = new();
     private Drawer? _leftDrawer;
-    private Drawer? _rightDrawer;
-    private Game? _drawerGame;
-    private string? _drawerExe;
-    private bool _drawerExeLooked;
     private Game? _lastLaunched;
     private DeviceSnapshot _device = new();
     private PowerCapabilities? _powerCaps;
@@ -45,18 +40,18 @@ public sealed partial class MainWindow
     private void SetupDrawers()
     {
         _leftDrawer = new Drawer(left: true);
-        _rightDrawer = new Drawer(left: false);
         DrawerLayer.Children.Add(_leftDrawer);
-        DrawerLayer.Children.Add(_rightDrawer);
         DrawerScrim.OpacityTransition = new ScalarTransition { Duration = Motion.Drawer };
         _leftDrawer.HintsChanged += ShowDrawerHints;
-        _rightDrawer.HintsChanged += ShowDrawerHints;
         _drawers.Changed += RenderDrawers;
     }
 
     private bool DrawersAllowed => _current is HomeView or LibraryView;
 
-    /// <summary>Handles input while a drawer is open, or View/Menu opening one. True when used.</summary>
+    /// <summary>
+    /// Handles input while the Device drawer is open, or View opening it. True when used. The Menu button's game drawer is
+    /// gone: everything it had is in Game options (X).
+    /// </summary>
     private bool HandleDrawerAction(GameAction action)
     {
         var sounds = _services.Sounds;
@@ -64,21 +59,15 @@ public sealed partial class MainWindow
         {
             if (!DrawersAllowed) return false;
             if (action == GameAction.View) { sounds.Play(UiSound.Open); _drawers.Toggle(DrawerSide.Left); return true; }
-            if (action == GameAction.Menu) { sounds.Play(UiSound.Open); _drawers.Toggle(DrawerSide.Right); return true; }
             return false;
         }
 
-        var drawer = _drawers.Open == DrawerSide.Left ? _leftDrawer! : _rightDrawer!;
+        var drawer = _leftDrawer!;
         switch (action)
         {
-            case GameAction.View when _drawers.Open == DrawerSide.Left:
-            case GameAction.Menu when _drawers.Open == DrawerSide.Right:
+            case GameAction.View:
                 sounds.Play(UiSound.Back);
                 _drawers.Close();
-                return true;
-            case GameAction.View or GameAction.Menu:
-                sounds.Play(UiSound.Open);
-                _drawers.Toggle(action == GameAction.View ? DrawerSide.Left : DrawerSide.Right);
                 return true;
             case GameAction.B:
                 sounds.Play(UiSound.Back);
@@ -93,26 +82,24 @@ public sealed partial class MainWindow
 
     private void RenderDrawers()
     {
-        if (_leftDrawer is null || _rightDrawer is null) return;
+        if (_leftDrawer is null) return;
         var open = _drawers.Open;
         var vw = Shell.XamlRoot?.Size.Width ?? 1280;
         var leftWidth = Math.Clamp(vw * 0.23, 340, 440);
-        var rightWidth = Math.Clamp(vw * 0.25, 360, 480); // #23: 480 at 1080p
         DrawerLayer.Visibility = open == DrawerSide.None ? Visibility.Collapsed : Visibility.Visible;
         DrawerScrim.Opacity = open == DrawerSide.None ? 0 : 1;
         LeftEdge.Visibility = RightEdge.Visibility = open == DrawerSide.None && DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
 
         if (open == DrawerSide.Left) { RenderLeft(resetFocus: true); _leftDrawer.Open(leftWidth); } else _leftDrawer.Close();
-        if (open == DrawerSide.Right) { RenderRight(resetFocus: true, newlyOpened: !_rightDrawer.IsOpen); _rightDrawer.Open(rightWidth); } else _rightDrawer.Close();
-        if (open == DrawerSide.None) _drawerGame = null;
         Home.SetCovered(open != DrawerSide.None);
         Library.SetCovered(open != DrawerSide.None);
+        HintsBar.SetCovered(open != DrawerSide.None || GameOptions.IsOpen); // #149
         ShowDrawerHints();
     }
 
     private void ShowDrawerHints()
     {
-        var drawer = _drawers.Open switch { DrawerSide.Left => _leftDrawer, DrawerSide.Right => _rightDrawer, _ => null };
+        var drawer = _drawers.Open == DrawerSide.Left ? _leftDrawer : null;
         DrawerHints.Visibility = drawer is null ? Visibility.Collapsed : Visibility.Visible;
         if (drawer is not null) DrawerHints.SetHints(drawer.Hints);
     }
@@ -156,6 +143,17 @@ public sealed partial class MainWindow
     private IEnumerable<OptionRow> QuickRows()
     {
         var d = _device;
+        // The latest notification with an action stays here after its toast has gone (#110).
+        if (Toasts.LatestAction is { } latest)
+        {
+            yield return new OptionRow("latestToast", latest.Toast.Text)
+            {
+                Glyph = latest.Toast.Kind == GameAtlas.Core.Notifications.ToastKind.Big ? "\uE734" : "\uEA8F",
+                Detail = "Latest notification",
+                Value = "Open",
+                Activate = () => { CloseDrawers(); latest.Open(); },
+            };
+        }
         if (!d.Loaded) yield return new OptionRow("loading", "Reading device settings…") { Glyph = "\uE895" };
         if (d.Brightness is { } bright)
         {
@@ -338,12 +336,12 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Whether the last game started from Game Atlas still has its program running.</summary>
-    private static bool IsRunning(Game? game)
+    private bool IsRunning(Game? game)
     {
         if (game is null) return false;
         try
         {
-            var exe = GameExecutables.Guess(game);
+            var exe = StoredExe(game)?.Name; // #127: the exe learned at launch (or guessed from the store's files)
             if (exe is null) return false;
             var processes = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(exe));
             foreach (var p in processes) p.Dispose();
@@ -388,7 +386,7 @@ public sealed partial class MainWindow
 
     private bool _restoreFullScreen;
 
-    private async Task<bool> ConfirmAsync(string title, string text, string primary)
+    private async Task<bool> ConfirmAsync(string title, string text, string primary, string close = "Cancel")
     {
         if (_dialog is not null) return false;
         _dialog = new ContentDialog
@@ -397,7 +395,7 @@ public sealed partial class MainWindow
             Title = title,
             Content = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, MaxWidth = 420 },
             PrimaryButtonText = primary,
-            CloseButtonText = "Cancel",
+            CloseButtonText = close,
             DefaultButton = ContentDialogButton.Close,
         };
         try { return await _dialog.ShowAsync() == ContentDialogResult.Primary; }
@@ -407,87 +405,6 @@ public sealed partial class MainWindow
             _dialog = null;
             Shell.Focus(FocusState.Programmatic);
         }
-    }
-
-    // ---------------------------------------------------------------- Game drawer (right)
-
-    private Game? DrawerGameNow() => _current switch
-    {
-        HomeView => Home.Selected,
-        LibraryView => Library.Selected,
-        _ => null,
-    };
-
-    private void RenderRight(bool resetFocus = false, bool newlyOpened = false)
-    {
-        var d = _rightDrawer!;
-        if (newlyOpened)
-        {
-            _drawerGame = DrawerGameNow();
-            _drawerExe = null;
-            _drawerExeLooked = _drawerGame is null;
-            if (_drawerGame is { } g) _ = GuessExeAsync(g);
-        }
-        var game = _drawerGame;
-        var ls = _settings.Lossless;
-        var env = DisplayInfo.Environment(_hwnd);
-        var rows = new List<OptionRow>();
-        if (game is null)
-        {
-            d.SetHeader("Lossless Scaling", "Defaults for new games", overline: "Game options");
-            rows.AddRange(LosslessRows.Build(null, ls.Defaults, env, null, true, SetDrawerLossless).Select(Sectioned));
-        }
-        else
-        {
-            var played = game.PlaytimeMinutes is int m and > 0 ? m >= 60 ? $"{m / 60} h played" : $"{m} min played" : null;
-            d.SetHeader(game.Title, played, overline: "Game options", store: game.Store);
-            rows.Add(new OptionRow("options", "Launch options")
-            {
-                Section = "Game", Glyph = "\uE768", Opens = true, Detail = "Play, artwork, details and the full description",
-                Activate = () => { CloseDrawers(); OpenGameOptions(game); },
-            });
-            rows.Add(new OptionRow("artwork", "Change artwork")
-            {
-                Section = "Game", Glyph = "", Opens = true,
-                Activate = () => { CloseDrawers(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); },
-            });
-            rows.Add(new OptionRow("match", "Wrong game?")
-            {
-                Section = "Game", Glyph = "", Opens = true, Detail = "Fix the description and details",
-                Activate = () => { CloseDrawers(); DetailsMatch.SetGame(game); OpenForGame(game, DetailsMatch); },
-            });
-            rows.AddRange(LosslessRows.Build(game, ls.For(game.Id), env, _drawerExe, _drawerExeLooked, SetDrawerLossless).Select(Sectioned));
-        }
-        d.SetHints(("◀▶", "Change"), ("Y", "Reset to default"), ("B", "Close"), ("A", "Open"));
-        d.List.SetRows(rows, resetFocus);
-    }
-
-    /// <summary>Lossless Scaling rows sit under their own heading in the drawer.</summary>
-    private static OptionRow Sectioned(OptionRow row) =>
-        row.Section is null ? row with { Section = "Lossless Scaling" } : row;
-
-    private async Task GuessExeAsync(Game game)
-    {
-        string? exe = null;
-        try { exe = await Task.Run(() => GameExecutables.Guess(game)); }
-        catch (Exception) { }
-        if (!ReferenceEquals(game, _drawerGame)) return;
-        _drawerExe = exe;
-        _drawerExeLooked = true;
-        if (_drawers.Open == DrawerSide.Right) RenderRight();
-    }
-
-    private void SetDrawerLossless(LsOptions options)
-    {
-        var next = LsForm.Normalize(options);
-        var ls = _settings.Lossless;
-        var game = _drawerGame;
-        _ = ChangeSettingsAsync(_settings with
-        {
-            Lossless = game is null ? ls with { Defaults = next with { Enabled = false } } : ls.WithGame(game.Id, next),
-        });
-        // ChangeSettingsAsync updates _settings synchronously before it saves, so the rows show the new values.
-        if (_drawers.Open == DrawerSide.Right) RenderRight();
     }
 
     // ---------------------------------------------------------------- Touch
@@ -503,6 +420,11 @@ public sealed partial class MainWindow
         if (_drawers.IsOpen || !DrawersAllowed || _launching) return;
         var dx = e.Cumulative.Translation.X;
         if (ReferenceEquals(sender, LeftEdge) && dx > 40) { _services.Sounds.Play(UiSound.Open); _drawers.Toggle(DrawerSide.Left); }
-        else if (ReferenceEquals(sender, RightEdge) && dx < -40) { _services.Sounds.Play(UiSound.Open); _drawers.Toggle(DrawerSide.Right); }
+        // The right edge opens Game options for the highlighted game, as X does (the game drawer is gone).
+        else if (ReferenceEquals(sender, RightEdge) && dx < -40 && (_current switch { HomeView => Home.Selected, LibraryView => Library.Selected, _ => null }) is { } game)
+        {
+            _services.Sounds.Play(UiSound.Open);
+            OpenGameOptions(game);
+        }
     }
 }

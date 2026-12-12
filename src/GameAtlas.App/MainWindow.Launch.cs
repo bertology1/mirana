@@ -84,12 +84,15 @@ public sealed partial class MainWindow
         // The cover card starts as the tile's own image, so the hand-off doesn't flicker.
         var tile = source as GameTile;
         SplashCover.Source = tile?.CoverSource;
-        SplashCoverCard.Background = tile?.CardFill ?? new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+        SplashCoverFace.Background = tile?.CardFill ?? new SolidColorBrush(Microsoft.UI.Colors.Transparent);
         SplashCoverTitle.Text = game.Title;
         SplashCoverTitle.FontFamily = TypeScale.DisplayFont;
         SplashCoverTitle.Visibility = SplashCover.Source is null ? Visibility.Visible : Visibility.Collapsed;
         var card = Math.Round(Math.Clamp(Splash.ActualHeight > 0 ? Splash.ActualHeight * 0.57 : 620, 300, 620));
         SplashCoverCard.Width = SplashCoverCard.Height = card;
+        // Reported on 0.20: the art lost the drop shadow it has on Home. It keeps the tile's resting shadow, scaled up
+        // with the art (a 300 px tile landing on a 600 px card gets twice the offset and blur).
+        SizeSplashShadow(card, card / (tile is { ActualWidth: > 0 } t ? t.ActualWidth : 300));
 
         Splash.Visibility = Visibility.Visible;
         Backdrop.SetActive(false);
@@ -104,6 +107,52 @@ public sealed partial class MainWindow
         ring.IsRepeating = false;
         ring.Tick += (_, _) => { if (run == _splashRun && _launching && !_launchFailed) SplashRing.IsActive = true; };
         ring.Start();
+    }
+
+    private LayerVisual? _splashShadowLayer;
+    private DropShadow? _splashShadow;
+    private ShapeVisual? _splashShadowShape;
+    private CompositionRoundedRectangleGeometry? _splashShadowGeometry;
+
+    /// <summary>
+    /// The cover card's drop shadow: the same as a resting tile's (black, offset 8, blur 24, 50 %, cast from the rounded
+    /// card), times <paramref name="scale"/>. Built once; a layer bigger than the card by the shadow's reach, as on the
+    /// tiles (#72), so it isn't clipped. Cosmetic only: a failure leaves the card without it.
+    /// </summary>
+    private void SizeSplashShadow(double card, double scale)
+    {
+        try
+        {
+            scale = Math.Clamp(scale, 1, 4);
+            if (_splashShadowLayer is null)
+            {
+                var c = ElementCompositionPreview.GetElementVisual(SplashCoverShadow).Compositor;
+                _splashShadowGeometry = c.CreateRoundedRectangleGeometry();
+                var fill = c.CreateSpriteShape(_splashShadowGeometry);
+                fill.FillBrush = c.CreateColorBrush(Microsoft.UI.Colors.Black);
+                _splashShadowShape = c.CreateShapeVisual();
+                _splashShadowShape.Shapes.Add(fill);
+                _splashShadowLayer = c.CreateLayerVisual();
+                _splashShadowLayer.Children.InsertAtTop(_splashShadowShape);
+                _splashShadow = c.CreateDropShadow();
+                _splashShadow.Color = Microsoft.UI.Colors.Black;
+                _splashShadow.SourcePolicy = CompositionDropShadowSourcePolicy.InheritFromVisualContent;
+                _splashShadowLayer.Shadow = _splashShadow;
+                ElementCompositionPreview.SetElementChildVisual(SplashCoverShadow, _splashShadowLayer);
+            }
+            var reach = (float)(GameTile.ShadowReach * scale);
+            var size = new Vector2((float)card);
+            _splashShadowGeometry!.CornerRadius = new Vector2(16);
+            _splashShadowGeometry.Size = size;
+            _splashShadowShape!.Size = size;
+            _splashShadowShape.Offset = new Vector3(reach, reach, 0);
+            _splashShadowLayer.Size = size + new Vector2(2 * reach);
+            _splashShadowLayer.Offset = new Vector3(-reach, -reach, 0);
+            _splashShadow!.Offset = new Vector3(0, (float)(8 * scale), 0);
+            _splashShadow.BlurRadius = (float)(24 * scale);
+            _splashShadow.Opacity = 0.5f;
+        }
+        catch (Exception ex) { CrashLog.Write("Splash shadow", ex); }
     }
 
     private void Fly(FrameworkElement? source, bool backdropShowsIt)

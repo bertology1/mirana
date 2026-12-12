@@ -17,29 +17,37 @@
             <!-- Full-screen artwork of the highlighted game, behind everything. -->
             <controls:Backdrop x:Name="Backdrop" Grid.RowSpan="2" />
 
-            <!-- Top bar (#20). Left: the sections, LB Home · Library RB, with a teal underline that glides between them.
-                 Right: Wi-Fi, battery, clock and the profile picture. The version is in the Device drawer. -->
-            <Grid x:Name="TopBar" Padding="40,18,40,6" Canvas.ZIndex="2" MinHeight="76">
+            <!-- Top bar (#20). Left: the sections, LB Home · Library · Apps · Analytics RB, with an Ultraviolet underline that glides between them.
+                 Right: the settings cog (#164), Wi-Fi, battery, clock and the profile picture. The version is in the Device drawer. -->
+            <Grid x:Name="TopBar" Padding="64,24,64,0" Canvas.ZIndex="2" Height="72">
                 <TextBlock x:Name="VersionText" Visibility="Collapsed" />
                 <Grid x:Name="Tabs" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="22">
+                    <StackPanel Orientation="Horizontal" Spacing="28">
                         <Border x:Name="LbGlyph" Height="30" Padding="9,0" CornerRadius="8" Background="#FFE3E8EE"
                                 VerticalAlignment="Center" Tapped="SectionGlyph_Tapped" Tag="-1">
                             <TextBlock Text="LB" FontSize="14" FontWeight="Bold" Foreground="#FF0B0E13" VerticalAlignment="Center" />
                         </Border>
                         <TextBlock x:Name="HomeTab" Text="Home" Tapped="HomeTab_Tapped" VerticalAlignment="Center" />
                         <TextBlock x:Name="LibraryTab" Text="Library" Tapped="LibraryTab_Tapped" VerticalAlignment="Center" />
+                        <TextBlock x:Name="AppsTab" Text="Apps" Tapped="AppsTab_Tapped" VerticalAlignment="Center" />
+                        <TextBlock x:Name="AnalyticsTab" Text="For You" Tapped="AnalyticsTab_Tapped" VerticalAlignment="Center" />
                         <Border x:Name="RbGlyph" Height="30" Padding="9,0" CornerRadius="8" Background="#FFE3E8EE"
                                 VerticalAlignment="Center" Tapped="SectionGlyph_Tapped" Tag="1">
                             <TextBlock Text="RB" FontSize="14" FontWeight="Bold" Foreground="#FF0B0E13" VerticalAlignment="Center" />
                         </Border>
                     </StackPanel>
                     <Canvas VerticalAlignment="Bottom" Height="3" Margin="0,0,0,-10" IsHitTestVisible="False">
-                        <Rectangle x:Name="TabUnderline" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{StaticResource AccentBrush}" />
+                        <Rectangle x:Name="TabUnderline" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{StaticResource AccentLineBrush}" />
                     </Canvas>
                 </Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="26">
-                    <Ellipse x:Name="UpdateDot" Width="10" Height="10" Fill="{StaticResource AccentBrush}" VerticalAlignment="Center"
+                    <!-- Settings (#164): a 44 px round cog before the status icons. Up from a page's first row, then A. -->
+                    <Border x:Name="SettingsCog" Width="44" Height="44" CornerRadius="22" Background="#33FFFFFF"
+                            BorderBrush="White" BorderThickness="0" Tapped="SettingsCog_Tapped"
+                            AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings">
+                        <FontIcon Glyph="&#xE713;" FontSize="20" Foreground="#FFF4F7FA" />
+                    </Border>
+                    <Ellipse x:Name="UpdateDot" Width="10" Height="10" Fill="{StaticResource AccentLineBrush}" VerticalAlignment="Center"
                              Visibility="Collapsed" ToolTipService.ToolTip="Updates available (View › Updates)" />
                     <FontIcon x:Name="NetworkIcon" FontSize="22" Foreground="#FFF4F7FA" Visibility="Collapsed" />
                     <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
@@ -47,19 +55,15 @@
                         <TextBlock x:Name="BatteryText" FontSize="20" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
                     </StackPanel>
                     <TextBlock x:Name="ClockText" FontSize="20" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
-                    <Border x:Name="ProfileButton" CornerRadius="30" Padding="3" BorderBrush="White" BorderThickness="0"
+                    <!-- The profile picture only (#84): no name. The name is the picture's accessible name and tooltip. -->
+                    <Border x:Name="ProfileButton" CornerRadius="23" Padding="3" BorderBrush="White" BorderThickness="0"
                             Tapped="ProfileButton_Tapped">
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <Border x:Name="AvatarCircle" Width="44" Height="44" CornerRadius="22" Background="{StaticResource PanelBrush}">
-                                <Grid>
-                                    <TextBlock x:Name="AvatarInitials" FontSize="17" FontWeight="SemiBold"
-                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                    <Image x:Name="AvatarImage" Stretch="UniformToFill" />
-                                </Grid>
-                            </Border>
-                            <TextBlock x:Name="ProfileName" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis" MaxWidth="260" Margin="0,0,12,0" />
-                        </StackPanel>
+                        <Border x:Name="AvatarCircle" Width="40" Height="40" CornerRadius="20">
+                            <Grid>
+                                <ContentControl x:Name="AvatarBlank" IsTabStop="False" />
+                                <Image x:Name="AvatarImage" Stretch="UniformToFill" />
+                            </Grid>
+                        </Border>
                     </Border>
                 </StackPanel>
             </Grid>
@@ -67,14 +71,16 @@
             <Grid x:Name="Pages" Grid.Row="1">
                 <views:HomeView x:Name="Home" />
                 <views:LibraryView x:Name="Library" Visibility="Collapsed" />
+                <views:AppsView x:Name="Apps" Visibility="Collapsed" />
+                <views:AnalyticsView x:Name="Analytics" Visibility="Collapsed" />
                 <views:SettingsView x:Name="Settings" Visibility="Collapsed" />
                 <views:ArtPickerView x:Name="ArtPicker" Visibility="Collapsed" />
-                <views:LosslessView x:Name="Lossless" Visibility="Collapsed" />
                 <views:UpdatesView x:Name="Updates" Visibility="Collapsed" />
-                <views:DetailsMatchView x:Name="DetailsMatch" Visibility="Collapsed" />
+                <views:FontStyleView x:Name="FontStylePage" Visibility="Collapsed" />
                 <views:SearchView x:Name="Search" Visibility="Collapsed" />
                 <views:CrashReportView x:Name="CrashReport" Visibility="Collapsed" />
-                <views:AboutGameView x:Name="About" Visibility="Collapsed" />
+                <views:TuningView x:Name="TuningPage" Visibility="Collapsed" />
+                <views:InGameControlsView x:Name="InGameControls" Visibility="Collapsed" />
             </Grid>
 
             <!-- Touch: swipe in from either edge to open a drawer. -->
@@ -90,6 +96,13 @@
 
             <!-- Game options (#62): a drawer on the right over the whole window, with its own hint bar. -->
             <views:GameOptionsView x:Name="GameOptions" Grid.RowSpan="2" Canvas.ZIndex="7" />
+
+            <!-- Uninstall (#267): hold A to confirm, over Game options. Built in code. -->
+            <views:UninstallConfirmView x:Name="UninstallConfirm" Grid.RowSpan="2" Canvas.ZIndex="8" />
+            <views:SteamInstallView x:Name="SteamInstall" Grid.RowSpan="2" Canvas.ZIndex="8" />
+
+            <!-- First run (#261): the Beta Terms, full screen over everything but the splash and toasts. Built in code. -->
+            <views:TermsView x:Name="Terms" Grid.RowSpan="2" Canvas.ZIndex="9" Visibility="Collapsed" />
 
             <!-- While a drawer is open its hints replace the screen's whole bar (#19). -->
             <controls:HintsBar x:Name="DrawerHints" Grid.Row="1" VerticalAlignment="Bottom" Canvas.ZIndex="6"
@@ -113,15 +126,19 @@
                         </LinearGradientBrush>
                     </Rectangle.Fill>
                 </Rectangle>
-                <!-- The cover card: the selected tile lands here. -->
-                <Border x:Name="SplashCoverCard" CornerRadius="16" HorizontalAlignment="Right" VerticalAlignment="Center"
-                        Margin="0,0,120,40" Width="620" Height="620">
-                    <Grid>
-                        <TextBlock x:Name="SplashCoverTitle" Margin="32" TextWrapping="WrapWholeWords" FontSize="44"
-                                   FontWeight="Bold" VerticalAlignment="Bottom" MaxLines="4" TextTrimming="WordEllipsis" />
-                        <Image x:Name="SplashCover" Stretch="UniformToFill" />
-                    </Grid>
-                </Border>
+                <!-- The cover card: the selected tile lands here. Its drop shadow (the tile's, scaled up with the art) is drawn
+                     in SplashCoverShadow, under the face, so it flies with the card. -->
+                <Grid x:Name="SplashCoverCard" HorizontalAlignment="Right" VerticalAlignment="Center"
+                      Margin="0,0,120,40" Width="620" Height="620">
+                    <Grid x:Name="SplashCoverShadow" IsHitTestVisible="False" />
+                    <Border x:Name="SplashCoverFace" CornerRadius="16">
+                        <Grid>
+                            <TextBlock x:Name="SplashCoverTitle" Margin="32" TextWrapping="WrapWholeWords" FontSize="44"
+                                       FontWeight="Bold" VerticalAlignment="Bottom" MaxLines="4" TextTrimming="WordEllipsis" />
+                            <Image x:Name="SplashCover" Stretch="UniformToFill" />
+                        </Grid>
+                    </Border>
+                </Grid>
                 <Grid VerticalAlignment="Bottom" Margin="80,0,80,64" ColumnSpacing="40">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -142,16 +159,8 @@
                 </Grid>
             </Grid>
 
-            <!-- Toast -->
-            <Border x:Name="ToastBorder" Grid.RowSpan="2" Canvas.ZIndex="11" Visibility="Collapsed"
-                    HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,84,0,0" Padding="24,12"
-                    CornerRadius="22" Background="#FFEEF1F6" MaxWidth="900">
-                <StackPanel Orientation="Horizontal" Spacing="12">
-                    <ContentControl x:Name="ToastLogo" IsTabStop="False" VerticalAlignment="Center" Visibility="Collapsed" />
-                    <TextBlock x:Name="ToastText" FontSize="16" FontWeight="SemiBold" Foreground="#FF101218"
-                               TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" />
-                </StackPanel>
-            </Border>
+            <!-- Toasts (#110): console-style, never focusable, above everything -->
+            <controls:ToastHost x:Name="Toasts" Grid.RowSpan="2" Canvas.ZIndex="11" />
         </Grid>
     </UserControl>
 </Window>

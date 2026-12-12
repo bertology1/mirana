@@ -1,5 +1,0 @@
-{"count":3,"results":[
- {"id":274755,"name":"Hades II","released":"2024-05-06","metacritic":null,"platforms":[{"platform":{"id":4,"name":"PC","slug":"pc"}}]},
- {"id":274756,"name":"Hades","released":"2020-09-17","metacritic":93,"platforms":[{"platform":{"id":7,"name":"Nintendo Switch","slug":"nintendo-switch"}},{"platform":{"id":4,"name":"PC","slug":"pc"}}]},
- {"id":1,"name":"Hades Star","released":"2017-05-10","metacritic":null,"platforms":[{"platform":{"id":21,"name":"Android","slug":"android"}}]}
-]}

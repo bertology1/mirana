@@ -1,17 +1,19 @@
 using System.Runtime.InteropServices;
-using GameAtlas.Core.LosslessScaling;
 using Microsoft.UI.Windowing;
 using Microsoft.UI;
 
 namespace GameAtlas.App.Services;
 
-/// <summary>Facts about the display GameAtlas is on, for Lossless Scaling defaults.</summary>
+/// <summary>The display Game Atlas is on: Windows build, HDR, refresh rate and height (Game Tuning).</summary>
+public sealed record DisplayEnvironment(int WindowsBuild, bool Hdr, int RefreshRate, int ScreenHeight);
+
+/// <summary>Facts about the display Game Atlas is on.</summary>
 public static class DisplayInfo
 {
-    public static LsEnvironment Environment(nint hwnd)
+    public static DisplayEnvironment Environment(nint hwnd)
     {
         var (refresh, height) = Mode(hwnd);
-        return new LsEnvironment(System.Environment.OSVersion.Version.Build, IsHdrOn(hwnd), refresh, height);
+        return new DisplayEnvironment(System.Environment.OSVersion.Version.Build, IsHdrOn(hwnd), refresh, height);
     }
 
     private static bool IsHdrOn(nint hwnd)

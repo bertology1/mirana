@@ -72,6 +72,7 @@ public sealed partial class SearchView : UserControl, IInputView, ITextInputView
             HorizontalScrollMode = ScrollMode.Disabled,
             Padding = new Thickness(8),
         };
+        EdgeFade.Attach(_scroller); // soft edges instead of hard cuts (#108)
 
         var header = new StackPanel { Spacing = 6, Margin = new Thickness(0, 0, 0, 24) };
         header.Children.Add(_overline);

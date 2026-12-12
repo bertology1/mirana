@@ -4,8 +4,9 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
-using GameAtlas.Core.LosslessScaling;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Updates;
+using GameAtlas.Core.ForYou;
 using GameAtlas.Core.Art;
 using GameAtlas.Core.Profile;
 using Windows.Storage.Pickers;
@@ -22,10 +23,15 @@ public sealed partial class SettingsView : UserControl, IInputView
     [
         new("Accounts & profile", "\uE77B", "Who you are on the Home screen, and which stores Game Atlas reads your games from.", []),
         new("Library", "\uF0E2", "Which stores Game Atlas looks in for your games, and when it last checked.", ["Library"]),
-        new("Home screen", "\uE80F", "What the Home screen shows, and how easy it is to read.", ["Home screen", "Accessibility"]),
+        new("Home screen", "\uE80F", "What the Home screen shows behind your games.", ["Home screen"]),
+        new("Appearance", "\uE790", "Font style, text size and motion: how Game Atlas looks and how easy it is to read.", ["Appearance", "Accessibility"]),
+        new("For You", "\uE734", "Suggestions, release reminders and where For You's numbers come from. Worked out on this handheld.", ["For You", "Data sources"]),
         new("Artwork", "\uEB9F", "Where covers and backgrounds come from.", ["Artwork"]),
         new("Sounds", "\uE767", "Navigation sounds and how loud they are.", ["Sounds"]),
-        new("Lossless Scaling", "\uE740", "Frame generation and upscaling while you play.", ["Lossless Scaling"]),
+        new("Notifications", "\uEA8F", "Where notifications appear and how they sound.", ["Notifications"]),
+        new("Controller", "\uE7FC", "Which buttons do what in Game Atlas.", ["Buttons"]),
+        new("Game improvements", "\uE7F4", "Controls you can use while you play, in Xbox Game Bar.", ["Game improvements"]),
+        new("Frame Generation", "\uE945", "Smoother motion with Lossless Scaling's frame generation, set per game.", ["Frame Generation"]),
         new("Online services", "\uE774", "The services that supply artwork and game details.", ["Online services"]),
         new("System", "\uE713", "Starting with Windows, crash reports and leaving Game Atlas.", ["System"]),
         new("About", "\uE946", "Updates, credits and trademarks.", ["About"]),
@@ -51,15 +57,33 @@ public sealed partial class SettingsView : UserControl, IInputView
     /// <summary>Asks MainWindow to prompt for the user's own key for a service.</summary>
     public event Action<OnlineService>? ApiKeyRequested;
     public event Action? UpdatesRequested;
-    /// <summary>Opens the Lossless Scaling page for the defaults new games start from.</summary>
-    public event Action? LosslessDefaultsRequested;
+    /// <summary>Opens the Font style page (#82).</summary>
+    public event Action? FontStyleRequested;
+    /// <summary>#287: A on Square artwork on Home: start its sync, cancel it, or turn it off.</summary>
+    public event Action? SquareArtRequested;
 
+    /// <summary>#287: the square-art sync: running (with its count), or stopped short (Failed). Null when idle.</summary>
+    public sealed record SquareArtState(bool Running, int Done, int Total, bool Failed);
+
+    private SquareArtState? _squareArt;
+
+    /// <summary>#287: set by the main window as the sync moves; redraws the row.</summary>
+    public SquareArtState? SquareArt
+    {
+        get => _squareArt;
+        set { if (_squareArt == value) return; _squareArt = value; Rebuild(); }
+    }
+    /// <summary>Demo only (CI screenshots): Game options as it opens when you come back mid-game (#112).</summary>
+    public event Action? NowPlayingPreviewRequested;
+    /// <summary>Settings › Notifications › Show test notifications (#110).</summary>
+    public event Action? TestNotificationsRequested;
     /// <summary>Window handle, needed to show Store update prompts and the file picker.</summary>
     public nint WindowHandle { get; set; }
 
     public SettingsView()
     {
         InitializeComponent();
+        EdgeFade.Attach(AccountsScroller); // soft edges instead of hard cuts (#108)
         List.UsePaneLayout();
         BuildRail();
         StyleText();
@@ -126,12 +150,6 @@ public sealed partial class SettingsView : UserControl, IInputView
             ShowCategory((_category + (action == GameAction.RB ? 1 : -1) + Categories.Length) % Categories.Length);
             return;
         }
-        if (action == GameAction.Menu)
-        {
-            sounds.Play(UiSound.Back);
-            BackRequested?.Invoke();
-            return;
-        }
         if (!_inPane)
         {
             switch (action)
@@ -169,6 +187,12 @@ public sealed partial class SettingsView : UserControl, IInputView
             LeavePane();
             return true;
         }
+        if (action == GameAction.Y && List.Focused?.Key == "ls-card" && _ls.Availability == GameAtlas.Core.FrameGen.LsAvailability.UnsupportedVersion && !_ls.Corrupt)
+        {
+            App.Services.Sounds.Play(UiSound.Open);
+            UpdatesRequested?.Invoke(); // #129: Y = Check for Game Atlas update
+            return true;
+        }
         return List.HandleAction(action);
     }
 
@@ -183,6 +207,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         var changed = index != _category;
         _category = index;
         var category = Categories[index];
+        if (changed && category.Name == "Frame Generation") LsRefreshRequested?.Invoke(); // #122: when settings open
         PaneIcon.Glyph = category.Glyph;
         PaneTitle.Text = category.Name;
         PaneText.Text = category.Text;
@@ -253,6 +278,7 @@ public sealed partial class SettingsView : UserControl, IInputView
     {
         Rail.Children.Clear();
         _railItems.Clear();
+        _railShown = -1; // new items: bring the chosen one into view again (#236)
         for (var i = 0; i < Categories.Length; i++)
         {
             var index = i;
@@ -287,7 +313,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         }
     }
 
-    /// <summary>The chosen category on a lighter fill with a teal icon; a white ring too while the rail has focus.</summary>
+    /// <summary>The chosen category on a lighter fill with an Ultraviolet icon; a white ring too while the rail has focus.</summary>
     private void UpdateRail()
     {
         for (var i = 0; i < _railItems.Count; i++)
@@ -298,17 +324,55 @@ public sealed partial class SettingsView : UserControl, IInputView
             item.BorderThickness = new Thickness(on && !_inPane ? 3 : 0);
             var row = (Grid)item.Child;
             var box = (Border)row.Children[0];
-            box.Background = new SolidColorBrush(on ? Color.FromArgb(0x2E, 0x3D, 0xDB, 0xC4) : Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
-            ((FontIcon)box.Child).Foreground = new SolidColorBrush(on ? Teal : TypeScale.SecondaryColor);
+            box.Background = new SolidColorBrush(on ? Accent.FillAt(0x2E) : Color.FromArgb(0x0F, 0xFF, 0xFF, 0xFF));
+            ((FontIcon)box.Child).Foreground = new SolidColorBrush(on ? Accent.Line : TypeScale.SecondaryColor);
             var label = (TextBlock)row.Children[1];
             label.Foreground = new SolidColorBrush(on ? TypeScale.Primary : TypeScale.SecondaryColor);
             label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Medium;
         }
+        // #236: the chosen category is always on screen, whatever the text size.
+        if (_railShown != _category && _category >= 0 && _category < _railItems.Count)
+        {
+            _railShown = _category;
+            _railItems[_category].StartBringIntoView(new BringIntoViewOptions
+            {
+                AnimationDesired = Motion.Allowed,
+                VerticalOffset = -12,
+            });
+        }
     }
+
+    private int _railShown = -1;
 
     private void Change(GameAtlasSettings next) => SettingsChanged?.Invoke(next);
 
     private static string OnOff(bool on) => on ? "On" : "Off";
+
+    /// <summary>#205: "Duotone + grain" from older settings becomes Game duotone once grain is its own setting.</summary>
+    private static BackdropStyle Plain(BackdropStyle style) => style == BackdropStyle.DuotoneGrain ? BackdropStyle.GameDuotone : style;
+
+    private static readonly GameAtlas.Core.Notifications.ToastPosition[] Positions =
+    [
+        GameAtlas.Core.Notifications.ToastPosition.BottomLeft, GameAtlas.Core.Notifications.ToastPosition.BottomCentre,
+        GameAtlas.Core.Notifications.ToastPosition.BottomRight, GameAtlas.Core.Notifications.ToastPosition.TopLeft,
+        GameAtlas.Core.Notifications.ToastPosition.TopCentre, GameAtlas.Core.Notifications.ToastPosition.TopRight,
+    ];
+
+    private static GameAtlas.Core.Notifications.ToastPosition Step(GameAtlas.Core.Notifications.ToastPosition p, int d)
+    {
+        var i = Array.IndexOf(Positions, p);
+        return Positions[((i + Math.Sign(d == 0 ? 1 : d)) % Positions.Length + Positions.Length) % Positions.Length];
+    }
+
+    private static string PositionName(GameAtlas.Core.Notifications.ToastPosition p) => p switch
+    {
+        GameAtlas.Core.Notifications.ToastPosition.BottomLeft => "Bottom left",
+        GameAtlas.Core.Notifications.ToastPosition.BottomRight => "Bottom right",
+        GameAtlas.Core.Notifications.ToastPosition.TopLeft => "Top left",
+        GameAtlas.Core.Notifications.ToastPosition.TopCentre => "Top centre",
+        GameAtlas.Core.Notifications.ToastPosition.TopRight => "Top right",
+        _ => "Bottom centre",
+    };
 
     private IEnumerable<OptionRow> BuildRows()
     {
@@ -374,6 +438,103 @@ public sealed partial class SettingsView : UserControl, IInputView
             Adjust = _ => Change(s with { LaunchSplash = !s.LaunchSplash }),
         };
 
+        yield return new OptionRow("fontStyle", "Font style")
+        {
+            Section = "Appearance",
+            Detail = s.EasyReadText
+                ? "Easy-read text is on (Accessibility), so all text uses Atkinson Hyperlegible Next."
+                : "A retro pixel font, Bitcount or Famicom, or the clean Atlas.",
+            Value = FontStyles.Label(s.FontStyle),
+            Opens = true,
+            Activate = () => FontStyleRequested?.Invoke(),
+        };
+
+        // #121: the backdrop's colour treatment.
+        // #205: grain is its own setting below, so "Duotone + grain" (older settings) shows as Game duotone.
+        BackdropStyle[] styles = [BackdropStyle.GameDuotone, BackdropStyle.AtlasDuotone, BackdropStyle.Original];
+        string[] styleNames = ["Game duotone", "Atlas duotone", "Original art"];
+        var styleIndex = Math.Max(0, Array.IndexOf(styles, s.BackdropStyle));
+        yield return new OptionRow("backdropStyle", "Backdrop style")
+        {
+            Section = "Appearance",
+            Detail = s.BackdropStyle switch
+            {
+                BackdropStyle.AtlasDuotone => "Every game in ink and Atlas teal. Calm and the same everywhere.",
+                BackdropStyle.Original => "The artwork in full colour behind the dark scrim.",
+                _ => "Two colours from each game's own art: its darkest shade and its most vivid colour. Text always sits on the dark tone.",
+            },
+            Choices = styleNames,
+            ChoiceIndex = styleIndex,
+            Enabled = s.Backdrop != BackdropMode.Off,
+            Adjust = d => Change(s with { BackdropStyle = styles[(styleIndex + Math.Sign(d) + styles.Length) % styles.Length] }),
+            Activate = () => Change(s with { BackdropStyle = styles[(styleIndex + 1) % styles.Length] }),
+        };
+        // #205: still film grain over the duotone backdrop, on by default.
+        var grainOn = FilmGrain.ShowsOn(s.BackdropStyle, s.BackdropGrain);
+        yield return new OptionRow("backdropGrain", "Film grain")
+        {
+            Section = "Appearance",
+            Detail = s.BackdropStyle == BackdropStyle.Original
+                ? "Only with the duotone styles."
+                : "A still, fine grain over the backdrop, like a printed poster. Never over tiles or text.",
+            Value = OnOff(grainOn),
+            Enabled = s.Backdrop != BackdropMode.Off && s.BackdropStyle != BackdropStyle.Original,
+            Activate = () => Change(s with { BackdropGrain = !grainOn, BackdropStyle = Plain(s.BackdropStyle) }),
+            Adjust = _ => Change(s with { BackdropGrain = !grainOn, BackdropStyle = Plain(s.BackdropStyle) }),
+        };
+
+        // #225: a light blur of the duotone backdrop, baked once per game.
+        yield return new OptionRow("backdropSoftFocus", "Soft focus")
+        {
+            Section = "Appearance",
+            Detail = s.BackdropStyle == BackdropStyle.Original
+                ? "Only with the duotone styles."
+                : "Blurs the backdrop slightly, like a camera focused on the tiles.",
+            Value = s.BackdropSoftFocus && s.BackdropStyle != BackdropStyle.Original ? "On (default)" : "Off", // #234
+            Enabled = s.Backdrop != BackdropMode.Off && s.BackdropStyle != BackdropStyle.Original,
+            Activate = () => Change(s with { BackdropSoftFocus = !s.BackdropSoftFocus }),
+            Adjust = _ => Change(s with { BackdropSoftFocus = !s.BackdropSoftFocus }),
+        };
+
+        // #278: Home's bottom shadow: drifting smoke (default) or the plain fade.
+        BottomShadow[] shadows = [BottomShadow.Smoke, BottomShadow.Smooth];
+        var shadowIndex = Math.Max(0, Array.IndexOf(shadows, s.BottomShadow));
+        yield return new OptionRow("bottomShadow", "Bottom shadow")
+        {
+            Section = "Appearance",
+            Detail = s.BottomShadow == BottomShadow.Smooth
+                ? "A plain soft fade behind the button prompts on Home."
+                : "Soft smoke drifting slowly above the button prompts on Home. It only moves when plugged in.",
+            Choices = ["Smoke", "Smooth"],
+            ChoiceIndex = shadowIndex,
+            Enabled = s.Backdrop != BackdropMode.Off,
+            Adjust = d => Change(s with { BottomShadow = shadows[(shadowIndex + Math.Sign(d) + shadows.Length) % shadows.Length] }),
+            Activate = () => Change(s with { BottomShadow = shadows[(shadowIndex + 1) % shadows.Length] }),
+        };
+
+        // #287: square artwork on Home: off by default, saved as On only once its sync has finished.
+        var hasKey = App.Services.Artwork.Client.IsAvailable;
+        var sq = _squareArt;
+        yield return new OptionRow("squareTiles", "Square artwork on Home")
+        {
+            Section = "Appearance",
+            Detail = sq switch
+            {
+                { Running: true } => sq.Total > 0
+                    ? $"Getting square artwork · {sq.Done} of {sq.Total} {(sq.Total == 1 ? "game" : "games")}. Turns on when every game is done. Ⓐ Cancel"
+                    : "Getting square artwork. Turns on when every game is done. Ⓐ Cancel",
+                { Failed: true } => $"Couldn't finish: {sq.Done} of {sq.Total} · Ⓐ Try again",
+                _ => "Square tiles from SteamGridDB for installed games. Library keeps posters.",
+            },
+            Value = sq is { Running: true } ? null : OnOff(s.Artwork.SquareTiles),
+            Busy = sq is { Running: true },
+            Pending = sq is { Running: true },
+            Enabled = hasKey || s.Artwork.SquareTiles || sq is { Running: true },
+            Reason = hasKey || s.Artwork.SquareTiles || sq is { Running: true } ? null : "Needs SteamGridDB. Add a key in Online services.",
+            Activate = () => SquareArtRequested?.Invoke(),
+            Adjust = _ => SquareArtRequested?.Invoke(),
+        };
+
         // Accessibility (#17, #25)
         double[] sizes = [1.0, 1.25, 1.5];
         var sizeIndex = Math.Max(0, Array.FindIndex(sizes, x => Math.Abs(x - s.TextScale) < 0.01));
@@ -385,6 +546,15 @@ public sealed partial class SettingsView : UserControl, IInputView
             Adjust = d => Change(s with { TextScale = sizes[Math.Clamp(sizeIndex + Math.Sign(d), 0, 2)] }),
             Activate = () => Change(s with { TextScale = sizes[(sizeIndex + 1) % 3] }),
         };
+        // #221: replaces the "Clear" font style; overrides whichever style is chosen.
+        yield return new OptionRow("easyRead", "Easy-read text")
+        {
+            Section = "Accessibility",
+            Detail = "All text in Atkinson Hyperlegible Next, a font made for low vision, whatever the font style.",
+            Value = OnOff(s.EasyReadText),
+            Activate = () => Change(s with { EasyReadText = !s.EasyReadText }),
+            Adjust = _ => Change(s with { EasyReadText = !s.EasyReadText }),
+        };
         yield return new OptionRow("reduceMotion", "Reduce motion")
         {
             Section = "Accessibility",
@@ -392,6 +562,79 @@ public sealed partial class SettingsView : UserControl, IInputView
             Value = OnOff(s.ReduceMotion),
             Activate = () => Change(s with { ReduceMotion = !s.ReduceMotion }),
             Adjust = _ => Change(s with { ReduceMotion = !s.ReduceMotion }),
+        };
+
+        // For You (#76, #78)
+        ContentRating[] ratings = [ContentRating.Everyone, ContentRating.Teen, ContentRating.Mature, ContentRating.Any];
+        var ratingIndex = Math.Max(0, Array.IndexOf(ratings, s.ForYou.MaxRating));
+        string RatingName(ContentRating r) => r switch
+        {
+            ContentRating.Everyone => "Everyone",
+            ContentRating.Teen => "Up to Teen",
+            ContentRating.Mature => "Up to Mature",
+            _ => "Any rating",
+        };
+        ForYouSettings WithRating(ContentRating r) { var f = s.ForYou.Copy(); f.MaxRating = r; return f; }
+        yield return new OptionRow("forYouRating", "Content rating for suggestions")
+        {
+            Section = "For You",
+            Detail = "Suggestions and Coming soon only show games up to this rating (ESRB). Unrated games are left out at Everyone.",
+            Value = RatingName(ratings[ratingIndex]),
+            Adjust = d => Change(s with { ForYou = WithRating(ratings[Math.Clamp(ratingIndex + Math.Sign(d), 0, ratings.Length - 1)]) }),
+            Activate = () => Change(s with { ForYou = WithRating(ratings[(ratingIndex + 1) % ratings.Length]) }),
+        };
+        var notForMe = s.ForYou.NotForMe.Count;
+        yield return new OptionRow("forYouNotForMe", notForMe == 0 ? "No games marked Not for me" : $"Forget {notForMe} {(notForMe == 1 ? "game" : "games")} marked Not for me")
+        {
+            Section = "For You",
+            Detail = "X on a suggestion hides it and makes similar games less likely. This brings them back.",
+            Enabled = notForMe > 0,
+            Activate = () => { var f = s.ForYou.Copy(); f.NotForMe = []; Change(s with { ForYou = f }); },
+        };
+        var reminders = s.ForYou.Reminders.Count;
+        yield return new OptionRow("forYouReminders", reminders == 0 ? "No release reminders" : $"Clear {reminders} release {(reminders == 1 ? "reminder" : "reminders")}")
+        {
+            Section = "For You",
+            Detail = reminders == 0 ? "X on a Coming soon game reminds you on release day." : string.Join(", ", s.ForYou.Reminders.Select(r => r.Title)),
+            Enabled = reminders > 0,
+            Activate = () => { var f = s.ForYou.Copy(); f.Reminders = []; Change(s with { ForYou = f }); },
+        };
+        // Frame-rate logging (#98): read-only check of whether Windows allows it; group membership is never changed here.
+        var canTrace = GameAtlas.App.Services.FrameRateMonitor.CanTrace();
+        yield return new OptionRow("frameLogging", "Frame-rate logging for Tuning")
+        {
+            Section = "For You",
+            Detail = !s.FrameLogging ? "Off: Tuning can't learn how your games run at each power limit."
+                : canTrace ? "Counts frames while a game you started from Game Atlas is in front, once a second, with Windows' event tracing (no overlay, nothing injected). One summary per session, saved on this handheld."
+                : "Needs your account in Windows' Performance Log Users group (Computer Management › Local Users and Groups), then sign out and in. Game Atlas doesn't change this for you.",
+            Value = OnOff(s.FrameLogging),
+            Activate = () => Change(s with { FrameLogging = !s.FrameLogging }),
+            Adjust = _ => Change(s with { FrameLogging = !s.FrameLogging }),
+        };
+        yield return new OptionRow("sourcePlay", "Play time and sessions")
+        {
+            Section = "Data sources",
+            Detail = "Recorded by Game Atlas on this handheld when you start a game from it, plus the play time your stores report. Never uploaded.",
+        };
+        yield return new OptionRow("sourceAchievements", "Achievements")
+        {
+            Section = "Data sources",
+            Detail = "From your store profile (Steam: your public profile page; no sign-in or key). Saved on this handheld.",
+        };
+        yield return new OptionRow("sourceCurated", "Endings, chapters and story length")
+        {
+            Section = "Data sources",
+            Detail = "Game Atlas's own curated list, shipped with the app: which achievements mark an ending or a chapter. Games not on it show estimates.",
+        };
+        yield return new OptionRow("sourceBattery", "Battery")
+        {
+            Section = "Data sources",
+            Detail = "Windows' own battery report (powercfg). No drivers or extra tools.",
+        };
+        yield return new OptionRow("sourceFrames", "Frame rate")
+        {
+            Section = "Data sources",
+            Detail = "Windows' event tracing of the game's frames (the PresentMon method), logged with the power limit your Tuning profile set. Never uploaded.",
         };
 
         // Sounds
@@ -417,6 +660,30 @@ public sealed partial class SettingsView : UserControl, IInputView
             },
         };
 
+        // Notifications (#110)
+        yield return new OptionRow("toastPosition", "Position")
+        {
+            Section = "Notifications",
+            Detail = "Where notifications appear. They're always above the button hints and never take focus.",
+            Value = PositionName(s.NotificationPosition),
+            Activate = () => Change(s with { NotificationPosition = Step(s.NotificationPosition, 1) }),
+            Adjust = d => Change(s with { NotificationPosition = Step(s.NotificationPosition, d) }),
+        };
+        yield return new OptionRow("toastChime", "Chime for big moments")
+        {
+            Section = "Notifications",
+            Detail = "A short sound when something big happens, like a game you're waiting for coming out.",
+            Value = OnOff(s.NotificationChime),
+            Activate = () => Change(s with { NotificationChime = !s.NotificationChime }),
+            Adjust = _ => Change(s with { NotificationChime = !s.NotificationChime }),
+        };
+        yield return new OptionRow("toastTest", "Show test notifications")
+        {
+            Section = "Notifications",
+            Detail = "Plays four notifications one after another: done, attention, an error, and a big moment you can open by holding View.",
+            Activate = () => TestNotificationsRequested?.Invoke(),
+        };
+
         // Artwork
         yield return new OptionRow("autoArt", "Fill in missing artwork")
         {
@@ -436,48 +703,28 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
         foreach (var row in ServiceRows()) yield return row;
 
-        // Lossless Scaling
-        var lsExe = App.Services.LosslessExe;
-        if (lsExe is null)
+        // #164: Game Atlas binds nothing to the device maker's buttons (Armoury Crate, Legion, MSI): they always do
+        // what the maker's app says. Settings is the cog in the top bar; Game options stays on X.
+        yield return new OptionRow("buttonsSettings", "Settings: the cog in the top bar")
         {
-            yield return new OptionRow("lsMissing", "Lossless Scaling isn't installed")
-            {
-                Section = "Lossless Scaling",
-                Detail = "Install Lossless Scaling to set it up for each game from Game Atlas, or choose where it is.",
-                Activate = PickLosslessExe,
-            };
-        }
-        else
+            Section = "Buttons", Glyph = "\uE713",
+            Detail = "Press Up from the first row on any page, then A. Left and right move between the cog and your picture.",
+        };
+        yield return new OptionRow("buttonsOptions", "Game options: X on a game")
         {
-            var ls = s.Lossless;
-            yield return new OptionRow("lsDefaults", "Default settings for games")
+            Section = "Buttons", Glyph = "\uE7FC",
+            Detail = "View opens the Device drawer. Your handheld's own buttons always do what its maker's app says.",
+        };
+
+        if (App.Services.Analytics.Demo is not null)
+            yield return new OptionRow("previewNow", "Preview: back in the middle of a game")
             {
-                Section = "Lossless Scaling",
-                Detail = "Where each game's Lossless Scaling settings start. Turn it on per game from the game's options (Y).",
-                Activate = () => LosslessDefaultsRequested?.Invoke(),
+                Section = "System",
+                Detail = "Demo only. Game options as it opens when you come back while a game is still running.",
+                Activate = () => NowPlayingPreviewRequested?.Invoke(),
             };
-            yield return new OptionRow("lsClose", "Close Lossless Scaling when you return")
-            {
-                Section = "Lossless Scaling",
-                Detail = "Closes it when you come back to Game Atlas, if Game Atlas started it.",
-                Value = OnOff(ls.CloseOnReturn),
-                Activate = () => Change(s with { Lossless = ls with { CloseOnReturn = !ls.CloseOnReturn } }),
-                Adjust = _ => Change(s with { Lossless = ls with { CloseOnReturn = !ls.CloseOnReturn } }),
-            };
-            yield return new OptionRow("lsDelay", "Scaling delay")
-            {
-                Section = "Lossless Scaling",
-                Detail = "How long Lossless Scaling waits after the game's window appears before it starts scaling.",
-                Value = $"{ls.AutoScaleDelay} s",
-                Adjust = d => Change(s with { Lossless = ls with { AutoScaleDelay = Math.Clamp(ls.AutoScaleDelay + (Math.Abs(d) >= 10 ? Math.Sign(d) * 5 : d), 0, 30) } }),
-            };
-            yield return new OptionRow("lsPath", "Lossless Scaling location")
-            {
-                Section = "Lossless Scaling",
-                Detail = lsExe,
-                Activate = PickLosslessExe,
-            };
-        }
+        foreach (var row in InGameControlsRows(s)) yield return row;
+        foreach (var row in FrameGenRows(s)) yield return row;
 
         yield return new OptionRow("startup", "Start Game Atlas when Windows starts")
         {
@@ -525,15 +772,18 @@ public sealed partial class SettingsView : UserControl, IInputView
             Detail = $"Game Atlas {SystemIntegration.Version} · Game Atlas, Windows and driver updates",
             Activate = () => UpdatesRequested?.Invoke(),
         };
-        yield return new OptionRow("creditRawg", "Data from RAWG.io")
-        {
-            Section = "About",
-            Detail = "Game descriptions, genres, release dates and Metacritic scores come from RAWG.io.",
-        };
         yield return new OptionRow("creditSgdb", "Artwork from SteamGridDB")
         {
             Section = "About",
             Detail = "Covers, backgrounds, logos and icons for games without their own come from SteamGridDB.",
+        };
+        // #221: every bundled font is OFL; its licence file ships beside it (Assets\Fonts).
+        yield return new OptionRow("licences", "Licences")
+        {
+            Section = "About",
+            Detail = $"Fonts under the SIL Open Font License 1.1: {string.Join(", ", FontStyles.Licensed.Select(f => f.Name))}. "
+                + "Each font's licence file is installed with Game Atlas.",
+            Activate = () => Open("https://openfontlicense.org"),
         };
         yield return new OptionRow("trademarks", "Trademarks")
         {
@@ -557,8 +807,6 @@ public sealed partial class SettingsView : UserControl, IInputView
         {
             (OnlineService.SteamGridDb, "SteamGridDB", ApiKeyVault.SteamGridDb, App.Services.Artwork.Client.LastStatus,
                 App.Services.Artwork.Client.IsAvailable, "artwork"),
-            (OnlineService.Rawg, "RAWG", ApiKeyVault.Rawg, App.Services.Details.Client.LastStatus,
-                App.Services.Details.Client.IsAvailable, "game details"),
         })
         {
             var detail = !available ? $"Not set up in this build: add your own free key to get {purpose}."
@@ -586,28 +834,6 @@ public sealed partial class SettingsView : UserControl, IInputView
             var file = await picker.PickSingleFileAsync();
             if (file is null) return;
             Change(_settings with { Profile = _settings.Profile with { Source = ProfileSource.Custom, CustomImage = file.Path } });
-        }
-        catch (Exception)
-        {
-            Toast?.Invoke("Couldn't open the file picker.");
-        }
-    }
-
-    private async void PickLosslessExe()
-    {
-        try
-        {
-            var picker = new FileOpenPicker { SuggestedStartLocation = PickerLocationId.ComputerFolder };
-            picker.FileTypeFilter.Add(".exe");
-            WinRT.Interop.InitializeWithWindow.Initialize(picker, WindowHandle);
-            var file = await picker.PickSingleFileAsync();
-            if (file is null) return;
-            if (!file.Name.Equals(LosslessScalingService.ProcessName + ".exe", StringComparison.OrdinalIgnoreCase))
-            {
-                Toast?.Invoke("That isn't LosslessScaling.exe.");
-                return;
-            }
-            Change(_settings with { Lossless = _settings.Lossless with { ExePathOverride = file.Path } });
         }
         catch (Exception)
         {

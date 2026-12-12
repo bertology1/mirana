@@ -10,25 +10,38 @@ public sealed partial class MainWindow
 {
     private CrashReporter.Pending? _pendingReport;
 
+    /// <summary>What a report says about this PC and app (no names): version, Windows, device, scale, counts.</summary>
+    private ReportContext ReportContextNow()
+    {
+        var library = _services.Library.Current;
+        string? device = null;
+        try { var d = _services.Device.Value; device = d.HandheldName ?? $"{d.Manufacturer} {d.Model}".Trim(); }
+        catch (Exception) { }
+        return new ReportContext(
+            SystemIntegration.Version,
+            SystemIntegration.BuildKind.ToString().ToLowerInvariant(),
+            Environment.OSVersion.Version.ToString(),
+            device,
+            Shell.XamlRoot?.RasterizationScale ?? 1,
+            library.Games.Count,
+            _settings.EnabledStores.Where(kv => kv.Value).Select(kv => kv.Key.Display()).ToList());
+    }
+
+    /// <summary>Strings that must never leave the PC: game titles, account names, the profile name.</summary>
+    private IEnumerable<string?> SensitiveNow()
+    {
+        var library = _services.Library.Current;
+        return library.Games.Select(g => (string?)g.Title)
+            .Concat(library.Accounts.Select(a => a.Name))
+            .Append(_profile?.DisplayName);
+    }
+
     private void MaybeOfferCrashReport()
     {
         try
         {
-            var library = _services.Library.Current;
-            string? device = null;
-            try { var d = _services.Device.Value; device = d.HandheldName ?? $"{d.Manufacturer} {d.Model}".Trim(); }
-            catch (Exception) { }
-            var context = new ReportContext(
-                SystemIntegration.Version,
-                SystemIntegration.BuildKind.ToString().ToLowerInvariant(),
-                Environment.OSVersion.Version.ToString(),
-                device,
-                Shell.XamlRoot?.RasterizationScale ?? 1,
-                library.Games.Count,
-                _settings.EnabledStores.Where(kv => kv.Value).Select(kv => kv.Key.Display()).ToList());
-            var sensitive = library.Games.Select(g => (string?)g.Title)
-                .Concat(library.Accounts.Select(a => a.Name))
-                .Append(_profile?.DisplayName);
+            var context = ReportContextNow();
+            var sensitive = SensitiveNow();
 
             var pending = CrashReporter.Gather(_settings, context, sensitive);
             if (pending is null) return;

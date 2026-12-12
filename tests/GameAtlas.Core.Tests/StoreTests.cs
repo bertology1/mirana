@@ -49,7 +49,10 @@ public class SteamTests
 
         var games = await new SteamScanner(new FakeRegistry(), System.IO.Path.Combine(t.Path, "Steam")).ScanAsync();
 
-        Assert.Equal(["Portal 2", "Portal"], games.Select(g => g.Title));
+        // #237: a first install in progress is listed too, marked as installing.
+        Assert.Equal(["Downloading", "Portal", "Portal 2"], games.Select(g => g.Title).Order());
+        Assert.Equal(InstallState.Installing, games.Single(g => g.Title == "Downloading").Install);
+        games = games.Where(g => g.Title != "Downloading").ToList(); // the rest as before, in scan order
         var portal2 = games[0];
         Assert.Equal(new UriLaunch("steam://rungameid/620"), portal2.Launch);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1700000000), portal2.LastPlayed);
@@ -85,10 +88,10 @@ public class EpicTests
     public void SkipsDlcNonGamesAndIncompleteInstalls()
     {
         var dlc = Fortnite(); dlc.AppName = "dlc1"; dlc.MainGameAppName = "Fortnite";
-        var app = Fortnite(); app.AppCategories = ["applications"];
+        var plugin = Fortnite(); plugin.AppCategories = ["plugins"];
         var partial = Fortnite(); partial.IsIncompleteInstall = true;
         Assert.Null(EpicScanner.ToGame(dlc));
-        Assert.Null(EpicScanner.ToGame(app));
+        Assert.Null(EpicScanner.ToGame(plugin)); // applications are kept as apps now (#73)
         Assert.Null(EpicScanner.ToGame(partial));
     }
 
@@ -258,5 +261,57 @@ public class LibraryServiceTests
         var loaded = await new SettingsStore(file).LoadAsync();
         Assert.False(loaded.IsEnabled(StoreId.Gog));
         Assert.True(loaded.IsEnabled(StoreId.Steam));
+    }
+
+    [Fact]
+    public async Task SettingsSaveWaitsOutAReaderAndOverlappingSavesAllLand()
+    {
+        // A save while another program reads settings.json (the broker, a virus scan) used to be refused with "Access
+        // to the path is denied", and that ended Game Atlas. It now waits for the reader; saves and loads take turns.
+        using var t = new TempDir();
+        var file = System.IO.Path.Combine(t.Path, "settings.json");
+        var store = new SettingsStore(file);
+        await store.SaveAsync(new GameAtlasSettings());
+        Task save;
+        using (new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            save = store.SaveAsync(new GameAtlasSettings { InGameControlsAsked = true });
+            await Task.Delay(300);
+        }
+        await save;
+        Assert.True((await new SettingsStore(file).LoadAsync()).InGameControlsAsked);
+
+        var other = new SettingsStore(file);
+        await Task.WhenAll(Enumerable.Range(1, 20).Select(i => i % 2 == 0
+            ? store.SaveAsync(new GameAtlasSettings { LsSetupVersion = i })
+            : (Task)other.LoadAsync()));
+        Assert.Empty(Directory.GetFiles(t.Path, "*.tmp"));
+        var landed = (await new SettingsStore(file).LoadAsync()).LsSetupVersion;
+        Assert.True(landed is > 0 and <= 20 && landed % 2 == 0, $"one of the saves, whole: {landed}");
+    }
+
+    [Fact]
+    public async Task SettingsLoadSeesAnotherWriter()
+    {
+        // Game Atlas and the widget's broker share settings.json: one's save must not bring back the other's old copy.
+        using var t = new TempDir();
+        var file = System.IO.Path.Combine(t.Path, "settings.json");
+        var app = new SettingsStore(file);
+        var broker = new SettingsStore(file);
+        await app.SaveAsync(new GameAtlasSettings());
+        var brokerCopy = await broker.LoadAsync();
+        Assert.False(brokerCopy.InGameControlsAsked);
+
+        await Task.Delay(30);
+        await app.SaveAsync(await app.LoadAsync() with { InGameControlsAsked = true, LsSetupVersion = 1 });
+        var latest = await broker.LoadAsync();
+        Assert.True(latest.InGameControlsAsked);
+        Assert.Equal(1, latest.LsSetupVersion);
+
+        await Task.Delay(30);
+        await broker.SaveAsync(latest with { WidgetTipShown = true });
+        var back = await app.LoadAsync();
+        Assert.True(back.WidgetTipShown);
+        Assert.True(back.InGameControlsAsked);
     }
 }

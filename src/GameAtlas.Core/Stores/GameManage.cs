@@ -1,0 +1,75 @@
+using GameAtlas.Core.Models;
+
+namespace GameAtlas.Core.Stores;
+
+/// <summary>
+/// #238: how a store does what Game Atlas hands to it. <see cref="Uri"/> is opened; <see cref="Toast"/> says where to
+/// finish, as the store asks to confirm (or the player picks Uninstall there).
+/// </summary>
+public sealed record ManagePlan(string Uri, string Toast);
+
+/// <summary>
+/// #238: Game options › Manage. The hand-off to a store, used for Epic and as the fallback when Game Atlas can't
+/// uninstall a game itself (#264-#266): Steam's own dialog, Windows' settings page for the app, GOG Galaxy's page.
+/// </summary>
+public static class GameManage
+{
+    /// <summary>
+    /// The store's own uninstall, or null when there's nothing safe to open: an Xbox game whose package family name isn't
+    /// known (Windows would open Game Atlas's own page instead, #263).
+    /// </summary>
+    public static ManagePlan? Uninstall(Game game, string ownFamily = "") => game.Store switch
+    {
+        StoreId.Steam => new($"steam://uninstall/{game.StoreGameId}", "Finish in Steam: it asks you to confirm"),
+        StoreId.Xbox => XboxUninstall.SettingsLink(game.StoreGameId, ownFamily) is { } link
+            ? new(link, "Finish in Windows Settings: choose Uninstall")
+            : null,
+        StoreId.Epic => new("com.epicgames.launcher://library", $"Finish in Epic Games: {game.Title} › … › Uninstall"),
+        StoreId.Gog => new($"goggalaxy://openGameView/{game.StoreGameId}", "Finish in GOG Galaxy: Manage installation › Uninstall"),
+        _ => throw new ArgumentOutOfRangeException(nameof(game)),
+    };
+
+    /// <summary>"Check for updates": the store's own downloads or the game's page, where it updates the game.</summary>
+    public static ManagePlan Updates(Game game) => game.Store switch
+    {
+        StoreId.Steam => new("steam://nav/downloads", "Steam's downloads are open"),
+        StoreId.Xbox => new("ms-windows-store://downloadsandupdates", "Microsoft Store's updates are open"),
+        StoreId.Epic => new("com.epicgames.launcher://library", "Epic Games checks for updates in its library"),
+        StoreId.Gog => new($"goggalaxy://openGameView/{game.StoreGameId}", "GOG Galaxy checks for updates on the game's page"),
+        _ => throw new ArgumentOutOfRangeException(nameof(game)),
+    };
+
+    /// <summary>The Uninstall row's second line: "Frees 38.4 GB" (the store is the row's logo, never named).</summary>
+    public static string RowDetail(Game game, long? bytes) => FreesLine(bytes) ?? "Removes the game from this device";
+
+    /// <summary>
+    /// The size of a game's folder, for "Frees 38.4 GB"; null if it can't be read in time. Folders it can't open are
+    /// skipped, and links aren't followed.
+    /// </summary>
+    public static long? FolderSize(string? dir, CancellationToken ct)
+    {
+        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return null;
+        try
+        {
+            var options = new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint };
+            long total = 0;
+            foreach (var file in new DirectoryInfo(dir).EnumerateFiles("*", options))
+            {
+                ct.ThrowIfCancellationRequested();
+                total += file.Length;
+            }
+            return total;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException) { return null; }
+    }
+
+    /// <summary>The uninstall finished: the game's folder is gone (Steam's manifest goes with it).</summary>
+    public static bool IsGone(Game game) => game.Store == StoreId.Gog
+        ? GogUninstall.IsGone(game.InstallDir, game.StoreGameId)
+        : string.IsNullOrEmpty(game.InstallDir) || !Directory.Exists(game.InstallDir);
+
+    /// <summary>#267: the confirm dialog's lines. The store is shown by its logo beside the title, never named.</summary>
+    public const string SavesNote = "Saves in the cloud stay. Saves stored only in the game's folder will be deleted.";
+
+    public static string? FreesLine(long? bytes) => bytes is > 0 and { } b ? $"Frees {Activity.ActivityBoard.Size(b)}" : null;
+}

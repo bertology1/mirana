@@ -15,6 +15,8 @@ namespace GameAtlas.App.Controls;
 public sealed record OptionRow(string Key, string Label)
 {
     public string? Section { get; init; }
+    /// <summary>#279: the main action (Play, Install, Resume game): a full-width button in the fill accent.</summary>
+    public bool Primary { get; init; }
     public string? Detail { get; init; }
     /// <summary>Shown under the list while the row has focus.</summary>
     public string? Help { get; init; }
@@ -43,9 +45,17 @@ public sealed record OptionRow(string Key, string Label)
     /// <summary>A segmented choice (power mode, #24): the options, and which is chosen (with a check mark and fill).</summary>
     public IReadOnlyList<string>? Choices { get; init; }
     public int ChoiceIndex { get; init; }
-    /// <summary>Differs from the default: a teal dot and "Modified"; Y puts it back (#23).</summary>
+    /// <summary>Differs from the default: an Ultraviolet dot and "Modified"; Y puts it back (#23).</summary>
     public bool Modified { get; init; }
     public Action? Reset { get; init; }
+    /// <summary>0–1: a ring that fills while A is held (#128: turning on frame generation for a Not recommended game).</summary>
+    public double? HoldProgress { get; init; }
+    /// <summary>A spinner on the right while something is being saved (#128).</summary>
+    public bool Busy { get; init; }
+    /// <summary>#287: a dashed accent outline round the row while a change waits on work in the background.</summary>
+    public bool Pending { get; init; }
+    /// <summary>A store's logo at the end of the label, in place of its name (#129: "…sold separately on [logo]").</summary>
+    public StoreId? TrailingStore { get; init; }
 }
 
 /// <summary>
@@ -56,7 +66,6 @@ public sealed record OptionRow(string Key, string Label)
 /// </summary>
 public sealed partial class OptionsList : UserControl
 {
-    private static readonly Color Teal = Color.FromArgb(255, 0x5E, 0xE6, 0xD0);
     private static readonly Color Amber = Color.FromArgb(255, 0xE8, 0xB9, 0x31);
 
     private readonly ScrollViewer _scroller;
@@ -77,6 +86,7 @@ public sealed partial class OptionsList : UserControl
     {
         _rows = new StackPanel { MaxWidth = 900, Margin = new Thickness(48, 0, 48, 24) };
         _scroller = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden, Content = _rows };
+        EdgeFade.Attach(_scroller); // soft edges instead of hard cuts (#108)
         _help = new TextBlock
         {
             FontFamily = TypeScale.UiFont,
@@ -131,8 +141,9 @@ public sealed partial class OptionsList : UserControl
     public void UseCompactLayout()
     {
         _compact = true;
+        _noGrow = true; // full-width rows (#75): growing would push the focused row past the drawer's edge
         _rows.MaxWidth = double.PositiveInfinity;
-        _rows.Margin = new Thickness(20, 0, 20, 12);
+        _rows.Margin = new Thickness(12, 0, 12, 12);
         _help.MaxWidth = double.PositiveInfinity;
         _help.Margin = new Thickness(24, 4, 24, 12);
         _help.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -167,7 +178,7 @@ public sealed partial class OptionsList : UserControl
         set
         {
             _focusVisible = value;
-            for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, value && i == _index, _noGrow);
+            for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, value && i == _index, _noGrow, _compact);
             _help.Opacity = value ? 1 : 0;
         }
     }
@@ -185,12 +196,18 @@ public sealed partial class OptionsList : UserControl
             {
                 section = row.Section;
                 var header = TypeScale.Text(section, TypeScale.OverlineToken);
-                header.Margin = new Thickness(6, _compact ? 18 : 26, 0, 10);
+                header.Margin = new Thickness(_compact ? 16 : 6, _compact ? 20 : 26, 0, _compact ? 8 : 10);
                 _rows.Children.Add(header);
             }
             var element = CreateRow(row, _compact);
             var index = _items.Count;
             element.Tapped += (_, _) => { Select(index); if (row.Enabled) row.Activate?.Invoke(); };
+            // #292: the mouse moves the focus to the row under it (only after the mouse moved).
+            element.PointerEntered += (_, e) =>
+            {
+                if (e.Pointer.PointerDeviceType == Microsoft.UI.Input.PointerDeviceType.Mouse && PointerCursor.MovedLast && index != _index)
+                    Select(index, scroll: false);
+            };
             _items.Add((row, element));
             _rows.Children.Add(element);
         }
@@ -246,7 +263,7 @@ public sealed partial class OptionsList : UserControl
     {
         if (_items.Count == 0) { _help.Text = ""; return; }
         index = Math.Clamp(index, 0, _items.Count - 1);
-        for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, _focusVisible && i == index, _noGrow);
+        for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, _focusVisible && i == index, _noGrow, _compact);
         _index = index;
         _focusedKey = _items[index].Row.Key;
         var row = _items[index].Row;
@@ -280,17 +297,40 @@ public sealed partial class OptionsList : UserControl
         VerticalAlignment = VerticalAlignment.Center,
     };
 
+    /// <summary>The label with a store's logo after its last word, wrapping as text does.</summary>
+    private static RichTextBlock LabelWithLogo(string label, StoreId store, double size, Color color)
+    {
+        var block = new RichTextBlock
+        {
+            FontFamily = TypeScale.UiFont,
+            FontSize = TypeScale.Scaled(size),
+            FontWeight = new Windows.UI.Text.FontWeight { Weight = 500 },
+            Foreground = new SolidColorBrush(color),
+            TextWrapping = TextWrapping.Wrap,
+            IsTextSelectionEnabled = false,
+        };
+        var paragraph = new Microsoft.UI.Xaml.Documents.Paragraph();
+        paragraph.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = label + " " });
+        var logo = StoreIcons.Logo(store, TypeScale.Scaled(size * 1.3));
+        logo.Margin = new Thickness(0, 0, 0, -TypeScale.Scaled(size * 0.3));
+        paragraph.Inlines.Add(new Microsoft.UI.Xaml.Documents.InlineUIContainer { Child = logo });
+        block.Blocks.Add(paragraph);
+        return block;
+    }
+
     private static Border CreateRow(OptionRow row, bool compact)
     {
         var dim = !row.Enabled || (row.Activate is null && row.Adjust is null && row.Value is null && row.Fraction is null);
         var text = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
-        if (!string.IsNullOrEmpty(row.Label))
-            text.Children.Add(Ui(row.Label, 20, 500, dim ? TypeScale.Disabled : TypeScale.Primary));
+        if (!string.IsNullOrEmpty(row.Label) && row.TrailingStore is { } trailing)
+            text.Children.Add(LabelWithLogo(row.Label, trailing, compact ? 19 : 20, dim ? TypeScale.Disabled : TypeScale.Primary));
+        else if (!string.IsNullOrEmpty(row.Label))
+            text.Children.Add(Ui(row.Label, compact ? 19 : 20, 500, dim ? TypeScale.Disabled : TypeScale.Primary));
         if (row.Modified)
         {
             var mark = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            mark.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Teal), VerticalAlignment = VerticalAlignment.Center });
-            mark.Children.Add(Ui("Modified", 15, 600, Teal));
+            mark.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Accent.Line), VerticalAlignment = VerticalAlignment.Center });
+            mark.Children.Add(Ui("Modified", 15, 600, Accent.Line));
             text.Children.Add(mark);
         }
         if (row.Detail is not null) text.Children.Add(Ui(row.Detail, 16, 400, TypeScale.SecondaryColor));
@@ -367,19 +407,64 @@ public sealed partial class OptionsList : UserControl
             Grid.SetColumn(value, 1);
             grid.Children.Add(value);
         }
+        if (row.HoldProgress is not null || row.Busy)
+        {
+            var ring = new ProgressRing
+            {
+                IsIndeterminate = row.Busy,
+                Minimum = 0,
+                Maximum = 1,
+                Value = row.HoldProgress ?? 0,
+                Width = TypeScale.Scaled(28),
+                Height = TypeScale.Scaled(28),
+                Foreground = new SolidColorBrush(Accent.Fill),
+                Background = new SolidColorBrush(Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+                VerticalAlignment = VerticalAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Right,
+            };
+            if (grid.Children.OfType<StackPanel>().FirstOrDefault(c => Grid.GetColumn(c) == 1) is { } values) values.Children.Insert(0, ring);
+            else
+            {
+                Grid.SetColumn(ring, 1);
+                grid.Children.Add(ring);
+            }
+        }
         var border = new Border
         {
-            MinHeight = compact ? 60 : 64,
-            Padding = compact ? new Thickness(18, 12, 18, 12) : new Thickness(22, 14, 22, 14),
-            Margin = new Thickness(0, 0, 0, 8),
-            CornerRadius = new CornerRadius(12),
-            Background = new SolidColorBrush(Color.FromArgb(255, 0x1C, 0x20, 0x29)),
+            // Drawers (#75): one continuous list. Rows have no fill at rest and sit 2 px apart; only focus fills one.
+            MinHeight = compact ? 62 : 64,
+            Padding = compact ? new Thickness(16, 10, 16, 10) : new Thickness(22, 14, 22, 14),
+            Margin = new Thickness(0, 0, 0, compact ? 2 : 8),
+            CornerRadius = new CornerRadius(compact ? 10 : 12),
+            Background = new SolidColorBrush(compact ? Microsoft.UI.Colors.Transparent : Color.FromArgb(255, 0x1C, 0x20, 0x29)),
             BorderBrush = new SolidColorBrush(Microsoft.UI.Colors.White),
             Child = grid,
             ScaleTransition = new Vector3Transition { Duration = Motion.Focus },
+            Tag = row.Primary ? PrimaryTag : null,
         };
+        if (row.Primary) border.Margin = new Thickness(0, 0, 0, compact ? 10 : 12);
+        if (row.Pending)
+        {
+            // The outline sits on the row's own edge, under the focus ring, so the padding moves inside it.
+            var inner = border.Padding;
+            border.Padding = new Thickness(0);
+            grid.Margin = inner;
+            border.Child = null;
+            var radius = border.CornerRadius.TopLeft;
+            var holder = new Grid();
+            holder.Children.Add(new Rectangle
+            {
+                RadiusX = radius, RadiusY = radius,
+                Stroke = new SolidColorBrush(Accent.Fill), StrokeThickness = 2,
+                StrokeDashArray = new DoubleCollection { 4, 3 },
+                IsHitTestVisible = false,
+            });
+            holder.Children.Add(grid);
+            border.Child = holder;
+        }
         border.SizeChanged += (_, e) => border.CenterPoint = new Vector3((float)e.NewSize.Width / 2, (float)e.NewSize.Height / 2, 0);
         var label = string.IsNullOrEmpty(row.Label) ? row.Store?.Display() ?? "" : row.Store is { } s ? $"{s.Display()}, {row.Label}" : row.Label;
+        if (row.TrailingStore is { } spoken) label += " " + spoken.Display(); // the logo, read out by name
         var name = row.Value is null ? label : $"{label}, {row.Value}";
         if (!row.Enabled) name += row.Reason is null ? ", unavailable" : $", unavailable: {row.Reason}";
         if (row.Modified) name += ", modified";
@@ -395,7 +480,7 @@ public sealed partial class OptionsList : UserControl
         {
             HorizontalAlignment = HorizontalAlignment.Left,
             CornerRadius = new CornerRadius(3),
-            Background = new SolidColorBrush(enabled ? Teal : TypeScale.Disabled),
+            Background = new SolidColorBrush(enabled ? Accent.Fill : TypeScale.Disabled),
         };
         bar.SizeChanged += (_, e) => fill.Width = Math.Clamp(fraction, 0, 1) * e.NewSize.Width;
         bar.Children.Add(fill);
@@ -410,8 +495,8 @@ public sealed partial class OptionsList : UserControl
         {
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             var on = i == chosen;
-            // The fill and dark text mark the chosen one; no check mark, so "Performance" fits in a narrow drawer.
-            var t = Ui(choices[i], 14, 600, on ? Color.FromArgb(255, 0x0B, 0x0E, 0x13) : TypeScale.SecondaryColor);
+            // The fill and white text mark the chosen one; no check mark, so "Performance" fits in a narrow drawer.
+            var t = Ui(choices[i], 14, 600, on ? Microsoft.UI.Colors.White : TypeScale.SecondaryColor); // white on the fill accent (#232)
             t.TextWrapping = TextWrapping.NoWrap;
             t.TextTrimming = TextTrimming.CharacterEllipsis;
             t.HorizontalAlignment = HorizontalAlignment.Center;
@@ -420,7 +505,7 @@ public sealed partial class OptionsList : UserControl
             {
                 Padding = new Thickness(2, 8, 2, 9),
                 CornerRadius = new CornerRadius(8),
-                Background = new SolidColorBrush(on ? Teal : Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
+                Background = new SolidColorBrush(on ? Accent.Fill : Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
                 Child = content,
             };
             Grid.SetColumn(cell, i);
@@ -444,8 +529,11 @@ public sealed partial class OptionsList : UserControl
         return g;
     }
 
-    /// <summary>A round picture, or initials on a plain circle while it loads or when there's none.</summary>
-    internal static Border Avatar(string? image, string? initials, double size)
+    /// <summary>
+    /// A round picture. While it loads or when there's none: the standard blank user image with <paramref name="blank"/>
+    /// (the profile, #84), otherwise initials on a plain circle.
+    /// </summary>
+    internal static Border Avatar(string? image, string? initials, double size, bool blank = false)
     {
         var circle = new Border
         {
@@ -453,7 +541,7 @@ public sealed partial class OptionsList : UserControl
             Height = size,
             CornerRadius = new CornerRadius(size / 2),
             Background = Brush("PanelBrush"),
-            Child = new TextBlock
+            Child = blank ? BlankUser.Create(size) : new TextBlock
             {
                 Text = initials ?? "",
                 FontSize = size * 0.4,
@@ -473,10 +561,25 @@ public sealed partial class OptionsList : UserControl
     }
 
     /// <summary>Focus (#18): a white 3 px ring, a lighter surface and 1.04 scale.</summary>
-    private static void Highlight(Border b, bool selected, bool noGrow = false)
+    private const string PrimaryTag = "primary";
+
+    /// <summary>Which row has focus (0 is the first).</summary>
+    public int FocusedIndex => _index;
+
+    private static void Highlight(Border b, bool selected, bool noGrow = false, bool compact = false)
     {
         b.BorderThickness = new Thickness(selected ? 3 : 0);
-        b.Background = new SolidColorBrush(selected ? Color.FromArgb(255, 0x2A, 0x30, 0x3C) : Color.FromArgb(255, 0x1C, 0x20, 0x29));
+        if (b.Tag is PrimaryTag)
+        {
+            // #279: the main action is always filled in the accent; focus adds the white ring and the grow.
+            b.Background = new SolidColorBrush(selected ? Accent.Fill : Accent.FillAt(0xD9));
+            if (b.ScaleTransition is { } pt) pt.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
+            b.Scale = selected && !noGrow ? new Vector3(1.02f, 1.02f, 1) : Vector3.One;
+            return;
+        }
+        b.Background = new SolidColorBrush(compact
+            ? selected ? Color.FromArgb(255, 0x1B, 0x26, 0x33) : Microsoft.UI.Colors.Transparent
+            : selected ? Color.FromArgb(255, 0x2A, 0x30, 0x3C) : Color.FromArgb(255, 0x1C, 0x20, 0x29));
         if (b.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
         b.Scale = selected && !noGrow ? new Vector3(1.04f, 1.04f, 1) : Vector3.One;
     }

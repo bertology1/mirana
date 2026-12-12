@@ -27,34 +27,30 @@
         <TextBlock x:Name="EmptyText" Grid.Row="0" Grid.RowSpan="2" HorizontalAlignment="Center" VerticalAlignment="Center"
                    TextWrapping="Wrap" TextAlignment="Center" MaxWidth="760" Visibility="Collapsed" />
 
-        <!-- Details of the highlighted game (#22): logo (or title), two lines of facts, three lines of description,
-             Play and Game options. Each part fades and rises in turn when the game changes (#25). -->
-        <StackPanel x:Name="DetailsPanel" Grid.Row="1" Margin="80,26,80,0" Spacing="18"
+        <!-- Details of the highlighted game (#22, #148): logo (or title) in a 180 px area, one row of icon chips, up to
+             three lines of description. Anchored to the top, ~40 px under the row's focus glow. Each part fades and
+             rises in turn when the game changes (#25). -->
+        <StackPanel x:Name="DetailsPanel" Grid.Row="1" Margin="80,26,80,0" Spacing="22"
                     HorizontalAlignment="Left" VerticalAlignment="Top">
-            <Grid x:Name="LogoHost" MinHeight="170">
-                <!-- The logo, fitted to its box, bottom-left, over a static shadow drawn from its own alpha. -->
+            <Grid x:Name="LogoHost" MinHeight="180">
+                <!-- The logo, fitted to its box and centred in it vertically, over a static shadow drawn from its own alpha. -->
                 <!-- A Canvas sized to the logo's visible part: transparent margins in the image overflow it unseen,
                      so the logo fills its box by what you see. -->
-                <Canvas x:Name="LogoFrame" HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed">
+                <Canvas x:Name="LogoFrame" HorizontalAlignment="Left" VerticalAlignment="Center" Visibility="Collapsed">
                     <Border x:Name="LogoShadow" IsHitTestVisible="False" />
                     <Image x:Name="LogoImage" Stretch="Fill" />
                 </Canvas>
-                <TextBlock x:Name="TitleText" VerticalAlignment="Bottom" MaxLines="2" TextWrapping="WrapWholeWords"
+                <TextBlock x:Name="TitleText" VerticalAlignment="Center" MaxLines="2" TextWrapping="WrapWholeWords"
                            TextTrimming="CharacterEllipsis" MaxWidth="1000" />
             </Grid>
-            <StackPanel x:Name="FactsBlock" Spacing="6">
-                <StackPanel x:Name="StatsLine" Orientation="Horizontal" Spacing="12" />
-                <TextBlock x:Name="InfoLine" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-            <Grid x:Name="DescriptionBlock" HorizontalAlignment="Left">
-                <!-- A soft text shadow (composition DropShadow from the text's alpha mask), static. -->
-                <Border x:Name="DescriptionShadow" IsHitTestVisible="False" />
-                <TextBlock x:Name="DescriptionText" TextWrapping="Wrap" MaxLines="3" TextTrimming="WordEllipsis"
-                           MaxWidth="760" HorizontalAlignment="Left" />
-            </Grid>
-            <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="16" Margin="0,6,0,0" />
+            <!-- #148: one row of chips (time played, last played, store logo) replaces the meta and
+                 genre lines. A missing value hides its chip. -->
+            <StackPanel x:Name="FactsBlock" Orientation="Horizontal" Spacing="12" />
+            <!-- #284: Your sessions (last session, totals, the last seven sessions, caption), built in HomeView.Sessions.cs. -->
+            <StackPanel x:Name="SessionsBlock" HorizontalAlignment="Left" Visibility="Collapsed" />
+            <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="16" Margin="0,6,0,0" Visibility="Collapsed" />
         </StackPanel>
 
-        <controls:HintsBar x:Name="Hints" Grid.Row="2" />
+        <controls:HintsBar x:Name="Hints" Grid.Row="2" HidesWhenCovered="True" />
     </Grid>
 </UserControl>

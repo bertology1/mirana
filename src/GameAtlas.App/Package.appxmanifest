@@ -11,10 +11,10 @@
 
   <!-- From Partner Center (Product identity). The Store signs with this Publisher; CI test builds
        sign with a throwaway certificate whose subject is read from here. -->
-  <Identity Name="mshroom.GameAtlas" Publisher="CN=22D0AF92-BAA7-42DA-B545-D39B1E2FEDA5" Version="0.4.0.0" />
+  <Identity Name="mshroom.GameAtlas" Publisher="CN=22D0AF92-BAA7-42DA-B545-D39B1E2FEDA5" Version="0.26.0.0" />
 
   <Properties>
-    <DisplayName>GameAtlas</DisplayName>
+    <DisplayName>Game Atlas</DisplayName>
     <PublisherDisplayName>mshroom</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
     <!-- Lossless Scaling integration: GameAtlas edits LS's own Settings.xml, so writes to that one
@@ -28,6 +28,9 @@
 
   <Dependencies>
     <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+    <!-- The Game Bar SDK's dll uses the app-container C++ runtime (#170). The Store installs it with the app;
+         Install-GameAtlas.ps1 installs the copy in the test build's Dependencies folder. -->
+    <PackageDependency Name="Microsoft.VCLibs.140.00" MinVersion="14.0.33519.0" Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" />
   </Dependencies>
 
   <Resources>
@@ -37,7 +40,7 @@
   <Applications>
     <Application Id="App" Executable="$targetnametoken$.exe" EntryPoint="$targetentrypoint$">
       <uap:VisualElements
-        DisplayName="GameAtlas"
+        DisplayName="Game Atlas"
         Description="A controller-first game launcher for Windows handhelds."
         BackgroundColor="transparent"
         Square150x150Logo="Assets\Square150x150Logo.png"
@@ -46,26 +49,145 @@
         <uap:SplashScreen Image="Assets\SplashScreen.png" BackgroundColor="#101218" />
       </uap:VisualElements>
       <Extensions>
-        <!-- Lists GameAtlas under Settings > Gaming > Full screen experience > Home app. -->
+        <!-- Lists Game Atlas under Settings > Gaming > Full screen experience > Home app. -->
         <uap3:Extension Category="windows.appExtension">
           <uap3:AppExtension
             Name="windows.gamingApp"
             Id="App"
-            DisplayName="GameAtlas"
-            Description="GameAtlas game launcher"
+            DisplayName="Game Atlas"
+            Description="Game Atlas game launcher"
             PublicFolder="Public" />
         </uap3:Extension>
-        <!-- "Start GameAtlas when Windows starts" toggle (off until the user turns it on). -->
+        <!-- "Start Game Atlas when Windows starts" toggle (off until the user turns it on). -->
         <desktop:Extension Category="windows.startupTask" Executable="GameAtlas.exe" EntryPoint="Windows.FullTrustApplication">
-          <desktop:StartupTask TaskId="GameAtlasStartup" Enabled="false" DisplayName="GameAtlas" />
+          <desktop:StartupTask TaskId="GameAtlasStartup" Enabled="false" DisplayName="Game Atlas" />
         </desktop:Extension>
+      </Extensions>
+    </Application>
+    <!--
+      The Game Atlas widget for Xbox Game Bar (#163, #170): a UWP app in this package, started by Game Bar only (no
+      Start menu entry). It hosts the App Service the Atlas Broker connects to, and starts the broker.
+      #177: its own grey icon (Assets\Widget), so it matches Game Bar's own icons; light-theme variants are the
+      altform-lightunplated files.
+    -->
+    <Application Id="Widget" Executable="Widget\GameAtlas.Widget.exe" EntryPoint="GameAtlas.Widget.App">
+      <uap:VisualElements
+        DisplayName="Game Atlas"
+        Description="Change frame generation without leaving your game."
+        BackgroundColor="transparent"
+        AppListEntry="none"
+        Square150x150Logo="Assets\Widget\Square150x150Logo.png"
+        Square44x44Logo="Assets\Widget\Square44x44Logo.png" />
+      <Extensions>
+        <uap:Extension Category="windows.protocol">
+          <uap:Protocol Name="ms-gamebarwidget" />
+        </uap:Extension>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="microsoft.gameBarUIExtension" Id="GameAtlasWidget" DisplayName="Game Atlas"
+            Description="Change frame generation without leaving your game." PublicFolder="Public">
+            <uap3:Properties>
+              <GameBarWidget Type="Standard">
+                <HomeMenuVisible>true</HomeMenuVisible>
+                <PinningSupported>false</PinningSupported>
+                <!-- #163: at the top of Game Bar in compact mode, favourited and opened once after install. -->
+                <CompactModePriorityPlacement>true</CompactModePriorityPlacement>
+                <FavoriteAfterInstall>true</FavoriteAfterInstall>
+                <ActivateAfterInstall>true</ActivateAfterInstall>
+                <Window>
+                  <Size>
+                    <!-- #216: sized for Windows' type ramp, like Game Bar's own widgets. #257: 464 wide, the width of Game
+                         Bar's Home and Performance widgets; the widget also asks for it when Game Bar kept an older size. -->
+                    <Height>560</Height>
+                    <Width>464</Width>
+                    <MinHeight>420</MinHeight>
+                    <MinWidth>464</MinWidth>
+                    <MaxHeight>1000</MaxHeight>
+                    <MaxWidth>900</MaxWidth>
+                  </Size>
+                  <ResizeSupported>
+                    <Horizontal>true</Horizontal>
+                    <Vertical>true</Vertical>
+                  </ResizeSupported>
+                </Window>
+              </GameBarWidget>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
+        <!-- In-process: the broker connects here; the widget answers in OnBackgroundActivated. -->
+        <uap:Extension Category="windows.appService">
+          <uap:AppService Name="com.gameatlas.broker" />
+        </uap:Extension>
+        <!-- Atlas Broker: headless and full trust. It owns Lossless Scaling detection, profiles and writes. -->
+        <desktop:Extension Category="windows.fullTrustProcess" Executable="GameAtlas.Broker.exe" />
       </Extensions>
     </Application>
   </Applications>
 
+  <Extensions>
+    <!-- Game Bar SDK (#170): where COM finds the SDK's classes, and its metadata-based marshaling for the private
+         interfaces. Package level, not the app extension above. The interface ids come from the SDK's private winmd: the readme's
+         list gives IXboxGameBarWidgetNotificationHost the id of IXboxGameBarWidgetHost10, which Windows refuses. -->
+    <Extension Category="windows.activatableClass.inProcessServer">
+      <InProcessServer>
+        <Path>Microsoft.Gaming.XboxGameBar.dll</Path>
+          <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.Authentication.XboxGameBarWebAuthenticationBroker" ThreadingModel="both" />
+          <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.Input.XboxGameBarHotkeyWatcher" ThreadingModel="both" />
+          <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.XboxGameBarAppTargetTracker" ThreadingModel="both" />
+          <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.XboxGameBarForegroundWorker" ThreadingModel="both" />
+          <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.XboxGameBarWidget" ThreadingModel="both" />
+          <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.XboxGameBarWidgetActivity" ThreadingModel="both" />
+          <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.XboxGameBarWidgetControl" ThreadingModel="both" />
+          <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.XboxGameBarWidgetNotificationBuilder" ThreadingModel="both" />
+          <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.XboxGameBarWidgetNotificationManager" ThreadingModel="both" />
+          <ActivatableClass ActivatableClassId="Microsoft.Gaming.XboxGameBar.XboxGameBarWidgetRecordingManager" ThreadingModel="both" />
+      </InProcessServer>
+    </Extension>
+    <Extension Category="windows.activatableClass.proxyStub">
+      <ProxyStub ClassId="00000355-0000-0000-C000-000000000046">
+        <Path>Microsoft.Gaming.XboxGameBar.winmd</Path>
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarAppTargetHost" InterfaceId="38CDC43C-0A0E-4B3B-BBD3-A581AE220D53" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarAppTargetInfo" InterfaceId="D7689E93-5587-47D1-A42E-78D16B2FA807" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarAppTargetInfo2" InterfaceId="68930F3C-2FDF-44D3-A052-A417EA54CD98" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetActivityHost" InterfaceId="2B113C9B-E370-49B2-A20B-83E0F5737577" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarHotkeyManagerHost" InterfaceId="F6225A53-B34C-4833-9511-AA377B43316F" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetAuthHost" InterfaceId="DC263529-B12F-469E-BB35-B94069F5B15A" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetControlHost" InterfaceId="C309CAC7-8435-4082-8F37-784523747047" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetForegroundWorkerHost" InterfaceId="DDB52B57-FA83-420C-AFDE-6FA556E18B83" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetForegroundWorkerPrivate" InterfaceId="42BACDFC-BB28-4E71-99B4-24C034C7B7E0" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarNavigationKeyCombo" InterfaceId="5EEA3DBF-09BB-42A5-B491-CF561E33C172" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetActivatedEventArgsPrivate" InterfaceId="782535A7-9407-4572-BFCB-316B4086F102" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetHost" InterfaceId="5D12BC93-212B-4B9F-9091-76B73BF56525" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetHost2" InterfaceId="28717C8B-D8E8-47A8-AF47-A1D5263BAE9B" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetHost3" InterfaceId="3F5A3F12-C1E4-4942-B80D-3117BC948E29" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetHost4" InterfaceId="FA696D9E-2501-4B01-B26F-4BB85344740F" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetHost5" InterfaceId="A6C878CC-2B08-4B94-B1C3-222C6A913F3C" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetHost6" InterfaceId="CE6F0D73-C44F-4BBD-9652-A0FC52C37A34" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetHost7" InterfaceId="B7D246E1-F61B-43A2-9120-25D9AC31BB17" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetHost8" InterfaceId="0E4A1F7C-3D5B-4E8C-8F2A-6D9A0B2E5F7C" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetHost9" InterfaceId="BC40A15A-6961-4D04-A9CD-34680A0F5ACD" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetHost10" InterfaceId="3284F0E0-F506-481F-88D3-9DDF6C02B56B" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetNotificationHost" InterfaceId="6F68D392-E4A9-46F7-A024-5275BC2FE7BA" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetNotificationPrivate" InterfaceId="C94C8DC8-C8B5-4560-AF6E-A588B558213A" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetNotificationPrivate2" InterfaceId="A7E3B2D1-4F8C-4A6E-9D2B-1C5E8F3A7B90" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetPrivate" InterfaceId="22ABA97F-FB0F-4439-9BDD-2C67B2D5AA8F" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetPrivate2" InterfaceId="B2F7DB8C-7540-48DA-9B46-4E60CE0D9DEB" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetPrivate3" InterfaceId="4FB89FB6-7CB8-489D-8408-2269E6C733A1" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetPrivate4" InterfaceId="5638D65A-3733-48CC-90E5-984688D62786" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetPrivate5" InterfaceId="73B9289B-812C-4FA4-979B-180770DC92B3" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetPrivate6" InterfaceId="687766A8-6A24-4691-ADDC-88AA57582B47" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetRecordingHost" InterfaceId="E85FD1C6-2867-44C3-B00A-AEEBBA76E438" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetRecordingHost2" InterfaceId="B33C864A-F353-43AA-B518-AF5DB4FB6B4B" />
+        <Interface Name="Microsoft.Gaming.XboxGameBar.Private.IXboxGameBarWidgetRecordingResultSummaryPrivate" InterfaceId="7D701751-288D-4C6C-A466-97FBA0D21111" />
+      </ProxyStub>
+    </Extension>
+  </Extensions>
+
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
     <rescap:Capability Name="unvirtualizedResources" />
+    <!-- #264: uninstall Xbox / Microsoft Store games inside Game Atlas (find the game's package, then remove it for this user). -->
+    <rescap:Capability Name="packageQuery" />
+    <rescap:Capability Name="packageManagement" />
     <uap4:CustomCapability Name="Microsoft.appCategory.gamingHome_8wekyb3d8bbwe" />
     <!-- Wi-Fi and Bluetooth on/off in the Device drawer. -->
     <DeviceCapability Name="radios" />

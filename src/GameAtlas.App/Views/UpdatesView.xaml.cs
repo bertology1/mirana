@@ -17,7 +17,7 @@ namespace GameAtlas.App.Views;
 public sealed partial class UpdatesView : UserControl, IInputView
 {
     public const string ReleaseNotes =
-        "Home shows your games along the top with details below — genres, release year, Metacritic, your play time and a short description (More with Y), from RAWG.io. " +
+        "Home shows your games along the top with details below: your play time, when you last played and Your sessions, how you've played it on this device. " +
         "Your profile picture from Windows or your store profile in the top bar. This Updates page. The artwork picker explains SteamGridDB problems and has a darker, clearer layout. " +
         "Backgrounds drift slowly (Ken Burns), and the launch screen shows the game's art full screen.";
 
@@ -61,7 +61,7 @@ public sealed partial class UpdatesView : UserControl, IInputView
         switch (action)
         {
             case GameAction.X when !_checking: App.Services.Sounds.Play(UiSound.Confirm); _ = CheckAsync(); break;
-            case GameAction.B or GameAction.Menu: App.Services.Sounds.Play(UiSound.Back); BackRequested?.Invoke(); break;
+            case GameAction.B: App.Services.Sounds.Play(UiSound.Back); BackRequested?.Invoke(); break;
         }
     }
 

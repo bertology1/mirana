@@ -186,6 +186,35 @@ public class CrashReportTests
         finally { File.Delete(path); }
     }
 
+    [Theory]
+    [InlineData(System.Net.HttpStatusCode.OK, true)]
+    [InlineData(System.Net.HttpStatusCode.Unauthorized, false)]
+    [InlineData(System.Net.HttpStatusCode.TooManyRequests, false)]
+    [InlineData(System.Net.HttpStatusCode.BadRequest, false)]
+    public void Sending_says_what_sentry_did(System.Net.HttpStatusCode status, bool accepted)
+    {
+        var dsn = SentryDsn.Parse("https://abcsecret@o1.ingest.sentry.io/123")!;
+        var result = SentryEnvelope.TrySendAsync(new HttpClient(new StubHandler(status)), Forced(), dsn, "game-atlas/1").Result;
+        Assert.Equal(accepted, result.Accepted);
+        Assert.Equal((int)status, result.Status);
+    }
+
+    [Fact]
+    public void Sending_says_when_sentry_cant_be_reached()
+    {
+        var dsn = SentryDsn.Parse("https://abc@o1.ingest.sentry.io/123")!;
+        var result = SentryEnvelope.TrySendAsync(new HttpClient(new FailingHandler()), Forced(), dsn, "game-atlas/1").Result;
+        Assert.False(result.Accepted);
+        Assert.Null(result.Status);
+        Assert.Equal("NameResolutionError", result.Problem);
+    }
+
+    private sealed class FailingHandler : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            throw new HttpRequestException(HttpRequestError.NameResolutionError, "no DNS");
+    }
+
     private sealed class StubHandler(System.Net.HttpStatusCode status) : HttpMessageHandler
     {
         public HttpRequestMessage? Request { get; private set; }

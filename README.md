@@ -7,10 +7,10 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 
 ## Features
 
-- **One library from every store.** GameAtlas finds installed games from Steam, Xbox / PC Game Pass, Epic Games
+- **One library from every store.** Game Atlas finds installed games from Steam, Xbox / PC Game Pass, Epic Games
   and GOG, and launches each one through its own launcher.
-- **Console-style home screen.** Your 16 most recent games run along the top as square tiles (about 300 px at
-  1080p); the row stops when the last tile reaches the right edge. Below it: the game's logo (or its title), a line
+- **Console-style home screen.** Your 16 most recent games run along the top as 2:3 posters (the
+  same store art as the Library; about 216 × 324 px at 1080p); the row stops when the last tile reaches the right edge. Below it: the game's logo (or its title), a line
   of play facts (play time, last played, store, critic score), genre and year, a three-line description, and **Play**
   and **Game options**. Everything is sized from the window, so it reads the same on a 7" handheld and a TV.
 - **Sections in the top bar.** LB / RB switch between **Home** and **Library**, with a teal underline that glides to
@@ -28,8 +28,9 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
 - **Drawers, SteamOS-style.** **View** (⧉) opens the *Device* drawer on the left: battery and time left, then
   brightness and volume sliders, power mode (Quiet / Balanced / Performance), Wi-Fi and Bluetooth (X opens their
   Windows page), and *All device settings* and *Power* (Restart, Sleep, Hibernate when available, Desktop Mode).
-  **Menu** (☰) opens the *Game options* drawer on the right: Launch options, Change artwork, Wrong game? and the
-  game's Lossless Scaling settings (the defaults when no game is selected). Options that can't be used say why;
+  **X** (or F, or right-click a game) opens the *Game options* drawer on the right: Launch options, Change artwork
+  and Wrong game?. The Menu button (☰) does nothing.
+  Options that can't be used say why;
   changed ones show a dot and Y resets them. B goes back a level and then closes; on touch, swipe in from an edge.
 - **Games you own, not just installed ones.** The Library also lists Steam and GOG games you own but haven't
   installed, with a *Not installed* badge; A hands off to Steam or GOG Galaxy to install, and the tile updates when you
@@ -44,11 +45,11 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   available* or *Not installed*. Steam games mid-update now stay in the library.
 - **Readable on any art.** A soft dark area sits behind the game's details. Its strength follows how bright the art is
   behind them, measured once per image, and it stays on even with the vignette off.
-- **Square covers.** Tiles prefer square art: when a game's cover isn't square, Game Atlas fetches a square grid
-  from SteamGridDB (official styles first). Without one, the cover is shown whole over a blurred copy of itself.
-- **Game details from [RAWG.io](https://rawg.io/).** Fetched in the background after a sync, cached per game for
-  30 days, and shown offline from the cache. If a game is matched wrongly, *Game options › Game details* lets you
-  pick the right one; the choice is kept.
+- **Square artwork on Home (optional).** Settings › Appearance › Square artwork on Home fetches SteamGridDB's
+  square art for every installed game first, and only then switches Home to square tiles, all at once. A game
+  with no square art shows its poster cropped from the top. Library always keeps posters.
+- **Your sessions.** Under each game on Home: your last session, total time, how long you usually play and a
+  small chart of your last seven sessions, from Game Atlas's own session log on the device. No online service.
 - **Library.** Every game in a grid, with the count and how many are installed. X cycles the filter (All,
   Installed, each store, with counts); Y sorts by last played, title or play time; LT / RT jump a page.
 - **Full-screen backdrop with Ken Burns motion.** The highlighted game's artwork fills the screen and drifts
@@ -65,28 +66,33 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   MSI Center M). See *Updates* below.
 - **Navigation sounds.** Short, original UI sounds (CC0, see `src/GameAtlas.App/Assets/Sounds/LICENSE.md`), with
   an on/off switch and volume in *Settings › Sounds*.
-- **Game options** (Menu, or the button on Home). Change a game's cover, background, logo or icon from [SteamGridDB](https://www.steamgriddb.com/),
-  reset it to the store's artwork, or set up Lossless Scaling for it.
+- **Game options** (X, or the button on Home). Change a game's cover, background, logo or icon from [SteamGridDB](https://www.steamgriddb.com/),
+  reset it to the store's artwork, or turn on frame generation for it.
 - **SteamGridDB artwork.** Epic and GOG games (and anything else without art) get covers, backgrounds and logos
   filled in automatically during sync. Your own choices survive re-syncs.
-- **Lossless Scaling.** If [Lossless Scaling](https://store.steampowered.com/app/993090/Lossless_Scaling/) is
-  installed, turn it on per game and pick its scaling and frame generation options from the controller. GameAtlas
-  writes a `GameAtlas: <title>` profile into LS's `Settings.xml` (backing up the original once, and never touching
-  profiles it didn't create), then starts LS minimised and lets it scale the game automatically.
+- **Frame generation.** Works with Lossless Scaling (sold separately). Game Atlas isn't affiliated with or endorsed by
+  Lossless Scaling's developer. If you own it on Steam, set it up once (Windows asks for permission once) and it runs
+  hidden in the background: no window, no permission prompt and no focus change when a game starts. Then turn frame
+  generation on per game in *Game options › Frame generation* (Fixed 2x/3x/4x or Adaptive to a target frame rate,
+  flow scale, performance mode, start delay) with the controller. Game Atlas keeps one `GameAtlas · <Game>` profile
+  per game in Lossless Scaling's settings, backs the file up before every change (the last 10 copies), never touches
+  your own profiles, and only writes on Lossless Scaling versions it has been tested with; any other version is shown
+  read-only. Games with anti-cheat start as *Not recommended*. Before uninstalling Game Atlas, use *Settings › Frame
+  Generation › Remove the Lossless Scaling setup*.
 - **Xbox full screen experience home app.** The package declares the `windows.gamingApp` extension,
-  so on Windows 11 24H2+ GameAtlas shows up under *Settings › Gaming › Full screen experience › Home app*
+  so on Windows 11 24H2+ Game Atlas shows up under *Settings › Gaming › Full screen experience › Home app*
   as soon as it's installed. No script and no Developer Mode needed.
 - **Start with Windows**, using a standard package startup task.
 - Works fully with a gamepad (Windows.Gaming.Input; D-pad or left stick with key repeat) or with the keyboard.
 
 ## Power use
 
-GameAtlas is built to cost nothing while you're playing:
+Game Atlas is built to cost nothing while you're playing:
 
 - Native WinUI 3 rendering. No browser engine and no Chromium processes.
-- Controller polling only runs while GameAtlas is the foreground window and a controller is connected, at 40 Hz.
+- Controller polling only runs while Game Atlas is the foreground window and a controller is connected, at 40 Hz.
   It stops completely when a game takes focus.
-- The clock ticks once a minute, only while GameAtlas is visible.
+- The clock ticks once a minute, only while Game Atlas is visible.
 - Nothing loops. There's no selection pulse and no live blur. Row slides and tile scaling run as compositor
   transitions, off the UI thread.
 - Ken Burns backdrop motion is one compositor pass per selection (22–29 s, scale 1.00 → 1.08 plus a small drift
@@ -97,8 +103,8 @@ GameAtlas is built to cost nothing while you're playing:
   single visual, no effects); it is not yet measured on hardware. To measure: Task Manager › Details › add the
   *GPU* column, idle on Home for 30 s with motion on and off, and compare `GameAtlas.exe` + `dwm.exe`. Please add the
   numbers here when you have them.
-- Game details, the profile picture and update checks never run while you scroll: details are read from the cache
-  150 ms after the selection settles, RAWG lookups happen after a sync, and update checks run at most once a day,
+- The profile picture and update checks never run while you scroll: Your sessions animates only once the selection
+  settles (120 ms), and update checks run at most once a day,
   only in the foreground, never on battery saver or during a game.
 - Artwork is decoded at display size and cached. The All Games grid is virtualized (`ItemsRepeater`).
 - Release builds are ReadyToRun-compiled, so they start with less JIT work. JSON uses source generators, with no reflection at startup.
@@ -116,13 +122,12 @@ GameAtlas is built to cost nothing while you're playing:
 
 Artwork comes from Steam's local `librarycache`, with the Steam CDN as a fallback, and from the Xbox games' own
 logos. Anything still missing (most Epic and GOG games) is filled in from SteamGridDB, and you can pick your own
-per game. Downloaded artwork is cached in GameAtlas's data folder and decoded at display size like the rest.
+per game. Downloaded artwork is cached in Game Atlas's data folder and decoded at display size like the rest.
 
-### SteamGridDB and RAWG API keys
+### SteamGridDB API key
 
-Both keys are injected at build time and never committed. RAWG works the same way as SteamGridDB below, with the
-`RAWGIO_API_KEY` secret (and an optional `RAWG_PROXY_URL` variable); users can add their own key in
-*Settings › Online services*. RAWG data is attributed in *Game options* and in *Settings › About*.
+The key is injected at build time and never committed (see below); users can add their own key in
+*Settings › Online services*. Game Atlas uses no game details database for now (#285).
 
 Crash reports (#36) go to Sentry, only with the user's consent: CI builds the DSN in from the `SENTRY_DSN`
 repository secret, the same way. Without it, no crash report is ever offered (and the setting shows "Not available").
@@ -166,7 +171,7 @@ it ships.
 ## Distribution, signing and updates
 
 Any app downloaded from the internet needs to be signed, or SmartScreen and Windows' package installer will
-warn about it or refuse it. That's true whatever language the app is written in. GameAtlas avoids buying a
+warn about it or refuse it. That's true whatever language the app is written in. Game Atlas avoids buying a
 certificate by shipping through the **Microsoft Store**:
 
 - The Store signs the package. No certificate to buy or manage.
@@ -181,7 +186,7 @@ newer than the one before it. That lets a test build install over the previous o
 Store upload newer than the last. Major and minor come from `Version` in `Package.appxmanifest`: raise the minor
 for a feature release.
 
-> **Open question for Store submission:** GameAtlas declares the custom capability
+> **Open question for Store submission:** Game Atlas declares the custom capability
 > `Microsoft.appCategory.gamingHome_8wekyb3d8bbwe`, which is what makes the Full screen experience list it. The
 > included `CustomCapability.SCCD` only authorizes it on Developer Mode / sideloaded installs. Whether
 > the Store accepts it (or Microsoft has to approve it) needs checking during certification.
@@ -221,12 +226,13 @@ Layout:
 src/GameAtlas.Core/        .NET 10 library: models, store scanners, library sync + cache, launching
   Stores/               SteamScanner, EpicScanner, GogScanner, XboxScanner
   Art/                  SteamGridDB client, artwork cache, overrides and automatic fill-in
-  LosslessScaling/      LS detection, Settings.xml profiles, per-game options and their form
+  FrameGen/             Lossless Scaling: locating it, the Settings.xml reader, schema gate and transactional
+                        writer, per-game profiles, the start task, game exe lookup, anti-cheat detection
   Parsing/              Valve VDF parser, MSIX package family name calculation
   Services/             LibraryService, SettingsStore, GameLauncher
 src/GameAtlas.App/         WinUI 3 app (MSIX)
   Views/                HomeView (carousel), LibraryView (grid), SettingsView, GameOptionsView,
-                        ArtPickerView (SteamGridDB), LosslessView
+                        ArtPickerView (SteamGridDB)
   Controls/             GameTile, HintsBar, Backdrop, OptionsList, Drawer
   Services/             InputRouter (gamepad + keyboard), ImageLoader, SoundService, ApiKeyVault,
                         DisplayInfo, SystemIntegration, DeviceControls (volume, brightness, radios, power)
@@ -235,8 +241,11 @@ tests/GameAtlas.Core.Tests xUnit tests (temp folders shaped like real store inst
 scripts/                Install-GameAtlas.ps1 for CI test builds, generate-sounds.py
 ```
 
-Keyboard: arrows/WASD to move, Enter = A, Esc = B, X/Y, Q/E = LB/RB, Tab = Menu (Game drawer),
-`` ` `` or Backspace = View (Device drawer). Esc closes an open drawer.
+Keyboard (#292): arrows/WASD to move, Enter or Space = A, Esc or Backspace = B, F = X (Game options), Ctrl+F or / =
+Y (Search), Q/E = LB/RB, Z/C = LT/RT, `` ` `` = View (Device drawer), Ctrl+, = Settings, Page Up/Down scroll. X, Y and
+Tab do nothing. Esc closes an open drawer. Mouse: hovering moves the focus, left click = A, right-click a game = Game
+options, the back button = B, the wheel scrolls. The hints show keycaps while the keyboard or mouse is in use and the
+controller's buttons otherwise (#293).
 
 UI sounds are generated by `scripts/generate-sounds.py` (standard library only); run it again after changing them.
 

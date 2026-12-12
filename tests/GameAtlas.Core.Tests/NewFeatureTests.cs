@@ -83,111 +83,6 @@ public class SteamAccountTests
     }
 }
 
-public class RawgTests
-{
-    private static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", name));
-
-    private static FakeHttp Rawg() => new()
-    {
-        Respond = r => r.RequestUri!.AbsolutePath switch
-        {
-            "/api/games" => FakeHttp.Json(Fixture("rawg-search-hades.json")),
-            "/api/games/274756" => FakeHttp.Json(Fixture("rawg-game-hades.json")),
-            "/api/games/274755" => FakeHttp.Json("""{"id":274755,"name":"Hades II","genres":[]}"""),
-            _ => new HttpResponseMessage(HttpStatusCode.NotFound),
-        },
-    };
-
-    private static Game G(string title, string id = "epic:hades") => new()
-    {
-        Id = id, Store = StoreId.Epic, StoreGameId = "x", Title = title, Launch = new UriLaunch("x:"),
-    };
-
-    [Fact]
-    public void MatchingPrefersAnExactPcTitle()
-    {
-        IReadOnlyList<RawgGame> results =
-        [
-            new(1, "Hades II", null, true, null), new(2, "Hades", null, false, null), new(3, "Hades", null, true, 93),
-        ];
-        Assert.Equal(3, GameDetailsService.Best("Hades™", results)!.Id);
-        Assert.Equal(2, GameDetailsService.Best("Hades", [results[1]])!.Id);
-        Assert.Null(GameDetailsService.Best("Celeste", results));
-        Assert.Equal("The Witcher 3: Wild Hunt", GameDetailsService.CleanTitle("The Witcher® 3: Wild Hunt - Game of the Year Edition"));
-    }
-
-    [Fact]
-    public async Task ParsesSearchAndDetailsAndSendsTheKeyAsAQueryParameter()
-    {
-        var http = Rawg();
-        var client = new RawgClient(new HttpClient(http), () => "k1");
-        var results = await client.SearchAsync("Hades");
-        Assert.Equal([274755, 274756, 1], results.Select(r => r.Id));
-        Assert.True(results[1].OnPc);
-        Assert.False(results[2].OnPc);
-        Assert.Contains("key=k1", http.Requests[0].RequestUri!.Query);
-        Assert.Contains("search_precise=true", http.Requests[0].RequestUri!.Query);
-
-        var d = (await client.DetailsAsync(274756))!;
-        Assert.Equal(["Action", "RPG"], d.Genres);
-        Assert.Equal(2020, d.ReleaseYear);
-        Assert.Equal(93, d.Metacritic);
-        Assert.Equal(["Supergiant Games"], d.Developers);
-        Assert.StartsWith("Defy the god", d.Description);
-    }
-
-    [Fact]
-    public async Task CachesDetailsWorksOfflineAndRefreshesAfterTheTtl()
-    {
-        using var t = new TempDir();
-        var http = Rawg();
-        var time = new ManualTime();
-        var service = new GameDetailsService(new RawgClient(new HttpClient(http), () => "k", time: time), t.Path, time);
-
-        await service.RefreshAsync([G("Hades")]);
-        Assert.Equal("Hades", (await service.GetCachedAsync("epic:hades"))!.Name);
-
-        // A new instance (restart) while offline: the cache is used and nothing is requested.
-        var requests = http.Requests.Count;
-        http.Respond = _ => throw new HttpRequestException("offline");
-        var restarted = new GameDetailsService(new RawgClient(new HttpClient(http), () => "k", time: time), t.Path, time);
-        await restarted.RefreshAsync([G("Hades")]);
-        Assert.Equal(requests, http.Requests.Count);
-        Assert.Equal(93, (await restarted.GetCachedAsync("epic:hades"))!.Metacritic);
-
-        time.Now += GameDetailsService.Ttl + TimeSpan.FromDays(1);
-        await restarted.RefreshAsync([G("Hades")]);
-        Assert.Equal(requests + 1, http.Requests.Count); // tried again, failed quietly
-        Assert.NotNull(await restarted.GetCachedAsync("epic:hades")); // old details kept
-    }
-
-    [Fact]
-    public async Task RemembersNoMatchAndTheUsersFix()
-    {
-        using var t = new TempDir();
-        var http = Rawg();
-        var service = new GameDetailsService(new RawgClient(new HttpClient(http), () => "k"), t.Path);
-
-        await service.RefreshAsync([G("Totally Unknown Game", "epic:unknown")]);
-        Assert.False((await service.GetCachedAsync("epic:unknown"))!.Found);
-
-        var fixedDetails = await service.ChooseAsync("epic:unknown", 274755);
-        Assert.Equal("Hades II", fixedDetails!.Name);
-
-        var restarted = new GameDetailsService(new RawgClient(new HttpClient(http), () => "k"), t.Path);
-        Assert.Equal("Hades II", (await restarted.GetCachedAsync("epic:unknown"))!.Name);
-    }
-
-    [Fact]
-    public async Task DoesNothingWithoutAKey()
-    {
-        using var t = new TempDir();
-        var http = Rawg();
-        await new GameDetailsService(new RawgClient(new HttpClient(http), () => null), t.Path).RefreshAsync([G("Hades")]);
-        Assert.Empty(http.Requests);
-    }
-}
-
 internal sealed class ManualTime : TimeProvider
 {
     public DateTimeOffset Now { get; set; } = new(2026, 12, 5, 0, 0, 0, TimeSpan.Zero);
@@ -274,6 +169,11 @@ public class UpdatesTests
         Assert.Equal("Legion Go", Handhelds.Name("LENOVO", "83E1"));
         Assert.Equal("ROG Ally X", Handhelds.Name("ASUSTeK COMPUTER INC.", "ROG Ally X RC72LA"));
         Assert.Equal("MSI Claw", Handhelds.Name("Micro-Star International Co., Ltd.", "Claw A1M"));
+        // #120: the ROG Xbox Allys, whose Armoury Crate and Library buttons open the drawers.
+        Assert.Equal("ROG Xbox Ally X", Handhelds.Name("ASUSTeK COMPUTER INC.", "ROG Xbox Ally X RC73XA"));
+        Assert.Equal("ROG Xbox Ally", Handhelds.Name("ASUSTeK COMPUTER INC.", "ROG Xbox Ally RC73YA"));
+        Assert.True(Handhelds.IsXboxAlly(Handhelds.Name("ASUSTeK COMPUTER INC.", "RC73XA")));
+        Assert.False(Handhelds.IsXboxAlly(Handhelds.Name("ASUSTeK COMPUTER INC.", "ROG Ally X RC72LA")));
         Assert.Equal(GpuVendor.Nvidia, DeviceDetector.Vendor("NVIDIA GeForce RTX 4060"));
         Assert.Equal(GpuVendor.Intel, DeviceDetector.Vendor("Intel(R) Arc(TM) Graphics"));
     }
@@ -351,7 +251,7 @@ public class ShellTests
         Assert.Equal(GameAtlas.Core.Navigation.DrawerSide.Right, d.Open);
         Assert.Equal("root", d.Page);
 
-        d.Push("lossless");
+        d.Push("artwork");
         Assert.True(d.Back());
         Assert.Equal("root", d.Page);
         Assert.True(d.IsOpen);
@@ -442,7 +342,7 @@ public class SquareArtTests
             : inner(r);
         var http = new HttpClient(fake.Http);
         var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")),
-            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings(), pace: TimeSpan.Zero);
+            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => new ArtworkSettings { SquareTiles = true }, pace: TimeSpan.Zero);
         var squareCover = t.Write("square.png", "");
         File.WriteAllBytes(squareCover, Png(512, 512));
         Game Steam(string id, string cover) => new()
@@ -480,8 +380,113 @@ public class SquareArtTests
         var choices = await service.ChoicesAsync(game, SgdbCategory.PortraitGrid, null);
         var picked = await service.ApplyAsync(game, SgdbCategory.PortraitGrid, choices[0]);
         Assert.Equal(picked!.Art.Cover, picked.Art.Tile);
+        Assert.False(await service.HasOverrideAsync(game.Id, ArtKind.Hero)); // #294: Reset shows only on the changed tab
+        Assert.True(await service.HasOverrideAsync(game.Id, ArtKind.Cover));
         var reset = await service.ResetAsync(picked, ArtKind.Cover);
         Assert.Equal("auto-square", reset.Art.Tile);
+        Assert.False(await service.HasOverrideAsync(game.Id, ArtKind.Cover));
+    }
+}
+
+/// <summary>#287: posters on Home by default; square art only with the setting, after a sync that finishes.</summary>
+public class SquareSettingTests
+{
+    private static (ArtworkService Service, FakeSgdb Fake, ArtworkSettings Settings) Create(TempDir t, Func<HttpRequestMessage, HttpResponseMessage?>? before = null)
+    {
+        var fake = new FakeSgdb();
+        var inner = fake.Http.Respond;
+        fake.Http.Respond = r =>
+        {
+            if (before?.Invoke(r) is { } early) return early;
+            return r.RequestUri!.AbsolutePath == "/api/v2/grids/game/11"
+                ? FakeHttp.Json("""{"success":true,"data":[{"id":8,"style":"official","url":"https://cdn2.steamgriddb.com/grid/o.png","thumb":"t","width":512,"height":512}]}""")
+                : inner(r);
+        };
+        var http = new HttpClient(fake.Http);
+        var settings = new ArtworkSettings();
+        var service = new ArtworkService(new SteamGridDbClient(http, () => "k"), new ArtCache(http, Path.Combine(t.Path, "art")),
+            new ArtStore(Path.Combine(t.Path, "o.json"), Path.Combine(t.Path, "a.json")), () => settings, pace: TimeSpan.Zero);
+        return (service, fake, settings);
+    }
+
+    private static Game Portal() => new()
+    {
+        Id = "steam:620", Store = StoreId.Steam, StoreGameId = "620", Title = "Portal 2", Launch = new UriLaunch("x:"),
+        Art = new GameArt(@"C:\Steam\appcache\librarycache\620\library_600x900.jpg", "h", "l"),
+    };
+
+    [Fact]
+    public async Task ByDefaultASyncAsksForNoSquareArt()
+    {
+        using var t = new TempDir();
+        var (service, fake, _) = Create(t);
+        await service.FetchMissingAsync(await service.ApplyKnownAsync([Portal()], default), default);
+        Assert.DoesNotContain(fake.Http.Requests, r => r.RequestUri!.AbsolutePath.Contains("/grids/"));
+        Assert.False(ArtworkService.NeedsLookup(Portal(), null, DateTimeOffset.UtcNow, square: false));
+    }
+
+    [Fact]
+    public async Task TheSquareSyncFindsEveryInstalledGameThenNeedsNoRequests()
+    {
+        using var t = new TempDir();
+        var (service, fake, _) = Create(t);
+        var games = await service.ApplyKnownAsync([Portal()], default);
+        var seen = new List<SquareSyncProgress>();
+
+        var result = await service.SquareSyncAsync(games, new SyncProgress(seen), default);
+
+        Assert.Equal(SquareSyncOutcome.Complete, result.Outcome);
+        Assert.Equal((1, 1), (result.Done, result.Total));
+        Assert.NotNull(result.Games!.Single().Art.Square);
+        Assert.EndsWith("library_600x900.jpg", result.Games!.Single().Art.Cover); // the poster stays the poster
+        Assert.Contains(seen, p => p.Done == 1 && p.Total == 1);
+
+        // Turned off and on again: everything is cached, nothing is asked.
+        var before = fake.Http.Requests.Count;
+        var again = await service.SquareSyncAsync(result.Games!, null, default);
+        Assert.Equal(SquareSyncOutcome.Complete, again.Outcome);
+        Assert.Equal(before, fake.Http.Requests.Count);
+    }
+
+    [Fact]
+    public async Task OfflineStopsTheSyncAndSavesNothingForThatGame()
+    {
+        using var t = new TempDir();
+        var (service, _, _) = Create(t, r => r.RequestUri!.AbsolutePath == "/api/v2/grids/game/11"
+            ? throw new HttpRequestException("offline") : null);
+        var games = await service.ApplyKnownAsync([Portal()], default);
+
+        var result = await service.SquareSyncAsync(games, null, default);
+
+        Assert.Equal(SquareSyncOutcome.Interrupted, result.Outcome);
+        Assert.Equal(0, result.Done);
+    }
+
+    [Fact]
+    public async Task CancellingEndsAsCancelled()
+    {
+        using var t = new TempDir();
+        var (service, _, _) = Create(t);
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+        var result = await service.SquareSyncAsync(await service.ApplyKnownAsync([Portal()], default), null, cts.Token);
+        Assert.Equal(SquareSyncOutcome.Cancelled, result.Outcome);
+    }
+
+    [Fact]
+    public async Task ANotInstalledGameIsNotPartOfTheSync()
+    {
+        using var t = new TempDir();
+        var (service, fake, _) = Create(t);
+        var game = Portal() with { Install = InstallState.NotInstalled };
+        var result = await service.SquareSyncAsync([game], null, default);
+        Assert.Equal((SquareSyncOutcome.Complete, 0, 0), (result.Outcome, result.Done, result.Total));
+        Assert.Empty(fake.Http.Requests);
+    }
+
+    private sealed class SyncProgress(List<SquareSyncProgress> into) : IProgress<SquareSyncProgress>
+    {
+        public void Report(SquareSyncProgress value) => into.Add(value);
     }
 }
 
@@ -493,8 +498,9 @@ public class DemoLibraryTests
         var now = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
         var lib = GameAtlas.Core.Demo.DemoLibrary.Create(now);
         Assert.True(lib.Games.Count >= 6);
-        // One owned GOG game deliberately has no art (#34); every other demo game is a Steam game with art.
-        Assert.All(lib.Games.Where(g => g.Id != "gog:demo-no-art"), g =>
+        // Two GOG games deliberately have no art (#34) or art that doesn't load (#109); every other demo game is a
+        // Steam game with art.
+        Assert.All(lib.Games.Where(g => g.Store != StoreId.Gog), g =>
         {
             Assert.Equal(StoreId.Steam, g.Store);
             Assert.StartsWith("https://", g.Art.Cover);
@@ -502,6 +508,32 @@ public class DemoLibraryTests
         });
         Assert.Equal(lib.Games.OrderByDescending(g => g.LastPlayed).Select(g => g.Id), lib.Games.Select(g => g.Id));
         Assert.Equal(lib.Games.Count, lib.Games.Select(g => g.Id).Distinct().Count());
+    }
+}
+
+public class DemoStoreTests
+{
+    private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-05T12:00:00Z");
+
+    [Fact]
+    public void Store_demo_has_no_test_tiles()
+    {
+        var lib = GameAtlas.Core.Demo.DemoLibrary.Create(Now, testTiles: false);
+        Assert.DoesNotContain(lib.Games, g => g.Store == StoreId.Gog);
+        Assert.All(lib.Games, g => Assert.StartsWith("https://", g.Art.Cover));
+        Assert.True(GameAtlas.Core.Demo.DemoLibrary.Create(Now).Games.Count(g => g.Store == StoreId.Gog) == 2);
+    }
+
+    [Fact]
+    public void Each_played_games_last_session_ends_when_it_was_last_played()
+    {
+        var games = GameAtlas.Core.Demo.DemoLibrary.Create(Now).Games;
+        var sessions = GameAtlas.Core.Demo.DemoAnalytics.Create(games, Now).Sessions;
+        foreach (var id in sessions.Select(s => s.GameId).Distinct())
+        {
+            var last = games.Single(g => g.Id == id).LastPlayed;
+            Assert.Equal(last, sessions.Where(s => s.GameId == id).Max(s => s.End));
+        }
     }
 }
 
@@ -691,40 +723,6 @@ public class LibraryGridTests
         Assert.DoesNotContain(LibraryGrid.Apply(Games, LibraryFilter.Installed, LibrarySort.Title), g => g.Title == "Mid");
 }
 
-public class LsResetTests
-{
-    private static readonly GameAtlas.Core.LosslessScaling.LsEnvironment Env = new(26100, false, 120, 1080);
-
-    /// <summary>Every field reachable in the form, with all its dependent fields shown.</summary>
-    private static readonly GameAtlas.Core.LosslessScaling.LsOptions Busy = new()
-    {
-        ScalingType = GameAtlas.Core.LosslessScaling.LsScalingType.LS1,
-        ScalingMode = GameAtlas.Core.LosslessScaling.LsScalingMode.Custom,
-        FrameGeneration = GameAtlas.Core.LosslessScaling.LsFrameGeneration.LSFG3,
-    };
-
-    [Fact]
-    public void Every_field_can_be_reset_to_the_default()
-    {
-        var defaults = new GameAtlas.Core.LosslessScaling.LsOptions();
-        foreach (var field in GameAtlas.Core.LosslessScaling.LsForm.Fields(Busy, Env).Where(f => !f.IsHeader && f.Adjust is not null))
-        {
-            var changed = field.Adjust!(Busy, 1);
-            var back = GameAtlas.Core.LosslessScaling.LsForm.ResetField(field.Key, changed, Busy);
-            Assert.True(back == Busy, $"{field.Key} did not reset");
-        }
-    }
-
-    [Fact]
-    public void Modified_lists_the_fields_that_differ()
-    {
-        var defaults = new GameAtlas.Core.LosslessScaling.LsOptions();
-        var mine = defaults with { SyncMode = GameAtlas.Core.LosslessScaling.LsSyncMode.Off, DrawFps = false };
-        var modified = GameAtlas.Core.LosslessScaling.LsForm.Modified(mine, defaults, Env);
-        Assert.Equal(["drawFps", "syncMode"], modified.Order());
-    }
-}
-
 /// <summary>#62: Favourite pins a game to the start of Home; Hide from Home leaves it out.</summary>
 public class HomeRowTests
 {
@@ -754,4 +752,23 @@ public class HomeRowTests
         Assert.Equal(["x"], back.Favourites);
         Assert.Equal(["y"], back.HiddenFromHome);
     }
+}
+
+/// <summary>#303: the smoke drifts only when nothing keeps it still, and says what does.</summary>
+public class SmokeDriftTests
+{
+    [Fact]
+    public void Drifts_when_plugged_in_active_and_shown() =>
+        Assert.Null(GameAtlas.Core.Models.SmokeDrift.PausedBecause(true, true, false, false, false, true, false));
+
+    [Theory]
+    [InlineData(false, true, false, false, false, true, false, "not shown")]
+    [InlineData(true, false, false, false, false, true, false, "battery")]
+    [InlineData(true, true, true, false, false, true, false, "Reduce motion")]
+    [InlineData(true, true, false, true, false, true, false, "energy saver")]
+    [InlineData(true, true, false, false, true, true, false, "animation effects")]
+    [InlineData(true, true, false, false, false, false, false, "background")]
+    [InlineData(true, true, false, false, false, true, true, "idle")]
+    public void Says_why_it_is_still(bool shown, bool plugged, bool reduce, bool saver, bool animOff, bool active, bool idle, string why) =>
+        Assert.Contains(why, GameAtlas.Core.Models.SmokeDrift.PausedBecause(shown, plugged, reduce, saver, animOff, active, idle));
 }

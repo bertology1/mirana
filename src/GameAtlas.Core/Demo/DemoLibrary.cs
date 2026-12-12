@@ -24,7 +24,13 @@ public static class DemoLibrary
     /// <summary>Owned but not installed (#27), so the Library's "Not installed" tiles and install hand-off show.</summary>
     private static readonly (string Id, string Title)[] Owned = [("105600", "Terraria"), ("220", "Half-Life 2")];
 
-    public static GameLibrary Create(DateTimeOffset now) => new()
+    /// <summary>Steam "Application" types (#73): they go to the Apps tab, not Home or the Library.</summary>
+    private static readonly (string Id, string Title)[] Apps = [("431960", "Wallpaper Engine"), ("1905180", "OBS Studio")];
+
+    /// <param name="testTiles">
+    /// The two GOG test games (no artwork, art that doesn't load). Off for the store listing's screenshots (--demo-store).
+    /// </param>
+    public static GameLibrary Create(DateTimeOffset now, bool testTiles = true) => new()
     {
         SyncedAt = now,
         Games = Games.Select(g => new Game
@@ -60,12 +66,33 @@ public static class DemoLibrary
             Title = "A Game With No Artwork Yet",
             Launch = new UriLaunch("goggalaxy://openGameView/demo-no-art"),
             Install = InstallState.NotInstalled,
-        }).ToList(),
+        }).Append(new Game
+        {
+            // Installed, with a poster address that doesn't load (#109): the tile must fall back to the title.
+            Id = "gog:demo-broken-art",
+            Store = StoreId.Gog,
+            StoreGameId = "demo-broken-art",
+            Title = "Broken Poster Test",
+            Launch = new UriLaunch("goggalaxy://openGameView/demo-broken-art"),
+            Art = new GameArt(Cover: "https://cdn.cloudflare.steamstatic.com/steam/apps/0/library_600x900.jpg"),
+            Install = InstallState.Installed,
+        }).Where(g => testTiles || g.Store != StoreId.Gog).Concat(Apps.Select(a => new Game
+        {
+            Id = $"steam:{a.Id}",
+            Store = StoreId.Steam,
+            StoreGameId = a.Id,
+            Kind = GameKind.App,
+            Title = a.Title,
+            Launch = new UriLaunch($"steam://rungameid/{a.Id}"),
+            Art = Art(a.Id),
+            DefaultArt = Art(a.Id),
+            Install = InstallState.Installed,
+        })).ToList(),
         Results = [new StoreSyncResult(StoreId.Steam, true, Games.Length)],
         Accounts = Services.LibraryService.Accounts(
         [
             new StoreAccount(StoreId.Steam, AccountState.Connected, "Player One", Games.Length + Owned.Length),
-            new StoreAccount(StoreId.Gog, AccountState.Connected, "GOG Galaxy", 1),
+            new StoreAccount(StoreId.Gog, AccountState.Connected, "GOG Galaxy", testTiles ? 2 : 0),
         ]),
     };
 

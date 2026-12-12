@@ -3,35 +3,97 @@
     x:Class="GameAtlas.App.Controls.HintsBar"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-    <!-- #19: 64 px, solid dark, a hairline on top; status on the left, button hints on the right. -->
-    <Grid x:Name="Bar" MinHeight="64" Padding="40,0" Background="#FF0B0E13"
-          BorderBrush="#26FFFFFF" BorderThickness="0,1,0,0">
+    <!-- #149: no fill and no top line. The prompts stay readable over any art through a soft scrim in the page colour #0B0F14 (#277):
+         transparent at ~120 px above the bottom, ~66 % black by the bar's top edge and ~80 % at the bottom, so even
+         white art behind the prompts keeps them above 4.5:1. The scrim runs 56 px above the bar (a negative margin),
+         never takes input, and has no edge. On Home it's hidden: the backdrop has its own bottom fade (#277). -->
+    <Grid x:Name="Root">
+        <Rectangle x:Name="Scrim" Margin="0,-56,0,0" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#000B0F14" Offset="0" />
+                    <GradientStop Color="#380B0F14" Offset="0.22" />
+                    <GradientStop Color="#A80B0F14" Offset="0.47" />
+                    <GradientStop Color="#CC0B0F14" Offset="1" />
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+    <Grid x:Name="Bar" MinHeight="64" Padding="40,0" Background="Transparent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
-        <TextBlock x:Name="LeftText" VerticalAlignment="Center" Foreground="#FF9AA6B5" FontSize="16" FontWeight="Medium" />
-        <!-- Library sync (#64): "Syncing library · artwork for <game>", "3 of 10" and a thin teal bar, on the left. -->
-        <StackPanel x:Name="SyncPanel" HorizontalAlignment="Left" VerticalAlignment="Center" Width="620" Spacing="8"
-                    Margin="0,0,32,0" Visibility="Collapsed">
-            <Grid ColumnSpacing="16">
+        <TextBlock x:Name="LeftText" VerticalAlignment="Center" Foreground="#FFC9D2DC" FontSize="16" FontWeight="Medium" />
+        <!-- #237: what Game Atlas or a store is doing now, on the left: an icon, a title, a second line ("42% · 31.2 of
+             74 GB · 18 min left"), "+2" for the rest and a thin bar in the fill accent. Empty when nothing is running.
+             It's text the screen reader announces as it starts and ends; never focusable. Library sync (#64) is one. -->
+        <Grid x:Name="ActivityPanel" HorizontalAlignment="Left" VerticalAlignment="Center" Width="620" RowSpacing="8"
+              Margin="0,0,32,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="SyncText" FontSize="16" FontWeight="Medium" Foreground="#FFC9D2DC"
-                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                <TextBlock x:Name="SyncCount" Grid.Column="1" FontSize="16" FontWeight="Medium" Foreground="#FF9AA6B5" />
+                <!-- #276: the game's square icon (44 px, 8 px corners, a soft shadow) with a badge for the kind of activity;
+                     the next game's icon peeks out 18 px behind it at 55 %. Library sync (no game) keeps the plain icon. -->
+                <Grid VerticalAlignment="Center">
+                    <FontIcon x:Name="ActivityIcon" FontSize="18" VerticalAlignment="Center" Foreground="{StaticResource AccentLineBrush}" />
+                    <Grid x:Name="ActivityArt" Height="52" Visibility="Collapsed">
+                        <Border x:Name="ActivityPeek" Width="44" Height="44" CornerRadius="8" Margin="18,0,0,0" Opacity="0.55"
+                                HorizontalAlignment="Left" VerticalAlignment="Center" Background="#FF1A1F27" Visibility="Collapsed">
+                            <Image x:Name="ActivityPeekImage" Stretch="UniformToFill" VerticalAlignment="Top" />
+                        </Border>
+                        <Grid x:Name="ActivityFront" Width="44" Height="44" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Border x:Name="ActivityFace" CornerRadius="8" Background="#FF1A1F27">
+                                <Grid>
+                                    <Image x:Name="ActivityStoreMark" Width="24" Height="24" Stretch="Uniform" />
+                                    <Image x:Name="ActivityImage" Stretch="UniformToFill" VerticalAlignment="Top" />
+                                </Grid>
+                            </Border>
+                            <Border x:Name="ActivityBadge" Width="20" Height="20" CornerRadius="10" BorderThickness="2" BorderBrush="#FF0B0F14"
+                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-6">
+                                <FontIcon x:Name="ActivityBadgeGlyph" FontSize="9" Foreground="#FF0B0F14" />
+                            </Border>
+                        </Grid>
+                    </Grid>
+                </Grid>
+                <StackPanel x:Name="ActivityText" Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <!-- #282: "+N" sits right after the title (its MaxWidth leaves room for it), not at the panel's far right. -->
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock x:Name="ActivityTitle" FontSize="16" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                        <Border x:Name="ActivityMore" Height="22" Padding="8,0" CornerRadius="11" Background="#26FFFFFF"
+                                VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="ActivityMoreText" FontSize="13" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
+                        </Border>
+                    </StackPanel>
+                    <TextBlock x:Name="ActivityDetail" FontSize="14" FontWeight="Medium" Foreground="#FFC9D2DC"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                </StackPanel>
             </Grid>
-            <Grid x:Name="SyncTrack" Height="4" CornerRadius="2" Background="#26FFFFFF">
-                <Rectangle x:Name="SyncFill" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="#FF3DDBC4" />
+            <!-- #282: always shown while installing or updating; before Steam reports progress a short segment slides
+                 along it (ActivitySweep, clipped to the track) instead of no bar. -->
+            <Grid x:Name="ActivityTrack" Grid.Row="1" Height="4" CornerRadius="2" Background="#26FFFFFF">
+                <Rectangle x:Name="ActivityFill" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="{StaticResource AccentFillBrush}" />
+                <Rectangle x:Name="ActivitySweep" HorizontalAlignment="Left" Width="96" RadiusX="2" RadiusY="2" Visibility="Collapsed"
+                           Fill="{StaticResource AccentFillBrush}">
+                    <Rectangle.RenderTransform>
+                        <TranslateTransform x:Name="ActivitySweepMove" />
+                    </Rectangle.RenderTransform>
+                </Rectangle>
             </Grid>
-        </StackPanel>
-        <!-- When the hints are wider than the room left (large text on a small screen, or the sync progress showing),
+        </Grid>
+        <!-- When the hints are wider than the room left (large text on a small screen, or an activity showing),
              they shrink to fit rather than lose the ones on the right (#65). -->
         <Viewbox x:Name="HintsBox" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
                  StretchDirection="DownOnly" Stretch="Uniform">
             <StackPanel x:Name="Hints" Orientation="Horizontal" Spacing="28" />
         </Viewbox>
+    </Grid>
     </Grid>
 </UserControl>

@@ -1,6 +1,5 @@
 using GameAtlas.Core.Art;
-using GameAtlas.Core.Details;
-using GameAtlas.Core.LosslessScaling;
+using GameAtlas.Core.FrameGen;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Platform;
 using GameAtlas.Core.Profile;
@@ -31,23 +30,29 @@ public sealed class AppServices
             autoLookups: true);
         Library = new LibraryService(Path.Combine(DataDir, "library.json"), LibraryService.DefaultScanners(Registries.Default), Artwork,
             LibraryService.DefaultOwnedSources(Registries.Default));
-        Settings = new SettingsStore(Path.Combine(DataDir, "settings.json"));
-        Lossless = new LosslessScalingService(Registries.Default);
-        Details = new GameDetailsService(
-            new RawgClient(http, ApiKeyVault.Rawg.EffectiveKey, ApiKeyVault.Rawg.ProxyUri()),
-            Path.Combine(DataDir, "details"));
+        Settings = new SettingsStore(Path.Combine(DataDir, "settings.json")) { Log = m => CrashLog.Note("Settings", m) };
         Profile = new ProfileService(Registries.Default, http, DataDir, WindowsSid(), Environment.UserName);
         Device = new Lazy<DeviceInfo>(() => DeviceDetector.Detect(Registries.Default));
+        Posters = new GameAtlas.Core.ForYou.PosterLookup(sgdb, Path.Combine(DataDir, "for-you-posters.json"));
+        Analytics = new AnalyticsService(http, DataDir) { CurrentSettings = () => CurrentSettings };
+        Analytics.Platform = () => Device.Value.Gpus.FirstOrDefault()?.DriverVersion;
+        LosslessService.Note = CrashLog.Note;
+        LosslessService.Error = CrashLog.Write;
+        Lossless = new LosslessService(DataDir);
     }
+
+    /// <summary>Lossless Scaling, for frame generation (#122–#129). Sold separately; nothing of it ships with Game Atlas.</summary>
+    public LosslessService Lossless { get; }
 
     public string DataDir { get; }
     public LibraryService Library { get; }
     public SettingsStore Settings { get; }
     public ArtworkService Artwork { get; }
-    public LosslessScalingService Lossless { get; }
-    public GameDetailsService Details { get; }
     public ProfileService Profile { get; }
     public Lazy<DeviceInfo> Device { get; }
+    public AnalyticsService Analytics { get; }
+    /// <summary>Portrait posters for For You's catalogue games, from SteamGridDB.</summary>
+    public GameAtlas.Core.ForYou.PosterLookup Posters { get; }
     public IWindowsUpdateAgent WindowsUpdate { get; } = new WindowsUpdateAgent();
     public SoundService Sounds { get; } = new();
 
@@ -61,24 +66,6 @@ public sealed class AppServices
             Sounds.Configure(value.Sounds);
         }
     }
-
-    private string? _lsExe;
-    private bool _lsChecked;
-
-    /// <summary>LosslessScaling.exe, looked up once (call <see cref="RefreshLossless"/> after the path setting changes).</summary>
-    public string? LosslessExe
-    {
-        get
-        {
-            if (!_lsChecked) { _lsExe = Lossless.FindExe(_settings.Lossless.ExePathOverride); _lsChecked = true; }
-            return _lsExe;
-        }
-    }
-
-    public void RefreshLossless() => _lsChecked = false;
-
-    public bool IsLosslessEnabled(string gameId) =>
-        LosslessExe is not null && _settings.Lossless.Games.TryGetValue(gameId, out var o) && o.Enabled;
 
     private static string? WindowsSid()
     {

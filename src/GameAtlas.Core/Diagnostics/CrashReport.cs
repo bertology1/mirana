@@ -117,6 +117,9 @@ public sealed record SentryDsn(Uri Endpoint, string PublicKey, string ProjectId)
     public string AuthHeader(string client) => $"Sentry sentry_version=7, sentry_client={client}, sentry_key={PublicKey}";
 }
 
+/// <summary>What happened to a report sent to Sentry: <paramref name="Status"/> is null when Sentry wasn't reached.</summary>
+public sealed record SentrySendResult(bool Accepted, int? Status, string? Problem);
+
 /// <summary>A Sentry envelope for one report: header line, item header line, event JSON (no SDK needed).</summary>
 public static class SentryEnvelope
 {
@@ -199,7 +202,11 @@ public static class SentryEnvelope
     }
 
     /// <summary>Sends the report. Returns true when Sentry accepted it.</summary>
-    public static async Task<bool> SendAsync(HttpClient http, CrashReport report, SentryDsn dsn, string client, CancellationToken ct = default)
+    public static async Task<bool> SendAsync(HttpClient http, CrashReport report, SentryDsn dsn, string client, CancellationToken ct = default) =>
+        (await TrySendAsync(http, report, dsn, client, ct)).Accepted;
+
+    /// <summary>Sends the report and says what happened: accepted, refused (with the HTTP status) or not reached.</summary>
+    public static async Task<SentrySendResult> TrySendAsync(HttpClient http, CrashReport report, SentryDsn dsn, string client, CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, dsn.Endpoint)
         {
@@ -209,10 +216,10 @@ public static class SentryEnvelope
         try
         {
             using var response = await http.SendAsync(request, ct);
-            return response.IsSuccessStatusCode;
+            return new SentrySendResult(response.IsSuccessStatusCode, (int)response.StatusCode, null);
         }
-        catch (HttpRequestException) { return false; }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return false; }
+        catch (HttpRequestException ex) { return new SentrySendResult(false, null, ex.HttpRequestError.ToString()); }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested) { return new SentrySendResult(false, null, "Timeout"); }
     }
 
     private static string FirstLine(string text)

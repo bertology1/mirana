@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Atlas Broker (#170): a headless full-trust process in the Game Atlas package. The Game Bar widget starts it with
+    FullTrustProcessLauncher and talks to it over the widget's App Service; it owns Lossless Scaling detection,
+    per-game profiles and settings writes (shared Core code). No window, no taskbar entry. It ships next to
+    GameAtlas.exe and uses the same self-contained .NET runtime files.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <RootNamespace>GameAtlas.Broker</RootNamespace>
+    <AssemblyName>GameAtlas.Broker</AssemblyName>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <RuntimeIdentifier Condition="'$(Platform)' == 'ARM64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(Platform)' != 'ARM64'">win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <!-- #305: AMD's ADLX is called through its C interfaces (function pointers), see AdlxDisplay.cs. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\GameAtlas.Core\GameAtlas.Core.csproj" />
+  </ItemGroup>
+</Project>

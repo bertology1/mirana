@@ -9,9 +9,10 @@ public enum ProfileSource { Windows, Steam, Custom, Xbox, Gog, Epic }
 
 public sealed record ProfileSettings
 {
-    /// <summary>Null: the default order (Windows → Steam → initials).</summary>
+    /// <summary>Null: the default order (Windows → Steam → the standard blank user image).</summary>
     public ProfileSource? Source { get; set; }
     public string? CustomImage { get; set; }
+    /// <summary>No longer used: the top bar shows the picture only (#84). Kept so older settings files still load.</summary>
     public bool ShowName { get; set; } = true;
 }
 

@@ -69,9 +69,27 @@ public static class CrashReporter
         if (!CanSend || settings.CrashReports == CrashReportMode.Never) return null;
         try
         {
-            var (entries, end) = CrashLogReader.ReadSince(CrashPath, settings.CrashLogReportedUpTo);
+            var (read, end) = CrashLogReader.ReadSince(CrashPath, settings.CrashLogReportedUpTo);
+            var entries = read;
             var unclean = PreviousUncleanStart;
             var windowsError = unclean is { } since ? ReadWindowsError(since) : null;
+            var boot = DateTimeOffset.UtcNow - TimeSpan.FromMilliseconds(Environment.TickCount64);
+            // #300: errors from the minutes before a restart or shutdown, whether or not the app closed cleanly.
+            if (entries.Count > 0 && entries.Min(x => x.Time) < boot)
+            {
+                var before = entries.Count;
+                entries = ShutdownCheck.DropNearShutdown(entries, boot, ReadShutdown(entries.Min(x => x.Time)));
+                if (entries.Count < before) CrashLog.Note("Crash report", $"{before - entries.Count} errors from while Windows was shutting down left out");
+            }
+            // #297: Windows shutting down or restarting ends the app without a clean exit: not a crash.
+            if (unclean is { } started)
+            {
+                var ended = ShutdownCheck.EndedBy(started, boot, ReadShutdown(started));
+                (unclean, windowsError) = ShutdownCheck.Adjust(unclean, windowsError, ended);
+                // Errors written while Windows was ending the app aren't a crash either.
+                if (ended is { } cut) entries = entries.Where(x => x.Time < cut - ShutdownCheck.ShutdownWindow).ToList();
+                if (ended is { } e) CrashLog.Note("Crash report", $"The last session was ended by Windows ({e:u}){(unclean is null ? ", not a crash" : "")}");
+            }
             var fatal = entries.Any(e => e.Where is "Process" or "Startup" or "UI");
             var evidence = windowsError is not null || fatal || (unclean is not null && entries.Count > 0);
             if (CrashReportPolicy.Decide(settings.CrashReports, evidence, CanSend) == CrashReportAction.Nothing) return null;
@@ -81,7 +99,7 @@ public static class CrashReporter
                 closedTheApp: windowsError is not null || unclean is not null,
                 context, entries, windowsError, _previousCrumbs,
                 sensitive.Concat([Environment.UserName, Environment.MachineName, Environment.UserDomainName,
-                    ApiKeyVault.SteamGridDb.EffectiveKey(), ApiKeyVault.Rawg.EffectiveKey(), Dsn?.PublicKey]));
+                    ApiKeyVault.SteamGridDb.EffectiveKey(), Dsn?.PublicKey]));
             return new Pending(report, end);
         }
         catch (Exception ex)
@@ -97,6 +115,25 @@ public static class CrashReporter
         return await SentryEnvelope.SendAsync(Http, report, Dsn, $"game-atlas/{SystemIntegration.Version}");
     }
 
+    /// <summary>
+    /// #297: the first shutdown or restart Windows logged since the given time (User32 1074, or the kernel's 13 when
+    /// the OS shut down), if any.
+    /// </summary>
+    private static DateTimeOffset? ReadShutdown(DateTimeOffset since)
+    {
+        try
+        {
+            var from = since.UtcDateTime.ToString("o");
+            var query = new EventLogQuery("System", PathType.LogName,
+                $"*[System[((Provider[@Name='User32'] and EventID=1074) or (Provider[@Name='Microsoft-Windows-Kernel-General'] and EventID=13))" +
+                $" and TimeCreated[@SystemTime>='{from}']]]");
+            using var reader = new EventLogReader(query);
+            using var first = reader.ReadEvent();
+            return first?.TimeCreated is { } t ? new DateTimeOffset(t.ToUniversalTime(), TimeSpan.Zero) : null;
+        }
+        catch (Exception) { return null; } // the log can be unreadable: the boot time still tells
+    }
+
     /// <summary>Application Error (1000) or .NET Runtime (1025/1026) for Game Atlas since the given time, if any.</summary>
     private static WindowsErrorEvent? ReadWindowsError(DateTimeOffset since)
     {
@@ -109,6 +146,7 @@ public static class CrashReporter
             using var reader = new EventLogReader(query);
             WindowsErrorEvent? found = null;
             string? runtime = null;
+            DateTimeOffset runtimeAt = since;
             for (var i = 0; i < 200 && reader.ReadEvent() is { } record; i++)
             {
                 using (record)
@@ -126,12 +164,13 @@ public static class CrashReporter
                              && props[0].Contains(ExeName, StringComparison.OrdinalIgnoreCase))
                     {
                         runtime = props[0].Length > 3000 ? props[0][..3000] + "…" : props[0];
+                        runtimeAt = time;
                     }
                 }
                 if (found is not null && runtime is not null) break;
             }
             if (found is null && runtime is not null)
-                found = new WindowsErrorEvent(since, ".NET Runtime", "coreclr", "-", runtime);
+                found = new WindowsErrorEvent(runtimeAt, ".NET Runtime", "coreclr", "-", runtime);
             return found is null ? null : found with { RuntimeMessage = runtime ?? found.RuntimeMessage };
         }
         catch (Exception) { return null; } // the log can be unreadable: no report from it

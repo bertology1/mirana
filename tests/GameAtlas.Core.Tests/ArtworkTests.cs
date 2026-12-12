@@ -279,14 +279,12 @@ public class SettingsTests
             Backdrop = BackdropMode.Dimmed,
             LaunchSplash = false,
             Sounds = new SoundSettings { Enabled = false, Volume = 0.3 },
-            Lossless = new LosslessScaling.LosslessSettings().WithGame("steam:1", new LosslessScaling.LsOptions { Enabled = true, Sharpness = 7 }),
         };
         await new SettingsStore(path).SaveAsync(settings);
         var loaded = await new SettingsStore(path).LoadAsync();
         Assert.Equal(BackdropMode.Dimmed, loaded.Backdrop);
         Assert.False(loaded.LaunchSplash);
         Assert.Equal(0.3, loaded.Sounds.Volume);
-        Assert.Equal(7, loaded.Lossless.For("steam:1").Sharpness);
 
         File.WriteAllText(path, """{ "enabledStores": { "Steam": false } }""");
         var old = await new SettingsStore(path).LoadAsync();
@@ -295,5 +293,23 @@ public class SettingsTests
         Assert.True(old.Sounds.Enabled);
         Assert.True(old.LaunchSplash);
         Assert.Equal(BackdropMode.On, old.Backdrop);
+    }
+
+    /// <summary>#122: settings written by 0.7 and 0.8 carry the old Lossless Scaling block; it's ignored, not an error.</summary>
+    [Fact]
+    public async Task OldLosslessBlockIsIgnored()
+    {
+        using var t = new TempDir();
+        var path = Path.Combine(t.Path, "settings.json");
+        File.WriteAllText(path, """
+            { "launchSplash": false,
+              "lossless": { "exePathOverride": "D:\\LS\\LosslessScaling.exe", "closeOnReturn": true, "autoScaleDelay": 5,
+                            "toggleButtons": "View+RB", "defaults": { "enabled": false, "scalingType": "LS1" },
+                            "games": { "steam:1": { "enabled": true, "sharpness": 7 } } },
+              "favourites": ["steam:1"] }
+            """);
+        var loaded = await new SettingsStore(path).LoadAsync();
+        Assert.False(loaded.LaunchSplash);
+        Assert.Contains("steam:1", loaded.Favourites);
     }
 }
