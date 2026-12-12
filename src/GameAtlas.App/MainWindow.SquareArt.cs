@@ -3,6 +3,7 @@ using GameAtlas.App.Services;
 using GameAtlas.App.Views;
 using GameAtlas.Core.Activity;
 using GameAtlas.Core.Art;
+using GameAtlas.Core.Services;
 
 namespace GameAtlas.App;
 
@@ -25,6 +26,8 @@ public sealed partial class MainWindow
         if (_settings.Artwork.SquareTiles)
         {
             // Off: posters at once; the square art stays cached for next time.
+            if (_demoLibrary is null) OnceMarker.SetChoice(_services.DataDir, OnceMarker.SquareTiles, false);
+            CrashLog.Note("Square artwork", "Turned off");
             _ = ChangeSettingsAsync(_settings with { Artwork = _settings.Artwork with { SquareTiles = false } });
             return;
         }
@@ -68,6 +71,9 @@ public sealed partial class MainWindow
         {
             case SquareSyncOutcome.Complete:
                 Settings.SquareArt = null;
+                // #302: the choice is kept first, before the library is saved, so a restart or a failed save can't lose it.
+                if (_demoLibrary is null) OnceMarker.SetChoice(_services.DataDir, OnceMarker.SquareTiles, true);
+                CrashLog.Note("Square artwork", $"Sync complete ({result.Done} of {result.Total}); turned on");
                 if (result.Games is { } updated && _demoLibrary is null) await _services.Library.UpdateArtAsync(updated);
                 Home.SetSquare(true, animate: true);
                 await ChangeSettingsAsync(_settings with { Artwork = _settings.Artwork with { SquareTiles = true } });
@@ -80,6 +86,28 @@ public sealed partial class MainWindow
                 Settings.SquareArt = new SettingsView.SquareArtState(false, result.Done, result.Total, true);
                 break;
         }
+    }
+
+    /// <summary>
+    /// #302: at start-up, after settings.json is read. If the file lost Square artwork (the marker says otherwise), it
+    /// gets it back and is saved, so Home opens with the shape the player chose and no new sync is needed.
+    /// </summary>
+    private void RestoreSquareTiles()
+    {
+        if (IsDemo) return;
+        var choice = OnceMarker.Choice(_services.DataDir, OnceMarker.SquareTiles);
+        var inSettings = _settings.Artwork.SquareTiles;
+        CrashLog.Note("Square artwork", $"Loaded: {(inSettings ? "On" : "Off")}{(choice is { } c ? $" (last choice: {(c ? "On" : "Off")})" : "")}");
+        if (choice is null) // chosen on a build without the marker: keep it now
+        {
+            if (inSettings) OnceMarker.SetChoice(_services.DataDir, OnceMarker.SquareTiles, true);
+            return;
+        }
+        var (square, restored) = OnceMarker.SquareTilesAtStart(inSettings, choice);
+        if (!restored) return;
+        CrashLog.Note("Square artwork", $"The settings file had lost the choice; back to {(square ? "On" : "Off")}");
+        _settings = _settings with { Artwork = _settings.Artwork with { SquareTiles = square } };
+        _ = _services.Settings.SaveAsync(_settings).ContinueWith(t => CrashLog.Write("Saving settings", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
     }
 
     /// <summary>Reports progress on the UI thread.</summary>

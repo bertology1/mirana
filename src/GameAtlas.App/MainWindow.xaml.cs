@@ -246,6 +246,7 @@ public sealed partial class MainWindow : Window
         _settings = await _services.Settings.LoadAsync();
         RestoreInGameControls(); // #214
         RestoreTermsConsent(); // #289
+        RestoreSquareTiles(); // #302
         _settingsLoaded = true;
         if (!_settings.AppsSeeded)
         {

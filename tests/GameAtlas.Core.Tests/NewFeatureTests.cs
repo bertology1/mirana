@@ -753,3 +753,22 @@ public class HomeRowTests
         Assert.Equal(["y"], back.HiddenFromHome);
     }
 }
+
+/// <summary>#303: the smoke drifts only when nothing keeps it still, and says what does.</summary>
+public class SmokeDriftTests
+{
+    [Fact]
+    public void Drifts_when_plugged_in_active_and_shown() =>
+        Assert.Null(GameAtlas.Core.Models.SmokeDrift.PausedBecause(true, true, false, false, false, true, false));
+
+    [Theory]
+    [InlineData(false, true, false, false, false, true, false, "not shown")]
+    [InlineData(true, false, false, false, false, true, false, "battery")]
+    [InlineData(true, true, true, false, false, true, false, "Reduce motion")]
+    [InlineData(true, true, false, true, false, true, false, "energy saver")]
+    [InlineData(true, true, false, false, true, true, false, "animation effects")]
+    [InlineData(true, true, false, false, false, false, false, "background")]
+    [InlineData(true, true, false, false, false, true, true, "idle")]
+    public void Says_why_it_is_still(bool shown, bool plugged, bool reduce, bool saver, bool animOff, bool active, bool idle, string why) =>
+        Assert.Contains(why, GameAtlas.Core.Models.SmokeDrift.PausedBecause(shown, plugged, reduce, saver, animOff, active, idle));
+}

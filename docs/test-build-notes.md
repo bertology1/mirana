@@ -28,6 +28,27 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Not visible:** a session Windows ended by shutting down or restarting is no longer counted as a crash; a real crash
   before a restart is still offered as a report.
 
+### AC. Square artwork on Home stays on after a restart (#302)
+- **Check:** Settings › Appearance › Square artwork on Home: press **A** and wait until Home switches to square tiles
+  ("Square artwork is on"). Restart the Ally X and open Game Atlas: Home opens with square tiles, and the bottom bar
+  shows no "Getting square artwork". Close Game Atlas (Device drawer › Close) and open it again: still square.
+- **Check off:** turn it off (Home goes back to posters at once), restart: Home opens with posters.
+- **Not visible:** the choice is now also kept in a small file of its own (`once\square-tiles.choice`) the moment it
+  changes; if settings.json comes back without it, Game Atlas puts it back. log.txt says "Square artwork: Loaded: …"
+  at every start, and "The settings file had lost the choice" when it had to put it back: send the log if it resets.
+
+### AD. The smoke on Home drifts again (#303)
+- **Check:** plug in the Ally X, open Home with Reduce motion off and Settings › Appearance › Bottom shadow on Smoke.
+  The smoke just above the button prompts drifts slowly to the left (one loop every 40 s).
+- **Check after a game:** launch a game, quit it: back on Home the smoke drifts again. Same after opening and closing
+  Settings, opening and closing a drawer, and after sleep (press power, wait, wake it).
+- **Check the charger:** unplug: the smoke stops within a second. Plug in again: it drifts again without leaving Home.
+- **Still on purpose:** on battery, with Reduce motion, with Windows energy saver on or Windows animation effects off,
+  and after 90 s with no input (any button starts it again).
+- **Not visible:** a paused drift is now started afresh where it stopped instead of resumed (the resume could leave it
+  stuck after sleep or a game), and coming back to Game Atlas ends the idle pause. log.txt says "Smoke: Drifting" or
+  "Smoke: Still: <why>" each time it starts or stops: send it if the smoke doesn't move.
+
 ### AB. The Game Bar widget is never blank (#301)
 - **Check:** start a game, press the Xbox button for Game Bar and open the Game Atlas widget. It shows the game with
   Frame generation (or "Starting Game Atlas…" for a moment first). Close Game Bar, open Game Atlas itself, then open

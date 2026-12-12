@@ -214,6 +214,7 @@ public sealed partial class Backdrop : UserControl
     public void SetActive(bool active)
     {
         _active = active;
+        if (active && _motionSetUp) NoteInput(); // #303: back in front counts as input: idle ends
         UpdateMotion();
     }
 

@@ -42,7 +42,26 @@ public sealed partial class Backdrop
 
     private bool SmokeShown => _bottomShadow == BottomShadow.Smoke && !_dimmed && _mode != BackdropMode.Off && !_smokeBroken;
 
-    private bool SmokeMoves => SmokeShown && _active && !_idle && !Motion.Reduced && SystemAllowsMotion(_ui) && PluggedIn();
+    private bool SmokeMoves => SmokePausedBecause() is null;
+
+    /// <summary>#303: null while it drifts, else why it's still.</summary>
+    private string? SmokePausedBecause()
+    {
+        bool energySaver = false, animationsOff = false;
+        try { energySaver = PowerManager.EnergySaverStatus == EnergySaverStatus.On; } catch (Exception) { }
+        try { animationsOff = _ui is not null && !_ui.AnimationsEnabled; } catch (Exception) { }
+        return SmokeDrift.PausedBecause(SmokeShown, PluggedIn(), Motion.Reduced, energySaver, animationsOff, _active, _idle);
+    }
+
+    private string? _smokeLogged = "";
+
+    /// <summary>#303: one line in log.txt each time the smoke starts or stops, with the reason.</summary>
+    private void NoteSmoke(string? why)
+    {
+        if (why == _smokeLogged) return;
+        _smokeLogged = why;
+        CrashLog.Note("Smoke", why is null ? "Drifting" : $"Still: {why}");
+    }
 
     private static bool PluggedIn()
     {
@@ -116,16 +135,25 @@ public sealed partial class Backdrop
             if (!SmokeShown) { PauseSmoke(); return; }
             if (_smoke is null) { BuildSmoke(); return; }
             if (_smokeTile <= 0) return;
-            if (SmokeMoves) ResumeSmoke(); else PauseSmoke();
+            var why = SmokePausedBecause();
+            NoteSmoke(why);
+            if (why is null) ResumeSmoke(); else PauseSmoke();
         }
         catch (Exception ex) { _smokeBroken = true; SmokeHost.Visibility = Visibility.Collapsed; CrashLog.Write("Smoke", ex); }
     }
 
+    /// <summary>
+    /// #303: starts the drift, or carries on with it. A paused drift is started afresh at the point it stopped, rather
+    /// than resumed: after sleep, a hidden host or a game in front, the compositor can drop or stall the old animation,
+    /// and resuming that left the smoke standing still for good.
+    /// </summary>
     private void ResumeSmoke()
     {
         if (_smoke is null) return;
-        if (_smoke.TryGetAnimationController("Offset") is { } controller) { controller.Resume(); return; }
-        if (_smokeRunning) return;
+        var old = _smoke.TryGetAnimationController("Offset");
+        if (_smokeRunning && old is not null && !_smokePaused) return; // already drifting
+        var progress = old?.Progress ?? _smokeProgress;
+        if (old is not null) _smoke.StopAnimation("Offset");
         var compositor = _smoke.Compositor;
         var drift = compositor.CreateVector3KeyFrameAnimation();
         drift.InsertKeyFrame(0f, Vector3.Zero, compositor.CreateLinearEasingFunction());
@@ -133,8 +161,22 @@ public sealed partial class Backdrop
         drift.Duration = SmokeLoop;
         drift.IterationBehavior = AnimationIterationBehavior.Forever;
         _smoke.StartAnimation("Offset", drift);
+        if (_smoke.TryGetAnimationController("Offset") is { } controller && progress is > 0f and < 1f)
+        {
+            try { controller.Progress = progress; } catch (Exception) { } // a jump back to the start is fine
+        }
         _smokeRunning = true;
+        _smokePaused = false;
     }
 
-    private void PauseSmoke() => _smoke?.TryGetAnimationController("Offset")?.Pause();
+    private bool _smokePaused;
+    private float _smokeProgress;
+
+    private void PauseSmoke()
+    {
+        if (_smoke?.TryGetAnimationController("Offset") is not { } controller) return;
+        try { _smokeProgress = controller.Progress; } catch (Exception) { }
+        controller.Pause();
+        _smokePaused = true;
+    }
 }

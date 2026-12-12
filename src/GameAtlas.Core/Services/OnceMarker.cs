@@ -13,6 +13,15 @@ public static class OnceMarker
     public const string LsSetup = "ls-setup";
     /// <summary>#289: the Beta Terms agreed to, kept beside settings.json so a settings file that lost it gets it back.</summary>
     public const string BetaTerms = "beta-terms";
+    /// <summary>#302: Square artwork on Home, on or off, kept beside settings.json so a settings file that lost it gets it back.</summary>
+    public const string SquareTiles = "square-tiles";
+
+    /// <summary>
+    /// #302: what Home's tile shape should be at start-up. The marker is written whenever the player turns Square artwork
+    /// on or off, so when it disagrees with settings.json the settings file is the one that lost the choice.
+    /// </summary>
+    public static (bool Square, bool Restored) SquareTilesAtStart(bool inSettings, bool? choice) =>
+        choice is { } c && c != inSettings ? (c, true) : (inSettings, false);
 
     private static string PathOf(string dataDir, string key) => Path.Combine(dataDir, "once", key);
 

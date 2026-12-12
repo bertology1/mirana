@@ -89,3 +89,41 @@ public class OnceMarkerTests
         Assert.True(File.Exists(file + ".unreadable"));
     }
 }
+
+/// <summary>#302: Square artwork on Home survives a settings file that lost it.</summary>
+public class SquareTilesRestoreTests
+{
+    [Theory]
+    [InlineData(false, true, true, true)]   // the file lost "on": back to square
+    [InlineData(true, false, false, true)]  // the file lost "off": back to posters
+    [InlineData(true, true, true, false)]
+    [InlineData(false, false, false, false)]
+    public void The_marker_wins_when_the_settings_file_disagrees(bool inSettings, bool choice, bool square, bool restored)
+    {
+        Assert.Equal((square, restored), OnceMarker.SquareTilesAtStart(inSettings, choice));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void No_marker_keeps_the_settings_file(bool inSettings)
+    {
+        Assert.Equal((inSettings, false), OnceMarker.SquareTilesAtStart(inSettings, null));
+    }
+
+    [Fact]
+    public async Task On_is_kept_through_a_save_and_a_fresh_load()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "ga-302-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var file = Path.Combine(dir, "settings.json");
+            var s = new GameAtlasSettings();
+            await new SettingsStore(file).SaveAsync(s with { Artwork = s.Artwork with { SquareTiles = true } });
+            Assert.True((await new SettingsStore(file).LoadAsync()).Artwork.SquareTiles);
+            Assert.True(OnceMarker.SetChoice(dir, OnceMarker.SquareTiles, true));
+            Assert.True(OnceMarker.Choice(dir, OnceMarker.SquareTiles));
+        }
+        finally { try { Directory.Delete(dir, true); } catch (IOException) { } }
+    }
+}
