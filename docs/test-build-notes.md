@@ -1,12 +1,39 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.25.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed Game Atlas 0.25.x.0"). If it still says 0.24, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.26.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed Game Atlas 0.25.x.0"). If it still says 0.25, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
+
+## New in 0.26
+
+### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
+- **Check:** start a borderless game, press the Xbox button and open the Game Atlas widget. At the top is a tab row:
+  **LT · Lossless Scaling | Image · RT**, the active tab a white pill. Focus starts on Frame generation as before.
+- **Check LT/RT:** press **RT**: the Image tab opens, focus on its first row. Press **LT**: back to Lossless Scaling,
+  focus on Frame generation. LB and RB still switch Game Bar's widgets.
+- **Check the tab row:** press Up from the first row to reach the tab row; **Left/Right** there switch tabs and focus
+  stays on the row; Up again leaves the widget to Game Bar's header. Tap a tab with a finger: it opens.
+- **Check it remembers:** leave it on Image, close Game Bar and open the widget again: it opens on Image.
+- **Check X/Y:** on Image, X and Y do nothing (Save profile and undo belong to Lossless Scaling).
+- **On an Intel handheld (MSI Claw):** no tab row; the widget works as before.
+
+### AF. Image tab: Saturation and Radeon Image Sharpening (#305)
+- **Check:** on the Image tab: "Every game and the desktop · changes apply straight away", then **Colour ›
+  Saturation 100%**, **Sharpening › Image sharpening** and **Sharpening strength**, and **Reset to driver defaults**.
+- **Check saturation:** Right on Saturation a few times (5% a press): colours get stronger in the game straight away.
+  Close the game: the desktop keeps the new saturation.
+- **Check sharpening:** A on Image sharpening turns it On (edges sharpen, also in a borderless game: Sharpen Desktop is
+  turned on with it). Sharpening strength is dimmed while sharpening is off and changes it with Left/Right.
+- **Check the note:** in Lossless Scaling, set Scaling type to **FSR** or **LS1**, go to Image and turn on Image
+  sharpening: an amber note says "Lossless Scaling is also sharpening <game> (FSR)…". It goes when either is off.
+- **Check reset:** Reset to driver defaults: Saturation back to 100%, Image sharpening off ("Driver defaults restored").
+- **Check AMD Software:** change saturation in AMD Software, then open the widget: Image shows the new value.
+- **Not visible:** the values are read from and written to AMD's driver by Game Atlas's background helper (ADLX);
+  broker.log lists what the driver supports ("Image: saturation …, sharpening …") and every change.
 
 ## Fixes in this build (reported on 0.25.674.0)
 

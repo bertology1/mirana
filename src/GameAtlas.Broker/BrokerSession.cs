@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using GameAtlas.Core.Art;
+using GameAtlas.Core.Display;
 using GameAtlas.Core.FrameGen;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Services;
@@ -38,6 +39,12 @@ public sealed class BrokerSession(string dataDir)
     private bool _sessionDirty;
     private DateTime _changedAt;
     private string? _toast;
+    /// <summary>#305: AMD's driver settings for the Image tab, read from the driver each time the widget opens.</summary>
+    private readonly AdlxDisplay _image = new();
+    private ImageState? _imageState;
+    private string? _imageError;
+    /// <summary>#304: the tab shown ("ls" or "image").</summary>
+    private string _tab = WidgetTabs.LosslessScaling;
 
     public event Action<WidgetView>? Pushed;
 
@@ -48,6 +55,12 @@ public sealed class BrokerSession(string dataDir)
     {
         switch (op)
         {
+            case WidgetProtocol.Tab:
+                await SwitchTabAsync(action);
+                break;
+            case WidgetProtocol.Adjust or WidgetProtocol.Press when ImageTab.IsImageRow(row):
+                ChangeImage(row!, op == WidgetProtocol.Press ? null : dir);
+                break;
             case WidgetProtocol.Open:
                 await OpenAsync(hwnd, target);
                 break;
@@ -210,6 +223,47 @@ public sealed class BrokerSession(string dataDir)
             _ = _ls.EnsureRunningAsync(hwnd);
         }
         OpenedWith();
+        // #305: the driver's values as they are now (AMD Software may have changed them); #304: the tab used last.
+        ReadImage();
+        _tab = WidgetTabs.Open(Tabs(), _settings.WidgetTab);
+    }
+
+    // ---- #304/#305: tabs and the Image tab --------------------------------------------------------------------
+
+    private IReadOnlyList<string> Tabs() => WidgetTabs.Available(_imageState?.AnySupported == true);
+
+    private void ReadImage()
+    {
+        _imageState = _image.Read();
+        _imageError = null;
+        if (_imageState is { } s)
+            Log.Write($"Image: saturation {(s.SaturationSupported ? $"{s.Saturation} ({s.SaturationRange.Min}–{s.SaturationRange.Max})" : "not supported")}, " +
+                $"sharpening {(s.SharpeningSupported ? $"{(s.SharpeningOn ? "on" : "off")} {s.Sharpness} ({s.SharpnessRange.Min}–{s.SharpnessRange.Max})" : "not supported")}, " +
+                $"sharpen desktop {(s.SharpenDesktopSupported ? s.SharpenDesktopOn ? "on" : "off" : "not supported")}");
+    }
+
+    private async Task SwitchTabAsync(string? tab)
+    {
+        var tabs = Tabs();
+        if (tab is null || !tabs.Contains(tab) || tab == _tab) return;
+        _tab = tab;
+        Log.Write($"Widget: tab {WidgetTabs.Label(tab)}");
+        if (tab == WidgetTabs.Image) ReadImage();
+        try { _settings = await _store.UpdateAsync(latest => latest with { WidgetTab = tab }); }
+        catch (Exception ex) { Log.Write($"Tab not saved: {ex.Message}"); }
+    }
+
+    /// <summary>◀/▶ (<paramref name="dir"/>) or A (null) on an Image row: written to the driver at once, then read back.</summary>
+    private void ChangeImage(string row, int? dir)
+    {
+        if (_imageState is not { } state) return;
+        var change = dir is { } d ? ImageTab.Adjust(state, row, d) : ImageTab.Press(state, row);
+        if (change is null) { Log.Write($"Image: {row} changed nothing"); return; }
+        var ok = ImageTab.Write(_image, change);
+        Log.Write($"Image: {row} → {change} {(ok ? "applied" : "refused by the driver")}");
+        ReadImage();
+        if (!ok) _imageError = "The driver didn't take that change. Try again, or change it in AMD Software.";
+        else if (row == ImageTab.ResetId) _toast = "Driver defaults restored";
     }
 
     private WidgetModel NewModel(Game game)
@@ -247,6 +301,7 @@ public sealed class BrokerSession(string dataDir)
 
     public async Task EndAsync()
     {
+        _image.Dispose();
         if (_applyPending) await ApplyAsync();
         if (_sessionDirty && !GameRunning()) await RevertAsync();
     }
@@ -384,11 +439,29 @@ public sealed class BrokerSession(string dataDir)
         _toast = null;
         var note = _model?.Current.IsOn == true && _paused ? "Paused while Game Bar is open. Resumes with these settings when you go back." : null;
         var view = WidgetViews.Build(message, widgetGame, _model, _paused, _model?.HasChanges == true ? note : null, toast);
+        view = WithImage(view);
         if (message.State != WidgetState.NoGame) return view;
         return view with
         {
             Recent = WidgetRecent.Pick(_games, _settings.FrameGenByGame)
                 .Select(r => new WidgetRecentGame(r.Game.Id, r.Game.Title, ArtPath(r.Game), r.Status)).ToList(),
+        };
+    }
+
+    /// <summary>#304/#305: the tab row and the Image tab's rows (they work with no game running).</summary>
+    private WidgetView WithImage(WidgetView view)
+    {
+        var tabs = Tabs();
+        if (!tabs.Contains(_tab)) _tab = tabs[0];
+        if (tabs.Count < 2 || _imageState is not { } s) return view with { Tab = WidgetTabs.LosslessScaling };
+        return view with
+        {
+            Tabs = tabs.Select(t => new WidgetTabView(t, WidgetTabs.Label(t))).ToList(),
+            Tab = _tab,
+            ImageTopLine = ImageTab.TopLine,
+            ImageRows = ImageTab.Rows(s),
+            ImageNote = ImageTab.DoubleSharpening(s, _game?.Title, _model?.Current.ScalingType),
+            ImageError = _imageError,
         };
     }
 

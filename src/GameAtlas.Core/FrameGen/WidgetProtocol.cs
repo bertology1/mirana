@@ -20,7 +20,9 @@ public static class WidgetProtocol
     public const string Open = "open", Adjust = "adjust", Press = "press", Hold = "hold", Save = "save", Undo = "undo",
         RunAction = "action", Hidden = "hidden", Shown = "shown",
         /// <summary>Start a game from "Jump back in" (#220), through Game Atlas; <see cref="ActionKey"/> carries the game id.</summary>
-        Play = "play";
+        Play = "play",
+        /// <summary>#304: switch tab; <see cref="ActionKey"/> carries the tab id ("ls" or "image").</summary>
+        Tab = "tab";
     // Operations the broker sends to the widget.
     public const string Update = "update", Launch = "launch";
 
@@ -51,7 +53,12 @@ public sealed record WidgetRowView(
     bool Dimmed,
     IReadOnlyList<string>? Choices,
     bool HoldToTurnOn,
-    bool ReadOnly);
+    bool ReadOnly,
+    /// <summary>#305: a caption drawn above the row when it starts a new group ("Colour", "Sharpening").</summary>
+    string? Group = null);
+
+/// <summary>#304: a tab in the widget's tab row.</summary>
+public sealed record WidgetTabView(string Id, string Label);
 
 /// <summary>A game in the widget's "Jump back in" list when no game is running (#220).</summary>
 public sealed record WidgetRecentGame(string Id, string Title, string? ArtPath, string Status);
@@ -88,6 +95,17 @@ public sealed record WidgetView
     public string? Toast { get; init; }
     /// <summary>Recently played games to start from the widget, shown when no game is running (#220).</summary>
     public IReadOnlyList<WidgetRecentGame> Recent { get; init; } = [];
+
+    /// <summary>#304: the tab row; empty or one tab means no tab row (Image isn't supported).</summary>
+    public IReadOnlyList<WidgetTabView> Tabs { get; init; } = [];
+    /// <summary>#304: the tab shown: "ls" (the Lossless Scaling content above) or "image" (the Image* fields).</summary>
+    public string Tab { get; init; } = "ls";
+    /// <summary>#305: the Image tab's line at the top, its rows, and the amber double-sharpening note.</summary>
+    public string? ImageTopLine { get; init; }
+    public IReadOnlyList<WidgetRowView> ImageRows { get; init; } = [];
+    public string? ImageNote { get; init; }
+    /// <summary>#305: a change the driver refused, shown on the Image tab.</summary>
+    public string? ImageError { get; init; }
 }
 
 [JsonSerializable(typeof(WidgetView))]

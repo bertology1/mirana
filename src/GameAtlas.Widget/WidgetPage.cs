@@ -122,9 +122,17 @@ public sealed partial class WidgetPage : UserControl
 
     public void Show(WidgetView view)
     {
+        var tabChanged = _view is not null && _view.Tab != view.Tab;
         var stateChanged = _view?.State != view.State || _view?.GameTitle != view.GameTitle;
         _view = view;
-        if (stateChanged) { _focusId = null; _focus = 0; }
+        if (tabChanged)
+        {
+            // #304: LT/RT land on the new tab's first row; Left/Right on the tab row stay on it.
+            _focusId = _tabFocus;
+            _focus = 0;
+        }
+        else if (stateChanged && _focusId != TabsId) { _focusId = null; _focus = 0; }
+        _tabFocus = null;
         Render();
         if (!string.IsNullOrEmpty(view.Toast)) ShowToast(view.Toast!);
     }
@@ -168,25 +176,32 @@ public sealed partial class WidgetPage : UserControl
         _holdRing = null;
         if (_view is not { } view) return;
 
-        if (view.GameTitle is not null) _body.Children.Add(Header(view));
-        if (view.MessageTitle is not null) _body.Children.Add(Message(view));
-        if (view.Recent is { Count: > 0 } recent) AddRecent(recent);
-        if (view.ShowsControls)
+        if (view.Tabs is { Count: > 1 } tabs) AddTabs(tabs, view.Tab);
+        if (view.Tab == ImageTab) AddImage(view);
+        else
         {
-            _body.Children.Add(new TextBlock
+            if (view.GameTitle is not null) _body.Children.Add(Header(view));
+            if (view.MessageTitle is not null) _body.Children.Add(Message(view));
+            if (view.Recent is { Count: > 0 } recent) AddRecent(recent);
+            if (view.ShowsControls)
             {
-                Text = "Lossless Scaling · this game", FontFamily = Inter, FontSize = CaptionSize, FontWeight = FontWeights.SemiBold,
-                Foreground = new SolidColorBrush(Text3), Margin = new Thickness(0, 4, 0, 0),
-            });
-            if (view.FirstTimeNote is { } first) _body.Children.Add(Note(first));
-            foreach (var row in view.Rows) AddTarget(row.Id, RowElement(row), () => Press(row), row);
+                _body.Children.Add(new TextBlock
+                {
+                    Text = "Lossless Scaling · this game", FontFamily = Inter, FontSize = CaptionSize, FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Text3), Margin = new Thickness(0, 4, 0, 0),
+                });
+                if (view.FirstTimeNote is { } first) _body.Children.Add(Note(first));
+                foreach (var row in view.Rows) AddTarget(row.Id, RowElement(row), () => Press(row), row);
+            }
+            if (view.Note is { } note) _body.Children.Add(Note(note));
         }
-        if (view.Note is { } note) _body.Children.Add(Note(note));
 
-        // Keep focus on the same row across updates; a new state starts on Frame generation, else the first target.
-        var start = _focusId ?? FrameGenId;
+        // Keep focus on the same row across updates; a new state starts on Frame generation (on the Image tab, its
+        // first row), else the first target.
+        var start = _focusId ?? FirstRowId(view);
         var i = _targets.FindIndex(t => t.Id == start);
-        _focus = i >= 0 ? i : _focusId is null ? 0 : Math.Min(_focus, _targets.Count - 1);
+        var firstContent = Math.Max(0, _targets.FindIndex(t => t.Id != TabsId)); // #304: not the tab row
+        _focus = i >= 0 ? i : _focusId is null ? firstContent : Math.Min(_focus, _targets.Count - 1);
         _focus = Math.Clamp(_focus, 0, Math.Max(0, _targets.Count - 1));
         _focusId = _targets.Count > 0 ? _targets[_focus].Id : null;
         RenderFocus();
@@ -308,6 +323,17 @@ public sealed partial class WidgetPage : UserControl
                 var save = GameBarButton(content);
                 save.Opacity = bright ? 1 : 0.6;
                 return save;
+            }
+            case "Button":
+            {
+                // #305: Reset to driver defaults: a quiet button (no fill), 44 px.
+                var content = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Center };
+                content.Children.Add(Label(row.Label, LabelSize, Text2, FontWeights.Normal));
+                var button = GameBarButton(content);
+                button.Height = 44;
+                button.Background = new SolidColorBrush(Colors.Transparent);
+                button.Margin = new Thickness(0, 8, 0, 0);
+                return button;
             }
             case "Link":
             {
@@ -553,6 +579,138 @@ public sealed partial class WidgetPage : UserControl
         }
     }
 
+    // ---- #304: tabs; #305: the Image tab ----
+
+    private const string TabsId = "tabs", ImageTab = "image";
+    /// <summary>Where focus goes once the broker shows the new tab.</summary>
+    private string? _tabFocus;
+    /// <summary>The tab a finger went down on, for the tab row's Click.</summary>
+    private string? _tabTouched;
+
+    private string? FirstRowId(WidgetView view) =>
+        view.Tab == ImageTab ? view.ImageRows.FirstOrDefault()?.Id : FrameGenId;
+
+    /// <summary>The tab row: LT · pills · RT. The active tab is a white pill with dark text.</summary>
+    private void AddTabs(IReadOnlyList<WidgetTabView> tabs, string active)
+    {
+        var line = new Grid { ColumnSpacing = 8 };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.Children.Add(TriggerGlyph("LT"));
+        var pills = new Grid { ColumnSpacing = 4 };
+        for (var i = 0; i < tabs.Count; i++)
+        {
+            var tab = tabs[i];
+            var selected = tab.Id == active;
+            pills.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var pill = new Border
+            {
+                Height = 36, CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(selected ? Text : Raised),
+                Child = new TextBlock
+                {
+                    Text = tab.Label, FontFamily = Inter, FontSize = BodySize, HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center, FontWeight = selected ? FontWeights.SemiBold : FontWeights.Normal,
+                    Foreground = new SolidColorBrush(selected ? Panel : Text2), TextTrimming = TextTrimming.CharacterEllipsis,
+                },
+            };
+            var id = tab.Id;
+            pill.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _tabTouched = id), true);
+            Grid.SetColumn(pill, i);
+            pills.Children.Add(pill);
+        }
+        Grid.SetColumn(pills, 1);
+        line.Children.Add(pills);
+        var rt = TriggerGlyph("RT");
+        Grid.SetColumn(rt, 2);
+        line.Children.Add(rt);
+        var row = new Border { Padding = new Thickness(4), CornerRadius = new CornerRadius(22), Child = line };
+        // A on the tab row (or a tap) opens the tab tapped, else the next one.
+        AddTarget(TabsId, row, () =>
+        {
+            var touched = _tabTouched;
+            _tabTouched = null;
+            if (touched is not null && touched != _view?.Tab) SendTab(touched, stayOnTabs: true);
+            else if (touched is null) SwitchTab(1, stayOnTabs: true, wrap: true);
+        });
+    }
+
+    private FrameworkElement TriggerGlyph(string trigger) => new Border
+    {
+        Height = 24, Padding = new Thickness(6, 0, 6, 0), CornerRadius = new CornerRadius(4), Background = new SolidColorBrush(Raised),
+        VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock { Text = trigger, FontFamily = Inter, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = new SolidColorBrush(Text), VerticalAlignment = VerticalAlignment.Center },
+    };
+
+    private void SwitchTab(int direction, bool stayOnTabs, bool wrap = false)
+    {
+        if (_view?.Tabs is not { Count: > 1 } tabs) return;
+        var current = _view.Tab;
+        var i = Math.Max(0, tabs.ToList().FindIndex(t => t.Id == current));
+        var next = wrap ? (i + direction + tabs.Count) % tabs.Count : Math.Clamp(i + direction, 0, tabs.Count - 1);
+        if (next == i) return;
+        SendTab(tabs[next].Id, stayOnTabs);
+    }
+
+    private void SendTab(string tab, bool stayOnTabs)
+    {
+        WidgetLog.Write($"Tab {tab}");
+        _tabFocus = stayOnTabs ? TabsId : null;
+        _ = _app.SendAsync(WidgetProtocol.Tab, action: tab);
+    }
+
+    /// <summary>#305: the Image tab: one line, Colour and Sharpening groups, the double-sharpening note, Reset.</summary>
+    private void AddImage(WidgetView view)
+    {
+        if (view.ImageTopLine is { } top)
+        {
+            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            line.Children.Add(Symbol("\uE790")); // colour
+            line.Children.Add(new TextBlock
+            {
+                Text = top, FontFamily = Inter, FontSize = CaptionSize, Foreground = new SolidColorBrush(Text3),
+                TextWrapping = TextWrapping.WrapWholeWords, VerticalAlignment = VerticalAlignment.Center,
+            });
+            _body.Children.Add(line);
+        }
+        string? group = null;
+        foreach (var row in view.ImageRows)
+        {
+            if (row.Group is { } g && g != group)
+            {
+                group = g;
+                _body.Children.Add(new TextBlock
+                {
+                    Text = g, FontFamily = Inter, FontSize = CaptionSize, FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Text3), Margin = new Thickness(0, 8, 0, -8),
+                });
+            }
+            AddTarget(row.Id, RowElement(row), () => Press(row), row);
+            if (row.Id == "img:sharpening" && view.ImageNote is { } note) _body.Children.Add(AmberNote(note, Amber));
+        }
+        if (view.ImageError is { } error) _body.Children.Add(AmberNote(error, Error));
+    }
+
+    private UIElement AmberNote(string text, Color accent)
+    {
+        var line = new Grid { ColumnSpacing = 10 };
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        line.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        line.Children.Add(new Ellipse { Width = 6, Height = 6, Fill = new SolidColorBrush(accent), VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 7, 0, 0) });
+        var words = new TextBlock
+        {
+            Text = text, FontFamily = Inter, FontSize = CaptionSize, LineHeight = CaptionSize * 1.35,
+            Foreground = new SolidColorBrush(Text2), TextWrapping = TextWrapping.WrapWholeWords,
+        };
+        Grid.SetColumn(words, 1);
+        line.Children.Add(words);
+        return new Border
+        {
+            Padding = new Thickness(12, 10, 12, 10), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+            BorderBrush = new SolidColorBrush(accent), Background = new SolidColorBrush(Row), Child = line,
+        };
+    }
+
     private void Play(string gameId)
     {
         WidgetLog.Write($"Play {gameId}");
@@ -618,7 +776,7 @@ public sealed partial class WidgetPage : UserControl
     // ---- Input (#240): rows are Buttons; B, LB and RB stay with Game Bar. ----
 
     private WidgetRowView? FocusedRow() =>
-        _focusId is { } id ? _view?.Rows.FirstOrDefault(r => r.Id == id) : null;
+        _focusId is { } id ? _view?.Rows.Concat(_view.ImageRows).FirstOrDefault(r => r.Id == id) : null;
 
     /// <summary>Game Bar is open with the widget showing. Set by App: opening puts focus back on the row it was on.</summary>
     public bool GameBarOpen
@@ -656,6 +814,13 @@ public sealed partial class WidgetPage : UserControl
         var first = !e.KeyStatus.WasKeyDown;
         if (first) WidgetLog.Write($"Key {key} on {id} ({_view?.State ?? "no view"})"); // #203: did the key arrive at all
         var index = _targets.FindIndex(t => t.Id == id);
+        if (id == TabsId && (IsLeft(key) || IsRight(key)))
+        {
+            // #304: Left/Right on the tab row switch tabs; focus stays on the tab row.
+            if (first) SwitchTab(IsLeft(key) ? -1 : 1, stayOnTabs: true);
+            e.Handled = true;
+            return;
+        }
         if (IsUp(key))
         {
             if (index <= 0) return; // the top row: Game Bar's header is above
@@ -694,6 +859,14 @@ public sealed partial class WidgetPage : UserControl
     private void OnPageKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.KeyStatus.WasKeyDown) return;
+        if (e.OriginalKey is VirtualKey.GamepadLeftTrigger or VirtualKey.GamepadRightTrigger)
+        {
+            // #304: LT/RT switch tabs from any row (LB/RB stay with Game Bar).
+            if (_view?.Tabs is { Count: > 1 }) { SwitchTab(e.OriginalKey == VirtualKey.GamepadLeftTrigger ? -1 : 1, stayOnTabs: false); e.Handled = true; }
+            return;
+        }
+        // #304: Save (X) and undo (Y) belong to the Lossless Scaling tab only.
+        if (_view?.Tab == ImageTab) return;
         switch (e.OriginalKey)
         {
             case VirtualKey.GamepadX or VirtualKey.X:

@@ -55,9 +55,16 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.25.0)
+## What's new in this version (0.26.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• The Game Bar widget has tabs: Lossless Scaling and Image. LT and RT switch between them.
+• New Image tab on AMD handhelds: Saturation and Radeon Image Sharpening for every game and the desktop, applied straight away, with Reset to driver defaults. A note warns when Lossless Scaling is sharpening the same game.
+• Square artwork on Home stays on after a restart.
+• The drifting smoke on Home moves again after a game, sleep or Settings.
+
+## What's new in 0.25.0
 
 • Use Game Atlas with a keyboard and mouse: every action has a key, the mouse moves the focus and right-click opens Game options, and the button hints switch to keys as soon as you type.
 • Dialogs sit over a dimmed page with a soft shadow; tap outside to close.

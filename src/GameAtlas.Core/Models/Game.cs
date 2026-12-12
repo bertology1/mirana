@@ -239,6 +239,8 @@ public sealed record GameAtlasSettings
     public string? TermsAcceptedAppVersion { get; set; }
     /// <summary>The widget's one-time tip about getting it back once closed was dismissed (#169).</summary>
     public bool WidgetTipShown { get; set; }
+    /// <summary>#304: the widget's tab used last ("ls" or "image"); it opens there next time.</summary>
+    public string? WidgetTab { get; set; }
     /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>
     public VignetteStrength Vignette { get; set; } = VignetteStrength.Subtle;
     /// <summary>Text size: 1.0, 1.25 or 1.5 (#17).</summary>
