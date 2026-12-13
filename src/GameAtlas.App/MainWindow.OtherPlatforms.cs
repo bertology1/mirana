@@ -22,7 +22,7 @@ public sealed partial class MainWindow
         Settings.RescanLauncherRequested += launcher => _ = RescanAsync(launcher);
         Settings.LauncherOptionsRequested += launcher => _ = LauncherOptionsAsync(launcher);
         AddLauncherPage.BackRequested += GoBack;
-        AddLauncherPage.Confirm = ConfirmAsync;
+        AddLauncherPage.Confirm = (title, text, primary) => ConfirmAsync(title, text, primary);
         AddLauncherPage.EditText = PromptTextAsync;
         AddLauncherPage.BringToFront = BringToFront;
         AddLauncherPage.Added += launcher => _ = SaveLauncherAsync(launcher);
