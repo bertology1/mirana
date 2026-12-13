@@ -1,14 +1,67 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.26.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed Game Atlas 0.25.x.0"). If it still says 0.25, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.27.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed Game Atlas 0.27.x.0"). If it still says 0.26, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
 
-## New in 0.26
+## New in 0.27: Other platforms (#306, #307, #308)
+
+Games that open with a program you've already installed. Game Atlas never downloads or offers programs or game
+files: to test, use a program and games you already have on the device.
+
+### AG. Settings › Other platforms (#306)
+- **Check:** open Settings (cog in the top bar). The rail has a new category **Other platforms** under the stores,
+  with **Add launcher**, "Your launchers" (empty at first) and **Good to know**.
+- **Check the wording:** nothing says emulator, ROM, BIOS or core; it says **program** and **game files**.
+
+### AH. Add launcher, six steps (#306)
+- **Check:** **A** on Add launcher opens a full page: "ADD LAUNCHER · 1 OF 6", a step list on the left (Program,
+  Platform, Game folder, File types, Launch options, Test and add) and, at the bottom, "Game Atlas doesn't install
+  programs or provide game files…".
+- **Step 1, Program:** **A** opens a file browser: drives, then folders; **A** goes in, **B** goes up a folder. Pick the
+  program's .exe. A known program (e.g. DuckStation) fills in the platform, file types and launch options for you.
+- **Check Y and B:** **Y** goes to the next step; if something's missing, an amber line says what (e.g. "Pick a
+  platform first."). **B** goes back a step; on step 1 it asks "Leave Add launcher?".
+- **Step 2, Platform:** a list (PS1, PS2, PSP, NES, SNES…); the suggested one is already picked.
+- **Step 3, Game folder:** browse to the folder with the game files, **A** on "Use this folder". It shows how many
+  files it found ("This PC · 44 files found").
+- **Step 4, File types:** ticks on the types that count as games (e.g. .cue, .chd, .m3u). **A** ticks/unticks.
+- **Step 5, Launch options:** "\"{file}\"" by default; **A** lets you type something else.
+- **Step 6, Test and add:** **A** on Test opens the first game with the program for a few seconds, then closes it
+  and says whether it worked. Then "Scan and add N games" adds them all.
+- **Check the list:** back in Settings, the launcher shows as "PS1 · Opens with DuckStation", with the folder and
+  "42 games". **A** on it: Edit, Rescan or Remove (Remove asks first; the games leave the Library).
+
+### AI. Library: Other platforms pill, platform filter and badges (#307)
+- **Check:** in the Library, a new pill **Other platforms** with its count, after the stores. Under it, when you have
+  more than one platform, a row of chips: **All 169**, **PS1 42**, **SNES 61**… The chosen chip is outlined purple.
+- **Check LT/RT:** on Other platforms, **RT** steps All → PS1 → SNES… one chip at a time; **LT** goes back, and from
+  All it goes to the previous pill. Coming back with **LT** from the right starts on the last platform. Tapping a
+  chip picks it.
+- **Check the tiles:** each game has a small text badge bottom-left with its platform (PS1, SNES…), never a console
+  logo. A game without art is its title on the platform's colour (every PS1 tile the same colour).
+- **Check the hint:** with a game from Other platforms focused, the hint bar starts with "Opens with DuckStation".
+  The same on Home, with a platform chip (PS1) where the store logo would be.
+- **Check play:** **A** opens the game in its program, with the usual splash ("Opening with DuckStation…"). Quit the
+  program: you're back in Game Atlas.
+- **Check missing files:** rename or move a game file, then Rescan the launcher in Settings: the tile stays but is
+  dimmed with an amber **!** top-right. **A** on it says "Game files not found. Expected at …".
+- **Check Game options:** **X** shows "Opens with DuckStation"; no Uninstall, Move or Check for updates rows.
+
+### AJ. Games on several discs (#308)
+- **Check:** a game with "(Disc 1)" and "(Disc 2)" files (or a .m3u playlist) is **one** tile with "▤ 2 discs" in the
+  top-right corner.
+- **Check A:** **A** opens **Choose disc** ("PS1 · OPENS WITH DUCKSTATION"), with Disc 1, Disc 2. Up/Down, **A** starts
+  that disc, **B** closes without starting. After playing Disc 2, it's marked "Last played" and the focus starts there.
+- **Check Game options:** **X** on the game has a **Choose disc** row that opens the same dialog.
+- **Not visible:** the launchers and the last disc per game are saved in settings.json; log.txt notes each launcher
+  added, edited or removed and each test ("Other platforms: Test launch: worked").
+
+## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
 - **Check:** start a borderless game, press the Xbox button and open the Game Atlas widget. At the top is a tab row:

@@ -584,6 +584,12 @@ public sealed partial class HomeView : UserControl, IInputView
             var ago = HomeFacts.PlayedAgo(last, DateTime.Now);
             FactsBlock.Children.Add(Chip(HistoryGlyph, ago, $"Last played {ago.ToLowerInvariant()}"));
         }
+        if (game.Other is { } other)
+        {
+            // #307: Other platforms show the platform as text, never a store or console logo.
+            FactsBlock.Children.Add(Chip("\uE7FC", other.Platform, $"Platform: {other.Platform}"));
+            return;
+        }
         var logo = StoreIcons.Logo(game.Store, Math.Round(30 * _scale));
         logo.VerticalAlignment = VerticalAlignment.Center;
         logo.Margin = new Thickness(4, 0, 0, 0);
@@ -798,6 +804,9 @@ public sealed partial class HomeView : UserControl, IInputView
         {
             case Zone.Actions: Hints.SetHints(("Y", "Search"), ("B", "Back"), ("A", "Select")); break;
             // Not-installed games: A installs (#95).
+            // #307: a game from Other platforms names its program first.
+            case Zone.Row when Selected?.Other is { } other: Hints.SetHints(("", GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.OpensWith(other)),
+                ("Y", "Search"), ("X", "Game options"), ("A", "Play")); break;
             default: Hints.SetHints(("Y", "Search"), ("X", "Game options"),
                 ("A", Selected is { IsInstalled: false } ? "Install" : "Play")); break;
         }

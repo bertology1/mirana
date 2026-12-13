@@ -77,6 +77,7 @@
                 <views:ArtPickerView x:Name="ArtPicker" Visibility="Collapsed" />
                 <views:UpdatesView x:Name="Updates" Visibility="Collapsed" />
                 <views:FontStyleView x:Name="FontStylePage" Visibility="Collapsed" />
+                <views:AddLauncherView x:Name="AddLauncherPage" Visibility="Collapsed" />
                 <views:SearchView x:Name="Search" Visibility="Collapsed" />
                 <views:CrashReportView x:Name="CrashReport" Visibility="Collapsed" />
                 <views:TuningView x:Name="TuningPage" Visibility="Collapsed" />
@@ -99,6 +100,7 @@
 
             <!-- Uninstall (#267): hold A to confirm, over Game options. Built in code. -->
             <views:UninstallConfirmView x:Name="UninstallConfirm" Grid.RowSpan="2" Canvas.ZIndex="8" />
+            <views:ChooseDiscView x:Name="ChooseDisc" Grid.RowSpan="2" Canvas.ZIndex="8" />
             <views:SteamInstallView x:Name="SteamInstall" Grid.RowSpan="2" Canvas.ZIndex="8" />
 
             <!-- First run (#261): the Beta Terms, full screen over everything but the splash and toasts. Built in code. -->

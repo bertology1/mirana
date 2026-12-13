@@ -25,7 +25,7 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
     public event EventHandler<GameLibrary>? Changed;
 
     public static IReadOnlyList<IStoreScanner> DefaultScanners(IRegistry registry) =>
-        [new SteamScanner(registry), new EpicScanner(), new GogScanner(registry), new XboxScanner()];
+        [new SteamScanner(registry), new EpicScanner(), new GogScanner(registry), new XboxScanner(), new OtherPlatforms.OtherPlatformsScanner()];
 
     /// <summary>Owned-game sources (#27): Steam and GOG, read from their apps on this PC.</summary>
     public static IReadOnlyList<IOwnedGamesSource> DefaultOwnedSources(IRegistry registry) =>
@@ -70,7 +70,12 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
         var enabled = scanners.Where(s => settings.IsEnabled(s.Store)).ToList();
         var scans = enabled.Select(async s =>
         {
-            try { return (s.Store, Games: await s.ScanAsync(ct), Error: (string?)null); }
+            try
+            {
+                // #306: Other platforms scans the launchers in settings, keeping games whose files went missing.
+                if (s is ILibraryAwareScanner aware) return (s.Store, Games: await aware.ScanAsync(settings, previous, ct), Error: (string?)null);
+                return (s.Store, Games: await s.ScanAsync(ct), Error: (string?)null);
+            }
             catch (StoreNotInstalledException e) { return (s.Store, Games: (IReadOnlyList<Game>)[], Error: e.Message); }
             catch (Exception e) when (e is not OperationCanceledException) { return (s.Store, Games: (IReadOnlyList<Game>)[], Error: e.Message); }
         });

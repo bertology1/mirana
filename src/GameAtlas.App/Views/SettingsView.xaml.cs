@@ -23,6 +23,7 @@ public sealed partial class SettingsView : UserControl, IInputView
     [
         new("Accounts & profile", "\uE77B", "Who you are on the Home screen, and which stores Game Atlas reads your games from.", []),
         new("Library", "\uF0E2", "Which stores Game Atlas looks in for your games, and when it last checked.", ["Library"]),
+        new("Other platforms", "\uEA86", "Games that open with a program you've installed.", ["Other platforms", "Your launchers", "Good to know"]),
         new("Home screen", "\uE80F", "What the Home screen shows behind your games.", ["Home screen"]),
         new("Appearance", "\uE790", "Font style, text size and motion: how Game Atlas looks and how easy it is to read.", ["Appearance", "Accessibility"]),
         new("For You", "\uE734", "Suggestions, release reminders and where For You's numbers come from. Worked out on this handheld.", ["For You", "Data sources"]),
@@ -59,6 +60,12 @@ public sealed partial class SettingsView : UserControl, IInputView
     public event Action? UpdatesRequested;
     /// <summary>Opens the Font style page (#82).</summary>
     public event Action? FontStyleRequested;
+    /// <summary>#306: Add launcher (null) or edit one; true opens the program browser at once ("Program not found · Find it").</summary>
+    public event Action<GameAtlas.Core.OtherPlatforms.Launcher?, bool>? AddLauncherRequested;
+    /// <summary>#306: A on a launcher: scan its folder again.</summary>
+    public event Action<GameAtlas.Core.OtherPlatforms.Launcher>? RescanLauncherRequested;
+    /// <summary>#306: X on a launcher: Edit, Rescan, Remove.</summary>
+    public event Action<GameAtlas.Core.OtherPlatforms.Launcher>? LauncherOptionsRequested;
     /// <summary>#287: A on Square artwork on Home: start its sync, cancel it, or turn it off.</summary>
     public event Action? SquareArtRequested;
 
@@ -85,6 +92,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         InitializeComponent();
         EdgeFade.Attach(AccountsScroller); // soft edges instead of hard cuts (#108)
         List.UsePaneLayout();
+        List.FocusChanged += () => { if (_inPane) UpdateHints(); };
         BuildRail();
         StyleText();
         TypeScale.Changed += () => { StyleText(); BuildRail(); ShowCategory(_category, keepFocus: true); };
@@ -247,7 +255,9 @@ public sealed partial class SettingsView : UserControl, IInputView
         if (!_inPane) Hints.SetHints(("B", "Back"), ("A", "Select"));
         else if (_category == 0 && _paneItems.ElementAtOrDefault(_paneIndex)?.Hint is { } hint)
             Hints.SetHints(("◀▶", "Change"), ("B", "Categories"), ("A", hint));
-        else Hints.SetHints(("◀▶", "Change"), ("B", "Categories"), ("A", "Select"));
+        else if (List.Focused is { SecondaryHint: { } x } focused)
+            Hints.SetHints(("X", x), ("B", "Categories"), ("A", focused.ActivateHint ?? "Select")); // #306
+        else Hints.SetHints(("◀▶", "Change"), ("B", "Categories"), ("A", List.Focused?.ActivateHint ?? "Select"));
     }
 
     private void StyleText()
@@ -374,6 +384,46 @@ public sealed partial class SettingsView : UserControl, IInputView
         _ => "Bottom centre",
     };
 
+    /// <summary>
+    /// #306: Settings › Other platforms: Add launcher at the top (focused when the page opens), then one row per
+    /// launcher ("PS1 · Opens with Retroloft", its folder and game count; A rescans, X opens its options), then the
+    /// disclaimer.
+    /// </summary>
+    private IEnumerable<OptionRow> OtherPlatformRows()
+    {
+        yield return new OptionRow("add-launcher", "Add launcher")
+        {
+            Section = "Other platforms",
+            Glyph = "\uE710",
+            Detail = "Program, platform and game folder",
+            Opens = true,
+            Activate = () => AddLauncherRequested?.Invoke(null, false),
+        };
+        foreach (var launcher in _settings.Launchers)
+        {
+            var l = launcher;
+            var (count, missing) = GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.Counts(l.Id, _library.Games);
+            var programThere = File.Exists(l.ProgramPath);
+            yield return new OptionRow("launcher-" + l.Id, $"{l.Platform} · Opens with {l.ProgramName}")
+            {
+                Section = "Your launchers",
+                Glyph = "\uE7FC",
+                Detail = programThere ? $"{l.Folder} · {(count == 1 ? "1 game" : $"{count} games")}" : "Program not found · Ⓐ Find it",
+                Value = !programThere ? "!" : missing > 0 ? $"! {missing} missing" : "Rescan",
+                ActivateHint = programThere ? "Rescan" : "Find it",
+                Activate = programThere ? () => RescanLauncherRequested?.Invoke(l) : () => AddLauncherRequested?.Invoke(l, true),
+                Secondary = () => LauncherOptionsRequested?.Invoke(l),
+                SecondaryHint = "Launcher options",
+            };
+        }
+        yield return new OptionRow("op-about", "Programs and games you already own")
+        {
+            Section = "Good to know",
+            Glyph = "\uE946",
+            Detail = GameAtlas.Core.OtherPlatforms.AddLauncherFlow.Disclaimer,
+        };
+    }
+
     private IEnumerable<OptionRow> BuildRows()
     {
         var s = _settings;
@@ -388,7 +438,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             Detail = "Deletes the artwork saved on this PC, except images you picked. The next sync saves it again.",
             Activate = _syncing ? null : () => ClearArtworkRequested?.Invoke(),
         };
-        foreach (var store in Enum.GetValues<StoreId>())
+        foreach (var store in Enum.GetValues<StoreId>().Where(st => st != StoreId.Other)) // #306: not a store
         {
             var on = s.IsEnabled(store);
             var r = _library.Results.FirstOrDefault(x => x.Store == store);
@@ -400,6 +450,8 @@ public sealed partial class SettingsView : UserControl, IInputView
                 Value = OnOff(on), Activate = Flip, Adjust = _ => Flip(),
             };
         }
+
+        foreach (var row in OtherPlatformRows()) yield return row;
 
         // Home screen
         BackdropMode[] modes = [BackdropMode.On, BackdropMode.Dimmed, BackdropMode.Off];

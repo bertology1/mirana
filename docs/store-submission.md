@@ -55,9 +55,16 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.26.0)
+## What's new in this version (0.27.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• Other platforms: add games that open with a program you've already installed. Settings › Other platforms › Add launcher walks you through it in six steps (program, platform, game folder, file types, launch options, then a test before anything is added).
+• Your games from Other platforms show in the Library under their own pill, with a platform filter (All, PS1, SNES…) and a platform badge on every tile.
+• Games on several discs are one tile; A asks which disc to start and remembers the last one.
+• Game Atlas doesn't install programs or provide game files.
+
+## What's new in 0.26.0
 
 • The Game Bar widget has tabs: Lossless Scaling and Image. LT and RT switch between them.
 • New Image tab on AMD handhelds: Saturation and Radeon Image Sharpening for every game and the desktop, applied straight away, with Reset to driver defaults. A note warns when Lossless Scaling is sharpening the same game.

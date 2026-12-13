@@ -239,6 +239,7 @@ public sealed partial class HintsBar : UserControl
         set => Scrim.Visibility = value ? Visibility.Collapsed : Visibility.Visible;
     }
 
+    /// <summary>The prompts, in order. A hint with no button ("") is shown as words alone (#307).</summary>
     public void SetHints(params (string Button, string Label)[] hints)
     {
         _hints = hints.DistinctBy(h => h.Label).ToArray();
@@ -252,6 +253,16 @@ public sealed partial class HintsBar : UserControl
         Hints.Children.Clear();
         foreach (var (button, label) in _hints)
         {
+            if (button.Length == 0)
+            {
+                // #307: words with no button, before the prompts ("Opens with Retroloft").
+                var words = TypeScale.Text(label, TypeScale.HintToken);
+                words.VerticalAlignment = VerticalAlignment.Center;
+                words.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
+                words.Margin = new Thickness(0, 0, 8, 0);
+                Hints.Children.Add(words);
+                continue;
+            }
             var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             item.Children.Add(ButtonGlyph(button));
             item.Children.Add(TypeScale.Text(label, TypeScale.HintToken));

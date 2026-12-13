@@ -128,6 +128,7 @@ public sealed partial class MainWindow : Window
         Settings.ApiKeyRequested += service => _ = AskForApiKeyAsync(service);
         Settings.UpdatesRequested += () => Open(Updates);
         Settings.SquareArtRequested += OnSquareArtRequested; // #287
+        SetupOtherPlatforms(); // #306
         Settings.FontStyleRequested += () => { FontStylePage.SetApplied(_settings.FontStyle); Open(FontStylePage); };
         FontStylePage.BackRequested += GoBack;
         FontStylePage.StyleChosen += id =>
@@ -438,7 +439,7 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen) { if (_input.HandleKey(e.Key)) e.Handled = true; return; } // #261, #267
+        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen || ChooseDisc.IsOpen) { if (_input.HandleKey(e.Key)) e.Handled = true; return; } // #261, #267, #308
         if (!_drawers.IsOpen && _current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
         if (_input.HandleKey(e.Key)) e.Handled = true;
     }
@@ -468,6 +469,11 @@ public sealed partial class MainWindow : Window
             UninstallConfirm.OnAction(action); // #267: nothing else takes input while it asks
             return;
         }
+        if (ChooseDisc.IsOpen)
+        {
+            ChooseDisc.OnAction(action); // #308: Choose disc keeps the input until A or B
+            return;
+        }
         if (_launching)
         {
             // B leaves the splash (the cover flies back to its tile); it doesn't stop the game. After an error, A too.
@@ -489,7 +495,7 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, Search, CrashReport, FontStylePage, TuningPage, InGameControls];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, Search, CrashReport, FontStylePage, TuningPage, InGameControls, AddLauncherPage];
 
     /// <summary>#277: Home's prompts sit on the backdrop's bottom fade; other pages (or no backdrop) keep their bar's scrim.</summary>
     private void UpdateHintsScrim() => Home.BackdropShades = _settings.Backdrop != BackdropMode.Off;
@@ -1000,6 +1006,9 @@ public sealed partial class MainWindow : Window
             Install(game);
             return;
         }
+        // #307/#308: Other platforms: the disc last played; a missing file or program explains itself instead.
+        if (PrepareOtherLaunch(game) is not { } ready) return;
+        game = ready;
         _launching = true;
         _services.Analytics.SessionStarted(game); // play session for Analytics (#79, #80)
         CrashReporter.Add("launch", "via " + game.Store.Display());

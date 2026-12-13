@@ -3,7 +3,9 @@ using System.Text.Json.Serialization;
 namespace GameAtlas.Core.Models;
 
 [JsonConverter(typeof(JsonStringEnumConverter<StoreId>))]
-public enum StoreId { Steam, Epic, Gog, Xbox }
+/// <summary>#306: <see cref="Other"/> is Other platforms: games that open with a program the user installed. It isn't a
+/// store: no account, logo or store page; its games show a platform badge (text) instead.</summary>
+public enum StoreId { Steam, Epic, Gog, Xbox, Other }
 
 public static class StoreNames
 {
@@ -13,6 +15,7 @@ public static class StoreNames
         StoreId.Epic => "Epic Games",
         StoreId.Gog => "GOG",
         StoreId.Xbox => "Xbox",
+        StoreId.Other => "Other platforms",
         _ => store.ToString(),
     };
 }
@@ -122,6 +125,8 @@ public sealed record Game
     public double? InstallProgress { get; init; }
     /// <summary>Game or App, as the store classifies it (#73). The user can override it per game.</summary>
     public GameKind Kind { get; init; } = GameKind.Game;
+    /// <summary>#307: a game from Other platforms: its program, platform and files. Null for store games.</summary>
+    public OtherPlatforms.OtherGame? Other { get; init; }
     /// <summary>The game's files are on this PC and it can be started (the store finishes a pending update itself).</summary>
     public bool IsInstalled => Install is InstallState.Installed or InstallState.UpdateAvailable or InstallState.Updating;
 }
@@ -239,6 +244,10 @@ public sealed record GameAtlasSettings
     public string? TermsAcceptedAppVersion { get; set; }
     /// <summary>The widget's one-time tip about getting it back once closed was dismissed (#169).</summary>
     public bool WidgetTipShown { get; set; }
+    /// <summary>#306: Settings › Other platforms: each launcher (program + platform + game folder), in the order added.</summary>
+    public List<OtherPlatforms.Launcher> Launchers { get; set; } = [];
+    /// <summary>#308: the disc last played of each game with several discs (0-based), by game id. A plays it.</summary>
+    public Dictionary<string, int> LastDisc { get; set; } = [];
     /// <summary>#304: the widget's tab used last ("ls" or "image"); it opens there next time.</summary>
     public string? WidgetTab { get; set; }
     /// <summary>How strongly the home screen's backdrop fades into the UI at the edges.</summary>

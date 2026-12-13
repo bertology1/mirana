@@ -90,6 +90,9 @@ public static class GameExeLookup
     /// <summary>The exe from the store's own files, without launching (#127), or null.</summary>
     public static ResolvedExe? Prefill(Game game, DateTimeOffset now, string? epicManifestDir = null)
     {
+        // #307: a game from Other platforms runs as its program: known from the start, never a guess.
+        if (game.Other is { ProgramPath: { Length: > 0 } program })
+            return new ResolvedExe(OtherPlatforms.OtherLaunch.FileName(program), program, null, now, ExeSource.Chosen);
         try
         {
             var path = game.Store switch

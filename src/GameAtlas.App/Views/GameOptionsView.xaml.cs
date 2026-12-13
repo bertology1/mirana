@@ -40,6 +40,8 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     /// <summary>#238: Manage › Uninstall and Check for updates, handed to the game's store.</summary>
     public event Action<Game>? UninstallRequested;
     public event Action<Game>? StoreUpdatesRequested;
+    /// <summary>#308: Choose disc, for a game with several discs.</summary>
+    public event Action<Game>? ChooseDiscRequested;
     /// <summary>#238: the size of an installed game's folder, once measured (null until then).</summary>
     public Func<Game, long?>? InstallSizeOf { get; set; }
 
@@ -242,9 +244,16 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         rows.Add(new("start", "Play")
         {
             Primary = true, Glyph = "\uE768",
-            Detail = game.LastPlayed is { } when ? HomeView.LastPlayedText(when) : "Not played yet",
+            Detail = PlayDetail(game, settings),
             Activate = () => LaunchRequested?.Invoke(game),
         });
+        if (game.Other is { HasSeveralDiscs: true } several)
+            rows.Add(new("chooseDisc", "Choose disc")
+            {
+                Glyph = "\uE958", Opens = true,
+                Detail = $"{several.Discs.Count} discs · A on the tile plays the last one used",
+                Activate = () => ChooseDiscRequested?.Invoke(game),
+            });
         rows.AddRange(Improvements(game));
         rows.Add(new("hide", "Hide from Home")
         {
@@ -252,6 +261,13 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             Detail = hidden ? "Still in the Library" : null,
             Activate = () => HideRequested?.Invoke(game), Adjust = _ => HideRequested?.Invoke(game),
         });
+        if (game.Other is not null)
+        {
+            // #307: no store to update or uninstall through; the game files stay the user's own.
+            rows.Add(WrongGame(game));
+            List.SetRows(rows, resetFocus);
+            return;
+        }
         rows.Add(MoveToApps(game));
         rows.Add(WrongGame(game));
         // #238: the store does these; the store is shown by its logo.
@@ -266,6 +282,19 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             Activate = () => UninstallRequested?.Invoke(game),
         });
         List.SetRows(rows, resetFocus);
+    }
+
+    /// <summary>The Play row's second line; for Other platforms the program, the disc A plays, or what's missing (#307, #308).</summary>
+    private static string PlayDetail(Game game, GameAtlasSettings settings)
+    {
+        var played = game.LastPlayed is { } when ? HomeView.LastPlayedText(when) : "Not played yet";
+        if (game.Other is not { } o) return played;
+        if (o.ProgramMissing) return "Program not found";
+        if (o.FileMissing) return "Game files not found";
+        var disc = o.HasSeveralDiscs
+            ? " · " + GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.DiscLabel(GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.DiscToPlay(game, settings.LastDisc))
+            : "";
+        return $"{GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.OpensWith(o)}{disc} · {played}";
     }
 
     /// <summary>#279: Game improvements: Frame generation (#128) and Tuning (#97).</summary>

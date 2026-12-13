@@ -30,6 +30,10 @@ public sealed record OptionRow(string Key, string Label)
     public Action<int>? Adjust { get; init; }
     /// <summary>X: a second action, e.g. Wi-Fi's details (#24).</summary>
     public Action? Secondary { get; init; }
+    /// <summary>#306: the hint bar's words for X while the row has focus ("Launcher options").</summary>
+    public string? SecondaryHint { get; init; }
+    /// <summary>#306: the hint bar's words for A while the row has focus ("Rescan", "Choose folder").</summary>
+    public string? ActivateHint { get; init; }
     /// <summary>A round picture before the label (e.g. a profile picture preview).</summary>
     public string? Image { get; init; }
     /// <summary>Shown in the round picture's place when there's no image.</summary>
@@ -183,6 +187,9 @@ public sealed partial class OptionsList : UserControl
         }
     }
 
+    /// <summary>#306: focus moved to another row (the page's hint bar follows it).</summary>
+    public event Action? FocusChanged;
+
     /// <summary>Replaces the rows, keeping focus on the same key when it is still there.</summary>
     public void SetRows(IEnumerable<OptionRow> rows, bool resetFocus = false)
     {
@@ -264,10 +271,12 @@ public sealed partial class OptionsList : UserControl
         if (_items.Count == 0) { _help.Text = ""; return; }
         index = Math.Clamp(index, 0, _items.Count - 1);
         for (var i = 0; i < _items.Count; i++) Highlight(_items[i].Element, _focusVisible && i == index, _noGrow, _compact);
+        var moved = _index != index || _focusedKey != _items[index].Row.Key;
         _index = index;
         _focusedKey = _items[index].Row.Key;
         var row = _items[index].Row;
         _help.Text = row.Help ?? "";
+        if (moved) FocusChanged?.Invoke();
         if (scroll)
             _items[index].Element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = Motion.Allowed });
     }

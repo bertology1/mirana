@@ -1,3 +1,4 @@
+using Microsoft.UI;
 using Microsoft.UI.Text;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -30,6 +31,9 @@ public sealed partial class LibraryView : UserControl, IInputView
     private IReadOnlyList<(LibraryFilter Filter, int Count)> _filters = [];
     private string _filterKey = LibraryFilter.All.Key;
     private LibrarySort _sort = LibrarySort.RecentlyPlayed;
+    /// <summary>#307: the platform chosen on the Other platforms pill's filter row; null for all of them.</summary>
+    private string? _platform;
+    private IReadOnlyList<(string? Platform, string Label, int Count)> _platforms = [];
     private int _index;
     private bool _covered;
 
@@ -134,14 +138,36 @@ public sealed partial class LibraryView : UserControl, IInputView
     /// <summary>LT/RT (#152): the previous or next view pill, shown at once; a bump at either end.</summary>
     private void StepFilter(int step)
     {
+        // #307: on Other platforms, LT/RT go through its platforms first (All → PS1 → SNES…), then on to the next pill.
+        if (_filterKey == LibraryGrid.OtherKey && _platforms.Count > 1)
+        {
+            var at = Math.Max(0, _platforms.ToList().FindIndex(p => p.Platform == _platform));
+            var to = at + step;
+            if (to >= 0 && to < _platforms.Count) { ShowPlatform(_platforms[to].Platform); return; }
+        }
         if (Pills.Step(step) is not { } next || next >= _filters.Count) { App.Services.Sounds.Play(UiSound.Bump); return; }
         ShowFilter(next);
+    }
+
+    private void ShowPlatform(string? platform)
+    {
+        App.Services.Sounds.Play(UiSound.Page);
+        _platform = platform;
+        Apply(keepSelection: false);
     }
 
     private void ShowFilter(int index)
     {
         App.Services.Sounds.Play(UiSound.Page);
-        _filterKey = _filters[index].Filter.Key;
+        var key = _filters[index].Filter.Key;
+        // Coming to Other platforms with LT from the pill after it starts on its last platform, so LT keeps going back.
+        if (key == LibraryGrid.OtherKey && key != _filterKey)
+        {
+            var platforms = GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.PlatformFilters(_games);
+            var cameBack = _filters.ToList().FindIndex(f => f.Filter.Key == _filterKey) > index;
+            _platform = cameBack && platforms.Count > 0 ? platforms[^1].Platform : null;
+        }
+        _filterKey = key;
         Apply(keepSelection: true);
     }
 
@@ -151,6 +177,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         PillRow.Margin = new Thickness(PageLayout.Margin, PageLayout.PillsY, PageLayout.Margin, 0);
         PillRow.Height = PageLayout.PillHeight;
         Repeater.Margin = new Thickness(PageLayout.Margin, PageLayout.Gap, PageLayout.Margin, 32);
+        PlatformRow.Margin = new Thickness(PageLayout.Margin, 16, PageLayout.Margin, 0);
         if (Scroller.ActualWidth > 0) SizeTiles(Scroller.ActualWidth);
     }
 
@@ -179,7 +206,12 @@ public sealed partial class LibraryView : UserControl, IInputView
         _filterKey = filter.Key;
         var changed = _shown.Count > 0 && _lastFilter is not null && filter.Key != _lastFilter.Key;
         _lastFilter = filter;
-        _shown = LibraryGrid.Apply(_games, filter, _sort);
+        _platforms = filter.Key == LibraryGrid.OtherKey
+            ? GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.PlatformFilters(_games)
+            : [];
+        if (_platform is not null && !_platforms.Any(p => p.Platform == _platform)) _platform = null;
+        _shown = LibraryGrid.Apply(_games, filter, _sort, filter.Key == LibraryGrid.OtherKey ? _platform : null);
+        BuildPlatformRow();
 
         Repeater.ItemsSource = _shown;
         // A new filter crossfades the grid in 150 ms (#101).
@@ -221,7 +253,43 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         var install = _index < _shown.Count && !_shown[_index].IsInstalled;
         // As in the mockup (#63): LT/RT (the view pills) show on the pill row, not here.
-        Hints.SetHints(("X", "Game options"), ("Y", $"Sort: {LibraryGrid.Label(_sort)}"), ("B", "Home"), ("A", install ? "Install" : "Play"));
+        var hints = new List<(string, string)>();
+        // #307: a game from Other platforms says which program it opens with.
+        if (_index < _shown.Count && _shown[_index].Other is { } other)
+            hints.Add(("", GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.OpensWith(other)));
+        hints.AddRange([("X", "Game options"), ("Y", $"Sort: {LibraryGrid.Label(_sort)}"), ("B", "Home"), ("A", install ? "Install" : "Play")]);
+        Hints.SetHints([.. hints]);
+    }
+
+    /// <summary>
+    /// #307: the platform chips under the Other platforms pill: "All 169", "PS1 42"… Platforms are text, never a
+    /// console logo. The chosen chip is outlined in the accent.
+    /// </summary>
+    private void BuildPlatformRow()
+    {
+        PlatformRow.Children.Clear();
+        PlatformRow.Visibility = _platforms.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        if (_platforms.Count <= 1) return;
+        foreach (var (platform, label, count) in _platforms)
+        {
+            var on = platform == _platform;
+            var text = new TextBlock { FontFamily = TypeScale.UiFont, FontSize = 15, VerticalAlignment = VerticalAlignment.Center };
+            text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = label, FontWeight = FontWeights.SemiBold });
+            text.Inlines.Add(new Microsoft.UI.Xaml.Documents.Run { Text = $"  {count}", Foreground = new SolidColorBrush(TypeScale.SecondaryColor) });
+            var chip = new Border
+            {
+                Padding = new Thickness(14, 6, 14, 7),
+                CornerRadius = new CornerRadius(16),
+                Background = new SolidColorBrush(Color.FromArgb(on ? (byte)0x33 : (byte)0x1A, 255, 255, 255)),
+                BorderBrush = new SolidColorBrush(on ? Accent.Line : Colors.Transparent),
+                BorderThickness = new Thickness(1.5),
+                Child = text,
+            };
+            AutomationProperties.SetName(chip, $"{label}, {count} games");
+            var chosen = platform;
+            chip.Tapped += (_, e) => { e.Handled = true; if (chosen != _platform) ShowPlatform(chosen); };
+            PlatformRow.Children.Add(chip);
+        }
     }
 
     private void SetTileFocus(int index, bool focused)
@@ -317,6 +385,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     private void BuildFilters()
     {
         var selected = Math.Max(0, _filters.ToList().FindIndex(f => f.Filter.Key == _filterKey));
-        Pills.SetItems(_filters.Select(f => new ViewPill(f.Filter.Label, f.Count, f.Filter.Store)).ToList(), selected);
+        Pills.SetItems(_filters.Select(f => new ViewPill(f.Filter.Label, f.Count,
+            f.Filter.Store is StoreId.Other ? null : f.Filter.Store)).ToList(), selected);
     }
 }

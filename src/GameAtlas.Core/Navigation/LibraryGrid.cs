@@ -19,7 +19,7 @@ public sealed record LibraryFilter(string Key, string Label, StoreId? Store = nu
 /// </summary>
 public static class LibraryGrid
 {
-    private static readonly StoreId[] StoreOrder = [StoreId.Steam, StoreId.Xbox, StoreId.Epic, StoreId.Gog];
+    private static readonly StoreId[] StoreOrder = [StoreId.Steam, StoreId.Xbox, StoreId.Epic, StoreId.Gog, StoreId.Other];
 
     public static IReadOnlyList<(LibraryFilter Filter, int Count)> Filters(IReadOnlyCollection<Game> games)
     {
@@ -36,9 +36,14 @@ public static class LibraryGrid
         return list;
     }
 
-    public static IReadOnlyList<Game> Apply(IEnumerable<Game> games, LibraryFilter filter, LibrarySort sort)
+    /// <summary>#307: the Other platforms pill's key; its platform filter row narrows it further.</summary>
+    public static readonly string OtherKey = StoreId.Other.ToString().ToLowerInvariant();
+
+    /// <param name="platform">#307: only this platform's games (Other platforms' filter row); null for all.</param>
+    public static IReadOnlyList<Game> Apply(IEnumerable<Game> games, LibraryFilter filter, LibrarySort sort, string? platform = null)
     {
-        var shown = games.Where(filter.Matches);
+        var shown = games.Where(filter.Matches)
+            .Where(g => platform is null || string.Equals(g.Other?.Platform, platform, StringComparison.OrdinalIgnoreCase));
         var byTitle = StringComparer.CurrentCultureIgnoreCase;
         return (sort switch
         {

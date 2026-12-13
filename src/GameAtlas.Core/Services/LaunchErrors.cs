@@ -36,5 +36,7 @@ public static class LaunchErrors
     };
 
     /// <summary>"Starting via", followed on screen by the store's logo; "Starting…" for a plain program.</summary>
-    public static string Status(Game game) => Via(game) is null ? "Starting…" : "Starting via";
+    public static string Status(Game game) =>
+        game.Other is { } o ? $"Opening with {o.ProgramName}…" // #307
+        : Via(game) is null ? "Starting…" : "Starting via";
 }

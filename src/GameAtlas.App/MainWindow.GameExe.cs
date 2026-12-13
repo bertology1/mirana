@@ -78,7 +78,10 @@ public sealed partial class MainWindow
     private async Task PrefillGameExesAsync(IReadOnlyList<Game> games)
     {
         var known = _settings.GameExes;
-        var todo = games.Where(g => g.IsInstalled && !known.ContainsKey(g.Id)).ToList();
+        // #307: an Other platforms game follows its launcher's program, also after the launcher is edited.
+        bool Stale(Game g) => g.Other is { } o && known.TryGetValue(g.Id, out var had)
+            && !string.Equals(had.Path, o.ProgramPath, StringComparison.OrdinalIgnoreCase);
+        var todo = games.Where(g => g.IsInstalled && (!known.ContainsKey(g.Id) || Stale(g))).ToList();
         if (todo.Count == 0) return;
         var found = await Task.Run(() =>
         {
@@ -96,7 +99,9 @@ public sealed partial class MainWindow
         });
         if (found.Count == 0) return;
         var exes = new Dictionary<string, ResolvedExe>(_settings.GameExes);
-        foreach (var (id, exe) in found) exes.TryAdd(id, exe);
+        foreach (var (id, exe) in found)
+            if (exe.Source == ExeSource.Chosen && id.StartsWith(GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.IdPrefix, StringComparison.Ordinal)) exes[id] = exe;
+            else exes.TryAdd(id, exe);
         CrashLog.Note("Game exe", $"Guessed {found.Count} game exe(s) from the stores' files");
         await ChangeSettingsAsync(_settings with { GameExes = exes });
     }

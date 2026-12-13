@@ -310,8 +310,9 @@ public sealed partial class GameTile : UserControl
         FallbackTitle.Visibility = Visibility.Visible;
         AutomationProperties.SetName(this, game.Title);
         ShowStore(game.Store);
+        ShowOther(game);
         ShowStatus(game);
-        Card.Background = _shape == TileShape.Poster ? PosterBrush(Hsl(Hue(game.Title), 0.55, 0.38)) : FallbackBrush(game.Title);
+        Card.Background = _shape == TileShape.Poster ? PosterBrush(Hsl(TileHue(game), 0.55, 0.38)) : FallbackBrush(game);
         _accent = null;
         PaintGlow();
 
@@ -343,7 +344,7 @@ public sealed partial class GameTile : UserControl
             if (render != _render) return;
             CoverImage.Source = null;
             BlurImage.Source = null;
-            Card.Background = _shape == TileShape.Poster ? PosterBrush(Hsl(Hue(game.Title), 0.55, 0.38)) : FallbackBrush(game.Title);
+            Card.Background = _shape == TileShape.Poster ? PosterBrush(Hsl(TileHue(game), 0.55, 0.38)) : FallbackBrush(game);
             FallbackTitle.Visibility = Visibility.Visible;
         }
         if (ImageLoader.HasFailed(art)) { Failed(); return; }
@@ -378,7 +379,7 @@ public sealed partial class GameTile : UserControl
             var accent = await ArtSampler.AccentAsync(source);
             if (render != _render) return;
             CoverImage.Visibility = Visibility.Collapsed;
-            Card.Background = PosterBrush(accent ?? Hsl(Hue(game.Title), 0.55, 0.38));
+            Card.Background = PosterBrush(accent ?? Hsl(TileHue(game), 0.55, 0.38));
             FallbackTitle.Visibility = Visibility.Visible;
             return;
         }
@@ -429,6 +430,31 @@ public sealed partial class GameTile : UserControl
     };
 
     private static Color Mix(Color c, double k) => Color.FromArgb(255, (byte)(c.R * k), (byte)(c.G * k), (byte)(c.B * k));
+
+    /// <summary>#307: a generated tile takes its platform's colour (Other platforms), otherwise one from the title.</summary>
+    private static uint TileHue(Game game) =>
+        game.Other is { } o ? (uint)GameAtlas.Core.OtherPlatforms.Platforms.HueOf(o.Platform) : Hue(game.Title);
+
+    /// <summary>
+    /// #307/#308: a game from Other platforms: its platform badge bottom-left instead of a store logo; "2 discs" top-right;
+    /// dimmed with an amber ! when its file or program is missing.
+    /// </summary>
+    private void ShowOther(Game game)
+    {
+        var o = game.Other;
+        var missing = o is { FileMissing: true } or { ProgramMissing: true };
+        StoreBadge.Visibility = o is null ? Visibility.Visible : Visibility.Collapsed;
+        PlatformBadge.Visibility = o is null ? Visibility.Collapsed : Visibility.Visible;
+        PlatformText.Text = o?.Platform ?? "";
+        PlatformText.FontFamily = TypeScale.UiFont;
+        MissingDim.Visibility = missing ? Visibility.Visible : Visibility.Collapsed;
+        MissingMark.Visibility = missing ? Visibility.Visible : Visibility.Collapsed;
+        DiscTag.Visibility = o is { HasSeveralDiscs: true } && !missing ? Visibility.Visible : Visibility.Collapsed;
+        DiscText.Text = o is null ? "" : $"{o.Discs.Count} discs";
+        DiscText.FontFamily = TypeScale.UiFont;
+        if (o is null) return;
+        AutomationProperties.SetName(this, $"{game.Title}, {o.Platform}{(o.HasSeveralDiscs ? $", {o.Discs.Count} discs" : "")}{(missing ? ", game files not found" : "")}");
+    }
 
     private static uint Hue(string title)
     {
@@ -501,11 +527,11 @@ public sealed partial class GameTile : UserControl
     }
 
     /// <summary>A deterministic gradient per title, so games without art still look intentional.</summary>
-    private static Brush FallbackBrush(string title)
+    private static Brush FallbackBrush(Game game)
     {
         uint h = 0;
-        foreach (var c in title) h = unchecked(h * 31 + c);
-        var a = h % 360;
+        foreach (var c in game.Title) h = unchecked(h * 31 + c);
+        var a = game.Other is null ? h % 360 : TileHue(game) % 360; // #307: on the platform colour
         var b = (a + 40 + (h >> 8) % 80) % 360;
         return new LinearGradientBrush
         {
