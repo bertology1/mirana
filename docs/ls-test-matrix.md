@@ -2,7 +2,12 @@
 
 **Status: not run yet.** These answers can only come from a real handheld with Lossless Scaling installed, so this
 file is a form to fill in on the device. Until it is filled in, Game Atlas assumes the safe answer to each question
-(shown under *Assumed now*). #131–#133 wait on it.
+(shown under *Assumed now*).
+
+Since this form was written, the broker and the Game Bar widget took the place of the planned helper (#131) and quick
+menu card (#133): the broker writes LS's profile and restarts LS (debounced, 700 ms), presses LS's own Scale hotkey
+only when the game is in front and LS isn't already scaling, and never for an anti-cheat game (#132). The answers
+here still matter for questions 3, 5, 7 and 8: they say whether those paths work on the device and how long the gaps are.
 
 | | |
 |---|---|
