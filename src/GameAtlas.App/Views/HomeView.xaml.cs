@@ -154,6 +154,12 @@ public sealed partial class HomeView : UserControl, IInputView
     /// #287: posters or square artwork. Turning square on (its sync done) cross-fades the whole row in 250 ms, so a
     /// mix of shapes is never seen; turning it off (or Reduce motion) switches at once.
     /// </summary>
+    /// <summary>#309: show or hide the store icon on every Home tile at once (Settings › Appearance › Store icons on tiles).</summary>
+    public void SetStoreIcons(bool show)
+    {
+        foreach (var tile in _tiles) tile.ShowStoreIcon = show;
+    }
+
     public void SetSquare(bool square, bool animate)
     {
         _shapeKnown = true;
@@ -367,6 +373,7 @@ public sealed partial class HomeView : UserControl, IInputView
         {
             FocusScale = FocusScale, Width = _tile, Height = _tileH, DecodeWidth = (int)_tile,
             Shape = _square ? TileShape.Square : TileShape.Poster,
+            ShowStoreIcon = App.Services.CurrentSettings.StoreIconsOnHome, // #309
         };
         tile.TranslationTransition = new Vector3Transition { Duration = Motion.Focus };
         tile.SetGame(game);

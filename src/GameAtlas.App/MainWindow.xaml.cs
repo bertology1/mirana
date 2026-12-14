@@ -749,6 +749,7 @@ public sealed partial class MainWindow : Window
         ApplyLook(next);
         if (profileChanged) _ = RefreshProfileAsync();
         Home.SetSquare(next.Artwork.SquareTiles, animate: false); // #287: turning it off switches at once
+        Home.SetStoreIcons(next.StoreIconsOnHome); // #309: at once, no restart
         Home.RefreshTiles();
         RefreshSettings();
         if (GameOptions.IsOpen) GameOptions.Refresh(null);

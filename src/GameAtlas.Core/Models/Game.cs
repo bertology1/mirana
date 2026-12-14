@@ -206,6 +206,8 @@ public sealed record GameAtlasSettings
     public bool BackdropSoftFocus { get; set; } = true;
     /// <summary>#278: Settings › Appearance › Bottom shadow. Smoke by default.</summary>
     public BottomShadow BottomShadow { get; set; } = BottomShadow.Smoke;
+    /// <summary>#309: Settings › Appearance › Store icons on tiles: the store's icon on Home's tiles. On by default; the Library always shows it.</summary>
+    public bool StoreIconsOnHome { get; set; } = true;
     /// <summary>Unused since #164 removed the device maker's button bindings; kept so older settings files still load.</summary>
     public bool HandheldButtonsSetUp { get; set; }
     /// <summary>Each game's real exe (#127), by game id: guessed from the store's files, then learned at launch.</summary>

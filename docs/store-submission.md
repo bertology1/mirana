@@ -63,6 +63,7 @@ Paste into the submission's *What's new in this version* field:
 • Your games from Other platforms show in the Library under their own pill, with a platform filter (All, PS1, SNES…) and a platform badge on every tile.
 • Games on several discs are one tile; A asks which disc to start and remembers the last one.
 • Game Atlas doesn't install programs or provide game files.
+• New setting: hide the store icons on Home's tiles for clean artwork (Settings › Appearance › Store icons on tiles).
 
 ## What's new in 0.26.0
 

@@ -265,7 +265,7 @@ public sealed partial class GameTile : UserControl
         FallbackTitle.FontSize = Math.Clamp(width * (_shape == TileShape.Poster ? 0.12 : 0.1), 18, 40);
         // The status badge never pushes past the tile or under the store badge (#34): a right margin, not a width
         // worked out from one size, so the layout gives it whatever room the tile has now.
-        StatusBadge.Margin = new Thickness(10, 10, StoreBadge.Width + 20, 10);
+        PlaceStatusBadge();
         // Small tiles (handhelds at 150 %, about 165 px): short labels, so nothing is cut off mid-word.
         var compact = width < 220;
         if (compact != _compactStatus)
@@ -308,7 +308,8 @@ public sealed partial class GameTile : UserControl
         FallbackTitle.Text = game.Title;
         FallbackTitle.FontFamily = TypeScale.DisplayFont;
         FallbackTitle.Visibility = Visibility.Visible;
-        AutomationProperties.SetName(this, game.Title);
+        // #309: the store is part of the tile's name, also when its icon is hidden ("Starfall Tactics, Steam").
+        AutomationProperties.SetName(this, game.Other is null ? $"{game.Title}, {game.Store.Display()}" : game.Title);
         ShowStore(game.Store);
         ShowOther(game);
         ShowStatus(game);
@@ -435,6 +436,35 @@ public sealed partial class GameTile : UserControl
     private static uint TileHue(Game game) =>
         game.Other is { } o ? (uint)GameAtlas.Core.OtherPlatforms.Platforms.HueOf(o.Platform) : Hue(game.Title);
 
+    private bool _showStoreIcon = true;
+
+    /// <summary>
+    /// #309: the store's icon in the tile's top-right corner. Home turns it off with Settings › Appearance › Store icons
+    /// on tiles; the Library always shows it. Other platforms' text badges stay either way.
+    /// </summary>
+    public bool ShowStoreIcon
+    {
+        get => _showStoreIcon;
+        set
+        {
+            if (_showStoreIcon == value) return;
+            _showStoreIcon = value;
+            StoreBadge.Visibility = value && Game?.Other is null ? Visibility.Visible : Visibility.Collapsed;
+            PlaceStatusBadge();
+        }
+    }
+
+    /// <summary>
+    /// The status badge never pushes past the tile or under the store badge (#34): a right margin, not a width worked
+    /// out from one size. With no store icon (#309) it takes the corner the icon used, with no gap.
+    /// </summary>
+    private void PlaceStatusBadge()
+    {
+        var icon = StoreBadge.Visibility == Visibility.Visible;
+        StatusBadge.HorizontalAlignment = icon ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        StatusBadge.Margin = icon ? new Thickness(10, 10, StoreBadge.Width + 20, 10) : new Thickness(10);
+    }
+
     /// <summary>
     /// #307/#308: a game from Other platforms: its platform badge bottom-left instead of a store logo; "2 discs" top-right;
     /// dimmed with an amber ! when its file or program is missing.
@@ -443,7 +473,8 @@ public sealed partial class GameTile : UserControl
     {
         var o = game.Other;
         var missing = o is { FileMissing: true } or { ProgramMissing: true };
-        StoreBadge.Visibility = o is null ? Visibility.Visible : Visibility.Collapsed;
+        StoreBadge.Visibility = o is null && _showStoreIcon ? Visibility.Visible : Visibility.Collapsed;
+        PlaceStatusBadge();
         PlatformBadge.Visibility = o is null ? Visibility.Collapsed : Visibility.Visible;
         PlatformText.Text = o?.Platform ?? "";
         PlatformText.FontFamily = TypeScale.UiFont;

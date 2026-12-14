@@ -61,6 +61,17 @@ files: to test, use a program and games you already have on the device.
 - **Not visible:** the launchers and the last disc per game are saved in settings.json; log.txt notes each launcher
   added, edited or removed and each test ("Other platforms: Test launch: worked").
 
+### AK. Home: Store icons on tiles (#309)
+- **Check:** Settings › Appearance has a new row **Store icons on tiles**, under Square artwork on Home, **On**, with
+  "The store's icon in the corner of each Home tile. The Details panel always shows it."
+- **Check off:** **A** turns it **Off**. Go to Home: the tiles show only artwork, no store icon top-right. The store
+  still shows in the details under the row, in Game options (**X**) and on the launch splash.
+- **Check the Library:** open the Library: store icons are still on every tile.
+- **Check a badge:** a game with an update (or installing) shows its badge in the top-right corner, with no gap.
+- **Check Other platforms:** PS1, SNES… badges stay on Home tiles either way.
+- **Check it stays:** restart the device: Home tiles still have no icons. Turn it **On** again: they come back at once.
+- **Not visible:** a screen reader reads the store with the tile's name either way ("Starfall Tactics, Steam").
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

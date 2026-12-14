@@ -586,6 +586,15 @@ public sealed partial class SettingsView : UserControl, IInputView
             Activate = () => SquareArtRequested?.Invoke(),
             Adjust = _ => SquareArtRequested?.Invoke(),
         };
+        // #309: the store's icon in the corner of Home's tiles; on by default.
+        yield return new OptionRow("storeIcons", "Store icons on tiles")
+        {
+            Section = "Appearance",
+            Detail = "The store's icon in the corner of each Home tile. The Details panel always shows it.",
+            Value = OnOff(s.StoreIconsOnHome),
+            Activate = () => Change(s with { StoreIconsOnHome = !s.StoreIconsOnHome }),
+            Adjust = _ => Change(s with { StoreIconsOnHome = !s.StoreIconsOnHome }),
+        };
 
         // Accessibility (#17, #25)
         double[] sizes = [1.0, 1.25, 1.5];
