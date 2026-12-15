@@ -42,7 +42,7 @@ public sealed partial class AddLauncherView : UserControl, IInputView
     private int _run;
     private int? _folderCount;
     private GameFileScan? _scan;
-    private (bool Ok, string Title, string Detail)? _test;
+    private OtherPlatformsTester.Outcome? _test;
     private bool _testing;
 
     public event Action? BackRequested;
@@ -412,22 +412,38 @@ public sealed partial class AddLauncherView : UserControl, IInputView
                 Value = t.Ok ? "✓" : "!",
             };
         }
-        if (scan is not null && !_testing)
+        if (scan is not null && !_testing && scan.Games.Count > 0)
         {
-            if (scan.Games.Count > 0)
-                yield return new OptionRow("add", _flow.EditingId is null ? AddLauncherFlow.AddButton(scan) : $"Save and add {(scan.Games.Count == 1 ? "1 game" : $"{scan.Games.Count} games")}")
-                {
-                    Primary = true,
-                    Detail = string.Join(" · ", AddLauncherFlow.Summary(scan)),
-                    ActivateHint = "Add",
-                    Activate = Add,
-                };
-            if (scan.Games.Count > 0)
-                yield return new OptionRow("retest", "Test launch again")
-                {
-                    Glyph = "",
-                    Activate = () => _ = TestAndScanAsync(),
-                };
+            var failed = _test is { Ok: false };
+            var add = new OptionRow("add", TestLaunch.AddLabel(failed, scan, _flow.EditingId is not null))
+            {
+                // #311: after a failed test, adding is the second choice, never the accent fill.
+                Primary = !failed,
+                Glyph = failed ? "\uE710" : null,
+                Detail = string.Join(" · ", AddLauncherFlow.Summary(scan)),
+                ActivateHint = "Add",
+                Activate = Add,
+            };
+            var retest = new OptionRow("retest", "Test launch again")
+            {
+                Primary = failed,
+                Glyph = "\uE768",
+                Detail = failed ? "Opens the game again, then closes it" : null,
+                ActivateHint = "Test",
+                Activate = () => _ = TestAndScanAsync(),
+            };
+            if (failed)
+            {
+                yield return retest;
+                yield return add;
+                // #311: what was run, so it's clear what to change in Launch options.
+                yield return new OptionRow("command", "Advanced") { Glyph = "\uE756", Detail = _test!.Command };
+            }
+            else
+            {
+                yield return add;
+                yield return retest;
+            }
         }
     }
 
@@ -533,7 +549,7 @@ public sealed partial class AddLauncherView : UserControl, IInputView
         }
         _testing = false;
         Render(resetFocus: true);
-        if (_scan?.Games.Count > 0) _list.FocusKey("add");
+        if (_scan?.Games.Count > 0) _list.FocusKey(_test is { Ok: false } ? "retest" : "add"); // #311
     }
 
     private void UpdateHints()

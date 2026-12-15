@@ -192,16 +192,50 @@ public sealed class AddLauncherFlow
         scan.Games.Count == 1 ? "Scan and add 1 game" : $"Scan and add {scan.Games.Count} games";
 }
 
+/// <summary>#311: where the game went when the process Game Atlas started closed straight away.</summary>
+public enum TestHandOff
+{
+    /// <summary>Nowhere seen: the program really closed.</summary>
+    None,
+    /// <summary>A new process from the program's folder took over and kept running (a launcher stub, a restart).</summary>
+    NewProcess,
+    /// <summary>A copy of the program was already open and got the game (single-instance programs).</summary>
+    AlreadyOpen,
+}
+
 /// <summary>The Test and add step's test launch (#306): open one game, then close the program again.</summary>
 public static class TestLaunch
 {
+    /// <summary>
+    /// #311: the command as it was run, for the log and the failure's Advanced line:
+    /// <c>"D:\Apps\DuckStation\duckstation.exe" -batch -fullscreen "D:\Games\PS1\Xenogears (Disc 1).cue"</c>.
+    /// </summary>
+    public static string CommandLine(string program, IEnumerable<string> arguments) =>
+        string.Join(" ", new[] { program }.Concat(arguments).Select(Quote));
+
+    private static string Quote(string part) =>
+        part.Length > 0 && part.IndexOfAny([' ', '\t', '"']) < 0 ? part : "\"" + part.Replace("\"", "\\\"") + "\"";
+
+    /// <summary>#311: after a failed test, Test launch again is the primary, focused row and adding is "Add anyway".</summary>
+    public static string AddLabel(bool testFailed, GameFileScan scan, bool editing) =>
+        testFailed ? "Add anyway"
+        : editing ? $"Save and add {(scan.Games.Count == 1 ? "1 game" : $"{scan.Games.Count} games")}"
+        : AddLauncherFlow.AddButton(scan);
+
     /// <summary>How long the program must keep running for the test to count: a program that closes before this failed.</summary>
     public static readonly TimeSpan Settle = TimeSpan.FromSeconds(4);
 
     /// <param name="startError">Starting the process threw.</param>
     /// <param name="exitedEarly">The program closed by itself within <see cref="Settle"/>.</param>
-    public static (bool Ok, string Title, string Detail) Judge(string gameTitle, string programName, Exception? startError, bool exitedEarly, int? exitCode)
+    /// <param name="handOff">#311: the process Game Atlas started passed the game on: to a new process of the program
+    /// (still running: it opened), or to a copy of the program that was already open.</param>
+    public static (bool Ok, string Title, string Detail) Judge(string gameTitle, string programName, Exception? startError, bool exitedEarly, int? exitCode,
+        TestHandOff handOff = TestHandOff.None)
     {
+        if (startError is null && handOff == TestHandOff.NewProcess)
+            return (true, "Test launch worked", $"Opened \"{gameTitle}\" with {programName} and closed it again.");
+        if (startError is null && handOff == TestHandOff.AlreadyOpen)
+            return (true, $"Sent to the open {programName}", $"{programName} was already open, so \"{gameTitle}\" opened there. Game Atlas left it open.");
         if (startError is Win32Exception { NativeErrorCode: 2 or 3 })
             return (false, "Program not found", "Go back to Program and pick it again.");
         if (startError is Win32Exception { NativeErrorCode: 1223 })

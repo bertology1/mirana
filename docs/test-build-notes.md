@@ -97,6 +97,18 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
   hasn't changed since it read it, and puts it back if Steam never took it. log.txt notes each step ("Update: …").
   Game Atlas never starts an update by itself.
 
+### AM. Test launch with DuckStation (fix #311, reported on 0.27)
+- **Check:** Settings › Other platforms › Add launcher with DuckStation and your PS1 folder. On the last step the test
+  opens the game (full screen), closes it again and shows **Test launch worked**.
+- **If DuckStation was already open:** the game opens in that window and the test says **Sent to the open
+  DuckStation**; Game Atlas leaves it open.
+- **Check a real failure:** go back to Launch options, type something wrong (for example `-nosuchflag`), and test.
+  The failure shows, **Test launch again** is the focused purple button, **Add anyway** is a plain row under it, and
+  **Advanced** shows the exact command that was run.
+- **After it works:** "Scan and add N games" is the focused purple button again, as before.
+- **Not visible:** log.txt notes the exact command, the folder it ran in, and whether the program handed the game to
+  another copy of itself ("Other platforms: Test launch: …").
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

@@ -284,4 +284,25 @@ public class OtherPlatformsTests
             foreach (var b in banned)
                 Assert.DoesNotContain(b, t, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>#311: a program that hands the game on isn't "closed straight away"; the command is shown as run.</summary>
+    [Fact]
+    public void TestLaunchHandOffCommandAndAddAnyway()
+    {
+        Assert.True(TestLaunch.Judge("Xenogears", "DuckStation", null, true, 0, TestHandOff.NewProcess).Ok);
+        var open = TestLaunch.Judge("Xenogears", "DuckStation", null, true, 0, TestHandOff.AlreadyOpen);
+        Assert.True(open.Ok);
+        Assert.Equal("Sent to the open DuckStation", open.Title);
+        Assert.False(TestLaunch.Judge("Xenogears", "DuckStation", null, true, 0).Ok);
+        Assert.Equal("Program not found", TestLaunch.Judge("x", "y", new System.ComponentModel.Win32Exception(2), false, null, TestHandOff.NewProcess).Title);
+
+        var launch = OtherLaunch.For(@"D:\Apps\DuckStation\duckstation-qt.exe", "-batch -fullscreen \"{file}\"", @"D:\Games\PS1\Xenogears (Disc 1).cue");
+        Assert.Equal("D:\\Apps\\DuckStation\\duckstation-qt.exe -batch -fullscreen \"D:\\Games\\PS1\\Xenogears (Disc 1).cue\"",
+            TestLaunch.CommandLine(launch.Path, launch.Arguments));
+
+        var scan = new GameFileScan([new FoundGame("x", "Xenogears", ["a.cue", "b.cue"]), new FoundGame("y", "Vagrant Story", ["c.cue"])], 3, 1, 0);
+        Assert.Equal("Add anyway", TestLaunch.AddLabel(true, scan, false));
+        Assert.Equal("Scan and add 2 games", TestLaunch.AddLabel(false, scan, false));
+        Assert.Equal("Save and add 2 games", TestLaunch.AddLabel(false, scan, true));
+    }
 }
