@@ -72,6 +72,31 @@ files: to test, use a program and games you already have on the device.
 - **Check it stays:** restart the device: Home tiles still have no icons. Turn it **On** again: they come back at once.
 - **Not visible:** a screen reader reads the store with the tile's name either way ("Starfall Tactics, Steam").
 
+### AL. Update a game without starting it (#310)
+This uses a way of asking Steam to update that Steam doesn't document, so it may not work first time: whatever happens,
+Steam's window must never appear. If it doesn't work, note what the screen said and send log.txt.
+- **Find one:** a Steam game with the yellow **↻ Update available** badge on its tile (Steam has an update waiting).
+- **Check Game options:** **X** on it. Play keeps the focus and says **Update available** (with the size when Steam
+  knows it). Right under Play is **Update now**, a yellow ↻, "Downloads in the background". **Check for updates** is
+  gone from Manage.
+- **Check Update now:** **▼**, **A**. The row says "Starting the update…" with a spinner, then a toast "Updating …".
+  Steam doesn't appear (if Steam wasn't running, it starts hidden). The bottom bar shows "Updating …" with the %, and
+  the tile shows "↻ 42%" with a bar along the bottom.
+- **Check A while it updates:** **A** on the tile: nothing starts; a toast says "… is updating · 42%". Holding View
+  opens Game options.
+- **Check the end:** when it's done, the badge clears and a toast says "… is up to date".
+- **Check the Library:** while any game has an update waiting or running, the Library has an **Updates** pill after
+  Installed, with the count and "N games · X GB to download" under it (the size only when Steam knows every one). The
+  hints there are A Update, Y Update all, X Game options. **Y** starts every Steam update, one after another. The pill
+  goes when none are left.
+- **Check when it doesn't start:** if Steam hasn't taken the update after about a minute (two tries), a toast says
+  "Steam didn't start the update" and Update now shows the reason with **Ⓐ Try again**. Steam is never opened instead.
+- **Other stores:** an Xbox, Epic or GOG game with an update waiting has **Updates in [store logo]**, which opens that
+  store's downloads only when you press A.
+- **Not visible:** Game Atlas changes only the StateFlags number in the game's Steam file (appmanifest), only if the file
+  hasn't changed since it read it, and puts it back if Steam never took it. log.txt notes each step ("Update: …").
+  Game Atlas never starts an update by itself.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

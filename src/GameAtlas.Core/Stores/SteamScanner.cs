@@ -83,6 +83,7 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
                 PlaytimeMinutes = playtimes.TryGetValue(m.AppId, out var minutes) ? minutes : null,
                 Install = m.State,
                 InstallProgress = m.Progress,
+                UpdateBytes = m.UpdateBytes, // #310
                 Kind = type is not null && IsAppType(type) ? GameKind.App : GameKind.Game,
             });
         }
@@ -133,7 +134,7 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
         return result;
     }
 
-    public sealed record AppManifest(string AppId, string Name, string InstallDir, InstallState State, DateTimeOffset? LastPlayed, double? Progress = null)
+    public sealed record AppManifest(string AppId, string Name, string InstallDir, InstallState State, DateTimeOffset? LastPlayed, double? Progress = null, long? UpdateBytes = null)
     {
         public bool FullyInstalled => State == InstallState.Installed;
     }
@@ -173,7 +174,8 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
             state.GetString("installdir") ?? "",
             install,
             lastPlayed > 0 ? DateTimeOffset.FromUnixTimeSeconds(lastPlayed) : null,
-            progress);
+            progress,
+            install is InstallState.UpdateAvailable or InstallState.Updating ? SteamUpdater.UpdateBytes(acf) : null);
     }
 
     /// <summary>Prefer Steam's local library cache; fall back to the public CDN.</summary>

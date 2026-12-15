@@ -40,6 +40,10 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     /// <summary>#238: Manage › Uninstall and Check for updates, handed to the game's store.</summary>
     public event Action<Game>? UninstallRequested;
     public event Action<Game>? StoreUpdatesRequested;
+    /// <summary>#310: Update now: Game Atlas starts the update with the store in the background.</summary>
+    public event Action<Game>? UpdateRequested;
+    /// <summary>#310: the update being started (spinner), or why it didn't start ("Steam didn't start the update").</summary>
+    public Func<Game, (bool Starting, string? Problem)>? UpdateStateOf { get; set; }
     /// <summary>#308: Choose disc, for a game with several discs.</summary>
     public event Action<Game>? ChooseDiscRequested;
     /// <summary>#238: the size of an installed game's folder, once measured (null until then).</summary>
@@ -247,6 +251,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             Detail = PlayDetail(game, settings),
             Activate = () => LaunchRequested?.Invoke(game),
         });
+        if (UpdateRow(game) is { } update) rows.Add(update); // #310: right under Play; Play keeps the focus
         if (game.Other is { HasSeveralDiscs: true } several)
             rows.Add(new("chooseDisc", "Choose disc")
             {
@@ -270,12 +275,8 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         }
         rows.Add(MoveToApps(game));
         rows.Add(WrongGame(game));
-        // #238: the store does these; the store is shown by its logo.
-        rows.Add(new OptionRow("storeUpdates", "Check for updates")
-        {
-            Section = "Manage", Glyph = "\uE895", Detail = "The store updates the game",
-            Activate = () => StoreUpdatesRequested?.Invoke(game),
-        });
+        // #238: the store uninstalls when Game Atlas can't; the store is shown by its logo. #310: Check for updates is
+        // gone: Update now (under Play) shows when an update is waiting.
         rows.Add(new OptionRow("uninstall", "Uninstall")
         {
             Section = "Manage", Store = game.Store, Detail = GameManage.RowDetail(game, InstallSizeOf?.Invoke(game)),
@@ -284,10 +285,37 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         List.SetRows(rows, resetFocus);
     }
 
+    private static readonly Windows.UI.Color UpdateYellow = Windows.UI.Color.FromArgb(255, 0xE8, 0xB9, 0x31);
+
+    /// <summary>
+    /// #310: Update now, only while an update is waiting. Steam games update in the background (no Steam window); a
+    /// store that can't reads "Updates in [logo]" and opens its downloads page only when A is pressed.
+    /// </summary>
+    private OptionRow? UpdateRow(Game game)
+    {
+        if (game.Install != InstallState.UpdateAvailable || game.Other is not null) return null;
+        if (!GameManage.UpdatesInBackground(game))
+            return new OptionRow("update", "Updates in")
+            {
+                Glyph = "\uE895", GlyphColor = UpdateYellow, TrailingStore = game.Store,
+                Detail = "Opens its downloads", Activate = () => StoreUpdatesRequested?.Invoke(game),
+            };
+        var (starting, problem) = UpdateStateOf?.Invoke(game) ?? (false, null);
+        return new OptionRow("update", "Update now")
+        {
+            Glyph = problem is null ? "\uE895" : "\uE7BA", GlyphColor = problem is null ? UpdateYellow : Windows.UI.Color.FromArgb(255, 0xC9, 0x8A, 0x1B),
+            Detail = starting ? "Starting the update…" : problem is { } p ? $"{p} · Ⓐ Try again" : GameManage.UpdateRowDetail(game),
+            Busy = starting,
+            Enabled = !starting,
+            Activate = () => UpdateRequested?.Invoke(game),
+        };
+    }
+
     /// <summary>The Play row's second line; for Other platforms the program, the disc A plays, or what's missing (#307, #308).</summary>
     private static string PlayDetail(Game game, GameAtlasSettings settings)
     {
         var played = game.LastPlayed is { } when ? HomeView.LastPlayedText(when) : "Not played yet";
+        if (GameManage.PlayUpdateLine(game) is { } update) return update; // #310
         if (game.Other is not { } o) return played;
         if (o.ProgramMissing) return "Program not found";
         if (o.FileMissing) return "Game files not found";

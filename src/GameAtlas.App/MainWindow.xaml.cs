@@ -145,6 +145,7 @@ public sealed partial class MainWindow : Window
         // Game options (#62): the drawer closes before anything it opens, and B puts focus back on the same tile.
         GameOptions.BackRequested += CloseGameOptions;
         InitManage(); // #238
+        InitUpdates(); // #310
         InitSteamInstall(); // #281
         GameOptions.LaunchRequested += game => { CloseGameOptions(); Launch(game); };
         GameOptions.ArtworkRequested += game => { CloseGameOptions(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
@@ -1005,6 +1006,14 @@ public sealed partial class MainWindow : Window
         if (!game.IsInstalled)
         {
             Install(game);
+            return;
+        }
+        // #310: nothing launches mid-update; a toast says how far it is, and holding View opens Game options.
+        if (GameAtlas.App.Controls.GameTile.WithLiveProgress(_services.Library.Find(game.Id) ?? game) is { Install: InstallState.Updating } updating)
+        {
+            _services.Sounds.Play(UiSound.Bump);
+            ShowToast(new GameAtlas.Core.Notifications.Toast(GameAtlas.Core.Stores.GameManage.UpdatingToast(updating), Store: game.Store, HasAction: true),
+                () => OpenGameOptions(updating));
             return;
         }
         // #307/#308: Other platforms: the disc last played; a missing file or program explains itself instead.

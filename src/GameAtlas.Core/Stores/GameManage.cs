@@ -29,7 +29,26 @@ public static class GameManage
         _ => throw new ArgumentOutOfRangeException(nameof(game)),
     };
 
-    /// <summary>"Check for updates": the store's own downloads or the game's page, where it updates the game.</summary>
+    /// <summary>#310: Game Atlas starts the update itself, with the store in the background (Steam). Other stores update in their own app.</summary>
+    public static bool UpdatesInBackground(Game game) => game.Store == StoreId.Steam && game.Other is null;
+
+    /// <summary>#310: the Play row's second line while an update waits or runs; null otherwise.</summary>
+    public static string? PlayUpdateLine(Game game) => game.Install switch
+    {
+        InstallState.UpdateAvailable => game.UpdateBytes is > 0 and { } b ? $"Update available · {Activity.ActivityBoard.Size(b)}" : "Update available",
+        InstallState.Updating => game.InstallProgress is { } p ? $"Updating · {Math.Round(p * 100)}%" : "Updating",
+        _ => null,
+    };
+
+    /// <summary>#310: Update now's second line: "1.2 GB · Downloads in the background" (the store is the row's logo, never named).</summary>
+    public static string UpdateRowDetail(Game game) =>
+        game.UpdateBytes is > 0 and { } b ? $"{Activity.ActivityBoard.Size(b)} · Downloads in the background" : "Downloads in the background";
+
+    /// <summary>#310: the toast for A on a game that's updating: "Starfall Tactics is updating · 42%".</summary>
+    public static string UpdatingToast(Game game) =>
+        game.InstallProgress is { } p ? $"{game.Title} is updating · {Math.Round(p * 100)}%" : $"{game.Title} is updating";
+
+    /// <summary>The store's own downloads or the game's page, where it updates the game (stores that can't update in the background, #310).</summary>
     public static ManagePlan Updates(Game game) => game.Store switch
     {
         StoreId.Steam => new("steam://nav/downloads", "Steam's downloads are open"),

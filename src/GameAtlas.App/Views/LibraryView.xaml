@@ -21,6 +21,8 @@
         <!-- #307: on the Other platforms pill, a row of platform chips ("All 169", "PS1 42"…) narrows it further.
              LT/RT step through them before moving to the next pill; the chips can also be tapped. -->
         <StackPanel x:Name="PlatformRow" Grid.Row="1" Orientation="Horizontal" Spacing="10" Visibility="Collapsed" />
+        <!-- #310: under the Updates pill: "3 games · 4.8 GB to download". -->
+        <TextBlock x:Name="UpdatesLine" Grid.Row="1" Visibility="Collapsed" />
 
         <!-- #117: the grid starts 24 px under the pills, at 164 px from the top (#152), and fades through an opacity mask (EdgeFade): no solid strip
              over it, so the backdrop shows through the fade. -->

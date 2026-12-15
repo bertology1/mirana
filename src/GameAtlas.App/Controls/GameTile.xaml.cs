@@ -115,6 +115,9 @@ public sealed partial class GameTile : UserControl
 
     public static IReadOnlyCollection<string> LiveIds => Live.Keys;
 
+    /// <summary>#310: the game with its live install state and progress from the activity poll, if any.</summary>
+    internal static Game WithLiveProgress(Game game) => WithLive(game);
+
     /// <summary>The game as the tile shows it: with its live progress, if the store is installing or updating it.</summary>
     private static Game WithLive(Game game) =>
         Live.TryGetValue(game.Id, out var live) ? game with { Install = live.State, InstallProgress = live.Progress } : game;

@@ -42,6 +42,8 @@ public sealed record OptionRow(string Key, string Label)
     public StoreId? Store { get; init; }
     /// <summary>A Segoe Fluent Icons glyph before the label (the drawers give every entry one).</summary>
     public string? Glyph { get; init; }
+    /// <summary>#310: the glyph's colour when it isn't the text colour (Update now's ↻ in the update yellow).</summary>
+    public Color? GlyphColor { get; init; }
     /// <summary>Shows a chevron: activating opens a submenu.</summary>
     public bool Opens { get; init; }
     /// <summary>0–1: an inline slider under the label (brightness, volume, #24).</summary>
@@ -389,7 +391,7 @@ public sealed partial class OptionsList : UserControl
             {
                 Glyph = row.Glyph,
                 FontSize = TypeScale.Scaled(22),
-                Foreground = new SolidColorBrush(dim ? TypeScale.Disabled : TypeScale.Primary),
+                Foreground = new SolidColorBrush(dim ? TypeScale.Disabled : row.GlyphColor ?? TypeScale.Primary),
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(0, 0, 16, 0),
             };

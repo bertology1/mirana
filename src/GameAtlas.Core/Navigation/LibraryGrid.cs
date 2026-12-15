@@ -5,12 +5,14 @@ namespace GameAtlas.Core.Navigation;
 public enum LibrarySort { RecentlyPlayed, Title, PlayTime }
 
 /// <summary>A Library filter: everything, installed games, or one store.</summary>
-public sealed record LibraryFilter(string Key, string Label, StoreId? Store = null, bool InstalledOnly = false)
+public sealed record LibraryFilter(string Key, string Label, StoreId? Store = null, bool InstalledOnly = false, bool UpdatesOnly = false)
 {
     public static readonly LibraryFilter All = new("all", "All");
     public static readonly LibraryFilter Installed = new("installed", "Installed", InstalledOnly: true);
+    /// <summary>#310: games with an update waiting or running. Its pill shows only when there's one.</summary>
+    public static readonly LibraryFilter Updates = new("updates", "Updates", UpdatesOnly: true);
 
-    public bool Matches(Game g) => (Store is null || g.Store == Store) && (!InstalledOnly || g.IsInstalled);
+    public bool Matches(Game g) => (Store is null || g.Store == Store) && (!InstalledOnly || g.IsInstalled) && (!UpdatesOnly || g.HasUpdate);
 }
 
 /// <summary>
@@ -28,6 +30,9 @@ public static class LibraryGrid
             (LibraryFilter.All, games.Count),
             (LibraryFilter.Installed, games.Count(g => g.IsInstalled)),
         };
+        var updates = games.Count(g => g.HasUpdate);
+        if (updates > 0) list.Add((LibraryFilter.Updates, updates)); // #310: only while there's one
+
         foreach (var store in StoreOrder)
         {
             var n = games.Count(g => g.Store == store);
@@ -51,6 +56,16 @@ public static class LibraryGrid
             LibrarySort.PlayTime => shown.OrderByDescending(g => g.PlaytimeMinutes ?? 0).ThenBy(g => g.Title, byTitle),
             _ => shown.OrderByDescending(g => g.LastPlayed ?? DateTimeOffset.MinValue).ThenBy(g => g.Title, byTitle),
         }).ToList();
+    }
+
+    /// <summary>#310: the line under the Updates pill: "3 games · 4.8 GB to download" (the size only when every game's is known).</summary>
+    public static string UpdatesLine(IReadOnlyCollection<Game> withUpdates)
+    {
+        var n = withUpdates.Count;
+        var games = n == 1 ? "1 game" : $"{n} games";
+        var waiting = withUpdates.Where(g => g.Install == InstallState.UpdateAvailable).ToList();
+        if (waiting.Count == 0 || waiting.Any(g => g.UpdateBytes is not > 0)) return games;
+        return $"{games} · {Activity.ActivityBoard.Size(waiting.Sum(g => g.UpdateBytes!.Value))} to download";
     }
 
     public static string Label(LibrarySort sort) => sort switch

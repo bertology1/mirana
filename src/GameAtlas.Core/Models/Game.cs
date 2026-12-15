@@ -123,6 +123,10 @@ public sealed record Game
     public InstallState Install { get; init; } = InstallState.Installed;
     /// <summary>0–1 while <see cref="Install"/> is Updating or Installing, when the store reports it.</summary>
     public double? InstallProgress { get; init; }
+    /// <summary>#310: what an update waiting would download, when the store has worked it out (Steam's manifest). Else null.</summary>
+    public long? UpdateBytes { get; init; }
+    /// <summary>#310: an update is waiting or running.</summary>
+    public bool HasUpdate => Install is InstallState.UpdateAvailable or InstallState.Updating;
     /// <summary>Game or App, as the store classifies it (#73). The user can override it per game.</summary>
     public GameKind Kind { get; init; } = GameKind.Game;
     /// <summary>#307: a game from Other platforms: its program, platform and files. Null for store games.</summary>

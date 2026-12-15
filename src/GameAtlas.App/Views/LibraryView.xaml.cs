@@ -40,6 +40,13 @@ public sealed partial class LibraryView : UserControl, IInputView
     public event Action<Game>? LaunchRequested;
     public event Action? BackRequested;
     public event Action<Game>? OptionsRequested;
+    /// <summary>#310: A on a game in Library › Updates: update it without starting it.</summary>
+    public event Action<Game>? UpdateRequested;
+    /// <summary>#310: Y in Library › Updates: update every game there.</summary>
+    public event Action<IReadOnlyList<Game>>? UpdateAllRequested;
+
+    /// <summary>#310: on the Updates pill, A updates the focused game and Y updates them all.</summary>
+    private bool OnUpdates => _filterKey == LibraryFilter.Updates.Key;
 
     public LibraryView()
     {
@@ -119,13 +126,24 @@ public sealed partial class LibraryView : UserControl, IInputView
                 sounds.Play(UiSound.Open);
                 OptionsRequested?.Invoke(_shown[_index]);
                 break;
+            case GameAction.Y when OnUpdates:
+                sounds.Play(UiSound.Confirm);
+                UpdateAllRequested?.Invoke(_shown);
+                break;
             case GameAction.Y: CycleSort(); break;
             case GameAction.A when _index <= last && last >= 0:
                 if (Repeater.TryGetElement(_index) is GameTile pressed) Motion.PressFeedback(pressed);
-                LaunchRequested?.Invoke(_shown[_index]); break;
+                Activate(_shown[_index]); break;
             case GameAction.B: sounds.Play(UiSound.Back); BackRequested?.Invoke(); break;
             default: break;
         }
+    }
+
+    /// <summary>A (or a tap on the focused tile): Play, or on the Updates pill (#310) update a game whose update waits.</summary>
+    private void Activate(Game game)
+    {
+        if (OnUpdates && game.Install == InstallState.UpdateAvailable) { App.Services.Sounds.Play(UiSound.Confirm); UpdateRequested?.Invoke(game); }
+        else LaunchRequested?.Invoke(game);
     }
 
     private void CycleSort()
@@ -178,6 +196,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         PillRow.Height = PageLayout.PillHeight;
         Repeater.Margin = new Thickness(PageLayout.Margin, PageLayout.Gap, PageLayout.Margin, 32);
         PlatformRow.Margin = new Thickness(PageLayout.Margin, 16, PageLayout.Margin, 0);
+        UpdatesLine.Margin = new Thickness(PageLayout.Margin, 14, PageLayout.Margin, 0);
         if (Scroller.ActualWidth > 0) SizeTiles(Scroller.ActualWidth);
     }
 
@@ -191,6 +210,8 @@ public sealed partial class LibraryView : UserControl, IInputView
     private void ApplyType()
     {
         TypeScale.Style(EmptyText, TypeScale.BodyToken);
+        TypeScale.Style(UpdatesLine, TypeScale.BodyToken);
+        UpdatesLine.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
         EmptyText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
     }
 
@@ -212,6 +233,8 @@ public sealed partial class LibraryView : UserControl, IInputView
         if (_platform is not null && !_platforms.Any(p => p.Platform == _platform)) _platform = null;
         _shown = LibraryGrid.Apply(_games, filter, _sort, filter.Key == LibraryGrid.OtherKey ? _platform : null);
         BuildPlatformRow();
+        UpdatesLine.Text = filter.UpdatesOnly ? LibraryGrid.UpdatesLine(_shown) : "";
+        UpdatesLine.Visibility = filter.UpdatesOnly ? Visibility.Visible : Visibility.Collapsed;
 
         Repeater.ItemsSource = _shown;
         // A new filter crossfades the grid in 150 ms (#101).
@@ -257,7 +280,13 @@ public sealed partial class LibraryView : UserControl, IInputView
         // #307: a game from Other platforms says which program it opens with.
         if (_index < _shown.Count && _shown[_index].Other is { } other)
             hints.Add(("", GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.OpensWith(other)));
-        hints.AddRange([("X", "Game options"), ("Y", $"Sort: {LibraryGrid.Label(_sort)}"), ("B", "Home"), ("A", install ? "Install" : "Play")]);
+        if (OnUpdates)
+        {
+            // #310: as in the mockup: A Update, Y Update all, X Game options, B Back.
+            var updating = _index < _shown.Count && _shown[_index].Install == InstallState.Updating;
+            hints.AddRange([("X", "Game options"), ("Y", "Update all"), ("B", "Home"), ("A", updating ? "Progress" : "Update")]);
+        }
+        else hints.AddRange([("X", "Game options"), ("Y", $"Sort: {LibraryGrid.Label(_sort)}"), ("B", "Home"), ("A", install ? "Install" : "Play")]);
         Hints.SetHints([.. hints]);
     }
 
@@ -339,7 +368,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     {
         var index = Repeater.GetElementIndex((UIElement)sender);
         if (index < 0) return;
-        if (index == _index) LaunchRequested?.Invoke(_shown[index]);
+        if (index == _index) Activate(_shown[index]);
         else Select(index, scroll: true);
     }
 

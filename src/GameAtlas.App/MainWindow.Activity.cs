@@ -124,6 +124,7 @@ public sealed partial class MainWindow
             // A new install the library doesn't have yet, or one that finished: a quiet sync puts it on Home and in the
             // Library (marked as installing) or makes it a normal installed tile.
             var started = ids.Except(_downloading).Any(id => AllGames.All(g => g.Id != id));
+            NoteUpdatesFinished(ids, downloads); // #310: "is up to date", or why it stopped
             var finished = _downloading.Except(ids).Any();
             _downloading = ids;
             if ((started || finished) && !_syncing) _ = SyncAsync(announce: false);
