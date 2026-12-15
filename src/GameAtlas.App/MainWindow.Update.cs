@@ -1,4 +1,5 @@
 using GameAtlas.App.Services;
+using GameAtlas.Core.Activity;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Notifications;
 using GameAtlas.Core.Stores;
