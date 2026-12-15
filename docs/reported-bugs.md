@@ -5,7 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
-| 2026-12-15 | 0.27 | Other platforms › Add launcher › Test and add, with DuckStation as the program: the test launch reports "The program closed straight away · 'Xenogears' may not have opened. Check Launch options, then test again." The program didn't open the game. | Waiting |
+| 2026-12-15 | 0.27 | Other platforms › Add launcher › Test and add, with DuckStation as the program: the test launch reports "The program closed straight away · 'Xenogears' may not have opened. Check Launch options, then test again." The program didn't open the game. | #311 |
 | 2026-12-12 | 0.25 | Square artwork on Home doesn't persist: after a restart, Home goes back to posters (#287). | #302 |
 | 2026-12-12 | 0.25 | The drifting smoke at the bottom of Home doesn't move any more (#278). | #303 |
 | 2026-12-11 | 0.25.700.0 or earlier | The Game Bar widget shows blank (nothing in it). | #301 |
