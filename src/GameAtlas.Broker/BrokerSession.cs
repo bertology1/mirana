@@ -237,7 +237,10 @@ public sealed class BrokerSession(string dataDir)
         _imageState = _image.Read();
         _imageError = null;
         if (_imageState is { } s)
-            Log.Write($"Image: saturation {(s.SaturationSupported ? $"{s.Saturation} ({s.SaturationRange.Min}–{s.SaturationRange.Max})" : "not supported")}, " +
+            Log.Write($"Image: brightness {(s.BrightnessSupported ? $"{s.Brightness} ({s.BrightnessRange.Min}–{s.BrightnessRange.Max})" : "not supported")}, " +
+                $"contrast {(s.ContrastSupported ? $"{s.Contrast} ({s.ContrastRange.Min}–{s.ContrastRange.Max})" : "not supported")}, " +
+                $"gamma {(s.GammaSupported ? ImageTab.GammaText(s.Gamma) : "not shown (no sRGB re-gamma, e.g. HDR)")}, " +
+                $"saturation {(s.SaturationSupported ? $"{s.Saturation} ({s.SaturationRange.Min}–{s.SaturationRange.Max})" : "not supported")}, " +
                 $"sharpening {(s.SharpeningSupported ? $"{(s.SharpeningOn ? "on" : "off")} {s.Sharpness} ({s.SharpnessRange.Min}–{s.SharpnessRange.Max})" : "not supported")}, " +
                 $"sharpen desktop {(s.SharpenDesktopSupported ? s.SharpenDesktopOn ? "on" : "off" : "not supported")}");
     }

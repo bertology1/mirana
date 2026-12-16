@@ -21,9 +21,15 @@ internal sealed unsafe class AdlxDisplay : IImageDriver, IDisposable
     // IADLXGPUList / IADLXDisplayList.
     private const int ListSize = 3, ListAtTyped = 11;
     // IADLXDisplayServices.
-    private const int DispGetDisplays = 4, DispGetCustomColor = 16;
-    // IADLXDisplayCustomColor.
+    private const int DispGetDisplays = 4, DispGetGamma = 7, DispGetCustomColor = 16;
+    // IADLXDisplayCustomColor: Hue 3–6, Saturation 7–10, Brightness 11–14, Contrast 15–18 (Is…Supported, Get…Range, Get…, Set…).
     private const int IsSaturationSupported = 7, GetSaturationRange = 8, GetSaturation = 9, SetSaturationSlot = 10;
+    private const int IsBrightnessSupported = 11, IsContrastSupported = 15; // each followed by its range, get and set
+    // IADLXDisplayGamma (#312): ADLX has no single gamma value; a re-gamma coefficient curve stands in for one.
+    private const int IsSupportedReGammaSRGB = 3, IsCurrentReGammaSRGB = 8, IsCurrentRegammaCoefficient = 13,
+        GetGammaCoefficient = 17, SetReGammaSRGB = 18, SetReGammaCoefficient = 23;
+    /// <summary>The sRGB curve as ADLX's coefficients (its own sample's values); only the exponent changes with Gamma.</summary>
+    private const int SrgbA0 = 31308, SrgbA1 = 12920, SrgbA2 = 55, SrgbA3 = 55, SrgbGamma = 2400;
     // IADLX3DSettingsServices, and IADLX3DSettingsServices2 (Sharpen Desktop).
     private const int GetImageSharpening = 6, GetImageSharpenDesktop = 18;
     // IADLX3DImageSharpening.
@@ -33,6 +39,16 @@ internal sealed unsafe class AdlxDisplay : IImageDriver, IDisposable
 
     [StructLayout(LayoutKind.Sequential)]
     private struct IntRange { public int Min, Max, Step; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RegammaCoeff { public int A0, A1, A2, A3, Gamma; }
+
+    /// <summary>
+    /// Room for any answer: a call's result is read from a buffer bigger than the value it should write, so a driver
+    /// that writes more than expected (an interface laid out differently) can't overwrite anything else (#312 spike).
+    /// </summary>
+    [StructLayout(LayoutKind.Sequential, Size = 64)]
+    private struct Answer { public int A, B, C, D, E; }
 
     private readonly object _gate = new();
     private nint _dll;
@@ -75,6 +91,19 @@ internal sealed unsafe class AdlxDisplay : IImageDriver, IDisposable
                 var state = new ImageState();
                 WithCustomColors(colors =>
                 {
+                    // #312: Brightness and Contrast, from the first screen that supports each (the built-in one first).
+                    foreach (var c in colors)
+                    {
+                        if (ReadColor(c, IsBrightnessSupported) is not { } b) continue;
+                        state = state with { BrightnessSupported = true, Brightness = b.Value, BrightnessRange = b.Range };
+                        break;
+                    }
+                    foreach (var c in colors)
+                    {
+                        if (ReadColor(c, IsContrastSupported) is not { } k) continue;
+                        state = state with { ContrastSupported = true, Contrast = k.Value, ContrastRange = k.Range };
+                        break;
+                    }
                     foreach (var c in colors)
                     {
                         byte supported = 0;
@@ -88,6 +117,15 @@ internal sealed unsafe class AdlxDisplay : IImageDriver, IDisposable
                             SaturationRange = new ImageRange(range.Min, range.Max, Math.Max(1, range.Step)),
                         };
                         return; // the built-in screen first: what the player sees
+                    }
+                });
+                WithGammas(gammas =>
+                {
+                    foreach (var g in gammas)
+                    {
+                        if (ReadGamma(g) is not { } value) continue;
+                        state = state with { GammaSupported = true, Gamma = value };
+                        break;
                     }
                 });
                 WithSharpening((sharpening, desktop) =>
@@ -128,6 +166,77 @@ internal sealed unsafe class AdlxDisplay : IImageDriver, IDisposable
         });
         return ok;
     });
+
+    public bool SetBrightness(int value) => SetColor("brightness", IsBrightnessSupported, value);
+    public bool SetContrast(int value) => SetColor("contrast", IsContrastSupported, value);
+
+    /// <summary>
+    /// #312: Gamma 1.00 puts every screen back on the standard sRGB curve (never a flat custom ramp); any other value is
+    /// the sRGB curve with its exponent scaled, so higher lifts dark areas.
+    /// </summary>
+    public bool SetGamma(int hundredths) => Set("gamma", () =>
+    {
+        var ok = false;
+        WithGammas(gammas =>
+        {
+            foreach (var g in gammas)
+            {
+                Answer supported = default;
+                if (Call(g, IsSupportedReGammaSRGB, &supported) != Ok || supported.A == 0) continue;
+                if (hundredths == ImageTab.DefaultGamma)
+                    ok |= Succeeded(((delegate* unmanaged<nint, int>)Slot(g, SetReGammaSRGB))(g));
+                else
+                {
+                    var coeff = new RegammaCoeff { A0 = SrgbA0, A1 = SrgbA1, A2 = SrgbA2, A3 = SrgbA3, Gamma = SrgbGamma * hundredths / 100 };
+                    ok |= Succeeded(((delegate* unmanaged<nint, RegammaCoeff, int>)Slot(g, SetReGammaCoefficient))(g, coeff));
+                }
+            }
+        });
+        return ok;
+    });
+
+    /// <summary>A custom-colour value (Brightness, Contrast): its supported, range, get and set slots follow each other.</summary>
+    private static (int Value, ImageRange Range)? ReadColor(nint color, int isSupportedSlot)
+    {
+        Answer supported = default, range = default, value = default;
+        if (Call(color, isSupportedSlot, &supported) != Ok || (supported.A & 0xFF) == 0) return null;
+        if (Call(color, isSupportedSlot + 1, &range) != Ok || Call(color, isSupportedSlot + 2, &value) != Ok) return null;
+        if (range.B <= range.A || value.A < range.A || value.A > range.B) return null; // not a sensible answer: leave it out
+        return (value.A, new ImageRange(range.A, range.B, Math.Max(1, range.C)));
+    }
+
+    private bool SetColor(string what, int isSupportedSlot, int value) => Set(what, () =>
+    {
+        var ok = false;
+        WithCustomColors(colors =>
+        {
+            foreach (var c in colors)
+            {
+                Answer supported = default;
+                if (Call(c, isSupportedSlot, &supported) == Ok && (supported.A & 0xFF) != 0)
+                    ok |= Succeeded(CallInt(c, isSupportedSlot + 3, value));
+            }
+        });
+        return ok;
+    });
+
+    /// <summary>
+    /// #312: the screen's gamma in hundredths, or null when it can't be shown: no sRGB re-gamma (HDR's PQ curve, a
+    /// custom ramp from another tool), or a coefficient that doesn't look like one.
+    /// </summary>
+    private static int? ReadGamma(nint gamma)
+    {
+        Answer supported = default, srgb = default, coefficient = default;
+        if (Call(gamma, IsSupportedReGammaSRGB, &supported) != Ok || (supported.A & 0xFF) == 0) return null;
+        if (Call(gamma, IsCurrentReGammaSRGB, &srgb) == Ok && (srgb.A & 0xFF) != 0) return ImageTab.DefaultGamma;
+        if (Call(gamma, IsCurrentRegammaCoefficient, &coefficient) != Ok || (coefficient.A & 0xFF) == 0) return null;
+        Answer coeff = default;
+        if (Call(gamma, GetGammaCoefficient, &coeff) != Ok) return null;
+        var exponent = coeff.E;
+        if (exponent < 1000 || exponent > 5000) return null;
+        var hundredths = (int)Math.Round(exponent * 100.0 / SrgbGamma / ImageTab.GammaStep) * ImageTab.GammaStep;
+        return Math.Clamp(hundredths, ImageTab.MinGamma, ImageTab.MaxGamma);
+    }
 
     public bool SetSharpening(bool on) => Set("sharpening", () =>
     {
@@ -190,6 +299,36 @@ internal sealed unsafe class AdlxDisplay : IImageDriver, IDisposable
         finally
         {
             foreach (var c in colors) Unref(c);
+            foreach (var d in items) Unref(d);
+            Unref(displays);
+            Unref(services);
+        }
+    }
+
+    /// <summary>#312: each screen's IADLXDisplayGamma, the built-in one first.</summary>
+    private void WithGammas(Action<List<nint>> use)
+    {
+        nint services = 0, displays = 0;
+        var gammas = new List<nint>();
+        var items = new List<nint>();
+        try
+        {
+            if (Call(_system, SysGetDisplaysServices, &services) != Ok || services == 0) return;
+            if (Call(services, DispGetDisplays, &displays) != Ok || displays == 0) return;
+            var count = ((delegate* unmanaged<nint, uint>)Slot(displays, ListSize))(displays);
+            for (uint i = 0; i < count; i++)
+            {
+                nint display = 0, gamma = 0;
+                if (((delegate* unmanaged<nint, uint, nint*, int>)Slot(displays, ListAtTyped))(displays, i, &display) != Ok || display == 0) continue;
+                items.Add(display);
+                if (((delegate* unmanaged<nint, nint, nint*, int>)Slot(services, DispGetGamma))(services, display, &gamma) == Ok && gamma != 0)
+                    gammas.Add(gamma);
+            }
+            use(gammas);
+        }
+        finally
+        {
+            foreach (var g in gammas) Unref(g);
             foreach (var d in items) Unref(d);
             Unref(displays);
             Unref(services);

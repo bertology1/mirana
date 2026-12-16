@@ -20,7 +20,7 @@ public class ImageTabTests
         var rows = ImageTab.Rows(Amd);
         Assert.Equal([ImageTab.SaturationId, ImageTab.SharpeningId, ImageTab.StrengthId, ImageTab.ResetId], rows.Select(r => r.Id));
         Assert.Equal("100%", rows[0].Value);
-        Assert.Equal("Colour", rows[0].Group);
+        Assert.Equal("Picture", rows[0].Group);
         Assert.Equal("Sharpening", rows[1].Group);
         Assert.Equal("Off", rows[1].Value);
         Assert.True(rows[2].Dimmed); // focusable but dimmed while sharpening is off
@@ -122,8 +122,74 @@ public class ImageTabTests
         var back = WidgetProtocol.Deserialize(WidgetProtocol.Serialize(view))!;
         Assert.Equal("image", back.Tab);
         Assert.Equal(2, back.Tabs.Count);
-        Assert.Equal("Colour", back.ImageRows[0].Group);
+        Assert.Equal("Picture", back.ImageRows[0].Group);
         Assert.Equal(4, back.ImageRows.Count);
+    }
+
+    private static readonly ImageState Picture = Amd with
+    {
+        BrightnessSupported = true, Brightness = 0, BrightnessRange = new(-100, 100, 1),
+        ContrastSupported = true, Contrast = 100, ContrastRange = new(0, 200, 1),
+        GammaSupported = true, Gamma = 100,
+    };
+
+    [Fact]
+    public void Picture_group_has_brightness_contrast_gamma_then_saturation()
+    {
+        var rows = ImageTab.Rows(Picture);
+        Assert.Equal([ImageTab.BrightnessId, ImageTab.ContrastId, ImageTab.GammaId, ImageTab.SaturationId, ImageTab.SharpeningId, ImageTab.StrengthId, ImageTab.ResetId], rows.Select(r => r.Id));
+        Assert.Equal(["0", "100%", "1.00", "100%"], rows.Take(4).Select(r => r.Value));
+        Assert.Equal("Picture", rows[0].Group);
+        Assert.All(rows.Skip(1).Take(3), r => Assert.Null(r.Group));
+        Assert.Equal("Black level, not the screen backlight. 0 is the default.", rows[0].Help);
+        Assert.Equal("Higher lifts dark areas. 1.00 is the default.", rows[2].Help);
+    }
+
+    [Fact]
+    public void In_HDR_unsupported_rows_are_left_out_and_the_group_moves_up()
+    {
+        var hdr = Picture with { GammaSupported = false, SaturationSupported = false, BrightnessSupported = false };
+        var rows = ImageTab.Rows(hdr);
+        Assert.Equal([ImageTab.ContrastId, ImageTab.SharpeningId, ImageTab.StrengthId, ImageTab.ResetId], rows.Select(r => r.Id));
+        Assert.Equal("Picture", rows[0].Group);
+        Assert.True(new ImageState { ContrastSupported = true }.AnySupported);
+    }
+
+    [Fact]
+    public void Brightness_steps_as_an_offset_across_the_drivers_range()
+    {
+        var up = ImageTab.Adjust(Picture, ImageTab.BrightnessId, 1)!;
+        Assert.Equal(10, up.Brightness);
+        Assert.Equal("+1", ImageTab.Rows(ImageTab.Apply(Picture, up))[0].Value);
+        Assert.Equal(-10, ImageTab.Adjust(Picture, ImageTab.BrightnessId, -1)!.Brightness);
+        Assert.Equal("−3", ImageTab.Rows(Picture with { Brightness = -30 })[0].Value);
+        Assert.Null(ImageTab.Adjust(Picture with { Brightness = 100 }, ImageTab.BrightnessId, 1)); // +10 is the end
+        Assert.Equal(1, ImageTab.Adjust(Picture with { BrightnessRange = new(-5, 5, 1) }, ImageTab.BrightnessId, 1)!.Brightness);
+    }
+
+    [Fact]
+    public void Contrast_and_gamma_step_and_stop_at_their_ends()
+    {
+        Assert.Equal(105, ImageTab.Adjust(Picture, ImageTab.ContrastId, 1)!.Contrast);
+        Assert.Null(ImageTab.Adjust(Picture with { Contrast = 0 }, ImageTab.ContrastId, -1));
+        Assert.Equal(105, ImageTab.Adjust(Picture, ImageTab.GammaId, 1)!.Gamma);
+        Assert.Equal(95, ImageTab.Adjust(Picture, ImageTab.GammaId, -1)!.Gamma);
+        Assert.Null(ImageTab.Adjust(Picture with { Gamma = 150 }, ImageTab.GammaId, 1));
+        Assert.Null(ImageTab.Adjust(Picture with { Gamma = 70 }, ImageTab.GammaId, -1));
+        Assert.Equal("1.35", ImageTab.Rows(Picture with { Gamma = 135 })[2].Value);
+    }
+
+    [Fact]
+    public void Reset_puts_all_four_back_and_gamma_on_the_standard_curve()
+    {
+        var changed = Picture with { Brightness = 30, Contrast = 120, Gamma = 125, Saturation = 140, SharpeningOn = true, Sharpness = 40 };
+        var reset = ImageTab.Press(changed, ImageTab.ResetId)!;
+        Assert.Equal(new ImageChange(Saturation: 100, Sharpening: false, Sharpness: 80, Brightness: 0, Contrast: 100, Gamma: 100), reset);
+        var driver = new FakeDriver();
+        Assert.True(ImageTab.Write(driver, reset));
+        Assert.Equal(["brightness 0", "contrast 100", "gamma 100", "sat 100", "strength 80", "sharp False"], driver.Calls);
+        // Rows the driver doesn't support aren't reset either.
+        Assert.Null(ImageTab.Defaults(Amd).Gamma);
     }
 
     private sealed class FakeDriver : IImageDriver
@@ -132,6 +198,9 @@ public class ImageTabTests
         public bool Refuse { get; set; }
         public ImageState? Read() => Amd;
         public bool SetSaturation(int value) { Calls.Add($"sat {value}"); return !Refuse; }
+        public bool SetBrightness(int value) { Calls.Add($"brightness {value}"); return !Refuse; }
+        public bool SetContrast(int value) { Calls.Add($"contrast {value}"); return !Refuse; }
+        public bool SetGamma(int hundredths) { Calls.Add($"gamma {hundredths}"); return !Refuse; }
         public bool SetSharpening(bool on) { Calls.Add($"sharp {on}"); return !Refuse; }
         public bool SetSharpness(int value) { Calls.Add($"strength {value}"); return !Refuse; }
         public bool SetSharpenDesktop(bool on) { Calls.Add($"desktop {on}"); return !Refuse; }

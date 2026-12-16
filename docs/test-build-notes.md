@@ -125,6 +125,23 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
   longer save the defaults over them. Your apps and launchers are also kept in kept-lists.json, and put back if
   settings.json ever loses them (log.txt: "Settings: Put back 2 apps…").
 
+### AO. Game Bar widget › Image: Brightness, Contrast and Gamma (#312)
+- **Check:** start a borderless game, open the widget (Game Bar), RT to **Image**. The first group is now
+  **Picture**: Brightness, Contrast, Gamma, Saturation, then the Sharpening group as before.
+- **Brightness:** ◀▶ moves from −10 to +10, 0 is the default; the picture's black level changes straight away. With
+  Brightness focused, the line under it says "Black level, not the screen backlight. 0 is the default."
+- **Contrast:** ◀▶ in steps of 5%, 100% is the default.
+- **Gamma:** ◀▶ in steps of 0.05 from 0.70 to 1.50, 1.00 is the default; higher lifts the dark areas.
+- **Reset to driver defaults** (A): Brightness 0, Contrast 100%, Gamma 1.00, Saturation 100%, sharpening off.
+- **Check they stay:** close the game, open the widget on the desktop: the values are the same. Restart the Ally X:
+  still the same. Sleep and wake the Ally X with Gamma at 1.30: the picture keeps it (please say if it doesn't).
+- **AMD Software:** change Brightness in AMD Software › Display › Custom Color, open the widget's Image tab again:
+  the new value shows.
+- **HDR on:** rows the driver doesn't support there (often Gamma and Saturation) aren't shown at all.
+- **Not visible:** Gamma is the driver's re-gamma curve: 1.00 and Reset put the screen back on the standard sRGB
+  curve. broker.log notes each value read ("Image: brightness 0 (-100–100), contrast 100 (0–200), gamma 1.00, …").
+  If Gamma doesn't change the picture or misbehaves, tell me and it comes out of this release.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
