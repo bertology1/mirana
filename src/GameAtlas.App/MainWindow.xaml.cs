@@ -219,11 +219,7 @@ public sealed partial class MainWindow : Window
         Shell.Loaded += async (_, _) =>
         {
             try { await StartAsync(); }
-            catch (Exception ex)
-            {
-                CrashLog.Write("Start", ex);
-                ShowToast("Something went wrong while starting. Details are in crash.txt.");
-            }
+            catch (Exception ex) { StartProblem("Start", ex); }
         };
 
         VersionText.Text = VersionLabel.Format(SystemIntegration.FullVersion, SystemIntegration.BuildKind);
@@ -246,21 +242,23 @@ public sealed partial class MainWindow : Window
         Shell.Focus(FocusState.Programmatic);
         _foreground.TakeForeground(); // #33: at sign-in Windows may not hand over the foreground on the first try
         _settings = await _services.Settings.LoadAsync();
-        RestoreInGameControls(); // #214
-        RestoreTermsConsent(); // #289
-        RestoreSquareTiles(); // #302
         _settingsLoaded = true;
-        if (!_settings.AppsSeeded)
+        Step("In-game controls", RestoreInGameControls); // #214
+        Step("Beta Terms", RestoreTermsConsent); // #289
+        Step("Square artwork", RestoreSquareTiles); // #302
+        if (!_settings.AppsSeeded || _services.Settings.Restored is not null)
         {
             // Apps starts with the Microsoft Store in it, marked "Added for you" (#74). Once: removing it sticks.
+            // #313: apps or launchers the settings file had lost, put back from kept-lists.json, are saved again too.
+            if (_services.Settings.Restored is { } back) CrashLog.Note("Settings", $"Put back {back} the settings file had lost");
             _settings = AppsCatalog.Seed(_settings);
-            _ = _services.Settings.SaveAsync(_settings);
+            _ = _services.Settings.SaveAsync(_settings).ContinueWith(t => CrashLog.Write("Saving settings", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
         }
         _services.CurrentSettings = _settings;
         Toasts.Position = _settings.NotificationPosition;
-        ApplyLook(_settings);
+        Step("Look", () => ApplyLook(_settings));
         CrashLog.Note("Settings", $"Loaded: font style {_settings.FontStyle}{(_settings.EasyReadText ? ", easy-read text" : "")}"); // #235
-        ShowProfile(_services.Profile.Cached()); // instant, offline
+        Step("Profile", () => ShowProfile(_services.Profile.Cached())); // instant, offline
         _ = _services.Sounds.PlayWhenReadyAsync(UiSound.Startup);
         if (IsDemo)
         {
@@ -274,16 +272,44 @@ public sealed partial class MainWindow : Window
         // #261: first run: the Beta Terms come first. The library loads behind them; nothing that changes anything
         // (Lossless Scaling, crash reports, sync, the widget's hand-off) starts before the player agrees.
         var terms = AskForTermsAsync();
-        ApplyLibrary(await _services.Library.LoadAsync());
-        RestyleAfterStart();
+        // #314: each step on its own, so one that fails at sign-in doesn't skip the rest (the Apps tab, the sync).
+        try { ApplyLibrary(await _services.Library.LoadAsync()); }
+        catch (Exception ex) { StartProblem("Library", ex); ShowGames([]); }
+        Step("Look", RestyleAfterStart);
         await terms;
-        _ = InitActivityAsync(); // #237
-        _ = CatchUpFrameGenAsync(); // #122/#123: find LS, retry unwritten changes, start it if a game uses it
-        MaybeOfferCrashReport();
-        _ = BackFromWidgetAsync(); // #163: started from the widget's "Open in Game Atlas"
-        _ = SyncAsync(announce: false); // refresh in the background on every start
-        MaybeCheckForUpdates();
-        _ = DueRemindersAsync();
+        Step("Activity", () => _ = InitActivityAsync()); // #237
+        Step("Frame generation", () => _ = CatchUpFrameGenAsync()); // #122/#123: find LS, retry unwritten changes, start it if a game uses it
+        Step("Crash report", MaybeOfferCrashReport);
+        Step("Widget", () => _ = BackFromWidgetAsync()); // #163: started from the widget's "Open in Game Atlas"
+        Step("Sync", () => _ = SyncAsync(announce: false)); // refresh in the background on every start
+        Step("Updates", MaybeCheckForUpdates);
+        Step("Reminders", () => _ = DueRemindersAsync());
+    }
+
+    /// <summary>#314: one start-up step. A failure is logged and noted once; the steps after it still run.</summary>
+    private void Step(string what, Action step)
+    {
+        try { step(); }
+        catch (Exception ex) { StartProblem(what, ex); }
+    }
+
+    /// <summary>
+    /// #314: a start-up step failed. Logged every time; the toast names the part and shows once per problem, so the
+    /// same one isn't shown again at every start.
+    /// </summary>
+    private void StartProblem(string what, Exception ex)
+    {
+        CrashLog.Write($"Start: {what}", ex);
+        var signature = $"{what}|{ex.GetType().FullName}|{ex.TargetSite?.Name}";
+        var file = Path.Combine(_services.DataDir, "once", "start-problem");
+        try
+        {
+            if (File.Exists(file) && File.ReadAllText(file) == signature) return;
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, signature);
+        }
+        catch (Exception io) when (io is IOException or UnauthorizedAccessException) { }
+        ShowToast($"Part of Game Atlas ({what}) didn't start. Everything else works; details are in crash.txt.");
     }
 
     /// <summary>Release-day reminders (For You, #76): a toast on the day, then the reminder is done.</summary>
@@ -649,12 +675,19 @@ public sealed partial class MainWindow : Window
     /// </summary>
     private void ShowGames(IReadOnlyList<Game> all)
     {
+        // #313: Apps first, and each view on its own: one that fails must not leave the others (the Apps tab) empty.
+        Guard("Apps", () => Apps.SetApps(AppsCatalog.Apps(all, _settings.KindOverrides, _settings.UserApps)));
         var games = AppsCatalog.Games(all, _settings.KindOverrides);
-        Home.SetGames(games);
-        Library.SetGames(games);
-        Search.SetGames(games);
-        Apps.SetApps(AppsCatalog.Apps(all, _settings.KindOverrides, _settings.UserApps));
+        Guard("Home", () => Home.SetGames(games));
+        Guard("Library", () => Library.SetGames(games));
+        Guard("Search", () => Search.SetGames(games));
         RefreshAnalytics();
+
+        static void Guard(string view, Action show)
+        {
+            try { show(); }
+            catch (Exception ex) { CrashLog.Write($"Showing games: {view}", ex); }
+        }
     }
 
     /// <summary>Analytics (#76-#81) from the games (not apps), achievements, sessions and the battery report.</summary>
@@ -754,6 +787,8 @@ public sealed partial class MainWindow : Window
         Home.RefreshTiles();
         RefreshSettings();
         if (GameOptions.IsOpen) GameOptions.Refresh(null);
+        // #313: never before settings.json was read: the defaults saved over it would lose every app and choice.
+        if (!_settingsLoaded) { CrashLog.Note("Settings", "Not saved: the settings hadn't loaded yet"); return; }
         // A save that fails (the file held by another program) must never close Game Atlas: the change stays in use
         // and goes to disk with the next save.
         try { await _services.Settings.SaveAsync(next); }

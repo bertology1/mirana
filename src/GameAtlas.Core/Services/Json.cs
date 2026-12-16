@@ -10,6 +10,7 @@ namespace GameAtlas.Core.Services;
 [JsonSourceGenerationOptions(JsonSerializerDefaults.Web, WriteIndented = true)]
 [JsonSerializable(typeof(GameLibrary))]
 [JsonSerializable(typeof(GameAtlasSettings))]
+[JsonSerializable(typeof(KeptLists))]
 [JsonSerializable(typeof(EpicScanner.EpicManifest))]
 [JsonSerializable(typeof(Dictionary<string, GameArt>))]
 [JsonSerializable(typeof(Dictionary<string, Art.AutoArt>))]
@@ -29,9 +30,9 @@ internal static class Json
             await using var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 4096, useAsync: true);
             return await JsonSerializer.DeserializeAsync(s, type, ct);
         }
-        catch (JsonException)
+        catch (Exception ex) when (ex is JsonException or NotSupportedException)
         {
-            return default; // corrupt cache: start over
+            return default; // corrupt cache (or a shape this build can't read, #314): start over
         }
     }
 

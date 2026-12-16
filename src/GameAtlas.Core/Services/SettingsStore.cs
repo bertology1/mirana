@@ -35,7 +35,17 @@ public sealed class SettingsStore(string file)
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
                 if (_value is not null) return _value; // read again next time
-                if (attempt >= 20) throw;
+                if (attempt >= 50)
+                {
+                    // #314: at sign-in the file can stay busy for seconds (a virus scan, the widget's broker). The last
+                    // good copy rather than failing the whole start; the real file is read again at the next load.
+                    if (await ReadBackupAsync() is { } busyBackup)
+                    {
+                        Log?.Invoke($"settings.json stayed busy ({ex.GetType().Name}); using the last good copy (settings.json.bak) for now");
+                        return Finish(busyBackup, keepStamp: false);
+                    }
+                    throw;
+                }
                 await Task.Delay(100);
             }
         }
@@ -59,18 +69,47 @@ public sealed class SettingsStore(string file)
                 try { File.Copy(file, file + ".unreadable", overwrite: true); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
                 Log?.Invoke("settings.json couldn't be read; starting from the defaults (a copy is in settings.json.unreadable)");
             }
-            return _value = new GameAtlasSettings { LsDelayLowered = true }; // nothing saved on the old default (#251)
+            return _value = WithKeptLists(new GameAtlasSettings { LsDelayLowered = true }); // nothing saved on the old default (#251)
         }
+        return Finish(saved, keepStamp: true);
+    }
+
+    private GameAtlasSettings Finish(GameAtlasSettings saved, bool keepStamp)
+    {
+        if (!keepStamp) _stamp = default; // read the real file again next time
         // Stores added after the file was written default to on.
         var stores = new GameAtlasSettings().EnabledStores;
         foreach (var (store, on) in saved.EnabledStores) stores[store] = on;
-        return _value = FrameGen.FrameGenSettings.LowerOldDelays(FontStyles.Migrate(saved)) with
+        return _value = WithKeptLists(FrameGen.FrameGenSettings.LowerOldDelays(FontStyles.Migrate(saved)) with
         {
             EnabledStores = stores,
             Sounds = saved.Sounds ?? new(),
             Artwork = saved.Artwork ?? new(),
             Profile = saved.Profile ?? new(),
-        };
+        });
+    }
+
+    /// <summary>What the last load put back from kept-lists.json (#313), e.g. "2 apps"; null if nothing. Save to keep it.</summary>
+    public string? Restored { get; private set; }
+
+    private string KeptFile => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(file))!, "kept-lists.json");
+
+    private GameAtlasSettings WithKeptLists(GameAtlasSettings loaded)
+    {
+        KeptLists? kept = null;
+        try { kept = File.Exists(KeptFile) ? System.Text.Json.JsonSerializer.Deserialize(File.ReadAllText(KeptFile), GameAtlasJson.Default.KeptLists) : null; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or NotSupportedException) { }
+        var (settings, restored) = KeptLists.Restore(loaded, kept);
+        Restored = restored;
+        if (restored is not null) Log?.Invoke($"settings.json had lost {restored}; put back from kept-lists.json");
+        return settings;
+    }
+
+    /// <summary>#313: the lists kept a second time. Only Game Atlas's own saves write it; a failure is skipped.</summary>
+    private async Task KeepListsAsync(GameAtlasSettings settings)
+    {
+        try { await Json.WriteAsync(KeptFile, KeptLists.Of(settings), GameAtlasJson.Default.KeptLists); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Log?.Invoke($"kept-lists.json couldn't be saved: {ex.GetType().Name}"); }
     }
 
     public async Task SaveAsync(GameAtlasSettings settings)
@@ -81,7 +120,9 @@ public sealed class SettingsStore(string file)
         {
             await Json.WriteAsync(file, settings, GameAtlasJson.Default.GameAtlasSettings);
             _stamp = Stamp();
+            Restored = null;
             Backup();
+            await KeepListsAsync(settings);
         }
         catch (Exception ex)
         {

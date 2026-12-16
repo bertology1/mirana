@@ -65,6 +65,7 @@ Paste into the submission's *What's new in this version* field:
 • Game Atlas doesn't install programs or provide game files.
 • Update a game without starting it: Update now in Game options, or every update at once from the Library's Updates view. Steam updates in the background without opening its window.
 • New setting: hide the store icons on Home's tiles for clean artwork (Settings › Appearance › Store icons on tiles).
+• Apps you add on the Apps tab, and your launchers, stay after the device restarts, and the error at start-up after a restart is gone.
 
 ## What's new in 0.26.0
 

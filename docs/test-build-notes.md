@@ -109,6 +109,22 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - **Not visible:** log.txt notes the exact command, the folder it ran in, and whether the program handed the game to
   another copy of itself ("Other platforms: Test launch: …").
 
+### AN. Apps and launchers survive a restart; no error at every start (fix #313, #314, reported on 0.27)
+- **Check apps:** Apps tab › Add app, add any program. Restart the Ally X (Start › Power › Restart), open Game Atlas ›
+  Apps: the program is still there, next to Microsoft Store.
+- **Check the start:** after the restart Game Atlas opens on Home with **no** "Something went wrong while starting"
+  message. Restart once more: still no message.
+- **Apps you lost before this build:** they can't come back (the old build had already saved over them). Add them
+  once more; from now on they're kept twice, so a restart can't lose them.
+- **Check launchers too:** a launcher added under Settings › Other platforms is still there after a restart, with
+  its games in the Library's Other platforms pill.
+- **If a part of Game Atlas does fail at start:** the message now names that part ("Part of Game Atlas (Sync) didn't
+  start…"), everything else still works, and the same message isn't shown again at the next start.
+- **Not visible:** if settings.json is busy at sign-in, Game Atlas waits up to 5 s, then uses the last good copy
+  instead of stopping. Nothing is saved before the settings have loaded, so a start that couldn't read them can no
+  longer save the defaults over them. Your apps and launchers are also kept in kept-lists.json, and put back if
+  settings.json ever loses them (log.txt: "Settings: Put back 2 apps…").
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
