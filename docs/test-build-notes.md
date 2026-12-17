@@ -142,6 +142,31 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
   curve. broker.log notes each value read ("Image: brightness 0 (-100–100), contrast 100 (0–200), gamma 1.00, …").
   If Gamma doesn't change the picture or misbehaves, tell me and it comes out of this release.
 
+### AP. Settings › About › Performance: Game Atlas measures itself (#315)
+- **Check:** Settings › About › **Performance**. Before anything is measured it says it measures as you use Game
+  Atlas, on battery and plugged in, and that nothing is sent anywhere.
+- **Take the numbers** (the full steps are in docs/performance.md): on battery, restart the Ally X and open Game Atlas;
+  leave Home alone for a minute and a half; hold the D-pad right through the Home row and down through the Library;
+  Settings › Library › Sync library now; play a game for two minutes; sleep and wake the device; close and open Game
+  Atlas again. Then plug in and do the same.
+- **Look:** press A on Performance. Each measure shows its number on battery and plugged in, ✓ or ✗ against its
+  target, and how many of the 24 numbers are still to measure. **Start over** clears them.
+- **Send me:** `performance-report.md` from Game Atlas's data folder (Collect-GameAtlasLogs.ps1 picks it up with the
+  logs), so the numbers go into docs/performance.md and the targets can be agreed.
+- **Not visible:** each number is also a line in log.txt ("Performance: Cold start …: 2.41 s (battery)"). Measuring
+  costs nothing noticeable: a timestamp, a 10 s look at Game Atlas's own counters, or frame times only while a
+  direction is held.
+
+### AQ. Native AOT trial build (#316, a separate download)
+- **What it is:** the same build compiled ahead of time (GameAtlas-test-aot-x64). Its version ends in **.1**
+  (Device drawer: 0.27.x.1); the normal test build ends in .0.
+- **Check:** install it with Install-GameAtlas.ps1 from its own folder, restart the Ally X, open Game Atlas and time it
+  to Home. Then go through Home, Library, Apps, Settings, Other platforms, start a game, open the Game Bar widget
+  (both tabs), and take the Performance numbers as in AP.
+- **Compare:** if every screen works and cold start and idle memory are better than the .0 build, AOT can replace
+  ReadyToRun; otherwise the release stays on ReadyToRun. Reinstall the .0 build afterwards to go back.
+- **Known:** the Device drawer's screen brightness reading uses WMI, which may not work in the AOT build.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

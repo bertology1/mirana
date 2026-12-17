@@ -117,6 +117,8 @@ public sealed partial class MainWindow : Window
         _services.Analytics.Updated += () => DispatcherQueue.TryEnqueue(RefreshAnalytics);
         Settings.BackRequested += GoBack;
         Settings.SyncRequested += () => _ = SyncAsync(announce: true);
+        Settings.PerformanceRequested += () => _ = ShowPerformanceAsync(); // #315
+        Settings.PerformanceDetail = PerformanceRowDetail;
         Settings.ClearArtworkRequested += () => _ = ClearArtworkAsync();
         // Library sync (#64): the artwork pass waits while a game has the screen, and shows its progress in the hint bar.
         _services.Artwork.Paused = () => !_windowActive;
@@ -276,6 +278,7 @@ public sealed partial class MainWindow : Window
         try { ApplyLibrary(await _services.Library.LoadAsync()); }
         catch (Exception ex) { StartProblem("Library", ex); ShowGames([]); }
         Step("Look", RestyleAfterStart);
+        Step("Performance", InitPerformance); // #315: start-up time at the first frame of Home
         await terms;
         Step("Activity", () => _ = InitActivityAsync()); // #237
         Step("Frame generation", () => _ = CatchUpFrameGenAsync()); // #122/#123: find LS, retry unwritten changes, start it if a game uses it
@@ -967,7 +970,9 @@ public sealed partial class MainWindow : Window
         {
             // Pass 1 saves the details and the stores' own art on this PC; pass 2 gets SteamGridDB art for installed
             // games one at a time (#64). Home and the Library only ever read what's saved.
+            PerfSyncStarted(); // #315
             var library = await _services.Library.SyncAsync(_settings);
+            PerfSyncFinished(library.Games.Count, ok: true);
             _ = RefreshProfileAsync();
             var games = library.Games;
             _ = PrefillGameExesAsync(games); // #127
@@ -985,6 +990,7 @@ public sealed partial class MainWindow : Window
         }
         finally
         {
+            PerfSyncFinished(0, ok: false); // stops the peak watch if the sync failed (a finished one is already recorded)
             _syncing = false;
             HintsBar.SetSync(null);
             Home.SetSyncing(false);

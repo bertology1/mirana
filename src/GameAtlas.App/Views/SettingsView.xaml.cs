@@ -58,6 +58,10 @@ public sealed partial class SettingsView : UserControl, IInputView
     /// <summary>Asks MainWindow to prompt for the user's own key for a service.</summary>
     public event Action<OnlineService>? ApiKeyRequested;
     public event Action? UpdatesRequested;
+    /// <summary>#315: Settings › About › Performance opens the numbers measured on this device.</summary>
+    public event Action? PerformanceRequested;
+    /// <summary>#315: the Performance row's detail line ("8 of 24 numbers measured…").</summary>
+    public Func<string>? PerformanceDetail { get; set; }
     /// <summary>Opens the Font style page (#82).</summary>
     public event Action? FontStyleRequested;
     /// <summary>#306: Add launcher (null) or edit one; true opens the program browser at once ("Program not found · Find it").</summary>
@@ -832,6 +836,14 @@ public sealed partial class SettingsView : UserControl, IInputView
             Section = "About",
             Detail = $"Game Atlas {SystemIntegration.Version} · Game Atlas, Windows and driver updates",
             Activate = () => UpdatesRequested?.Invoke(),
+        };
+        string perfDetail;
+        try { perfDetail = PerformanceDetail?.Invoke() ?? ""; } catch (Exception) { perfDetail = ""; }
+        yield return new OptionRow("performance", "Performance")
+        {
+            Section = "About",
+            Detail = perfDetail,
+            Activate = () => PerformanceRequested?.Invoke(),
         };
         yield return new OptionRow("creditSgdb", "Artwork from SteamGridDB")
         {

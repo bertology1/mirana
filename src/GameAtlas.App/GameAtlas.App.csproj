@@ -22,8 +22,18 @@
   </PropertyGroup>
 
   <!-- Faster cold start (less JIT work) for release packages. -->
-  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+  <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(GameAtlasAot)' != 'true'">
     <PublishReadyToRun>true</PublishReadyToRun>
+  </PropertyGroup>
+
+  <!--
+    #316: a Native AOT trial, built only by CI's "Native AOT trial" job (GameAtlasAot=true) next to the ReadyToRun
+    release. Kept only if every screen works and cold start and idle memory improve (docs/performance.md).
+    Every trimming and AOT warning is listed one by one, so the job's log says what AOT would break.
+  -->
+  <PropertyGroup Condition="'$(GameAtlasAot)' == 'true'">
+    <PublishAot>true</PublishAot>
+    <TrimmerSingleWarn>false</TrimmerSingleWarn>
   </PropertyGroup>
 
   <ItemGroup>
@@ -116,8 +126,9 @@ internal static class BuildSecrets
     <ItemGroup>
       <Content Include="$(WidgetPublishDir)GameAtlas.Widget.exe" Link="Widget\GameAtlas.Widget.exe" />
       <Content Include="$(BrokerPublishDir)GameAtlas.Broker.exe" Link="GameAtlas.Broker.exe" />
-      <Content Include="$(BrokerPublishDir)GameAtlas.Broker.dll" Link="GameAtlas.Broker.dll" />
-      <Content Include="$(BrokerPublishDir)GameAtlas.Broker.runtimeconfig.json" Link="GameAtlas.Broker.runtimeconfig.json" />
+      <!-- With an AOT app (#316) there are no runtime files to share: the broker is then its own native exe. -->
+      <Content Condition="'$(GameAtlasAot)' != 'true'" Include="$(BrokerPublishDir)GameAtlas.Broker.dll" Link="GameAtlas.Broker.dll" />
+      <Content Condition="'$(GameAtlasAot)' != 'true'" Include="$(BrokerPublishDir)GameAtlas.Broker.runtimeconfig.json" Link="GameAtlas.Broker.runtimeconfig.json" />
       <Content Include="$(_GameBarSdk)runtimes\$(GameBarSdkRid)\native\Microsoft.Gaming.XboxGameBar.dll" Link="Microsoft.Gaming.XboxGameBar.dll" />
       <Content Include="$(_GameBarSdk)lib\uap10.0\Microsoft.Gaming.XboxGameBar.winmd" Link="Microsoft.Gaming.XboxGameBar.winmd" />
       <Content Include="$(_GameBarSdk)private\Microsoft.Gaming.XboxGameBar.Private.winmd" Link="Microsoft.Gaming.XboxGameBar.Private.winmd" />
