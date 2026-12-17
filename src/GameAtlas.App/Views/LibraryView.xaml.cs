@@ -236,7 +236,10 @@ public sealed partial class LibraryView : UserControl, IInputView
         UpdatesLine.Text = filter.UpdatesOnly ? LibraryGrid.UpdatesLine(_shown) : "";
         UpdatesLine.Visibility = filter.UpdatesOnly ? Visibility.Visible : Visibility.Collapsed;
 
-        Repeater.ItemsSource = _shown;
+        // #318: a List<Game> by its own type, so CsWinRT can generate its WinRT interface ahead of time; behind
+        // IReadOnlyList<Game> a Native AOT build can't hand it to XAML, and the grid (and everything after) stays empty.
+        List<Game> items = [.. _shown];
+        Repeater.ItemsSource = items;
         // A new filter crossfades the grid in 150 ms (#101).
         if (changed) Motion.Entrance([Repeater], EntranceKind.Fade, TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
         EmptyText.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;

@@ -180,6 +180,13 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
   AOT build. The AOT build now fails in CI, before anything is uploaded, if any control would break this way again.
 - **If it still closes:** send crash.txt again; the AOT build stays a trial and the release stays on ReadyToRun.
 
+### AS. Native AOT trial: the Library shows its games (fix #318, reported on 0.27.741.1)
+- **Check:** install the AOT build (Device drawer: 0.27.x.**1**) and open Library: the filter pills and every game
+  tile show. LB/RB moves between the pills, the D-pad moves through the grid, A starts a game.
+- **Check the artwork picker:** Game options › Artwork › Change: the images show.
+- **Not visible:** the grids now get their games in a form an AOT build can hand to Windows. The normal build (.0)
+  works as before.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

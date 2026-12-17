@@ -320,7 +320,8 @@ public sealed partial class ArtPickerView : UserControl, IInputView
     {
         _items = items;
         Repeater.ItemsSource = null;
-        Repeater.ItemsSource = items;
+        List<SgdbImage?> list = [.. items]; // #318: a concrete list, which a Native AOT build can hand to XAML
+        Repeater.ItemsSource = list;
     }
 
     // ---- actions ----------------------------------------------------------------------------------------------
