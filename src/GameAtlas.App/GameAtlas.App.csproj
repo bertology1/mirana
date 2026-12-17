@@ -19,6 +19,8 @@
     <DefaultLanguage>en-US</DefaultLanguage>
     <!-- Ship the Windows App SDK runtime inside the package: nothing else to install. -->
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <!-- #317: CsWinRT generates the WinRT code for generic collections passed to XAML (List<UIElement>) with unsafe code. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <!-- Faster cold start (less JIT work) for release packages. -->
@@ -34,6 +36,8 @@
   <PropertyGroup Condition="'$(GameAtlasAot)' == 'true'">
     <PublishAot>true</PublishAot>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
+    <!-- #317: list every type XAML would fail to cast under AOT (a class not marked partial, say), not just some. -->
+    <CsWinRTAotWarningLevel>2</CsWinRTAotWarningLevel>
   </PropertyGroup>
 
   <ItemGroup>

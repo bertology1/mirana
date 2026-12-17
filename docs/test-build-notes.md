@@ -171,6 +171,15 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
   "Open in Game Atlas" now read and write their files without reflection, so they work in the AOT build too. The
   files are unchanged, so nothing is lost.
 
+### AR. Native AOT trial stays open (fix #317, reported on 0.27.738.1)
+- **Check:** install the AOT build (GameAtlas-test-aot-x64); the Device drawer shows 0.27.x.**1**. Restart the Ally X
+  and open Game Atlas: it stays open on Home.
+- **Check the parts that failed before:** a toast shows (Settings › Library › Sync library now), the Home and Library
+  view pills switch with LB/RB, and Analytics opens with its cards.
+- **Not visible:** three controls (toasts, view pills, Analytics cards) are now built so Windows can use them in an
+  AOT build. The AOT build now fails in CI, before anything is uploaded, if any control would break this way again.
+- **If it still closes:** send crash.txt again; the AOT build stays a trial and the release stays on ReadyToRun.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

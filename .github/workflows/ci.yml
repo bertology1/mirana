@@ -334,6 +334,12 @@ jobs:
           $summary | ForEach-Object { Write-Host "  $_" }
           Get-Content artifacts\aot-warnings.log, artifacts\broker-aot.log -ErrorAction SilentlyContinue |
             Select-String 'warning IL' | Select-Object -First 60 | ForEach-Object { Write-Host $_.Line.Trim() }
+          # #317: a class XAML can't cast under AOT ("No such interface supported" at start) fails the trial here.
+          $winrt = Get-Content artifacts\aot-warnings.log -ErrorAction SilentlyContinue | Select-String 'warning CsWinRT\d+' |
+            ForEach-Object { $_.Line.Trim() } | Sort-Object -Unique
+          Write-Host "CsWinRT AOT warnings: $(@($winrt).Count)"
+          $winrt | ForEach-Object { Write-Host "  $_" }
+          if ($winrt) { throw "CsWinRT AOT warnings left: these types would fail at run time in the AOT build" }
 
       - name: Add install script
         shell: pwsh

@@ -21,7 +21,7 @@ namespace GameAtlas.App.Controls;
 /// never layout. It never takes focus: it isn't hit-testable and the controller keeps working underneath. With
 /// Reduce motion it only fades.
 /// </summary>
-public sealed class ToastHost : Grid
+public sealed partial class ToastHost : Grid
 {
     private const double Height64 = 64, MaxWidth640 = 640, IconLeft = 8, TextLeft = 72, TextRight = 26;
 

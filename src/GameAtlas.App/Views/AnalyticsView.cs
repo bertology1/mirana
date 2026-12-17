@@ -197,7 +197,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     }
 
     /// <summary>The one card style (#153, #160): For You and Tuning.</summary>
-    internal sealed class CardBox : Grid
+    internal sealed partial class CardBox : Grid
     {
         public Border Inner { get; }
 

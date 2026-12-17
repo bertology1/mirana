@@ -19,7 +19,7 @@ public sealed record ViewPill(string Label, int? Count = null, StoreId? Store = 
 /// accent. Counts sit inside the pill in a lighter weight. Switched with LT/RT and by touch only: the pills are never
 /// in the D-pad focus order, so focus can't get stuck on them.
 /// </summary>
-public sealed class ViewPills : StackPanel
+public sealed partial class ViewPills : StackPanel
 {
     private static readonly Color ActiveFill = Color.FromArgb(255, 0xF4, 0xF7, 0xFA);
     private static readonly Color ActiveInk = Color.FromArgb(255, 0x0B, 0x0F, 0x14);
