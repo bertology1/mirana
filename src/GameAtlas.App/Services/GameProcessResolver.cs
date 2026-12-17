@@ -13,7 +13,7 @@ namespace GameAtlas.App.Services;
 /// to <see cref="GameWindowPicker"/>: the first new process with a real, visible window that stays in front for 3 s.
 /// Runs without elevation; an elevated game's path can't be read, so only its name is kept then.
 /// </summary>
-public sealed class GameProcessResolver : IDisposable
+public sealed partial class GameProcessResolver : IDisposable
 {
     private readonly DispatcherQueue _dispatcher;
     private readonly int _ownProcess = Environment.ProcessId;

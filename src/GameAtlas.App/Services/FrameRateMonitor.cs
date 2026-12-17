@@ -13,7 +13,7 @@ namespace GameAtlas.App.Services;
 /// never changes group membership itself: without it, <see cref="Status"/> says so and nothing is logged.
 /// </para>
 /// </summary>
-public sealed class FrameRateMonitor : IDisposable
+public sealed partial class FrameRateMonitor : IDisposable
 {
     private const string SessionName = "GameAtlas-FrameRate";
     private static readonly Guid DxgiProvider = new("CA11C036-0102-4A2D-A6AD-F03CFED5D3C9");

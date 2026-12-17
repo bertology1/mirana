@@ -11,7 +11,7 @@ namespace GameAtlas.App.Services;
 /// gamepad was never polled. This takes the foreground with retries for up to 15 s, and follows foreground changes
 /// from Windows itself (EVENT_SYSTEM_FOREGROUND), so a missed <c>Activated</c> can't leave input off.</para>
 /// </summary>
-public sealed class ForegroundWatcher : IDisposable
+public sealed partial class ForegroundWatcher : IDisposable
 {
     private const uint EventSystemForeground = 0x0003;
     private const uint WinEventOutOfContext = 0x0000;
