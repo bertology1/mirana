@@ -44,7 +44,7 @@ public sealed partial class MainWindow
         string device = "this device";
         try { var d = _services.Device.Value; device = d.HandheldName ?? $"{d.Manufacturer} {d.Model}".Trim(); }
         catch (Exception) { }
-        return Performance.Report(Perf.All(), SystemIntegration.FullVersion, device);
+        return Performance.Report(Perf.All(), SystemIntegration.FullVersion.ToString(), device);
     }
 
     private void WritePerfReport()
