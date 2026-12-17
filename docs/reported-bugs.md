@@ -5,6 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-17 | 0.27.738.1 (Native AOT trial, #316) | The app doesn't stay open: it closes straight after starting. crash.txt shows "UI · System.InvalidCastException: No such interface supported" twice (20:16:05Z and 20:16:44Z), and Windows logged an Application Error in Microsoft.UI.Xaml.dll (exception 0xc000027b, offset 0x3d1a49). The full AOT warnings log (aot-warnings.log) was attached. | waiting to be logged |
 | 2026-12-16 | 0.27 | Apps added on the Apps tab are gone after a restart. | #313 |
 | 2026-12-16 | 0.27 | An "unexpected error" message is shown every time the app starts after a restart. | #314 |
 | 2026-12-15 | 0.27 | Other platforms › Add launcher › Test and add, with DuckStation as the program: the test launch reports "The program closed straight away · 'Xenogears' may not have opened. Check Launch options, then test again." The program didn't open the game. | #311 |
