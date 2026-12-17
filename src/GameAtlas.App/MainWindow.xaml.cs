@@ -303,7 +303,7 @@ public sealed partial class MainWindow : Window
     private void StartProblem(string what, Exception ex)
     {
         CrashLog.Write($"Start: {what}", ex);
-        var signature = $"{what}|{ex.GetType().FullName}|{ex.TargetSite?.Name}";
+        var signature = $"{what}|{ex.GetType().FullName}|{ex.StackTrace?.Split('\n').FirstOrDefault()?.Trim()}"; // no reflection (#316)
         var file = Path.Combine(_services.DataDir, "once", "start-problem");
         try
         {

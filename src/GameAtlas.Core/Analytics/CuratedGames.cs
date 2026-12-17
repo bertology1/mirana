@@ -33,16 +33,7 @@ public sealed record CuratedGame
 /// </summary>
 public sealed class CuratedGames
 {
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = true,
-        ReadCommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    };
-
-    private sealed record FileShape(int Version, List<CuratedGame>? Games);
+    internal sealed record FileShape(int Version, List<CuratedGame>? Games);
 
     private readonly Dictionary<string, CuratedGame> _games;
 
@@ -61,7 +52,7 @@ public sealed class CuratedGames
         if (string.IsNullOrWhiteSpace(json)) return [];
         try
         {
-            var file = JsonSerializer.Deserialize<FileShape>(json, Json);
+            var file = JsonSerializer.Deserialize(json, GameAtlas.Core.Services.CuratedJson.Default.FileShape);
             return file?.Games?.Where(g => !string.IsNullOrWhiteSpace(g.Id)).ToList() ?? [];
         }
         catch (JsonException) { return []; }
@@ -75,5 +66,5 @@ public sealed class CuratedGames
     }
 
     public static string Serialize(IEnumerable<CuratedGame> games) =>
-        JsonSerializer.Serialize(new FileShape(1, games.ToList()), new JsonSerializerOptions(Json) { WriteIndented = true });
+        JsonSerializer.Serialize(new FileShape(1, games.ToList()), GameAtlas.Core.Services.CuratedJson.Default.FileShape);
 }

@@ -540,7 +540,7 @@ public sealed class BrokerSession(string dataDir)
     {
         try
         {
-            var request = JsonSerializer.Serialize(new Dictionary<string, string?> { ["page"] = page, ["gameId"] = gameId ?? _game?.Id });
+            var request = JsonSerializer.Serialize(new Dictionary<string, string?> { ["page"] = page, ["gameId"] = gameId ?? _game?.Id }, BrokerJson.Default.DictionaryStringString);
             File.WriteAllText(Path.Combine(dataDir, "widget-request.json"), request);
         }
         catch (Exception ex) { Log.Write($"Request file: {ex.Message}"); }
@@ -597,3 +597,7 @@ public sealed class BrokerSession(string dataDir)
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(nint handle);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern bool QueryFullProcessImageName(nint process, int flags, StringBuilder name, ref int size);
 }
+
+/// <summary>#316: source-generated, so the broker works as Native AOT.</summary>
+[System.Text.Json.Serialization.JsonSerializable(typeof(Dictionary<string, string?>))]
+internal sealed partial class BrokerJson : System.Text.Json.Serialization.JsonSerializerContext;

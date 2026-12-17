@@ -8,7 +8,6 @@ namespace GameAtlas.Core.Analytics;
 /// </summary>
 public sealed class SessionLog(string path)
 {
-    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     public static readonly TimeSpan Keep = TimeSpan.FromDays(730);
     private readonly object _gate = new();
     private List<PlaySession>? _sessions;
@@ -21,7 +20,7 @@ public sealed class SessionLog(string path)
     private List<PlaySession> Load()
     {
         if (_sessions is not null) return _sessions;
-        try { _sessions = File.Exists(path) ? JsonSerializer.Deserialize<List<PlaySession>>(File.ReadAllText(path), Json) ?? [] : []; }
+        try { _sessions = File.Exists(path) ? JsonSerializer.Deserialize(File.ReadAllText(path), GameAtlas.Core.Services.CamelJson.Default.ListPlaySession) ?? [] : []; }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { _sessions = []; }
         return _sessions;
     }
@@ -38,7 +37,7 @@ public sealed class SessionLog(string path)
             try
             {
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                File.WriteAllText(path, JsonSerializer.Serialize(list, Json));
+                File.WriteAllText(path, JsonSerializer.Serialize(list, GameAtlas.Core.Services.CamelJson.Default.ListPlaySession));
             }
             catch (IOException) { }
         }

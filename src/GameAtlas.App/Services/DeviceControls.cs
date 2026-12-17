@@ -100,9 +100,13 @@ public static class DeviceControls
 
     // ---- Brightness (built-in display, via WMI; external monitors don't support it) ----
 
+    /// <summary>WMI needs built-in COM interop, which a Native AOT build (#316) doesn't have.</summary>
+    private static bool WmiWorks => System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported;
+
     /// <summary>Built-in display brightness 0–100, or null (desktop monitor, or WMI unavailable).</summary>
     public static int? GetBrightness()
     {
+        if (!WmiWorks) return null;
         try
         {
             using var searcher = new ManagementObjectSearcher(@"root\WMI", "SELECT CurrentBrightness FROM WmiMonitorBrightness WHERE Active=TRUE");
@@ -115,6 +119,7 @@ public static class DeviceControls
 
     public static void SetBrightness(int level)
     {
+        if (!WmiWorks) return;
         try
         {
             using var searcher = new ManagementObjectSearcher(@"root\WMI", "SELECT * FROM WmiMonitorBrightnessMethods WHERE Active=TRUE");

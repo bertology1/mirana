@@ -10,7 +10,8 @@ public sealed class WindowsUpdateAgent : IWindowsUpdateAgent
 {
     private static Type? SessionType => Type.GetTypeFromProgID("Microsoft.Update.Session");
 
-    public bool IsAvailable => SessionType is not null;
+    /// <summary>The agent is a late-bound COM object; a Native AOT build (#316) has no late binding, so it's off there.</summary>
+    public bool IsAvailable => System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported && SessionType is not null;
 
     public bool RebootRequired
     {

@@ -19,7 +19,7 @@ public static class OverlayNotice
     {
         var path = Path.Combine(dataDir, FileName);
         var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(new Note(message, now)));
+        File.WriteAllText(temp, JsonSerializer.Serialize(new Note(message, now), GameAtlas.Core.Services.PlainJson.Default.Note));
         File.Move(temp, path, overwrite: true);
     }
 
@@ -29,7 +29,7 @@ public static class OverlayNotice
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var note = JsonSerializer.Deserialize<Note>(stream);
+            var note = JsonSerializer.Deserialize(stream, GameAtlas.Core.Services.PlainJson.Default.Note);
             if (note is null || string.IsNullOrWhiteSpace(note.Message)) return null;
             var age = now - note.At;
             return age >= TimeSpan.FromSeconds(-1) && age <= MaxAge ? note : null;

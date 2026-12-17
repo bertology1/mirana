@@ -13,7 +13,6 @@ namespace GameAtlas.Core.Analytics;
 public sealed class SteamAchievements(HttpClient http, string folder)
 {
     public static readonly TimeSpan Fresh = TimeSpan.FromHours(12);
-    private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     /// <summary>True after a fetch found the profile's game details private.</summary>
     public bool ProfilePrivate { get; private set; }
@@ -81,7 +80,7 @@ public sealed class SteamAchievements(HttpClient http, string folder)
         try
         {
             var p = PathFor(gameId);
-            return File.Exists(p) ? JsonSerializer.Deserialize<GameAchievements>(File.ReadAllText(p), Json) : null;
+            return File.Exists(p) ? JsonSerializer.Deserialize(File.ReadAllText(p), GameAtlas.Core.Services.CamelJson.Default.GameAchievements) : null;
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return null; }
     }
@@ -112,7 +111,7 @@ public sealed class SteamAchievements(HttpClient http, string folder)
                 catch (HttpRequestException) { }
             }
             var result = new GameAchievements(gameId, list, now);
-            try { await File.WriteAllTextAsync(PathFor(gameId), JsonSerializer.Serialize(result, Json), ct); updated++; }
+            try { await File.WriteAllTextAsync(PathFor(gameId), JsonSerializer.Serialize(result, GameAtlas.Core.Services.CamelJson.Default.GameAchievements), ct); updated++; }
             catch (IOException) { }
             await Task.Delay(400, ct); // gentle on Steam
         }

@@ -165,7 +165,11 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
   (both tabs), and take the Performance numbers as in AP.
 - **Compare:** if every screen works and cold start and idle memory are better than the .0 build, AOT can replace
   ReadyToRun; otherwise the release stays on ReadyToRun. Reinstall the .0 build afterwards to go back.
-- **Known:** the Device drawer's screen brightness reading uses WMI, which may not work in the AOT build.
+- **Known, AOT build only:** the Device drawer has no screen brightness slider (it reads it through WMI, which AOT
+  can't use), and Updates doesn't list Windows updates (they need late-bound COM). Both work in the .0 build.
+- **Not visible, both builds:** Your sessions, achievements, curated games, the frame gen notice and the broker's
+  "Open in Game Atlas" now read and write their files without reflection, so they work in the AOT build too. The
+  files are unchanged, so nothing is lost.
 
 ## Earlier in 0.26
 
