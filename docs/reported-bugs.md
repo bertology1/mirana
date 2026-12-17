@@ -5,7 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
-| 2026-12-18 | 0.27.741 (reported right after the Native AOT trial 0.27.741.1; build to confirm) | The Library is empty: the Library tab opens with its hints (X Game options, Y Sort: Recently played, B Home) over the backdrop, but no pills, no platform filter and no game tiles. (Photo of the device.) | waiting to be logged |
+| 2026-12-18 | 0.27.741.1 (Native AOT trial, #316) | The Library is empty: the Library tab opens with its hints (X Game options, Y Sort: Recently played, B Home) over the backdrop, but no pills, no platform filter and no game tiles. (Photo of the device.) | waiting to be logged |
 | 2026-12-17 | 0.27.738.1 (Native AOT trial, #316) | The app doesn't stay open: it closes straight after starting. crash.txt shows "UI · System.InvalidCastException: No such interface supported" twice (20:16:05Z and 20:16:44Z), and Windows logged an Application Error in Microsoft.UI.Xaml.dll (exception 0xc000027b, offset 0x3d1a49). The full AOT warnings log (aot-warnings.log) was attached. | #317 |
 | 2026-12-16 | 0.27 | Apps added on the Apps tab are gone after a restart. | #313 |
 | 2026-12-16 | 0.27 | An "unexpected error" message is shown every time the app starts after a restart. | #314 |
