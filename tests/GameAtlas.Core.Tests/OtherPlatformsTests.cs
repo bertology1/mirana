@@ -38,6 +38,9 @@ public class OtherPlatformsTests
     [InlineData("Game [Disk 1].chd", "Game [disk 2].chd")]
     [InlineData("Game (CD1).chd", "Game (CD2).chd")]
     [InlineData("Game (Disc 1 of 2).chd", "Game (Disc 2 of 2).chd")]
+    [InlineData("Game - Disc 1.chd", "Game - Disc 2.chd")]
+    [InlineData("Game_CD1.chd", "Game_CD2.chd")]
+    [InlineData("Game Disc1.chd", "Game Disc2.chd")]
     public void Disc_tags_in_other_spellings_group_too(string first, string second)
     {
         using var dir = new TempDir();
@@ -129,8 +132,11 @@ public class OtherPlatformsTests
         Assert.Equal("PS1", flow.Platform);
         Assert.True(flow.Next(Yes, Yes));
         Assert.True(flow.Next(Yes, Yes)); // platform already suggested
+        Assert.Equal(AddLauncherStep.ProgramSetup, flow.Step);
+        Assert.Null(flow.Blocker(Yes, Yes)); // #322: Program setup never blocks; it explains
+        Assert.True(flow.Next(Yes, Yes));
         Assert.Equal(AddLauncherStep.GameFolder, flow.Step);
-        Assert.Equal("ADD LAUNCHER · 3 OF 6", flow.Progress);
+        Assert.Equal("ADD LAUNCHER · 4 OF 7", flow.Progress);
         Assert.False(flow.Next(Yes, Yes));
         flow.Folder = dir.Path;
         Assert.False(flow.Next(Yes, _ => false)); // can't be reached
@@ -330,5 +336,31 @@ public class OtherPlatformsTests
         Assert.Null(OtherPlatformsLibrary.ClosedStraightAway(game, exitedEarly: false, exitCode: null));
         Assert.Null(OtherPlatformsLibrary.ClosedStraightAway(game, exitedEarly: true, exitCode: 0)); // may have handed over
         Assert.Null(OtherPlatformsLibrary.ClosedStraightAway(game with { Other = null }, true, 1));
+    }
+
+    [Fact]
+    public void Discs_kept_in_folders_of_their_own_are_one_game()
+    {
+        // #323: the screenshot showed Xenogears twice: each disc extracted into its own folder.
+        using var dir = new TempDir();
+        dir.Write("Xenogears (USA) (Disc 1)/Xenogears (USA) (Disc 1).cue", "FILE \"Xenogears (USA) (Disc 1).bin\" BINARY\n");
+        dir.Touch("Xenogears (USA) (Disc 1)/Xenogears (USA) (Disc 1).bin");
+        dir.Write("Xenogears (USA) (Disc 2)/Xenogears (USA) (Disc 2).cue", "FILE \"Xenogears (USA) (Disc 2).bin\" BINARY\n");
+        dir.Touch("Xenogears (USA) (Disc 2)/Xenogears (USA) (Disc 2).bin");
+        var scan = GameFiles.Scan(dir.Path, [".cue", ".bin"]);
+        var game = Assert.Single(scan.Games);
+        Assert.Equal("Xenogears", game.Title);
+        Assert.Equal(2, game.Discs.Count);
+        Assert.EndsWith("(Disc 1).cue", game.Discs[0]);
+        Assert.Equal(1, scan.SeveralDiscs);
+    }
+
+    [Fact]
+    public void Words_that_end_in_cd_are_not_disc_tags()
+    {
+        using var dir = new TempDir();
+        dir.Touch("ABCD 2.chd");
+        dir.Touch("ABCD 3.chd");
+        Assert.Equal(2, GameFiles.Scan(dir.Path, [".chd"]).Games.Count);
     }
 }

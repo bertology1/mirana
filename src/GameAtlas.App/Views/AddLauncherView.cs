@@ -255,6 +255,7 @@ public sealed partial class AddLauncherView : UserControl, IInputView
     {
         AddLauncherStep.Program => ProgramRows(),
         AddLauncherStep.Platform => PlatformRows(),
+        AddLauncherStep.ProgramSetup => SetupRows(),
         AddLauncherStep.GameFolder => FolderRows(),
         AddLauncherStep.FileTypes => FileTypeRows(),
         AddLauncherStep.LaunchOptions => LaunchRows(),
@@ -299,6 +300,89 @@ public sealed partial class AddLauncherView : UserControl, IInputView
                 Activate = () => { _flow.SetPlatform(name); Render(resetFocus: false); },
             };
         }
+    }
+
+    /// <summary>
+    /// #322: Program setup. For a program Game Atlas knows needs system files (DuckStation, PCSX2) it says whether they're
+    /// in place; for any program it can open the program on its own, so the user finishes its first-time setup there.
+    /// Never blocks: Y (or Continue) moves on.
+    /// </summary>
+    private IEnumerable<OptionRow> SetupRows()
+    {
+        var path = _flow.ProgramPath;
+        var name = _flow.ProgramName ?? "the program";
+        SetupState state;
+        try { state = ProgramSetup.Check(path, ProgramSetup.Real()); }
+        catch (Exception) { state = SetupState.Unknown; }
+        var (title, detail) = ProgramSetup.Status(name, path, state);
+        var notReady = state is SetupState.Missing or SetupState.NotOpenedYet;
+        yield return new OptionRow("setup-status", title)
+        {
+            Glyph = state == SetupState.Ready ? "\uE73E" : "\uE7BA",
+            Detail = detail,
+            Value = state switch { SetupState.Ready => "✓", SetupState.Unknown => null, _ => "!" },
+        };
+        yield return new OptionRow("setup-open", $"Open {name}")
+        {
+            Primary = notReady,
+            Glyph = "\uE8A7",
+            Detail = "Opens the program on its own, without a game. Finish its setup, close it, and Game Atlas checks again.",
+            Opens = true,
+            ActivateHint = "Open",
+            Activate = OpenProgramForSetup,
+        };
+        if (state != SetupState.Unknown)
+            yield return new OptionRow("setup-check", "Check again")
+            {
+                Glyph = "\uE72C",
+                Detail = "After finishing the setup in the program",
+                ActivateHint = "Check",
+                Activate = () => { App.Services.Sounds.Play(UiSound.Confirm); Render(resetFocus: false); },
+            };
+        yield return new OptionRow("setup-next", notReady ? "Continue anyway" : "Continue")
+        {
+            Primary = !notReady,
+            Glyph = "\uE72A",
+            Detail = notReady ? "Games won't open until the program is set up" : null,
+            ActivateHint = "Next",
+            Activate = () => OnAction(GameAction.Y),
+        };
+    }
+
+    private void OpenProgramForSetup()
+    {
+        if (_flow.ProgramPath is not { } path) return;
+        try
+        {
+            var process = Process.Start(new ProcessStartInfo(path)
+            {
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(path) ?? "",
+            });
+            CrashLog.Note("Other platforms", $"Program setup: opened {OtherLaunch.FileName(path)}");
+            if (process is not null) _ = RecheckWhenClosedAsync(process, _run);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write("Other platforms program setup", ex);
+            App.Services.Sounds.Play(UiSound.Bump);
+            _help.Text = $"Couldn't open {_flow.ProgramName}: {ex.Message}";
+            _help.Foreground = new SolidColorBrush(Amber);
+        }
+    }
+
+    /// <summary>When the program closes again, the step checks the setup again (if the user is still on it).</summary>
+    private async Task RecheckWhenClosedAsync(Process process, int run)
+    {
+        using (process)
+        {
+            try { await process.WaitForExitAsync(); }
+            catch (Exception) { return; }
+        }
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (run == _run && _browsing is null && _flow.Step == AddLauncherStep.ProgramSetup) Render(resetFocus: false);
+        });
     }
 
     private IEnumerable<OptionRow> FolderRows()
@@ -381,6 +465,12 @@ public sealed partial class AddLauncherView : UserControl, IInputView
         Render(resetFocus: false);
     }
 
+    private string? SetupHint()
+    {
+        try { return ProgramSetup.FailureHint(_flow.ProgramName ?? "The program", ProgramSetup.Check(_flow.ProgramPath, ProgramSetup.Real())); }
+        catch (Exception) { return null; }
+    }
+
     private IEnumerable<OptionRow> TestRows()
     {
         var scan = _scan;
@@ -405,10 +495,12 @@ public sealed partial class AddLauncherView : UserControl, IInputView
         }
         else if (_test is { } t)
         {
-            yield return new OptionRow("test", t.Title)
+            // #322: a failed test with the program not set up says that, not just "closed straight away".
+            var setupHint = t.Ok ? null : SetupHint();
+            yield return new OptionRow("test", setupHint is null ? t.Title : "The program isn't set up yet")
             {
                 Glyph = t.Ok ? "" : "",
-                Detail = t.Detail,
+                Detail = setupHint ?? t.Detail,
                 Value = t.Ok ? "✓" : "!",
             };
         }

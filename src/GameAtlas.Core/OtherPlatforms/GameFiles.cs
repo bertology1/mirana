@@ -22,8 +22,25 @@ public static partial class GameFiles
     /// <summary>Far more than any real folder: a scan never runs away on a whole drive.</summary>
     public const int MaxFiles = 50_000;
 
-    [GeneratedRegex(@"\s*[\(\[]\s*(?:disc|disk|cd)\s*(\d+)(?:\s*(?:of|/)\s*\d+)?\s*[\)\]]", RegexOptions.IgnoreCase)]
+    // "(Disc 1)", "[Disk 2]", "(CD1)", "(Disc 1 of 2)", and since #323 also without brackets: "Game - Disc 1", "Game_CD2".
+    [GeneratedRegex(@"\s*[\(\[]\s*(?:disc|disk|cd)\s*(\d+)(?:\s*(?:of|/)\s*\d+)?\s*[\)\]]|[\s_\-\.]+(?:disc|disk|cd)[\s_\-]*(\d+)(?:\s*(?:of|/)\s*\d+)?(?=$|[\s_\-\.\(\[])", RegexOptions.IgnoreCase)]
     private static partial Regex DiscTag();
+
+    /// <summary>The disc number in a disc tag match (bracketed or not).</summary>
+    private static int DiscNumber(Match m) =>
+        int.TryParse(m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value, out var n) ? n : 0;
+
+    /// <summary>
+    /// #323: the folder a disc's file is in, with a disc tag taken off the folder's own name, so discs kept in folders of
+    /// their own ("Xenogears (USA) (Disc 1)\…", "Xenogears (USA) (Disc 2)\…") group into one game.
+    /// </summary>
+    private static string DiscFolder(string file)
+    {
+        var dir = Path.GetDirectoryName(file) ?? "";
+        var name = Path.GetFileName(dir);
+        if (name.Length == 0 || !DiscTag().IsMatch(name)) return dir;
+        return Path.Combine(Path.GetDirectoryName(dir) ?? "", DiscTag().Replace(name, "").Trim());
+    }
 
     [GeneratedRegex(@"\s*[\(\[][^\)\]]*[\)\]]")]
     private static partial Regex Tags();
@@ -119,8 +136,10 @@ public static partial class GameFiles
             if (Path.GetExtension(f).Equals(".m3u", StringComparison.OrdinalIgnoreCase)) continue; // a playlist: already a game, or empty
             var name = Path.GetFileNameWithoutExtension(f);
             var disc = DiscTag().Match(name);
-            var number = disc.Success && int.TryParse(disc.Groups[1].Value, out var n) ? n : 0;
-            var key = KeyFor(folder, Path.Combine(Path.GetDirectoryName(f) ?? "", disc.Success ? DiscTag().Replace(name, "") : name));
+            var number = disc.Success ? DiscNumber(disc) : 0;
+            var key = disc.Success
+                ? KeyFor(folder, Path.Combine(DiscFolder(f), DiscTag().Replace(name, "")))
+                : KeyFor(folder, Path.Combine(Path.GetDirectoryName(f) ?? "", name));
             if (!groups.TryGetValue(key, out var list)) { groups[key] = list = []; order.Add(key); }
             list.Add((number, f));
         }
@@ -136,7 +155,7 @@ public static partial class GameFiles
     /// <summary>"Hollow Path (USA) (Disc 1).cue" → "Hollow Path": no disc tag, region or other bracketed tags.</summary>
     public static string TitleFrom(string path)
     {
-        var name = Path.GetFileNameWithoutExtension(path).Replace('_', ' ');
+        var name = DiscTag().Replace(Path.GetFileNameWithoutExtension(path), "").Replace('_', ' ');
         var clean = Spaces().Replace(Tags().Replace(name, " "), " ").Trim(' ', '-', '.');
         return clean.Length > 0 ? clean : name.Trim();
     }

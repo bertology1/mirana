@@ -2,10 +2,10 @@ using System.ComponentModel;
 
 namespace GameAtlas.Core.OtherPlatforms;
 
-public enum AddLauncherStep { Program, Platform, GameFolder, FileTypes, LaunchOptions, TestAndAdd }
+public enum AddLauncherStep { Program, Platform, ProgramSetup, GameFolder, FileTypes, LaunchOptions, TestAndAdd }
 
 /// <summary>
-/// Settings › Other platforms › Add launcher (#306): six steps, one question each. Y moves on, B steps back; nothing is
+/// Settings › Other platforms › Add launcher (#306): seven steps, one question each (Program setup from #322). Y moves on, B steps back; nothing is
 /// saved until <see cref="Build"/> on the last step. Also used for Edit, starting from a launcher's values.
 /// </summary>
 public sealed class AddLauncherFlow
@@ -47,6 +47,7 @@ public sealed class AddLauncherFlow
     {
         AddLauncherStep.Program => "Program",
         AddLauncherStep.Platform => "Platform",
+        AddLauncherStep.ProgramSetup => "Program setup",
         AddLauncherStep.GameFolder => "Game folder",
         AddLauncherStep.FileTypes => "File types",
         AddLauncherStep.LaunchOptions => "Launch options",
@@ -57,6 +58,7 @@ public sealed class AddLauncherFlow
     {
         AddLauncherStep.Program => "Which program opens these games?",
         AddLauncherStep.Platform => "Which platform are the games for?",
+        AddLauncherStep.ProgramSetup => "Is the program set up?",
         AddLauncherStep.GameFolder => "Where are the game files?",
         AddLauncherStep.FileTypes => "Which files are games?",
         AddLauncherStep.LaunchOptions => "How does the program open a game?",
@@ -67,6 +69,7 @@ public sealed class AddLauncherFlow
     {
         AddLauncherStep.Program => "Pick the program's .exe. It must already be installed on this PC.",
         AddLauncherStep.Platform => "Shown as a badge on each game.",
+        AddLauncherStep.ProgramSetup => "Some programs need a one-time setup of their own before they open games. Finish it in the program, then come back.",
         AddLauncherStep.GameFolder => "Pick the folder that holds this platform's games. Subfolders are included.",
         AddLauncherStep.FileTypes => "Only these file types become games.",
         AddLauncherStep.LaunchOptions => "Most programs need nothing here. {file} is replaced by the game file.",

@@ -31,7 +31,10 @@ public sealed partial class MainWindow
         GameOptions.ChooseDiscRequested += game => _ = ChooseDiscAsync(game);
     }
 
-    /// <summary>Game options › Choose disc (#308): the dialog over Game options; A plays the disc picked.</summary>
+    /// <summary>
+    /// Choose disc (#308): from Game options, and since #323 from A on a game with several discs. The last disc played is
+    /// highlighted; A plays the disc picked (and remembers it), B closes.
+    /// </summary>
     private async Task ChooseDiscAsync(Game game)
     {
         if (ChooseDisc.IsOpen || game.Other is not { HasSeveralDiscs: true }) return;
@@ -156,8 +159,19 @@ public sealed partial class MainWindow
             _ = MissingGameAsync(game);
             return null;
         }
-        return OtherPlatformsLibrary.WithDisc(game, OtherPlatformsLibrary.DiscToPlay(game, _settings.LastDisc));
+        // #323: a game with several discs is one tile; A asks which disc, with the last one played highlighted.
+        var picked = _discPicked is { } p && p.Id == game.Id ? p.Disc : (int?)null;
+        _discPicked = null;
+        if (o.HasSeveralDiscs && picked is null)
+        {
+            _ = ChooseDiscAsync(game);
+            return null;
+        }
+        return OtherPlatformsLibrary.WithDisc(game, picked ?? OtherPlatformsLibrary.DiscToPlay(game, _settings.LastDisc));
     }
+
+    /// <summary>The disc just chosen in the Choose disc dialog, for the launch it starts (#323).</summary>
+    private (string Id, int Disc)? _discPicked;
 
     /// <summary>
     /// #319: an Other platforms game starts its program directly, exactly as the Test launch does (the shell start that
@@ -193,7 +207,14 @@ public sealed partial class MainWindow
             catch (OperationCanceledException) { exited = false; }
             catch (Exception ex) { CrashLog.Write("Other platforms launch wait", ex); return; }
             CrashLog.Note("Other platforms", exited ? $"Launch: {game.Title}: the program closed after a moment (exit {code})" : $"Launch: {game.Title}: running");
-            if (OtherPlatformsLibrary.ClosedStraightAway(game, exited, code) is not { } message) return;
+            // #322: a program that closed by itself and isn't set up (no system files) says so, whatever its exit code.
+            string? setup = null;
+            if (exited && game.Other is { } o)
+            {
+                try { setup = ProgramSetup.FailureHint(o.ProgramName, ProgramSetup.Check(o.ProgramPath, ProgramSetup.Real()), fromLibrary: true); }
+                catch (Exception) { }
+            }
+            if ((setup ?? OtherPlatformsLibrary.ClosedStraightAway(game, exited, code)) is not { } message) return;
             DispatcherQueue.TryEnqueue(() =>
             {
                 if (Splash.Visibility == Visibility.Visible) ShowLaunchError(message);
@@ -226,6 +247,7 @@ public sealed partial class MainWindow
         if (game.Other is not { } o || disc < 0 || disc >= o.Discs.Count) return;
         var last = new Dictionary<string, int>(_settings.LastDisc) { [game.Id] = disc };
         await ChangeSettingsAsync(_settings with { LastDisc = last });
+        _discPicked = (game.Id, disc);
         Launch(game);
     }
 }

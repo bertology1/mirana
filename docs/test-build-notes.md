@@ -223,6 +223,30 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - **Not visible:** Steam changed its app cache in November 2026 from one file to 256 smaller files in a new format.
   Game Atlas now reads both. A damaged entry is skipped instead of failing the whole Steam card.
 
+### AW. Add launcher: Program setup (#322)
+- **Check:** Settings › Other platforms › Add launcher. Step 3 of 7 is now **Program setup**, after Platform.
+- **DuckStation without system files:** pick DuckStation, then Platform. Program setup says "DuckStation has no system
+  files yet" (or "hasn't been set up yet" if it was never opened). "Open DuckStation" is highlighted.
+- **Finish the setup:** A on Open DuckStation: DuckStation opens on its own, without a game. Add the system files in its
+  first-time setup (or its Settings › BIOS), then close it. Back in Game Atlas the row says "DuckStation is set up" ✓.
+  "Check again" also re-checks.
+- **Move on:** Continue (or Y) goes to Game folder; with the program not set up it says "Continue anyway".
+- **Test launch:** if the program still isn't set up, the failed test says "The program isn't set up yet" and what to
+  do. After setup, the test launch should open Xenogears.
+- **Another program** (e.g. PPSSPP): the step only explains that some programs have a first-time setup, with Open.
+- **Not visible:** Game Atlas only looks in the program's own folders; it never provides or copies system files.
+
+### AX. One tile for a game on several discs, and A asks which disc (#323)
+- **Check:** after the library syncs (or Rescan in Settings › Other platforms › the launcher), Xenogears shows once on
+  Home and in Library › Other platforms, not twice. Its Disc badge/tag shows it has 2 discs.
+- **Choose disc:** A on Xenogears opens Choose disc with **Disc 1** highlighted the first time. D-pad down › A starts
+  Disc 2. B closes without starting anything.
+- **Remembers:** close the game and press A on Xenogears again: Choose disc opens with **Disc 2** highlighted.
+- **Game options › Choose disc** still works the same way.
+- **Single-disc games** start straight away as before.
+- **Not visible:** discs kept in folders of their own ("Xenogears (USA) (Disc 1)\…") and names like "Game - Disc 1"
+  now group into one game. A merged game is new to the Library, so its art may need picking again.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

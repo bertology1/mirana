@@ -59,9 +59,9 @@ No account, ads or tracking
 
 Paste into the submission's *What's new in this version* field:
 
-• Other platforms: add games that open with a program you've already installed. Settings › Other platforms › Add launcher walks you through it in six steps (program, platform, game folder, file types, launch options, then a test before anything is added).
+• Other platforms: add games that open with a program you've already installed. Settings › Other platforms › Add launcher walks you through it in seven steps (program, platform, program setup, game folder, file types, launch options, then a test before anything is added). Program setup checks that the program is ready to open games and opens it so you can finish its own first-time setup.
 • Your games from Other platforms show in the Library under their own pill, with a platform filter (All, PS1, SNES…) and a platform badge on every tile.
-• Games on several discs are one tile; A asks which disc to start and remembers the last one.
+• Games on several discs are one tile, even when each disc is in a folder of its own; A asks which disc to start, with the last one you played highlighted.
 • Game Atlas doesn't install programs or provide game files.
 • Update a game without starting it: Update now in Game options, or every update at once from the Library's Updates view. Steam updates in the background without opening its window.
 • New setting: hide the store icons on Home's tiles for clean artwork (Settings › Appearance › Store icons on tiles).
