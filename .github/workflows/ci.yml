@@ -27,17 +27,34 @@ jobs:
           global-json-file: global.json
       - uses: microsoft/setup-msbuild@v2
 
-      # A throwaway certificate so the test package can be sideloaded. Its subject must
+      # The certificate the test package is signed with, so it can be sideloaded. Its subject must
       # match the Publisher in Package.appxmanifest. Store builds are signed by Microsoft.
       - name: Create test signing certificate
         shell: pwsh
+        env:
+          # The fixed test certificate (a PFX, base64, and its password). With it every test build is signed the same
+          # way, so a build installed once updates itself from GitHub without admin. Without it (forks), a throwaway one.
+          TEST_SIGNING_PFX: ${{ secrets.TEST_SIGNING_PFX }}
+          TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
         run: |
           [xml]$manifest = Get-Content src\GameAtlas.App\Package.appxmanifest
           $publisher = $manifest.Package.Identity.Publisher
-          $cert = New-SelfSignedCertificate -Type Custom -Subject $publisher -KeyUsage DigitalSignature `
-            -FriendlyName "GameAtlas test signing" -CertStoreLocation Cert:\CurrentUser\My `
-            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
           New-Item -ItemType Directory -Force artifacts | Out-Null
+          if ($env:TEST_SIGNING_PFX -and $env:TEST_SIGNING_PASSWORD) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'test-signing.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:TEST_SIGNING_PFX))
+            $password = ConvertTo-SecureString $env:TEST_SIGNING_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfx -Password $password -CertStoreLocation Cert:\CurrentUser\My
+            Remove-Item $pfx
+            if ($cert.Subject -ne $publisher) { throw "The TEST_SIGNING_PFX certificate is for '$($cert.Subject)', not the package publisher '$publisher'." }
+            Write-Host "Signing with the fixed test certificate $($cert.Thumbprint) (until $($cert.NotAfter.ToString('yyyy-MM-dd')))"
+            "FIXED_TEST_CERT=true" >> $env:GITHUB_ENV
+          } else {
+            Write-Host '::warning::No TEST_SIGNING_PFX secret: signing with a throwaway certificate, so test builds cannot update themselves.'
+            $cert = New-SelfSignedCertificate -Type Custom -Subject $publisher -KeyUsage DigitalSignature `
+              -FriendlyName "GameAtlas test signing" -CertStoreLocation Cert:\CurrentUser\My `
+              -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          }
           Export-Certificate -Cert $cert -FilePath artifacts\GameAtlas-Test.cer | Out-Null
           "CERT_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
 
@@ -71,6 +88,7 @@ jobs:
           $manifest.Package.Identity.Version = "$($v.Major).$($v.Minor).$build.0"
           $manifest.Save((Resolve-Path $path))
           Write-Host "Build version: $($manifest.Package.Identity.Version)"
+          "BUILD_VERSION=$($manifest.Package.Identity.Version)" >> $env:GITHUB_ENV
 
       # The Game Bar widget (Native AOT) and the Atlas Broker ship inside the same package (#170).
       - name: Publish the Game Bar widget and broker (x64)
@@ -249,6 +267,35 @@ jobs:
           $msix = Get-ChildItem artifacts -Recurse -Filter *.msix | Select-Object -First 1
           ./scripts/Check-Fonts.ps1 -Package $msix.FullName -Certificate artifacts\GameAtlas-Test.cer -Dependencies (Get-ChildItem artifacts\Dependencies -Filter *.appx).FullName
 
+      # In-app test updates: every pushed test build becomes a GitHub pre-release (test-<version>) with its package and
+      # WHATS-NEW.md. Test builds installed once check these and update themselves; the repo is public, so the app
+      # needs no token. Only with the fixed test certificate: a build signed by a throwaway one couldn't install as an
+      # update. The newest 15 are kept.
+      - name: Publish the test build for in-app updates
+        if: github.event_name == 'push' && env.FIXED_TEST_CERT == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "test-$env:BUILD_VERSION"
+          $built = Get-ChildItem artifacts -Recurse -Filter *.msix | Select-Object -First 1
+          if (-not $built) { throw 'No .msix to publish' }
+          # The app looks for a package named *_x64.msix in the release.
+          $msix = Copy-Item $built.FullName (Join-Path $env:RUNNER_TEMP "GameAtlas_$($env:BUILD_VERSION)_x64.msix") -PassThru
+          $notes = @"
+          Test build $env:BUILD_VERSION from ${{ github.ref_name }} (${{ github.sha }}), CI run ${{ github.run_id }}.
+
+          Installed test builds update to this one in Game Atlas: Settings › Updates. The first install of a build signed
+          with the fixed test certificate is done with the GameAtlas-test-x64 artifact and Install-GameAtlas.ps1.
+          What to test is in WHATS-NEW.md.
+          "@
+          gh release create $tag $msix.FullName artifacts\WHATS-NEW.md --repo ${{ github.repository }} --prerelease `
+            --target ${{ github.sha }} --title "Test build $env:BUILD_VERSION" --notes $notes
+          Write-Host "Published $tag ($($msix.Name))"
+          $old = gh release list --repo ${{ github.repository }} --limit 200 --json tagName --jq '.[].tagName' |
+            Where-Object { $_ -like 'test-*' } | Sort-Object { [version]($_ -replace '^test-', '') } -Descending | Select-Object -Skip 15
+          foreach ($t in $old) { gh release delete $t --repo ${{ github.repository }} --yes --cleanup-tag; Write-Host "Removed $t" }
+
   # #316: a Native AOT build of the same commit, to compare with the ReadyToRun test build on the device. It never
   # replaces the release package and its failure doesn't fail the run. Its version ends in .1 (the test build's in
   # .0), so it installs over the test build and the Device drawer tells the two apart.
@@ -265,13 +312,30 @@ jobs:
 
       - name: Create test signing certificate
         shell: pwsh
+        env:
+          # The fixed test certificate (a PFX, base64, and its password). With it every test build is signed the same
+          # way, so a build installed once updates itself from GitHub without admin. Without it (forks), a throwaway one.
+          TEST_SIGNING_PFX: ${{ secrets.TEST_SIGNING_PFX }}
+          TEST_SIGNING_PASSWORD: ${{ secrets.TEST_SIGNING_PASSWORD }}
         run: |
           [xml]$manifest = Get-Content src\GameAtlas.App\Package.appxmanifest
           $publisher = $manifest.Package.Identity.Publisher
-          $cert = New-SelfSignedCertificate -Type Custom -Subject $publisher -KeyUsage DigitalSignature `
-            -FriendlyName "GameAtlas test signing" -CertStoreLocation Cert:\CurrentUser\My `
-            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
           New-Item -ItemType Directory -Force artifacts | Out-Null
+          if ($env:TEST_SIGNING_PFX -and $env:TEST_SIGNING_PASSWORD) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'test-signing.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:TEST_SIGNING_PFX))
+            $password = ConvertTo-SecureString $env:TEST_SIGNING_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfx -Password $password -CertStoreLocation Cert:\CurrentUser\My
+            Remove-Item $pfx
+            if ($cert.Subject -ne $publisher) { throw "The TEST_SIGNING_PFX certificate is for '$($cert.Subject)', not the package publisher '$publisher'." }
+            Write-Host "Signing with the fixed test certificate $($cert.Thumbprint) (until $($cert.NotAfter.ToString('yyyy-MM-dd')))"
+            "FIXED_TEST_CERT=true" >> $env:GITHUB_ENV
+          } else {
+            Write-Host '::warning::No TEST_SIGNING_PFX secret: signing with a throwaway certificate, so test builds cannot update themselves.'
+            $cert = New-SelfSignedCertificate -Type Custom -Subject $publisher -KeyUsage DigitalSignature `
+              -FriendlyName "GameAtlas test signing" -CertStoreLocation Cert:\CurrentUser\My `
+              -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+          }
           Export-Certificate -Cert $cert -FilePath artifacts\GameAtlas-Test.cer | Out-Null
           "CERT_THUMBPRINT=$($cert.Thumbprint)" >> $env:GITHUB_ENV
 

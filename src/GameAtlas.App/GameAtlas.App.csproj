@@ -23,6 +23,11 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <!-- In-app updates from GitHub test releases: sideloaded test packages only, never the Store upload. -->
+  <PropertyGroup Condition="'$(UapAppxPackageBuildMode)' != 'StoreUpload'">
+    <DefineConstants>$(DefineConstants);TEST_UPDATES</DefineConstants>
+  </PropertyGroup>
+
   <!-- Faster cold start (less JIT work) for release packages. -->
   <PropertyGroup Condition="'$(Configuration)' == 'Release' and '$(GameAtlasAot)' != 'true'">
     <PublishReadyToRun>true</PublishReadyToRun>

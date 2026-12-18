@@ -47,7 +47,7 @@ public sealed partial class UpdatesView : UserControl, IInputView
     }
 
     public bool NeedsAttention =>
-        _store == SystemIntegration.UpdateCheck.Available || _windows.Count > 0 || _drivers.Count > 0 || _restartPending;
+        _store == SystemIntegration.UpdateCheck.Available || _windows.Count > 0 || _drivers.Count > 0 || _restartPending || TestNeedsAttention;
 
     public void OnShown()
     {
@@ -75,6 +75,7 @@ public sealed partial class UpdatesView : UserControl, IInputView
         try
         {
             var storeTask = SystemIntegration.CheckStoreUpdatesAsync();
+            var testTask = CheckTestBuildCoreAsync();
             var agent = App.Services.WindowsUpdate;
             if (agent.IsAvailable)
             {
@@ -92,6 +93,7 @@ public sealed partial class UpdatesView : UserControl, IInputView
                 _restartPending = agent.RebootRequired;
             }
             (_store, _storeUpdates) = await storeTask;
+            await testTask;
             _checkedAt = DateTimeOffset.Now;
         }
         finally
@@ -108,11 +110,7 @@ public sealed partial class UpdatesView : UserControl, IInputView
         var version = $"Game Atlas {SystemIntegration.Version}";
         if (!SystemIntegration.IsStoreInstall)
         {
-            yield return new OptionRow("ga", version)
-            {
-                Section = "Game Atlas",
-                Detail = "Test build: updates via CI artifact. Store installs update through the Microsoft Store.",
-            };
+            foreach (var row in TestBuildRows(version)) yield return row;
         }
         else
         {

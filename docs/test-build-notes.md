@@ -198,6 +198,21 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - **Not visible:** the Library and Home now start the program the same way as the Test launch (directly, not through the
   Windows shell). Steam, Epic, GOG, Xbox games and apps on the Apps tab start as before.
 
+### AU. Test builds update themselves from GitHub (#320)
+- **Only once the fixed test certificate is set up** (repo secrets TEST_SIGNING_PFX and TEST_SIGNING_PASSWORD). Until
+  then builds are signed with a throwaway certificate as before, and Settings › Updates says no newer test build.
+- **First install:** the first build signed with the fixed certificate is installed the usual way, with
+  Install-GameAtlas.ps1. That's the last manual install.
+- **Check the update:** after the next build is published, bring Game Atlas to the front. Within a moment the Updates
+  dot and "Updates need your attention" show. Settings › Updates › the Game Atlas row says "Install test build x.y.z".
+  Press A: it shows the download percentage, then Game Atlas closes and opens again on the new build. The Device
+  drawer shows the new version; your library and settings are as they were.
+- **What's in test build …:** the row under it opens the build's page on GitHub.
+- **If it doesn't reopen by itself:** open Game Atlas from Start, check the Device drawer, and say so.
+- **AOT trial (.1):** the row says to install trial builds by hand; it isn't updated to the normal build.
+- **Not visible:** each test build is also published as a GitHub pre-release (test-<version>); the newest 15 are kept.
+  The Store package has none of this.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

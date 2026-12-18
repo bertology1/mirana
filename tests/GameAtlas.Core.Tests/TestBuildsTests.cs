@@ -1,0 +1,83 @@
+using GameAtlas.Core.Updates;
+using Xunit;
+
+namespace GameAtlas.Core.Tests;
+
+/// <summary>In-app updates for test builds, read from GitHub releases.</summary>
+public class TestBuildsTests
+{
+    private const string Json = """
+    [
+      { "tag_name": "test-0.27.752.0", "draft": false, "prerelease": true, "assets": [
+          { "name": "GameAtlas.App_0.27.752.0_x64.msix", "browser_download_url": "https://github.com/bertology1/mirana/releases/download/test-0.27.752.0/GameAtlas.App_0.27.752.0_x64.msix", "size": 73400320 },
+          { "name": "WHATS-NEW.md", "browser_download_url": "https://github.com/bertology1/mirana/releases/download/test-0.27.752.0/WHATS-NEW.md", "size": 2048 } ] },
+      { "tag_name": "test-0.27.760.0", "draft": true, "prerelease": true, "assets": [
+          { "name": "GameAtlas.App_0.27.760.0_x64.msix", "browser_download_url": "https://example.com/a.msix", "size": 1 } ] },
+      { "tag_name": "test-0.27.755.0", "draft": false, "prerelease": true, "assets": [] },
+      { "tag_name": "test-0.27.749.0", "draft": false, "prerelease": true, "assets": [
+          { "name": "GameAtlas.App_0.27.749.0_x64.msix", "browser_download_url": "https://github.com/x.msix", "size": 1 } ] },
+      { "tag_name": "v1.0", "draft": false, "prerelease": false, "assets": [] }
+    ]
+    """;
+
+    [Fact]
+    public void PicksTheNewestPublishedBuildWithAPackage()
+    {
+        var releases = TestBuilds.Parse(Json);
+        Assert.Equal(5, releases.Count);
+        var build = TestBuilds.Newest(releases, new Version(0, 27, 746, 0));
+        Assert.NotNull(build);
+        Assert.Equal(new Version(0, 27, 752, 0), build!.Version); // the draft and the release without a package are skipped
+        Assert.EndsWith("_x64.msix", build.Package.AbsoluteUri);
+        Assert.Equal(73400320, build.Size);
+        Assert.EndsWith("WHATS-NEW.md", build.Notes!.AbsoluteUri);
+    }
+
+    [Fact]
+    public void NothingWhenUpToDateOrNoPackageForTheArchitecture()
+    {
+        var releases = TestBuilds.Parse(Json);
+        Assert.Null(TestBuilds.Newest(releases, new Version(0, 27, 752, 0)));
+        Assert.Null(TestBuilds.Newest(releases, new Version(0, 27, 746, 0), "arm64"));
+        Assert.Equal((TestUpdateState.UpToDate, null), TestBuilds.Check(releases, new Version(0, 27, 752, 0)));
+    }
+
+    [Fact]
+    public void TheAotTrialIsNotOfferedTheNormalBuild()
+    {
+        var (state, build) = TestBuilds.Check(TestBuilds.Parse(Json), new Version(0, 27, 746, 1));
+        Assert.Equal(TestUpdateState.AotTrial, state);
+        Assert.Null(build);
+    }
+
+    [Fact]
+    public void OnlyTestTagsAndHttpsPackagesCount()
+    {
+        Assert.Equal(new Version(0, 27, 750, 0), TestBuilds.VersionOf("test-0.27.750.0"));
+        Assert.Null(TestBuilds.VersionOf("v0.27.750.0"));
+        Assert.Null(TestBuilds.VersionOf("test-latest"));
+        var http = TestBuilds.Parse("""[{ "tag_name": "test-0.28.1.0", "assets": [{ "name": "GameAtlas.App_0.28.1.0_x64.msix", "browser_download_url": "http://example.com/a.msix", "size": 1 }] }]""");
+        Assert.Null(TestBuilds.Newest(http, new Version(0, 27, 0, 0)));
+        Assert.Empty(TestBuilds.Parse("{\"message\":\"API rate limit exceeded\"}"));
+        Assert.Empty(TestBuilds.Parse("not json"));
+    }
+
+    [Fact]
+    public void RowsSayWhatHappens()
+    {
+        var installed = new Version(0, 27, 746, 0);
+        var build = TestBuilds.Newest(TestBuilds.Parse(Json), installed)!;
+        Assert.Equal(("Install test build 0.27.752", "A newer test build is ready (70 MB). Game Atlas closes, installs it and opens again."),
+            TestBuilds.Row(TestUpdateState.Available, build, installed, null, false, null));
+        Assert.Equal("Downloading test build 0.27.752… 50%", TestBuilds.Row(TestUpdateState.Available, build, installed, 0.5, false, null).Title.Replace("\u00a0", " ").Replace("50 %", "50%"));
+        Assert.Equal("Installing test build 0.27.752…", TestBuilds.Row(TestUpdateState.Available, build, installed, null, true, null).Title);
+        Assert.Equal("Game Atlas 0.27.746 · test build", TestBuilds.Row(TestUpdateState.UpToDate, null, installed, null, false, null).Title);
+    }
+
+    [Fact]
+    public void InstallErrorsExplainTheCertificate()
+    {
+        Assert.StartsWith("This build is signed differently", TestBuilds.InstallError(unchecked((int)0x800B0109), null));
+        Assert.Equal("Windows couldn't install it (0x80070005). Access is denied.", TestBuilds.InstallError(unchecked((int)0x80070005), "Access is denied."));
+    }
+}

@@ -437,6 +437,7 @@ public sealed partial class MainWindow : Window
                 _ = SyncAsync(announce: false);
             }
             MaybeCheckForUpdates();
+            MaybeCheckTestBuild();
         }
         else
         {
@@ -897,6 +898,21 @@ public sealed partial class MainWindow : Window
             _dialog = null;
             Shell.Focus(FocusState.Programmatic);
         }
+    }
+
+    private DateTimeOffset _testBuildCheckedAt = DateTimeOffset.MinValue;
+
+    /// <summary>
+    /// Test builds: every 30 minutes at most, when Game Atlas comes to the front and no game is starting, look for a newer
+    /// test build on GitHub. A newer one shows the Updates dot and a toast. Does nothing in Store installs.
+    /// </summary>
+    private async void MaybeCheckTestBuild()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (_launching || now - _testBuildCheckedAt < TimeSpan.FromMinutes(30)) return;
+        _testBuildCheckedAt = now;
+        try { await Updates.CheckTestBuildAsync(); }
+        catch (Exception ex) { CrashLog.Write("Test build check", ex); }
     }
 
     /// <summary>At most once a day, only in the foreground, not on battery saver and never during a game.</summary>
