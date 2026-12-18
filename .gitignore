@@ -7,3 +7,6 @@ BundleArtifacts/
 TestResults/
 *.pfx
 screenshots-review/
+
+# #320: the fixed test certificate files New-TestSigningCert.ps1 writes; they go into repo secrets, never into git
+TEST_SIGNING_*.txt
