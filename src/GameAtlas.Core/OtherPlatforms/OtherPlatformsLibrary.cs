@@ -95,6 +95,16 @@ public static class OtherPlatformsLibrary
     public static Game WithDisc(Game game, int disc) =>
         game.Other is { } o ? game with { Launch = OtherLaunch.For(o, disc) } : game;
 
+    /// <summary>
+    /// #319: a game started from the Library or Home whose program closed by itself within <see cref="TestLaunch.Settle"/>
+    /// with an error code: what the toast says. Null when it kept running, or closed without an error (it may have passed
+    /// the game to a copy that was already open).
+    /// </summary>
+    public static string? ClosedStraightAway(Game game, bool exitedEarly, int? exitCode) =>
+        game.Other is { } o && exitedEarly && exitCode is not (0 or null)
+            ? $"{o.ProgramName} closed straight away (code {exitCode}) without opening {game.Title}. Open its launcher in Settings › Other platforms and test it"
+            : null;
+
     /// <summary>"Disc 1"…: rows and messages never show file names (#308).</summary>
     public static string DiscLabel(int index) => $"Disc {index + 1}";
 

@@ -187,6 +187,17 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - **Not visible:** the grids now get their games in a form an AOT build can hand to Windows. The normal build (.0)
   works as before.
 
+### AT. Other platforms games start from the Library and Home (fix #319, reported on 0.27.744)
+- **Check:** Library › Other platforms pill › pick a game › A. The splash shows, then the program opens with the game.
+  Do the same from Home if the game is on a Home row, and with Game options › Choose disc for a game with several discs.
+- **Both builds:** check it on the normal build (.0) and the AOT trial (.1).
+- **If the program closes by itself:** the splash now says "<program> closed straight away (code N) without opening
+  <game>…" instead of staying on "Starting". A goes back. Then Settings › Other platforms › the launcher › Test launch.
+- **If nothing happens at all:** run Collect-GameAtlasLogs.ps1 and send the zip; crash.txt now has the exact command
+  ("Other platforms: Launch: …") and whether the program kept running.
+- **Not visible:** the Library and Home now start the program the same way as the Test launch (directly, not through the
+  Windows shell). Steam, Epic, GOG, Xbox games and apps on the Apps tab start as before.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

@@ -1075,7 +1075,8 @@ public sealed partial class MainWindow : Window
         try
         {
             await PrepareFrameGenAsync(game); // #123: LS running (hidden) before a frame generation game starts
-            await Task.Run(() => GameLauncher.Launch(game.Launch));
+            if (game.Other is not null && game.Launch is ExeLaunch other) await StartOtherAsync(game, other); // #319
+            else await Task.Run(() => GameLauncher.Launch(game.Launch));
             await _services.Library.MarkPlayedAsync(game.Id);
         }
         catch (Exception ex)

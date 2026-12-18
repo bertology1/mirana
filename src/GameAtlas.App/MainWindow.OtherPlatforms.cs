@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.OtherPlatforms;
+using GameAtlas.Core.Services;
 
 namespace GameAtlas.App;
 
@@ -156,6 +157,49 @@ public sealed partial class MainWindow
             return null;
         }
         return OtherPlatformsLibrary.WithDisc(game, OtherPlatformsLibrary.DiscToPlay(game, _settings.LastDisc));
+    }
+
+    /// <summary>
+    /// #319: an Other platforms game starts its program directly, exactly as the Test launch does (the shell start that
+    /// other games use didn't open them). The command goes in the log, and a program that closes straight away with an
+    /// error says so instead of leaving the splash up.
+    /// </summary>
+    private async Task StartOtherAsync(Game game, ExeLaunch launch)
+    {
+        var command = TestLaunch.CommandLine(launch.Path, launch.Arguments);
+        CrashLog.Note("Other platforms", $"Launch: {command} (in {launch.WorkingDirectory})");
+        var process = await Task.Run(() => GameLauncher.StartDirect(launch));
+        if (process is null)
+        {
+            CrashLog.Note("Other platforms", "Launch: started as administrator through Windows");
+            return;
+        }
+        _ = WatchOtherAsync(game, process);
+    }
+
+    private async Task WatchOtherAsync(Game game, System.Diagnostics.Process process)
+    {
+        using (process)
+        {
+            bool exited;
+            int? code = null;
+            try
+            {
+                using var settle = new CancellationTokenSource(TestLaunch.Settle);
+                await process.WaitForExitAsync(settle.Token);
+                exited = true;
+                code = process.ExitCode;
+            }
+            catch (OperationCanceledException) { exited = false; }
+            catch (Exception ex) { CrashLog.Write("Other platforms launch wait", ex); return; }
+            CrashLog.Note("Other platforms", exited ? $"Launch: {game.Title}: the program closed after a moment (exit {code})" : $"Launch: {game.Title}: running");
+            if (OtherPlatformsLibrary.ClosedStraightAway(game, exited, code) is not { } message) return;
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (Splash.Visibility == Visibility.Visible) ShowLaunchError(message);
+                else ShowToast(message);
+            });
+        }
     }
 
     /// <summary>A on a dimmed game (#307): where its file was expected; Rescan, or Find it for a missing program.</summary>

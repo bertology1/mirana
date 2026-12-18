@@ -305,4 +305,30 @@ public class OtherPlatformsTests
         Assert.Equal("Scan and add 2 games", TestLaunch.AddLabel(false, scan, false));
         Assert.Equal("Save and add 2 games", TestLaunch.AddLabel(false, scan, true));
     }
+
+    [Fact]
+    public void LaunchFromTheLibraryStartsTheProgramLikeTheTestLaunch()
+    {
+        // #319: the Library and Home start the program directly, arguments passed one by one, as Test launch does.
+        var game = OtherPlatformsLibrary.ToGame(Ps1(@"D:\Games\PS1"), new FoundGame("x", "Xenogears", [@"D:\Games\PS1\Xenogears (Disc 1).cue"]));
+        var launch = Assert.IsType<ExeLaunch>(OtherPlatformsLibrary.WithDisc(game, 0).Launch);
+        var info = GameAtlas.Core.Services.GameLauncher.CreateExe(launch, shell: false);
+        Assert.False(info.UseShellExecute);
+        Assert.Equal(@"C:\Programs\Retroloft\retroloft.exe", info.FileName);
+        Assert.Equal(["-fullscreen", @"D:\Games\PS1\Xenogears (Disc 1).cue"], info.ArgumentList);
+        Assert.Equal("", info.Arguments);
+        Assert.Equal("C:\\Programs\\Retroloft\\retroloft.exe -fullscreen \"D:\\Games\\PS1\\Xenogears (Disc 1).cue\"",
+            TestLaunch.CommandLine(launch.Path, launch.Arguments));
+    }
+
+    [Fact]
+    public void ProgramThatClosesStraightAwaySaysSo()
+    {
+        var game = OtherPlatformsLibrary.ToGame(Ps1(@"D:\Games\PS1"), new FoundGame("x", "Xenogears", [@"D:\Games\PS1\Xenogears.cue"]));
+        Assert.Equal("Retroloft closed straight away (code 1) without opening Xenogears. Open its launcher in Settings › Other platforms and test it",
+            OtherPlatformsLibrary.ClosedStraightAway(game, exitedEarly: true, exitCode: 1));
+        Assert.Null(OtherPlatformsLibrary.ClosedStraightAway(game, exitedEarly: false, exitCode: null));
+        Assert.Null(OtherPlatformsLibrary.ClosedStraightAway(game, exitedEarly: true, exitCode: 0)); // may have handed over
+        Assert.Null(OtherPlatformsLibrary.ClosedStraightAway(game with { Other = null }, true, 1));
+    }
 }
