@@ -62,8 +62,7 @@ public sealed partial class MainWindow
             SteamAppInfoEntry? entry = null;
             try
             {
-                using var stream = new FileStream(Path.Combine(root, "appcache", "appinfo.vdf"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
-                if (uint.TryParse(appId, out var id)) entry = SteamAppInfo.Read(stream, new HashSet<uint> { id }).GetValueOrDefault(id);
+                if (uint.TryParse(appId, out var id)) entry = SteamAppInfo.ReadFromSteam(root, new HashSet<uint> { id }).GetValueOrDefault(id);
             }
             catch (Exception ex) when (ex is IOException or InvalidDataException or EndOfStreamException or UnauthorizedAccessException) { }
             return (libs, entry);

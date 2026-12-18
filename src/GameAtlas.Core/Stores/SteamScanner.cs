@@ -90,7 +90,7 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
         return games;
     }
 
-    /// <summary>Steam's types for these app ids, from appcache\appinfo.vdf; empty when it can't be read.</summary>
+    /// <summary>Steam's types for these app ids, from Steam's app cache (#321: either format); empty when it can't be read.</summary>
     private static Dictionary<string, string> ReadTypes(string root, IEnumerable<string> appIds)
     {
         var wanted = new HashSet<uint>();
@@ -99,9 +99,7 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
         if (wanted.Count == 0) return result;
         try
         {
-            using var stream = new FileStream(Path.Combine(root, "appcache", "appinfo.vdf"), FileMode.Open, FileAccess.Read,
-                FileShare.ReadWrite | FileShare.Delete, 1 << 16);
-            foreach (var (id, entry) in SteamAppInfo.Read(stream, wanted)) result[id.ToString()] = entry.Type;
+            foreach (var (id, entry) in SteamAppInfo.ReadFromSteam(root, wanted)) result[id.ToString()] = entry.Type;
         }
         catch (Exception e) when (e is IOException or InvalidDataException or EndOfStreamException or UnauthorizedAccessException) { }
         return result;

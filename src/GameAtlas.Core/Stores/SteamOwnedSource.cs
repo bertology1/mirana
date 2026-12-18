@@ -5,7 +5,7 @@ namespace GameAtlas.Core.Stores;
 
 /// <summary>
 /// Steam games the signed-in account owns, from the Steam app's own files: the library cache (Steam keeps art for
-/// every game in your library) and the account's local config, named and typed from appcache\appinfo.vdf.
+/// every game in your library) and the account's local config, named and typed from Steam's app cache (appcache\appinfo.vdf, or its shard files since #321).
 /// No separate sign-in: it follows whoever is signed in to Steam.
 /// </summary>
 public sealed partial class SteamOwnedSource(SteamScanner scanner) : IOwnedGamesSource
@@ -36,12 +36,10 @@ public sealed partial class SteamOwnedSource(SteamScanner scanner) : IOwnedGames
         foreach (var id in LibraryCacheIds(Path.Combine(root, "appcache", "librarycache"))) candidates.Add(id);
         ct.ThrowIfCancellationRequested();
 
-        var appInfo = Path.Combine(root, "appcache", "appinfo.vdf");
         IReadOnlyDictionary<uint, SteamAppInfoEntry> info;
         try
         {
-            using var stream = new FileStream(appInfo, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1 << 16);
-            info = SteamAppInfo.Read(stream, candidates);
+            info = SteamAppInfo.ReadFromSteam(root, candidates);
         }
         catch (Exception e) when (e is IOException or InvalidDataException or EndOfStreamException or UnauthorizedAccessException)
         {

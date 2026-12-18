@@ -213,6 +213,16 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - **Not visible:** each test build is also published as a GitHub pre-release (test-<version>); the newest 15 are kept.
   The Store package has none of this.
 
+### AV. Steam: owned games read again (fix #321, reported on 0.27.747)
+- **Check:** Settings › Store accounts: the Steam card shows your Steam name and how many games you own, not
+  "Couldn't read Steam's app cache" and Problem.
+- **Check the Library:** Library › Steam shows your owned games that aren't installed (dimmed, A installs). Installed
+  games show as before.
+- **Check the install screen:** pick a Steam game that isn't installed › A: the install screen shows its download and
+  disk sizes.
+- **Not visible:** Steam changed its app cache in November 2026 from one file to 256 smaller files in a new format.
+  Game Atlas now reads both. A damaged entry is skipped instead of failing the whole Steam card.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
