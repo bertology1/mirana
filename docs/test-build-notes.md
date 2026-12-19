@@ -353,6 +353,24 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - **Not visible:** the rules for when AI features may run (AI chip when idle; graphics chip only while idle and
   charging; never during a game) are in place for #336 and #337. Nothing uses them yet.
 
+### BJ. Info ticker on Home (#334)
+- On Home with nothing downloading, look at the bottom-left: a card with an icon tile, for example
+  **Internal drive: 212 GB free of 1 TB** with a bar under it and your other drives on the second line.
+- Keep pressing the D-pad now and then and wait: every 10 s it cross-fades to the next card (storage → updates
+  waiting → play time today → battery time left → release reminders), only the cards with something to say. Dots
+  at the right show which card you're on.
+- Leave the controller alone for a minute: it stops changing. Press anything and it starts again.
+- Start a download or update: the bottom-left switches to it at once; when it ends the ticker comes back.
+- Unplug the charger after playing on battery at least three times: **About 2 h 10 m left** appears. Plug it in:
+  that card goes.
+- If the internal drive has under 10 GB free, an amber **Internal drive is almost full · 8 GB free** card stays
+  until there's room again.
+- Settings › Appearance › Home screen › **Info ticker**: Off hides it; the **Ticker: …** rows hide single cards.
+- Settings › Text & motion › Reduce motion On: the ticker no longer changes by itself, only when you move along
+  the row on Home.
+- Tap the ticker on the touch screen: storage opens Library, updates open Settings › Updates, play time, battery
+  and releases open Analytics.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

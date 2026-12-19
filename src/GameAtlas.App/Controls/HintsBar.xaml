@@ -88,6 +88,37 @@
                 </Rectangle>
             </Grid>
         </Grid>
+        <!-- #334: Home's info ticker, in the same place when nothing is running: one card at a time (a 44 px icon tile
+             at 14 % accent, a title, a second line, a storage bar for drives) and a dot per card. Never focusable; touch
+             or mouse opens the card's page. Problems are amber and announced; the cycle cards are not. -->
+        <Grid x:Name="TickerPanel" HorizontalAlignment="Left" VerticalAlignment="Center" Width="620" Margin="0,0,32,0"
+              Visibility="Collapsed" Background="Transparent" ColumnSpacing="12"
+              AutomationProperties.LiveSetting="Polite">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Border x:Name="TickerTile" Width="44" Height="44" CornerRadius="8" VerticalAlignment="Center">
+                <FontIcon x:Name="TickerIcon" FontSize="20" />
+            </Border>
+            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
+                <TextBlock x:Name="TickerTitle" FontSize="16" FontWeight="SemiBold" Foreground="#FFF4F7FA"
+                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                <Grid x:Name="TickerBar" Height="4" CornerRadius="2" Background="#26FFFFFF" Margin="0,2,0,2" Visibility="Collapsed">
+                    <Rectangle x:Name="TickerUsed" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="#FF6B7480" />
+                    <Rectangle x:Name="TickerGames" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="{StaticResource AccentFillBrush}" />
+                </Grid>
+                <Grid ColumnSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock x:Name="TickerDetail" FontSize="14" FontWeight="Medium" Foreground="#FFC9D2DC"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                    <StackPanel x:Name="TickerDots" Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" />
+                </Grid>
+            </StackPanel>
+        </Grid>
         <!-- When the hints are wider than the room left (large text on a small screen, or an activity showing),
              they shrink to fit rather than lose the ones on the right (#65). -->
         <Viewbox x:Name="HintsBox" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"

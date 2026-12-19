@@ -103,6 +103,7 @@ public sealed partial class HintsBar : UserControl
         ActivityMore.SizeChanged += (_, _) => FitTitle();
         Unloaded += (_, _) => StopSweep();
         SizeChanged += (_, e) => ActivityPanel.Width = Math.Round(Math.Clamp(e.NewSize.Width * 0.32, 280, 620));
+        InitTicker();
         ShowActivity();
     }
 
@@ -121,6 +122,7 @@ public sealed partial class HintsBar : UserControl
             _announced = heading;
             AutomationProperties.SetName(ActivityPanel, heading ?? "");
         }
+        ApplyTicker();
         if (first is null) return;
         var problem = first.Kind == ActivityKind.Problem;
         var amber = Color.FromArgb(255, 0xE8, 0xB9, 0x31);

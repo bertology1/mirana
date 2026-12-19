@@ -92,6 +92,7 @@ public sealed partial class MainWindow : Window
         Home.DockRequested += OnDock;
         Home.OptionsRequested += OpenGameOptions;
         HintsBar.FindGame = id => AllGames.FirstOrDefault(g => g.Id == id); // #276: the activity's picture
+        StartTicker(); // #334
         Home.SelectionChanged += game => { if (ReferenceEquals(_current, Home)) Backdrop.Show(game); };
         Home.ArtworkRequested += game => { ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
         TopBarFocus.Requested += EnterTopBar;
@@ -428,8 +429,10 @@ public sealed partial class MainWindow : Window
         if (!active && _launchedSinceActive) Toasts.GameRunning = true;
         else if (active) Toasts.GameRunning = false;
         Backdrop.SetActive(active && !_launching);
+        HintsBar.TickerAwake(active); // #334: the ticker stands still while a game is in front
         if (active)
         {
+            RefreshTicker();
             if (_restoreFullScreen)
             {
                 // Back from Desktop Mode: full screen again.
@@ -728,6 +731,7 @@ public sealed partial class MainWindow : Window
         Guard("Library", () => Library.SetGames(games));
         Guard("Search", () => Search.SetGames(games));
         RefreshAnalytics();
+        RefreshTicker(); // #334
 
         static void Guard(string view, Action show)
         {
@@ -836,6 +840,7 @@ public sealed partial class MainWindow : Window
         catch (Exception ex) { CrashLog.Write("Home layout", ex); }
         if (ReferenceEquals(_current, Home)) Backdrop.Dimmed = next.HomeLayout == HomeLayout.WallOfFame;
         Home.RefreshTiles();
+        RefreshTicker(); // #334: its switches apply at once
         RefreshSettings();
         if (GameOptions.IsOpen) GameOptions.Refresh(null);
         // #313: never before settings.json was read: the defaults saved over it would lose every app and choice.

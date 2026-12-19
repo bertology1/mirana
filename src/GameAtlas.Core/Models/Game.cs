@@ -222,6 +222,8 @@ public sealed record GameAtlasSettings
     public bool StoreIconsOnHome { get; set; } = true;
     /// <summary>#331: Settings › Appearance › Home screen › Home layout. Top Shelf by default.</summary>
     public HomeLayout HomeLayout { get; set; } = HomeLayout.TopShelf;
+    /// <summary>#334: Home's info ticker in the bottom-left, and which cards it cycles through.</summary>
+    public HomeInfo.TickerSettings Ticker { get; set; } = new();
     /// <summary>Unused since #164 removed the device maker's button bindings; kept so older settings files still load.</summary>
     public bool HandheldButtonsSetUp { get; set; }
     /// <summary>Each game's real exe (#127), by game id: guessed from the store's files, then learned at launch.</summary>

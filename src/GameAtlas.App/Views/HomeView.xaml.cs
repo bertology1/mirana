@@ -558,6 +558,7 @@ public sealed partial class HomeView : UserControl, IInputView
         var game = Selected;
         UpdateWallStrip(game); // #331
         SelectionChanged?.Invoke(game);
+        GameAtlas.App.Controls.HintsBar.Nudge(); // #334: with Reduce motion the ticker moves on with focus
         _ = UpdateLogoAsync(game);
         TitleText.Text = game?.Title ?? "";
         AutomationProperties.SetName(LogoImage, game?.Title ?? "");

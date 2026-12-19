@@ -86,6 +86,7 @@ public sealed class SettingsStore(string file)
             Sounds = saved.Sounds ?? new(),
             Artwork = saved.Artwork ?? new(),
             Profile = saved.Profile ?? new(),
+            Ticker = saved.Ticker ?? new(),
         });
     }
 

@@ -68,6 +68,6 @@
             <Canvas x:Name="WallCanvas" />
         </ScrollViewer>
 
-        <controls:HintsBar x:Name="Hints" Grid.Row="2" HidesWhenCovered="True" />
+        <controls:HintsBar x:Name="Hints" Grid.Row="2" HidesWhenCovered="True" ShowsTicker="True" />
     </Grid>
 </UserControl>

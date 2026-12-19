@@ -771,6 +771,30 @@ public sealed partial class SettingsView : UserControl, IInputView
             Activate = () => Change(s with { StoreIconsOnHome = !s.StoreIconsOnHome }),
             Adjust = _ => Change(s with { StoreIconsOnHome = !s.StoreIconsOnHome }),
         };
+        // #334: the info ticker in Home's bottom-left: a main switch and one per card. Activity and problems always show.
+        GameAtlasSettings WithTicker(Action<GameAtlas.Core.HomeInfo.TickerSettings> change) { var t = s.Ticker.Copy(); change(t); return s with { Ticker = t }; }
+        yield return new OptionRow("ticker", "Info ticker")
+        {
+            Section = "Home screen",
+            Detail = "Home's bottom-left shows storage, updates waiting, play time and more, one at a time. Downloads and problems always show.",
+            Value = OnOff(s.Ticker.On),
+            Activate = () => Change(WithTicker(t => t.On = !t.On)),
+            Adjust = _ => Change(WithTicker(t => t.On = !t.On)),
+        };
+        foreach (var (kind, name) in GameAtlas.Core.HomeInfo.InfoTicker.CardNames)
+        {
+            var shown = !s.Ticker.Hidden.Contains(kind);
+            void Toggle() => Change(WithTicker(t => { if (!t.Hidden.Remove(kind)) t.Hidden.Add(kind); }));
+            yield return new OptionRow("ticker" + kind, $"Ticker: {name}")
+            {
+                Section = "Home screen",
+                Value = OnOff(shown),
+                Enabled = s.Ticker.On,
+                Reason = s.Ticker.On ? null : "Turn on Info ticker first.",
+                Activate = Toggle,
+                Adjust = _ => Toggle(),
+            };
+        }
 
         // Accessibility (#17, #25)
         double[] sizes = [1.0, 1.25, 1.5];
