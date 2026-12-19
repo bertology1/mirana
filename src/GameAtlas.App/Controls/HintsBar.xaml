@@ -104,7 +104,7 @@
             <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
                 <TextBlock x:Name="TickerTitle" FontSize="16" FontWeight="SemiBold" Foreground="#FFF4F7FA"
                            TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                <Grid x:Name="TickerBar" Height="4" CornerRadius="2" Background="#26FFFFFF" Margin="0,2,0,2" Visibility="Collapsed">
+                <Grid x:Name="TickerBar" Height="4" HorizontalAlignment="Left" CornerRadius="2" Background="#26FFFFFF" Margin="0,2,0,2" Visibility="Collapsed">
                     <Rectangle x:Name="TickerUsed" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="#FF6B7480" />
                     <Rectangle x:Name="TickerGames" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="{StaticResource AccentFillBrush}" />
                 </Grid>
