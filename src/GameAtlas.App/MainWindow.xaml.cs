@@ -262,6 +262,12 @@ public sealed partial class MainWindow : Window
             _ = _services.Settings.SaveAsync(_settings).ContinueWith(t => CrashLog.Write("Saving settings", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
         }
         _services.CurrentSettings = _settings;
+        // #328: Home's tile shape from the settings just read, before any game is shown, never from defaults.
+        Step("Square artwork", () =>
+        {
+            Home.SetSquare(_settings.Artwork.SquareTiles, animate: false);
+            CrashLog.Note("Square artwork", $"Home opens with {(_settings.Artwork.SquareTiles ? "square tiles" : "posters")}");
+        });
         Toasts.Position = _settings.NotificationPosition;
         Step("Look", () => ApplyLook(_settings));
         CrashLog.Note("Settings", $"Loaded: font style {_settings.FontStyle}{(_settings.EasyReadText ? ", easy-read text" : "")}"); // #235
@@ -811,6 +817,7 @@ public sealed partial class MainWindow : Window
 
     private async Task ChangeSettingsAsync(GameAtlasSettings next)
     {
+        next = KeepSquareChoice(next); // #328
         var profileChanged = next.Profile != _settings.Profile;
         _settings = next;
         _services.CurrentSettings = next;
@@ -1023,6 +1030,12 @@ public sealed partial class MainWindow : Window
             _ = RefreshProfileAsync();
             var games = library.Games;
             _ = PrefillGameExesAsync(games); // #127
+            // #329: a store that missed installed games (Xbox just after the device starts) kept them; look again in a minute.
+            if (library.Results.Where(r => r.Kept > 0).ToList() is { Count: > 0 } kept)
+            {
+                foreach (var r in kept) CrashLog.Note("Library", $"{r.Store}: kept {r.Kept} installed game(s) the scan didn't return{(r.Error is { } e ? $" ({e})" : "")}");
+                if (!_syncRetried) { _syncRetried = true; _ = RetrySyncAsync(); }
+            }
             var failed = library.Results.Count(r => !r.Ok && !r.Error!.Contains("not installed", StringComparison.OrdinalIgnoreCase));
             var art = _services.Artwork.LastNewArtworks;
             if (announce || art > 0)
@@ -1043,6 +1056,15 @@ public sealed partial class MainWindow : Window
             Home.SetSyncing(false);
             RefreshSettings();
         }
+    }
+
+    private bool _syncRetried;
+
+    /// <summary>#329: one more quiet sync a minute later, when the drives and the Xbox app's folders are ready.</summary>
+    private async Task RetrySyncAsync()
+    {
+        await Task.Delay(TimeSpan.FromMinutes(1));
+        await SyncAsync(announce: false);
     }
 
     private static string Count(int n, string noun) => n == 1 ? $"1 {noun}" : $"{n} {noun}s";

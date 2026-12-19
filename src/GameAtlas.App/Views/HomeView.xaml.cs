@@ -713,7 +713,7 @@ public sealed partial class HomeView : UserControl, IInputView
     /// <summary>Logo or title, never both (#22). The title shows until a logo has loaded.</summary>
     private async Task UpdateLogoAsync(Game? game)
     {
-        var source = game?.Art.Logo;
+        var source = game?.Art.TitleLogo; // #330
         if (source == _logoSource && game is not null) return;
         _logoSource = source;
         LogoFrame.Visibility = Visibility.Collapsed;

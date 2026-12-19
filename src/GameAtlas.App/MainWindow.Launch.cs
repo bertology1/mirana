@@ -229,7 +229,7 @@ public sealed partial class MainWindow
                     SplashBlur.Source = await ImageLoader.LoadAsync(game.Art.Cover, 40); // tiny decode, stretched: blurred
                 }
             }
-            var logo = await ImageLoader.LoadAsync(game.Art.Logo, 520);
+            var logo = await ImageLoader.LoadAsync(game.Art.TitleLogo, 520);
             if (run != _splashRun || !_launching || logo is null) return;
             SplashLogo.Source = logo;
             SplashTitle.Visibility = Visibility.Collapsed;

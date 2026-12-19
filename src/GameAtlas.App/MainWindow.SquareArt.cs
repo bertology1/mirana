@@ -3,6 +3,7 @@ using GameAtlas.App.Services;
 using GameAtlas.App.Views;
 using GameAtlas.Core.Activity;
 using GameAtlas.Core.Art;
+using GameAtlas.Core.Models;
 using GameAtlas.Core.Services;
 
 namespace GameAtlas.App;
@@ -19,6 +20,8 @@ public sealed partial class MainWindow
     private const string SquareGlyph = "";
 
     private CancellationTokenSource? _squareSync;
+    /// <summary>#328: the next settings change is the Square artwork row's own.</summary>
+    private bool _squareToggled;
 
     private void OnSquareArtRequested()
     {
@@ -28,6 +31,7 @@ public sealed partial class MainWindow
             // Off: posters at once; the square art stays cached for next time.
             if (_demoLibrary is null) OnceMarker.SetChoice(_services.DataDir, OnceMarker.SquareTiles, false);
             CrashLog.Note("Square artwork", "Turned off");
+            _squareToggled = true;
             _ = ChangeSettingsAsync(_settings with { Artwork = _settings.Artwork with { SquareTiles = false } });
             return;
         }
@@ -76,6 +80,7 @@ public sealed partial class MainWindow
                 CrashLog.Note("Square artwork", $"Sync complete ({result.Done} of {result.Total}); turned on");
                 if (result.Games is { } updated && _demoLibrary is null) await _services.Library.UpdateArtAsync(updated);
                 Home.SetSquare(true, animate: true);
+                _squareToggled = true;
                 await ChangeSettingsAsync(_settings with { Artwork = _settings.Artwork with { SquareTiles = true } });
                 ShowToast("Square artwork is on");
                 break;
@@ -108,6 +113,20 @@ public sealed partial class MainWindow
         CrashLog.Note("Square artwork", $"The settings file had lost the choice; back to {(square ? "On" : "Off")}");
         _settings = _settings with { Artwork = _settings.Artwork with { SquareTiles = square } };
         _ = _services.Settings.SaveAsync(_settings).ContinueWith(t => CrashLog.Write("Saving settings", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
+    }
+
+    /// <summary>
+    /// #328: only the Square artwork row turns square tiles on or off, and it writes its marker first. A settings change
+    /// from anywhere else that disagrees with the marker was built from a stale copy, so the marker's choice is kept.
+    /// </summary>
+    private GameAtlasSettings KeepSquareChoice(GameAtlasSettings next)
+    {
+        if (_squareToggled) { _squareToggled = false; return next; } // the row's own change, even if its marker didn't save
+        if (IsDemo || !_settingsLoaded) return next;
+        var (square, kept) = OnceMarker.SquareTilesAtStart(next.Artwork.SquareTiles, OnceMarker.Choice(_services.DataDir, OnceMarker.SquareTiles));
+        if (!kept) return next;
+        CrashLog.Note("Square artwork", $"A settings change would have turned it {(next.Artwork.SquareTiles ? "on" : "off")}; kept {(square ? "On" : "Off")}");
+        return next with { Artwork = next.Artwork with { SquareTiles = square } };
     }
 
     /// <summary>Reports progress on the UI thread.</summary>

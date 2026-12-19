@@ -50,6 +50,9 @@ public sealed record GameArt(string? Cover = null, string? Hero = null, string? 
     /// <summary>What a square tile shows: the square version when there is one, otherwise the cover.</summary>
     public string? Tile => Square ?? Cover;
 
+    /// <summary>#330: the title logo, never a cover, square tile or icon that ended up in the Logo slot.</summary>
+    public string? TitleLogo => Logo is { } l && l != Cover && l != Square && l != Icon ? l : null;
+
     public string? Get(ArtKind kind) => kind switch
     {
         ArtKind.Cover => Cover,
@@ -135,7 +138,8 @@ public sealed record Game
     public bool IsInstalled => Install is InstallState.Installed or InstallState.UpdateAvailable or InstallState.Updating;
 }
 
-public sealed record StoreSyncResult(StoreId Store, bool Ok, int Count, string? Error = null);
+/// <param name="Kept">#329: installed games this scan didn't return but that are still on disk (kept from the last sync).</param>
+public sealed record StoreSyncResult(StoreId Store, bool Ok, int Count, string? Error = null, int Kept = 0);
 
 /// <summary>How a store's account is linked (#31). Steam and GOG are read from their own apps on this PC.</summary>
 public enum AccountState { Connected, NotSignedIn, AppNotInstalled, Error, Off, ComingLater }

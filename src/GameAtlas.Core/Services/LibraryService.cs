@@ -33,6 +33,37 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
 
     public GameLibrary Current => _library;
 
+    /// <summary>For tests: whether a game's folder is still there (#329).</summary>
+    public Func<string, bool> DirectoryExists { get; init; } = Directory.Exists;
+
+    /// <summary>
+    /// #329: stores whose scan can miss installed games right after the device starts (the Xbox app's gaming folders on
+    /// a drive that isn't ready yet, or a game's manifest that can't be read yet). Their games are removed only when
+    /// their folder is gone; a failed scan keeps them all.
+    /// </summary>
+    public static readonly IReadOnlySet<StoreId> KeepWhenUnsure = new HashSet<StoreId> { StoreId.Xbox };
+
+    /// <summary>
+    /// #329: what a scan found, plus the installed games of that store from the last sync that it didn't return but
+    /// that can't be called uninstalled: all of them when the scan failed, else those whose folder is still there.
+    /// </summary>
+    public static (IReadOnlyList<Game> Games, int Kept) KeepUnsure(StoreId store, IReadOnlyList<Game> scanned, bool failed,
+        IEnumerable<Game> previous, Func<string, bool> directoryExists)
+    {
+        var found = scanned.Select(g => g.Id).ToHashSet();
+        var kept = previous
+            .Where(g => g.Store == store && g.IsInstalled && !found.Contains(g.Id))
+            .Where(g => failed || (g.InstallDir is { Length: > 0 } dir && SafeExists(directoryExists, dir)))
+            .ToList();
+        return kept.Count == 0 ? (scanned, 0) : ([.. scanned, .. kept], kept.Count);
+    }
+
+    private static bool SafeExists(Func<string, bool> exists, string dir)
+    {
+        try { return exists(dir); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return true; } // can't tell: keep it
+    }
+
     public async Task<GameLibrary> LoadAsync(CancellationToken ct = default)
     {
         if (_loaded) return _library;
@@ -89,7 +120,12 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
                 return OwnedGames.None(o.Store, AccountState.Error, e.Message);
             }
         });
-        var results = await Task.WhenAll(scans);
+        var results = (await Task.WhenAll(scans)).Select(r =>
+        {
+            if (!KeepWhenUnsure.Contains(r.Store)) return (r.Store, r.Games, r.Error, Kept: 0);
+            var (kept, count) = KeepUnsure(r.Store, r.Games, r.Error is not null, previous.Games, DirectoryExists);
+            return (r.Store, Games: kept, r.Error, Kept: count);
+        }).ToList();
         var ownedResults = await Task.WhenAll(ownedReads);
 
         var lastPlayed = previous.Games.ToDictionary(g => g.Id, g => g.LastPlayed);
@@ -102,7 +138,7 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
         var library = new GameLibrary
         {
             Games = Sort(list),
-            Results = results.Select(r => new StoreSyncResult(r.Store, r.Error is null, r.Games.Count, r.Error)).ToList(),
+            Results = results.Select(r => new StoreSyncResult(r.Store, r.Error is null, r.Games.Count, r.Error, r.Kept)).ToList(),
             Accounts = Accounts(ownedResults.Select(o => o.Account)),
             SyncedAt = DateTimeOffset.UtcNow,
         };

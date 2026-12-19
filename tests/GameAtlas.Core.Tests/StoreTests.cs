@@ -180,7 +180,7 @@ public class XboxTests
             </Package>
             """);
         t.Write("XboxGames/Forza Horizon 5/Content/MicrosoftGame.config", """
-            <Game configVersion="1"><ShellVisuals DefaultDisplayName="Forza Horizon 5" Square480x480Logo="GraphicsLogo.png" SplashScreenImage="Splash.png" /></Game>
+            <Game configVersion="1"><ShellVisuals DefaultDisplayName="Forza Horizon 5" Square480x480Logo="GraphicsLogo.png" StoreLogo="GraphicsLogo.png" SplashScreenImage="Splash.png" /></Game>
             """);
         t.Touch("XboxGames/Forza Horizon 5/Content/GraphicsLogo.scale-100.png");
         t.Touch("XboxGames/Forza Horizon 5/Content/GraphicsLogo.scale-200.png");
@@ -193,6 +193,15 @@ public class XboxTests
         Assert.Equal(new AppxLaunch("Microsoft.624F8B84B80_8wekyb3d8bbwe!Game"), g.Launch);
         Assert.EndsWith("GraphicsLogo.scale-200.png", g.Art.Cover);
         Assert.Null(g.Art.Hero); // Splash.png doesn't exist on disk
+        Assert.Null(g.Art.Logo); // #330: the package's StoreLogo is a store tile, never the logo
+    }
+
+    [Fact]
+    public void A_cover_in_the_logo_slot_is_not_a_logo() // #330
+    {
+        Assert.Null(new GameArt(Cover: "c.png", Logo: "c.png").TitleLogo);
+        Assert.Null(new GameArt(Square: "s.png", Logo: "s.png").TitleLogo);
+        Assert.Equal("logo.png", new GameArt(Cover: "c.png", Logo: "logo.png").TitleLogo);
     }
 }
 
@@ -233,6 +242,44 @@ public class LibraryServiceTests
         // Reload from disk, including the polymorphic launch target.
         var reloaded = await new LibraryService(cache, []).LoadAsync();
         Assert.Equal(lib.Games, reloaded.Games);
+    }
+
+    private static Game X(string id, string dir) => new()
+    {
+        Id = id, Store = StoreId.Xbox, StoreGameId = id, Title = id, Launch = new UriLaunch("x:"), Install = InstallState.Installed, InstallDir = dir,
+    };
+
+    [Fact]
+    public async Task Xbox_games_stay_when_a_scan_misses_them_and_go_when_their_folder_does() // #329
+    {
+        using var t = new TempDir();
+        var cache = System.IO.Path.Combine(t.Path, "library.json");
+        var there = new HashSet<string> { @"D:\XboxGames\Halo\Content", @"D:\XboxGames\Forza\Content" };
+        IReadOnlyList<Game> scan = [X("xbox:halo", @"D:\XboxGames\Halo\Content"), X("xbox:forza", @"D:\XboxGames\Forza\Content")];
+        var fail = false;
+        var svc = new LibraryService(cache, [new FakeScanner(StoreId.Xbox, () => fail ? throw new StoreNotInstalledException(StoreId.Xbox) : scan)])
+        {
+            DirectoryExists = there.Contains,
+        };
+        await svc.SyncAsync(new GameAtlasSettings());
+
+        // Just after a restart: the gaming folders aren't found yet. Both games stay.
+        fail = true;
+        var lib = await svc.SyncAsync(new GameAtlasSettings());
+        Assert.Equal(["xbox:forza", "xbox:halo"], lib.Games.Select(g => g.Id).Order());
+        Assert.Equal(2, lib.Results.Single().Kept);
+
+        // A scan that skips Halo (its manifest couldn't be read) keeps it while its folder is there.
+        fail = false;
+        scan = [X("xbox:forza", @"D:\XboxGames\Forza\Content")];
+        lib = await svc.SyncAsync(new GameAtlasSettings());
+        Assert.Contains(lib.Games, g => g.Id == "xbox:halo");
+
+        // Uninstalled: the folder is gone, so it goes.
+        there.Remove(@"D:\XboxGames\Halo\Content");
+        lib = await svc.SyncAsync(new GameAtlasSettings());
+        Assert.DoesNotContain(lib.Games, g => g.Id == "xbox:halo");
+        Assert.Equal(0, lib.Results.Single().Kept);
     }
 
     [Fact]

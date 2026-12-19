@@ -327,11 +327,16 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
     /// shape isn't known yet or isn't square with no square version found. Games SteamGridDB had nothing for are
     /// retried after <see cref="RecheckAfter"/>.
     /// </summary>
+    /// <summary>#330: from this build on, an Xbox game's package images are never its logo.</summary>
+    private static readonly DateTimeOffset XboxLogoRule = new(2026, 12, 19, 0, 0, 0, TimeSpan.Zero);
+
     public static bool NeedsLookup(Game g, AutoArt? auto, DateTimeOffset now, bool square = true)
     {
         if (auto is null) return Missing(StoreArt(g)).Any() || square && StoreArt(g).Square is null && StoreArt(g).Cover is not null;
         var merged = StoreArt(g).Overlay(auto.Art);
         if (square && merged.Square is null && merged.Cover is not null && !auto.SquareChecked) return true; // shape never checked
+        // #330: Xbox games were checked while their package's store tile stood in for a logo; look for a real one once.
+        if (g.Store == StoreId.Xbox && merged.Logo is null && auto.CheckedAt < XboxLogoRule) return true;
         var wantsSquare = square && merged.Square is null && auto.CoverAspect is { } a && !ImageSize.IsSquare(a);
         return (Missing(merged).Any() || wantsSquare) && now - auto.CheckedAt > RecheckAfter;
     }
