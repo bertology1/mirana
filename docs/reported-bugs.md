@@ -5,6 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-19 | 0.27.760.0 | Home layouts (#331): after switching to Footlights or Wall of Fame in Settings, Home shows no game tiles at all, only the focused game's logo, chips and Your sessions down in the bottom-left corner over the backdrop (photo: Tales of Graces f). Same result for both new layouts. | Open |
 | 2026-12-19 | 0.27 | Square artwork on Home still reverts to posters after a device restart (reported before as #302, which is closed). | #328 |
 | 2026-12-19 | 0.27 | Xbox / Game Pass games disappear from Home even though they're still installed; they come back only after syncing the library again. | #329 |
 | 2026-12-19 | 0.27 | Xbox games on Home show the game's cover art in the logo spot instead of the game's logo. | #330 |
