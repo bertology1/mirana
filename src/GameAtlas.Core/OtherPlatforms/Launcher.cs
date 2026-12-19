@@ -46,6 +46,8 @@ public sealed record OtherGame
     /// <summary>The launcher's program is gone (#306): "Program not found"; the games stay, dimmed.</summary>
     public bool ProgramMissing { get; init; }
 
+    /// <summary>#339: a game the user added from its program, not one from a launcher's folder.</summary>
+    public bool IsAdded => LauncherId == AddedGames.LauncherId;
     public bool HasSeveralDiscs => Discs.Count > 1;
     public bool CanStart => !FileMissing && !ProgramMissing && Discs.Count > 0;
 }

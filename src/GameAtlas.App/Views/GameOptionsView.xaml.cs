@@ -46,6 +46,9 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public Func<Game, (bool Starting, string? Problem)>? UpdateStateOf { get; set; }
     /// <summary>#308: Choose disc, for a game with several discs.</summary>
     public event Action<Game>? ChooseDiscRequested;
+    /// <summary>#339: Edit details and Remove from Game Atlas, for a game added from its program.</summary>
+    public event Action<Game>? EditAddedRequested;
+    public event Action<Game>? RemoveAddedRequested;
     /// <summary>#238: the size of an installed game's folder, once measured (null until then).</summary>
     public Func<Game, long?>? InstallSizeOf { get; set; }
 
@@ -266,6 +269,26 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             Detail = hidden ? "Still in the Library" : null,
             Activate = () => HideRequested?.Invoke(game), Adjust = _ => HideRequested?.Invoke(game),
         });
+        if (game.Other is { IsAdded: true })
+        {
+            // #339: added by the user: Edit details, Change artwork, Move to Apps, Remove (the entry only).
+            rows.Add(new OptionRow("editAdded", "Edit details")
+            {
+                Section = "Library", Glyph = "\uE70F", Opens = true,
+                Detail = "Name, program, start in and launch options",
+                Activate = () => EditAddedRequested?.Invoke(game),
+            });
+            rows.Add(WrongGame(game));
+            rows.Add(MoveToApps(game));
+            rows.Add(new OptionRow("removeAdded", "Remove from Game Atlas")
+            {
+                Section = "Manage", Glyph = "\uE74D",
+                Detail = "Takes it out of Game Atlas. The program and its files stay where they are.",
+                Activate = () => RemoveAddedRequested?.Invoke(game),
+            });
+            List.SetRows(rows, resetFocus);
+            return;
+        }
         if (game.Other is not null)
         {
             // #307: no store to update or uninstall through; the game files stay the user's own.
@@ -318,6 +341,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         if (GameManage.PlayUpdateLine(game) is { } update) return update; // #310
         if (game.Other is not { } o) return played;
         if (o.ProgramMissing) return "Program not found";
+        if (o.IsAdded) return $"Added by you · {played}"; // #339
         if (o.FileMissing) return "Game files not found";
         var disc = o.HasSeveralDiscs
             ? " · " + GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.DiscLabel(GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.DiscToPlay(game, settings.LastDisc))

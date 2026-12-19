@@ -78,6 +78,7 @@
                 <views:UpdatesView x:Name="Updates" Visibility="Collapsed" />
                 <views:FontStyleView x:Name="FontStylePage" Visibility="Collapsed" />
                 <views:AddLauncherView x:Name="AddLauncherPage" Visibility="Collapsed" />
+                <views:AddGameView x:Name="AddGamePage" Visibility="Collapsed" />
                 <views:SearchView x:Name="Search" Visibility="Collapsed" />
                 <views:CrashReportView x:Name="CrashReport" Visibility="Collapsed" />
                 <views:TuningView x:Name="TuningPage" Visibility="Collapsed" />

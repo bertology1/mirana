@@ -313,6 +313,10 @@ public sealed record GameAtlasSettings
     public Dictionary<string, GameKind> KindOverrides { get; set; } = [];
     /// <summary>Apps the user added (#74), in the order they were added.</summary>
     public List<UserApp> UserApps { get; set; } = [];
+    /// <summary>#339: games added from their program (.exe) in Library › Installed › Add a game.</summary>
+    public List<OtherPlatforms.AddedGame> AddedGames { get; set; } = [];
+    /// <summary>#339: folders Add a game picked programs from, newest first.</summary>
+    public List<string> AddGameFolders { get; set; } = [];
     /// <summary>Microsoft Store has been added to Apps once (first run, #74); removing it afterwards sticks.</summary>
     public bool AppsSeeded { get; set; }
     /// <summary>Statuses you set yourself in Analytics › Games (#77): Abandoned, or Playing again.</summary>

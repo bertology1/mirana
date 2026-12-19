@@ -380,6 +380,25 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - **Not visible:** each switch now writes "Home layout" lines to log.txt in the app's LocalState folder; if it still
   doesn't change, that file says why.
 
+### BL. Add a game from any program (#339)
+- Library › **Installed** (LT/RT to the pill), go to the end of the grid: a dashed **Add a game** tile. A opens it.
+- Step 1 of 3: **Browse for a program**, open the folders with A, pick a game's .exe (a port or a standalone game).
+  It goes straight to step 2 with the name filled in (from the program, or its file name tidied).
+- Step 2: A on **Name** or **Launch options** opens the keyboard; **Start in** picks a folder (X puts back the
+  program's folder). The note under it says Game Atlas only starts programs you already have. Y: next.
+- Step 3: **Choose from SteamGridDB** (with a key) or **Title tile**, then **Add [name]**. With SteamGridDB the
+  artwork picker opens for it. B goes back a step at any time; nothing is saved until Add.
+- It shows on Home and in Library › Installed with **▣** in the corner (hidden with Store icons on tiles Off on
+  Home). A starts it with its launch options; play, quit, and Your sessions shows the session.
+- Pick a program that's already a game (a Steam game's .exe, or one added before): **Already in your library**,
+  Go to it opens its Game options.
+- X on it › **Edit details**: same fields, then Save. **Remove from Game Atlas**: asks, then it leaves; the program
+  and its files stay.
+- Rename or move the .exe in Explorer, then Library › Sync: the tile is dimmed with an amber !; A says **Program
+  not found**, **Find it** lets you pick it again.
+- Restart the device: the added game is still there.
+- **Not in this build:** "Show programs from the Start menu" in step 1.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

@@ -230,6 +230,12 @@ public sealed partial class MainWindow
     {
         _services.Sounds.Play(UiSound.Bump);
         var programGone = game.Other?.ProgramMissing == true;
+        if (game.Other is { IsAdded: true }) // #339: Program not found · Find it
+        {
+            if (await ConfirmAsync("Program not found", OtherPlatformsLibrary.MissingMessage(game), "Find it", "Close"))
+                EditAddedGame(game, findProgram: true);
+            return;
+        }
         var launcher = _settings.Launchers.FirstOrDefault(l => l.Id == game.Other?.LauncherId);
         if (!await ConfirmAsync(programGone ? "Program not found" : "Game files not found", OtherPlatformsLibrary.MissingMessage(game),
                 programGone ? "Find it" : "Rescan", "Close"))

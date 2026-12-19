@@ -307,6 +307,10 @@ public sealed partial class GameTile : UserControl
         var game = _game;
         if (game is null) return;
         var render = ++_render;
+        // #339: the Library's "Add a game" tile: a dashed outline with + and its name, no art.
+        var add = GameAtlas.Core.OtherPlatforms.AddedGames.IsAddTile(game);
+        ShowAddTile(add);
+        if (add) return;
 
         FallbackTitle.Text = game.Title;
         FallbackTitle.FontFamily = TypeScale.DisplayFont;
@@ -452,7 +456,7 @@ public sealed partial class GameTile : UserControl
         {
             if (_showStoreIcon == value) return;
             _showStoreIcon = value;
-            StoreBadge.Visibility = value && Game?.Other is null ? Visibility.Visible : Visibility.Collapsed;
+            StoreBadge.Visibility = value && Game?.Other is null or { IsAdded: true } ? Visibility.Visible : Visibility.Collapsed;
             PlaceStatusBadge();
         }
     }
@@ -476,9 +480,19 @@ public sealed partial class GameTile : UserControl
     {
         var o = game.Other;
         var missing = o is { FileMissing: true } or { ProgramMissing: true };
-        StoreBadge.Visibility = o is null && _showStoreIcon ? Visibility.Visible : Visibility.Collapsed;
+        var added = o is { IsAdded: true }; // #339: ▣ (added by you) in the store's corner, no platform badge
+        StoreBadge.Visibility = (o is null || added) && _showStoreIcon ? Visibility.Visible : Visibility.Collapsed;
+        if (added)
+        {
+            StoreMark.Visibility = Visibility.Collapsed;
+            StoreGlyph.Visibility = Visibility.Collapsed;
+            StoreLetter.Text = "▣";
+            StoreLetter.Visibility = Visibility.Visible;
+            AutomationProperties.SetName(StoreBadge, "Added by you");
+            ToolTipService.SetToolTip(StoreBadge, "Added by you");
+        }
         PlaceStatusBadge();
-        PlatformBadge.Visibility = o is null ? Visibility.Collapsed : Visibility.Visible;
+        PlatformBadge.Visibility = o is null || added ? Visibility.Collapsed : Visibility.Visible;
         PlatformText.Text = o?.Platform ?? "";
         PlatformText.FontFamily = TypeScale.UiFont;
         MissingDim.Visibility = missing ? Visibility.Visible : Visibility.Collapsed;
@@ -487,7 +501,35 @@ public sealed partial class GameTile : UserControl
         DiscText.Text = o is null ? "" : $"{o.Discs.Count} discs";
         DiscText.FontFamily = TypeScale.UiFont;
         if (o is null) return;
+        if (added) { AutomationProperties.SetName(this, $"{game.Title}, added by you{(missing ? ", program not found" : "")}"); return; }
         AutomationProperties.SetName(this, $"{game.Title}, {o.Platform}{(o.HasSeveralDiscs ? $", {o.Discs.Count} discs" : "")}{(missing ? ", game files not found" : "")}");
+    }
+
+    private Grid? _addOverlay;
+
+    /// <summary>#339: the "Add a game" tile (same style as Apps' Add app): shown instead of the card, or hidden again.</summary>
+    private void ShowAddTile(bool on)
+    {
+        Card.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        ShadowHost.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        if (!on) { if (_addOverlay is not null) _addOverlay.Visibility = Visibility.Collapsed; return; }
+        if (_addOverlay is null)
+        {
+            _addOverlay = new Grid { IsHitTestVisible = false };
+            _addOverlay.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
+            {
+                Stroke = new SolidColorBrush(Color.FromArgb(0x47, 0xFF, 0xFF, 0xFF)), StrokeThickness = 2,
+                StrokeDashArray = [4, 3], RadiusX = 14, RadiusY = 14,
+            });
+            var stack = new StackPanel { Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            stack.Children.Add(new FontIcon { Glyph = "\uE710", FontSize = 40, Foreground = new SolidColorBrush(Colors.White), HorizontalAlignment = HorizontalAlignment.Center });
+            stack.Children.Add(new TextBlock { Text = "Add a game", FontFamily = TypeScale.UiFont, FontSize = 18, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+                Foreground = new SolidColorBrush(Colors.White), HorizontalAlignment = HorizontalAlignment.Center });
+            _addOverlay.Children.Add(stack);
+            Root.Children.Insert(1, _addOverlay);
+        }
+        _addOverlay.Visibility = Visibility.Visible;
+        AutomationProperties.SetName(this, "Add a game");
     }
 
     private static uint Hue(string title)

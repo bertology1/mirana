@@ -54,7 +54,7 @@ public static class OtherPlatformsLibrary
     public static IReadOnlyList<Game> Build(IReadOnlyList<Launcher> launchers, IEnumerable<Game> previous,
         Func<Launcher, GameFileScan> scan, Func<string, bool> programExists)
     {
-        var before = previous.Where(g => g.Other is not null).ToList();
+        var before = previous.Where(g => g.Other is { IsAdded: false }).ToList();
         var list = new List<Game>();
         foreach (var launcher in launchers)
         {
@@ -93,7 +93,7 @@ public static class OtherPlatformsLibrary
 
     /// <summary>The game as it starts: its launch set to <paramref name="disc"/>.</summary>
     public static Game WithDisc(Game game, int disc) =>
-        game.Other is { } o ? game with { Launch = OtherLaunch.For(o, disc) } : game;
+        game.Other is { IsAdded: false } o ? game with { Launch = OtherLaunch.For(o, disc) } : game;
 
     /// <summary>
     /// #319: a game started from the Library or Home whose program closed by itself within <see cref="TestLaunch.Settle"/>
@@ -101,7 +101,9 @@ public static class OtherPlatformsLibrary
     /// the game to a copy that was already open).
     /// </summary>
     public static string? ClosedStraightAway(Game game, bool exitedEarly, int? exitCode) =>
-        game.Other is { } o && exitedEarly && exitCode is not (0 or null)
+        game.Other is { IsAdded: true } && exitedEarly && exitCode is not (0 or null)
+            ? $"{game.Title} closed straight away (code {exitCode}). Check its program and launch options in Game options › Edit details"
+        : game.Other is { } o && exitedEarly && exitCode is not (0 or null)
             ? $"{o.ProgramName} closed straight away (code {exitCode}) without opening {game.Title}. Open its launcher in Settings › Library and test it"
             : null;
 
@@ -109,12 +111,12 @@ public static class OtherPlatformsLibrary
     public static string DiscLabel(int index) => $"Disc {index + 1}";
 
     /// <summary>"Opens with Retroloft" (#307 hint bar).</summary>
-    public static string OpensWith(OtherGame o) => $"Opens with {o.ProgramName}";
+    public static string OpensWith(OtherGame o) => o.IsAdded ? "Added by you" : $"Opens with {o.ProgramName}";
 
     /// <summary>The Library's platform filter row (#307): "All 169", then each platform with its count, in list order.</summary>
     public static IReadOnlyList<(string? Platform, string Label, int Count)> PlatformFilters(IEnumerable<Game> games)
     {
-        var mine = games.Where(g => g.Other is not null).ToList();
+        var mine = games.Where(g => g.Other is { IsAdded: false }).ToList(); // #339: added games have no platform
         var list = new List<(string?, string, int)> { (null, "All", mine.Count) };
         var order = Platforms.All.Select(p => p.Name).ToList();
         foreach (var group in mine.GroupBy(g => g.Other!.Platform, StringComparer.OrdinalIgnoreCase)
@@ -128,6 +130,7 @@ public static class OtherPlatformsLibrary
     public static string MissingMessage(Game game) => game.Other switch
     {
         { ProgramMissing: true } o => $"Program not found: {o.ProgramPath}",
+        { IsAdded: true } o => $"Program not found: {o.ProgramPath}",
         { FileMissing: true, Discs.Count: > 0 } o => $"Game files not found. Expected at {o.Discs[0]}",
         _ => "Game files not found.",
     };

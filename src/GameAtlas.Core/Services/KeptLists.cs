@@ -13,8 +13,9 @@ public sealed record KeptLists
 {
     public List<UserApp> UserApps { get; init; } = [];
     public List<Launcher> Launchers { get; init; } = [];
+    public List<AddedGame> AddedGames { get; init; } = [];
 
-    public static KeptLists Of(GameAtlasSettings s) => new() { UserApps = [.. s.UserApps], Launchers = [.. s.Launchers] };
+    public static KeptLists Of(GameAtlasSettings s) => new() { UserApps = [.. s.UserApps], Launchers = [.. s.Launchers], AddedGames = [.. s.AddedGames] };
 
     /// <summary>
     /// The settings with anything they lost put back, and what was put back (null: nothing). Only a list that lost
@@ -36,6 +37,11 @@ public sealed record KeptLists
         {
             result = result with { Launchers = [.. kept.Launchers] };
             restored.Add($"{kept.Launchers.Count} launcher{(kept.Launchers.Count == 1 ? "" : "s")}");
+        }
+        if (kept.AddedGames is { Count: > 0 } added && loaded.AddedGames.Count == 0)
+        {
+            result = result with { AddedGames = [.. added] };
+            restored.Add($"{added.Count} added game{(added.Count == 1 ? "" : "s")}");
         }
         return restored.Count == 0 ? (loaded, null) : (result, string.Join(" and ", restored));
     }

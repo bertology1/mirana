@@ -44,6 +44,10 @@ public sealed partial class LibraryView : UserControl, IInputView
     public event Action<Game>? UpdateRequested;
     /// <summary>#310: Y in Library › Updates: update every game there.</summary>
     public event Action<IReadOnlyList<Game>>? UpdateAllRequested;
+    /// <summary>#339: A on the "Add a game" tile at the end of Installed.</summary>
+    public event Action? AddGameRequested;
+
+    private static bool IsAdd(Game g) => GameAtlas.Core.OtherPlatforms.AddedGames.IsAddTile(g);
 
     /// <summary>#310: on the Updates pill, A updates the focused game and Y updates them all.</summary>
     private bool OnUpdates => _filterKey == LibraryFilter.Updates.Key;
@@ -97,7 +101,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     }
 
     /// <summary>The highlighted game (Game options apply to it).</summary>
-    internal Game? Selected => SelectionFollow.At(_shown, _index);
+    internal Game? Selected => SelectionFollow.At(_shown, _index) is { } g && !IsAdd(g) ? g : null;
 
     /// <summary>A drawer is open: the focused tile drops to a faint outline (#18).</summary>
     public void SetCovered(bool covered)
@@ -122,6 +126,9 @@ public sealed partial class LibraryView : UserControl, IInputView
             case GameAction.LT: StepFilter(-1); break;
             case GameAction.RT: StepFilter(+1); break;
             // LB/RB switch sections (MainWindow). X: the game's options (#62, #63).
+            case GameAction.X when _index <= last && last >= 0 && IsAdd(_shown[_index]):
+                sounds.Play(UiSound.Bump);
+                break;
             case GameAction.X when _index <= last && last >= 0:
                 sounds.Play(UiSound.Open);
                 OptionsRequested?.Invoke(_shown[_index]);
@@ -142,6 +149,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     /// <summary>A (or a tap on the focused tile): Play, or on the Updates pill (#310) update a game whose update waits.</summary>
     private void Activate(Game game)
     {
+        if (IsAdd(game)) { App.Services.Sounds.Play(UiSound.Open); AddGameRequested?.Invoke(); return; }
         if (OnUpdates && game.Install == InstallState.UpdateAvailable) { App.Services.Sounds.Play(UiSound.Confirm); UpdateRequested?.Invoke(game); }
         else LaunchRequested?.Invoke(game);
     }
@@ -232,6 +240,9 @@ public sealed partial class LibraryView : UserControl, IInputView
             : [];
         if (_platform is not null && !_platforms.Any(p => p.Platform == _platform)) _platform = null;
         _shown = LibraryGrid.Apply(_games, filter, _sort, filter.Key == LibraryGrid.OtherKey ? _platform : null);
+        var empty = _shown.Count == 0;
+        // #339: Installed ends with the "Add a game" tile.
+        if (filter.Key == LibraryFilter.Installed.Key) _shown = [.. _shown, GameAtlas.Core.OtherPlatforms.AddedGames.AddTile];
         BuildPlatformRow();
         UpdatesLine.Text = filter.UpdatesOnly ? LibraryGrid.UpdatesLine(_shown) : "";
         UpdatesLine.Visibility = filter.UpdatesOnly ? Visibility.Visible : Visibility.Collapsed;
@@ -242,7 +253,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         Repeater.ItemsSource = items;
         // A new filter crossfades the grid in 150 ms (#101).
         if (changed) Motion.Entrance([Repeater], EntranceKind.Fade, TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
-        EmptyText.Visibility = _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyText.Visibility = empty && _shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         BuildFilters();
 
         var keep = before.Count == 0 ? -1 : SelectionFollow.IndexAfter(before, beforeIndex, _shown.Select(g => g.Id).ToList());
@@ -278,6 +289,11 @@ public sealed partial class LibraryView : UserControl, IInputView
     private void UpdateHints()
     {
         var install = _index < _shown.Count && !_shown[_index].IsInstalled;
+        if (_index < _shown.Count && IsAdd(_shown[_index]))
+        {
+            Hints.SetHints(("Y", $"Sort: {LibraryGrid.Label(_sort)}"), ("B", "Home"), ("A", "Add a game"));
+            return;
+        }
         // As in the mockup (#63): LT/RT (the view pills) show on the pill row, not here.
         var hints = new List<(string, string)>();
         // #307: a game from Other platforms says which program it opens with.
@@ -360,7 +376,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     private void OnTileRightTapped(object sender, Microsoft.UI.Xaml.Input.RightTappedRoutedEventArgs e)
     {
         var index = Repeater.GetElementIndex((UIElement)sender);
-        if (index < 0 || index >= _shown.Count) return;
+        if (index < 0 || index >= _shown.Count || IsAdd(_shown[index])) return;
         e.Handled = true;
         if (index != _index) Select(index, scroll: false);
         App.Services.Sounds.Play(UiSound.Open);

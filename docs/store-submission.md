@@ -70,6 +70,7 @@ Paste into the submission's *What's new in this version* field:
 • Home comes in three layouts, picked in Settings › Appearance: Top Shelf, Footlights (details on top, games along the bottom) and Wall of Fame (a poster grid, recently played first).
 • Home shows a short description of the focused game, from Wikipedia; write your own in Wrong game? › Description.
 • Home's bottom-left shows storage, updates waiting, today's play time, battery time left and release reminders, one at a time; choose them in Settings › Appearance › Home screen.
+• Add a game that isn't on any store from its program: Library › Installed › Add a game.
 • Settings is grouped into seven categories, with an Updates page for Game Atlas, Windows and drivers; LT and RT jump between the sections of a page, and long texts open in a sheet.
 
 ## What's new in 0.26.0
