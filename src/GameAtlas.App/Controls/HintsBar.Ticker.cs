@@ -64,14 +64,14 @@ public sealed partial class HintsBar
 
     private void InitTicker()
     {
-        TickerPanel.Tapped += (_, _) => { if (Current(out var card)) TickerOpened?.Invoke(card); };
+        TickerPanel.Tapped += (_, _) => { if (CurrentCard(out var card)) TickerOpened?.Invoke(card); };
         TickerTitle.FontFamily = TickerDetail.FontFamily = TypeScale.UiFont;
         Loaded += (_, _) => { if (!ShowsTicker) return; TickerChanged -= ApplyTicker; TickerChanged += ApplyTicker; ApplyTicker(); };
         Unloaded += (_, _) => { TickerChanged -= ApplyTicker; _tickerTimer?.Stop(); };
         TickerPanel.SizeChanged += (_, _) => { _tickerShown = null; ApplyTicker(); };
     }
 
-    private static bool Current(out TickerCard card)
+    private static bool CurrentCard(out TickerCard card)
     {
         card = null!;
         if (_tickerCards.Count == 0) return false;
@@ -82,7 +82,7 @@ public sealed partial class HintsBar
     /// <summary>Shows the ticker when this bar has one, nothing is running and there's a card; starts or stops the clock.</summary>
     private void ApplyTicker()
     {
-        var show = ShowsTicker && ActivityPanel.Visibility != Visibility.Visible && Current(out _);
+        var show = ShowsTicker && ActivityPanel.Visibility != Visibility.Visible && CurrentCard(out _);
         TickerPanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (ShowsTicker && ActivityPanel.Visibility != Visibility.Visible)
             LeftText.Visibility = show ? Visibility.Collapsed : Visibility.Visible;
@@ -114,7 +114,7 @@ public sealed partial class HintsBar
 
     private void ShowCard()
     {
-        if (!Current(out var card)) return;
+        if (!CurrentCard(out var card)) return;
         var shown = $"{card}|{_tickerIndex}|{_tickerCards.Count}";
         if (shown == _tickerShown) return;
         var first = _tickerShown is null;
