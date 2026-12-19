@@ -88,7 +88,7 @@ public static class ProgramSetup
     /// </summary>
     public static string? FailureHint(string programName, SetupState state, bool fromLibrary = false)
     {
-        var where = fromLibrary ? "In Settings › Other platforms, open the launcher and go to Program setup" : "Go back to Program setup";
+        var where = fromLibrary ? "In Settings › Library › Other platforms, open the launcher and go to Program setup" : "Go back to Program setup";
         return state switch
         {
             SetupState.NotOpenedYet => $"{programName} hasn't been set up yet. {where}, open {programName} and finish its first-time setup.",

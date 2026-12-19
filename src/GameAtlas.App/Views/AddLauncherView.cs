@@ -23,7 +23,7 @@ public sealed partial class AddLauncherView : UserControl, IInputView
     private static readonly Color Amber = Color.FromArgb(255, 0xF5, 0xB5, 0x44);
     private static readonly Color Dim = Color.FromArgb(255, 0x6B, 0x74, 0x82);
 
-    private readonly TextBlock _crumb = TypeScale.Text("Settings › Other platforms", TypeScale.SecondaryToken);
+    private readonly TextBlock _crumb = TypeScale.Text("Settings › Library › Other platforms", TypeScale.SecondaryToken);
     private readonly TextBlock _title = TypeScale.Text("Add launcher", TypeScale.TitleToken);
     private readonly StackPanel _tracker = new() { Spacing = 18, Padding = new Thickness(22, 26, 16, 26) };
     private readonly TextBlock _progress = TypeScale.Text("", TypeScale.OverlineToken);

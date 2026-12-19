@@ -21,25 +21,18 @@ public sealed partial class SettingsView : UserControl, IInputView
 
     private static int IndexOf(string name) => Array.FindIndex(Categories, c => c.Name == name);
 
+    // #327: seven categories, grouped by what people come to do; nothing was removed, only moved.
     private static readonly Category[] Categories =
     [
         new("Accounts & profile", "\uE77B", "Who you are on the Home screen, and which stores Game Atlas reads your games from.", []),
-        new("Library", "\uF0E2", "Which stores Game Atlas looks in for your games, and when it last checked.", ["Library"]),
-        new("Other platforms", "\uEA86", "Games that open with a program you've installed.", ["Other platforms", "Your launchers", "Good to know"]),
-        new("Home screen", "\uE80F", "What the Home screen shows behind your games.", ["Home screen"]),
-        new("Appearance", "\uE790", "Font style, text size and motion: how Game Atlas looks and how easy it is to read.", ["Appearance", "Accessibility"]),
+        new("Library", "\uF0E2", "Stores, sync and Other platforms.", ["Library", "Other platforms", "Your launchers", "Good to know"]),
+        new("Appearance", "\uE790", "Home screen, artwork, text and motion.", ["Home screen", "Artwork", "Text & motion", "Accessibility"], KeepFirstHeader: true),
         new("For You", "\uE734", "Suggestions, release reminders and where For You's numbers come from. Worked out on this handheld.", ["For You", "Data sources"]),
-        new("Artwork", "\uEB9F", "Where covers and backgrounds come from.", ["Artwork"]),
-        new("Sounds", "\uE767", "Navigation sounds and how loud they are.", ["Sounds"]),
-        new("Notifications", "\uEA8F", "Where notifications appear and how they sound.", ["Notifications"]),
-        new("Controller", "\uE7FC", "Which buttons do what in Game Atlas.", ["Buttons"]),
-        new("Game improvements", "\uE7F4", "Controls you can use while you play, in Xbox Game Bar.", ["Game improvements"]),
-        new("Frame Generation", "\uE945", "Smoother motion with Lossless Scaling's frame generation, set per game.", ["Frame Generation"]),
-        new("Online services", "\uE774", "The services that supply artwork and game details.", ["Online services"]),
-        new("System", "\uE713", "Starting with Windows, crash reports and leaving Game Atlas.", ["System"]),
+        new("Game improvements", "\uE7F4", "Game Bar controls and frame generation, set per game.", ["Game improvements", "Frame Generation"]),
+        new("System", "\uE713", "Controls, sounds, notifications, start-up and the small print.",
+            ["Controls", "Sounds", "Notifications", "Start-up and crash reports", "About Game Atlas", "Exit"], KeepFirstHeader: true),
         new("Updates", "\uE72C", "Game Atlas, Windows and drivers. Nothing installs or restarts unless you choose it.",
             ["Game Atlas", "Windows Update", "Drivers"], KeepFirstHeader: true), // #324
-        new("About", "\uE946", "Your version, credits and the small print.", ["About", "Credits", "The small print"]),
     ];
 
     private GameAtlasSettings _settings = new();
@@ -78,7 +71,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             if (value is null) return;
             value.Changed += () =>
             {
-                var shown = _category == IndexOf("Updates") || _category == IndexOf("About");
+                var shown = _category == IndexOf("Updates") || _category == IndexOf("System");
                 if (shown && Visibility == Visibility.Visible) Rebuild();
                 else UpdateRail();
             };
@@ -130,7 +123,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         InitializeComponent();
         EdgeFade.Attach(AccountsScroller); // soft edges instead of hard cuts (#108)
         List.UsePaneLayout();
-        List.FocusChanged += () => { if (_inPane) UpdateHints(); };
+        List.FocusChanged += () => { if (_inPane) UpdateHints(); UpdateChips(); };
         BuildRail();
         StyleText();
         TypeScale.Changed += () => { StyleText(); BuildRail(); ShowCategory(_category, keepFocus: true); };
@@ -210,6 +203,11 @@ public sealed partial class SettingsView : UserControl, IInputView
                     _inPane = true;
                     UpdateFocus();
                     break;
+                case GameAction.LT or GameAction.RT when _category != 0 && _sections.Count > 1: // #327
+                    _inPane = true;
+                    JumpSection(action == GameAction.RT ? 1 : -1);
+                    UpdateFocus();
+                    break;
                 case GameAction.B:
                     sounds.Play(UiSound.Back);
                     BackRequested?.Invoke();
@@ -217,6 +215,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             }
             return;
         }
+        if (action is GameAction.LT or GameAction.RT && _category != 0 && JumpSection(action == GameAction.RT ? 1 : -1)) return; // #327
         if (_category == 0 ? AccountsAction(action) : PaneAction(action)) return;
         if (action == GameAction.B)
         {
@@ -259,7 +258,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         var changed = index != _category;
         _category = index;
         var category = Categories[index];
-        if (changed && category.Name == "Frame Generation") LsRefreshRequested?.Invoke(); // #122: when settings open
+        if (changed && category.Sections.Contains("Frame Generation")) LsRefreshRequested?.Invoke(); // #122: when settings open
         PaneIcon.Glyph = category.Glyph;
         PaneTitle.Text = category.Name;
         PaneText.Text = category.Text;
@@ -281,6 +280,8 @@ public sealed partial class SettingsView : UserControl, IInputView
             if (!keepFocus) AccountsScroller.ChangeView(null, 0, null, disableAnimation: true);
         }
         else List.SetRows(RowsFor(category), resetFocus: !keepFocus);
+        _sections = accounts ? [] : SectionsOf(category);
+        UpdateChips(rebuild: true);
         UpdateRail();
         UpdateFocus();
     }
@@ -288,14 +289,101 @@ public sealed partial class SettingsView : UserControl, IInputView
     private IEnumerable<OptionRow> RowsFor(Category category) =>
         BuildRows()
             .Where(r => r.Section is not null && category.Sections.Contains(r.Section))
-            // The pane's title already names the first section; later ones (Accessibility) keep their header.
-            .Select(r => r.Section == category.Sections[0] && !category.KeepFirstHeader ? r with { Section = null } : r);
+            .OrderBy(r => Array.IndexOf(category.Sections, r.Section)) // #327: sections in the category's order (stable)
+            // The pane's title already names the first section; later ones (Accessibility) keep their header. Exit sits
+            // under About Game Atlas with no header of its own.
+            .Select(r => (r.Section == category.Sections[0] && !category.KeepFirstHeader) || r.Section == "Exit" ? r with { Section = null } : r);
 
     private void Rebuild() => ShowCategory(_category, keepFocus: true);
+
+    // ---- #327: section chips, LT / RT -------------------------------------------------------------------------------
+
+    /// <summary>The shown category's sections that have rows: each with its first row's key and every row's key.</summary>
+    private List<(string Name, string First, HashSet<string> Keys)> _sections = [];
+
+    private List<(string Name, string First, HashSet<string> Keys)> SectionsOf(Category category) =>
+        BuildRows()
+            .Where(r => r.Section is not null && category.Sections.Contains(r.Section))
+            .GroupBy(r => r.Section == "Exit" ? "About Game Atlas" : r.Section!)
+            .OrderBy(g => Array.IndexOf(category.Sections, g.Key))
+            .Select(g => (g.Key, g.First().Key, g.Select(r => r.Key).ToHashSet()))
+            .ToList();
+
+    private int CurrentSection()
+    {
+        var key = List.Focused?.Key;
+        var i = key is null ? -1 : _sections.FindIndex(s => s.Keys.Contains(key));
+        return Math.Max(0, i);
+    }
+
+    /// <summary>LT (-1) / RT (+1): focus the first row of the section before or after; a bump at either end.</summary>
+    private bool JumpSection(int step)
+    {
+        if (_sections.Count < 2) return false;
+        var next = CurrentSection() + step;
+        if (next < 0 || next >= _sections.Count) { App.Services.Sounds.Play(UiSound.Bump); return true; }
+        App.Services.Sounds.Play(UiSound.Move);
+        _inPane = true;
+        List.FocusKey(_sections[next].First);
+        UpdateFocus();
+        return true;
+    }
+
+    private string? _chipsFor;
+
+    /// <summary>Chips under the pane's title on a category with more than one section; the current one outlined.</summary>
+    private void UpdateChips(bool rebuild = false)
+    {
+        if (_sections.Count < 2)
+        {
+            SectionChips.Visibility = Visibility.Collapsed;
+            SectionChips.Children.Clear();
+            _chipsFor = null;
+            return;
+        }
+        var id = string.Join("|", _sections.Select(s => s.Name));
+        if (rebuild || id != _chipsFor || SectionChips.Children.Count != _sections.Count)
+        {
+            _chipsFor = id;
+            SectionChips.Children.Clear();
+            for (var i = 0; i < _sections.Count; i++)
+            {
+                var index = i;
+                var chip = new Border
+                {
+                    Padding = new Thickness(14, 6, 14, 6),
+                    CornerRadius = new CornerRadius(16),
+                    BorderThickness = new Thickness(2),
+                    Child = new TextBlock { Text = _sections[i].Name, FontFamily = TypeScale.UiFont, FontSize = TypeScale.Scaled(15) },
+                };
+                Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(chip, _sections[i].Name);
+                chip.Tapped += (_, _) =>
+                {
+                    if (index >= _sections.Count) return;
+                    App.Services.Sounds.Play(UiSound.Move);
+                    _inPane = true;
+                    List.FocusKey(_sections[index].First);
+                    UpdateFocus();
+                };
+                SectionChips.Children.Add(chip);
+            }
+        }
+        SectionChips.Visibility = Visibility.Visible;
+        var current = _inPane ? CurrentSection() : -1;
+        for (var i = 0; i < SectionChips.Children.Count; i++)
+        {
+            var chip = (Border)SectionChips.Children[i];
+            var on = i == current;
+            chip.BorderBrush = new SolidColorBrush(on ? Accent.Line : Microsoft.UI.Colors.Transparent);
+            chip.Background = new SolidColorBrush(Color.FromArgb(0x14, 0xFF, 0xFF, 0xFF));
+            ((TextBlock)chip.Child).Foreground = new SolidColorBrush(on ? TypeScale.Primary : TypeScale.SecondaryColor);
+        }
+    }
 
     private void UpdateFocus()
     {
         List.FocusVisible = _inPane;
+        UpdateChips();
         HighlightPane();
         UpdateRail();
         UpdateHints();
@@ -555,7 +643,7 @@ public sealed partial class SettingsView : UserControl, IInputView
 
         yield return new OptionRow("fontStyle", "Font style")
         {
-            Section = "Appearance",
+            Section = "Text & motion",
             Detail = s.EasyReadText
                 ? "Easy-read text is on (Accessibility), so all text uses Atkinson Hyperlegible Next."
                 : "A retro pixel font, Bitcount or Famicom, or the clean Atlas.",
@@ -571,7 +659,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         var styleIndex = Math.Max(0, Array.IndexOf(styles, s.BackdropStyle));
         yield return new OptionRow("backdropStyle", "Backdrop style")
         {
-            Section = "Appearance",
+            Section = "Home screen",
             Detail = s.BackdropStyle switch
             {
                 BackdropStyle.AtlasDuotone => "Every game in ink and Atlas teal. Calm and the same everywhere.",
@@ -588,7 +676,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         var grainOn = FilmGrain.ShowsOn(s.BackdropStyle, s.BackdropGrain);
         yield return new OptionRow("backdropGrain", "Film grain")
         {
-            Section = "Appearance",
+            Section = "Home screen",
             Detail = s.BackdropStyle == BackdropStyle.Original
                 ? "Only with the duotone styles."
                 : "A still, fine grain over the backdrop, like a printed poster. Never over tiles or text.",
@@ -601,7 +689,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         // #225: a light blur of the duotone backdrop, baked once per game.
         yield return new OptionRow("backdropSoftFocus", "Soft focus")
         {
-            Section = "Appearance",
+            Section = "Home screen",
             Detail = s.BackdropStyle == BackdropStyle.Original
                 ? "Only with the duotone styles."
                 : "Blurs the backdrop slightly, like a camera focused on the tiles.",
@@ -616,7 +704,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         var shadowIndex = Math.Max(0, Array.IndexOf(shadows, s.BottomShadow));
         yield return new OptionRow("bottomShadow", "Bottom shadow")
         {
-            Section = "Appearance",
+            Section = "Home screen",
             Detail = s.BottomShadow == BottomShadow.Smooth
                 ? "A plain soft fade behind the button prompts on Home."
                 : "Soft smoke drifting slowly above the button prompts on Home. It only moves when plugged in.",
@@ -632,7 +720,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         var sq = _squareArt;
         yield return new OptionRow("squareTiles", "Square artwork on Home")
         {
-            Section = "Appearance",
+            Section = "Artwork",
             Detail = sq switch
             {
                 { Running: true } => sq.Total > 0
@@ -645,14 +733,14 @@ public sealed partial class SettingsView : UserControl, IInputView
             Busy = sq is { Running: true },
             Pending = sq is { Running: true },
             Enabled = hasKey || s.Artwork.SquareTiles || sq is { Running: true },
-            Reason = hasKey || s.Artwork.SquareTiles || sq is { Running: true } ? null : "Needs SteamGridDB. Add a key in Online services.",
+            Reason = hasKey || s.Artwork.SquareTiles || sq is { Running: true } ? null : "Needs SteamGridDB. Add your key under Artwork.",
             Activate = () => SquareArtRequested?.Invoke(),
             Adjust = _ => SquareArtRequested?.Invoke(),
         };
         // #309: the store's icon in the corner of Home's tiles; on by default.
         yield return new OptionRow("storeIcons", "Store icons on tiles")
         {
-            Section = "Appearance",
+            Section = "Home screen",
             Detail = "The store's icon in the corner of each Home tile. The Details panel always shows it.",
             Value = OnOff(s.StoreIconsOnHome),
             Activate = () => Change(s with { StoreIconsOnHome = !s.StoreIconsOnHome }),
@@ -681,7 +769,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
         yield return new OptionRow("reduceMotion", "Reduce motion")
         {
-            Section = "Accessibility",
+            Section = "Text & motion",
             Detail = "Turns off fades, slides, zooms and the backdrop's drift. Windows' Animation effects setting also turns them off.",
             Value = OnOff(s.ReduceMotion),
             Activate = () => Change(s with { ReduceMotion = !s.ReduceMotion }),
@@ -831,19 +919,19 @@ public sealed partial class SettingsView : UserControl, IInputView
         // what the maker's app says. Settings is the cog in the top bar; Game options stays on X.
         yield return new OptionRow("buttonsSettings", "Settings: the cog in the top bar")
         {
-            Section = "Buttons", Glyph = "\uE713",
+            Section = "Controls", Glyph = "\uE713",
             Detail = "Press Up from the first row on any page, then A. Left and right move between the cog and your picture.",
         };
         yield return new OptionRow("buttonsOptions", "Game options: X on a game")
         {
-            Section = "Buttons", Glyph = "\uE7FC",
+            Section = "Controls", Glyph = "\uE7FC",
             Detail = "View opens the Device drawer. Your handheld's own buttons always do what its maker's app says.",
         };
 
         if (App.Services.Analytics.Demo is not null)
             yield return new OptionRow("previewNow", "Preview: back in the middle of a game")
             {
-                Section = "System",
+                Section = "Start-up and crash reports",
                 Detail = "Demo only. Game options as it opens when you come back while a game is still running.",
                 Activate = () => NowPlayingPreviewRequested?.Invoke(),
             };
@@ -852,14 +940,14 @@ public sealed partial class SettingsView : UserControl, IInputView
 
         yield return new OptionRow("startup", "Start Game Atlas when Windows starts")
         {
-            Section = "System",
+            Section = "Start-up and crash reports",
             Detail = _startWithWindows is null ? "Available when Game Atlas is installed as a package" : null,
             Value = _startWithWindows switch { true => "On", false => "Off", null => null },
             Activate = _startWithWindows is null ? null : ToggleStartup,
         };
         yield return new OptionRow("home", "Xbox full screen home app")
         {
-            Section = "System",
+            Section = "Start-up and crash reports",
             Detail = SystemIntegration.SupportsFullScreenExperience
                 ? "Choose Game Atlas in Settings › Gaming › Full screen experience › Home app."
                 : "Needs Windows 11 version 24H2 or later.",
@@ -870,7 +958,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         var canReport = CrashReporter.CanSend;
         yield return new OptionRow("crashReports", "Crash reports")
         {
-            Section = "System",
+            Section = "Start-up and crash reports",
             Detail = !canReport ? "Not available in this build."
                 : s.CrashReports switch
                 {
@@ -888,46 +976,30 @@ public sealed partial class SettingsView : UserControl, IInputView
             Adjust = d => Change(s with { CrashReports = crashModes[Math.Clamp(Array.IndexOf(crashModes, s.CrashReports) + Math.Sign(d), 0, 2)] }),
             Activate = () => Change(s with { CrashReports = crashModes[(Array.IndexOf(crashModes, s.CrashReports) + 1) % 3] }),
         };
-        yield return new OptionRow("exit", "Exit Game Atlas") { Section = "System", Activate = () => ExitRequested?.Invoke() };
+        yield return new OptionRow("exit", "Exit Game Atlas") { Section = "Exit", Activate = () => ExitRequested?.Invoke() };
 
         if (_updates is { } updates)
             foreach (var row in updates.Rows()) yield return row; // #324: Settings › Updates
 
-        // #325: About: the version card, then short rows; long texts open in a sheet.
-        yield return new OptionRow("version-card", $"Game Atlas {SystemIntegration.Version}")
-        {
-            Section = "About",
-            Image = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "GameAtlas.ico"),
-            Detail = VersionLine(),
-            Value = "Updates",
-            Opens = true,
-            ActivateHint = "Updates",
-            Activate = ShowUpdates,
-        };
-        yield return new OptionRow("whats-new", $"What's new in {GameAtlas.Core.Terms.AboutTexts.WhatsNewVersion}")
-        {
-            Section = "About",
-            Opens = true,
-            Activate = ShowWhatsNew,
-        };
+        // #325/#327: System › About Game Atlas: short rows; long texts open in a sheet.
         string perfDetail;
         try { perfDetail = PerformanceDetail?.Invoke() ?? ""; } catch (Exception) { perfDetail = ""; }
         yield return new OptionRow("performance", "Performance")
         {
-            Section = "About",
+            Section = "About Game Atlas",
             Detail = perfDetail,
             Opens = true,
             Activate = () => PerformanceRequested?.Invoke(),
         };
         yield return new OptionRow("creditSgdb", "Artwork from SteamGridDB")
         {
-            Section = "Credits",
+            Section = "About Game Atlas",
             Detail = "Covers, backgrounds and logos for games without their own",
         };
         // #221: every bundled font is OFL; its licence file ships beside it (Assets\Fonts).
         yield return new OptionRow("licences", "Fonts")
         {
-            Section = "Credits",
+            Section = "About Game Atlas",
             Detail = GameAtlas.Core.Terms.AboutTexts.Fonts(FontStyles.All.Select(f => f.Name)),
             Opens = true,
             ActivateHint = "Licence",
@@ -935,39 +1007,25 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
         yield return new OptionRow("trademarks", "Trademarks")
         {
-            Section = "The small print",
+            Section = "About Game Atlas",
             Detail = GameAtlas.Core.Terms.AboutTexts.TrademarksSummary,
             Opens = true,
             Activate = () => SheetRequested?.Invoke("Trademarks", GameAtlas.Core.Terms.AboutTexts.Trademarks),
         };
         yield return new OptionRow("privacy", "Privacy")
         {
-            Section = "The small print",
+            Section = "About Game Atlas",
             Detail = GameAtlas.Core.Terms.AboutTexts.PrivacySummary,
             Opens = true,
             Activate = () => SheetRequested?.Invoke("Privacy", GameAtlas.Core.Terms.AboutTexts.Privacy),
         };
         yield return new OptionRow("beta-terms", "Beta terms")
         {
-            Section = "The small print",
+            Section = "About Game Atlas",
             Detail = GameAtlas.Core.Terms.AboutTexts.Agreed(s.TermsAcceptedAt),
             Opens = true,
             Activate = () => SheetRequested?.Invoke("Beta terms", GameAtlas.Core.Terms.BetaTerms.Sections),
         };
-    }
-
-    /// <summary>#325: "Test build · up to date", "Microsoft Store · 1 update waiting".</summary>
-    private string VersionLine()
-    {
-        var kind = SystemIntegration.BuildKind switch
-        {
-            GameAtlas.Core.Navigation.BuildKind.Store => "Microsoft Store",
-            GameAtlas.Core.Navigation.BuildKind.Test => "Test build",
-            _ => "Development run",
-        };
-        if (_updates is not { } u) return kind;
-        var status = u.Checking ? "checking…" : u.NeedsAttention ? "update waiting" : u.HeaderStatus.StartsWith("Everything", StringComparison.Ordinal) ? "up to date" : null;
-        return status is null ? kind : $"{kind} · {status}";
     }
 
     /// <summary>#325: the release notes in the sheet.</summary>
@@ -995,7 +1053,7 @@ public sealed partial class SettingsView : UserControl, IInputView
                 : "Using Game Atlas's built-in access.";
             yield return new OptionRow($"key-{service}", vault.HasUserKey ? $"Change or remove your {name} API key" : $"Use your own {name} API key")
             {
-                Section = "Online services",
+                Section = "Artwork",
                 Detail = detail,
                 Value = !available || status == SgdbStatus.InvalidKey || status == SgdbStatus.NoKey ? "Needs a key" : status == SgdbStatus.Ok ? "Working" : null,
                 Help = "Your key is stored encrypted in Windows' Credential Locker and is never shown.",

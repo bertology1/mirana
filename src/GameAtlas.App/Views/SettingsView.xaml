@@ -54,6 +54,8 @@
                         <TextBlock x:Name="PaneText" FontSize="18" Foreground="#FFC9D2DC" Margin="0,6,0,0" TextWrapping="Wrap" />
                         <!-- #324: Settings › Updates' status ("1 update waiting · checked 3:10 PM"). -->
                         <TextBlock x:Name="PaneStatus" FontSize="16" Foreground="{StaticResource AccentLineBrush}" Margin="0,4,0,0" Visibility="Collapsed" />
+                        <!-- #327: the category's sections; LT / RT jump between them. Not in the D-pad order. -->
+                        <StackPanel x:Name="SectionChips" Orientation="Horizontal" Spacing="8" Margin="0,12,0,0" Visibility="Collapsed" />
                     </StackPanel>
                 </StackPanel>
 

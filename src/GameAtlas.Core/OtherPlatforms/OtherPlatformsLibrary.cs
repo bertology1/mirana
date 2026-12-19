@@ -102,7 +102,7 @@ public static class OtherPlatformsLibrary
     /// </summary>
     public static string? ClosedStraightAway(Game game, bool exitedEarly, int? exitCode) =>
         game.Other is { } o && exitedEarly && exitCode is not (0 or null)
-            ? $"{o.ProgramName} closed straight away (code {exitCode}) without opening {game.Title}. Open its launcher in Settings › Other platforms and test it"
+            ? $"{o.ProgramName} closed straight away (code {exitCode}) without opening {game.Title}. Open its launcher in Settings › Library and test it"
             : null;
 
     /// <summary>"Disc 1"…: rows and messages never show file names (#308).</summary>

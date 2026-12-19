@@ -59,7 +59,7 @@ No account, ads or tracking
 
 Paste into the submission's *What's new in this version* field:
 
-• Other platforms: add games that open with a program you've already installed. Settings › Other platforms › Add launcher walks you through it in seven steps (program, platform, program setup, game folder, file types, launch options, then a test before anything is added). Program setup checks that the program is ready to open games and opens it so you can finish its own first-time setup.
+• Other platforms: add games that open with a program you've already installed. Settings › Library › Add launcher walks you through it in seven steps (program, platform, program setup, game folder, file types, launch options, then a test before anything is added). Program setup checks that the program is ready to open games and opens it so you can finish its own first-time setup.
 • Your games from Other platforms show in the Library under their own pill, with a platform filter (All, PS1, SNES…) and a platform badge on every tile.
 • Games on several discs are one tile, even when each disc is in a folder of its own; A asks which disc to start, with the last one you played highlighted.
 • Game Atlas doesn't install programs or provide game files.
@@ -67,7 +67,7 @@ Paste into the submission's *What's new in this version* field:
 • New setting: hide the store icons on Home's tiles for clean artwork (Settings › Appearance › Store icons on tiles).
 • The Game Bar widget's Image tab adds Brightness, Contrast and Gamma next to Saturation, on AMD handhelds.
 • Apps you add on the Apps tab, and your launchers, stay after the device restarts, and the error at start-up after a restart is gone.
-• Settings has an Updates page for Game Atlas, Windows and drivers, and About shows your version at the top with short rows; long texts open in a sheet.
+• Settings is grouped into seven categories, with an Updates page for Game Atlas, Windows and drivers; LT and RT jump between the sections of a page, and long texts open in a sheet.
 
 ## What's new in 0.26.0
 

@@ -331,7 +331,7 @@ public class OtherPlatformsTests
     public void ProgramThatClosesStraightAwaySaysSo()
     {
         var game = OtherPlatformsLibrary.ToGame(Ps1(@"D:\Games\PS1"), new FoundGame("x", "Xenogears", [@"D:\Games\PS1\Xenogears.cue"]));
-        Assert.Equal("Retroloft closed straight away (code 1) without opening Xenogears. Open its launcher in Settings › Other platforms and test it",
+        Assert.Equal("Retroloft closed straight away (code 1) without opening Xenogears. Open its launcher in Settings › Library and test it",
             OtherPlatformsLibrary.ClosedStraightAway(game, exitedEarly: true, exitCode: 1));
         Assert.Null(OtherPlatformsLibrary.ClosedStraightAway(game, exitedEarly: false, exitCode: null));
         Assert.Null(OtherPlatformsLibrary.ClosedStraightAway(game, exitedEarly: true, exitCode: 0)); // may have handed over

@@ -283,6 +283,40 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
   Install-GameAtlas.ps1 once; after that, updates install here." instead of Windows' raw "0x80073CF0 … 0x800B0109"
   message. Builds from 0.27.751 on share one certificate, so updating between them shouldn't hit this.
 
+### BB. Settings in seven categories, with section chips (#327)
+- **Rail:** Settings (cog) shows seven categories: Accounts & profile, Library, Appearance, For You, Game improvements,
+  System, Updates. About and Online services are gone as categories. **LB/RB** still switch categories; the yellow
+  dot still sits on Updates while something waits.
+- **Library** now holds Other platforms too (stores, sync, then Other platforms and Add launcher).
+- **Appearance:** chips under the title read **Home screen · Artwork · Text & motion · Accessibility**. Press **RT**:
+  focus jumps to the first row of Artwork (square artwork, missing artwork and the SteamGridDB key live here now) and its chip gets the accent outline.
+  RT again: Text & motion (font style, reduce motion). **LT** goes back. At either end you hear a bump. Tapping a chip jumps there too. On the
+  rail, RT goes straight into the page at the next section. On a keyboard, **Z/C** do the same as LT/RT.
+- **Game improvements** holds Frame Generation too.
+- **System:** Controls, Sounds, Notifications, Start-up and crash reports, **About Game Atlas** (Performance,
+  SteamGridDB, Fonts, Trademarks, Privacy, Beta terms), and **Exit** is the last row.
+- The About version card and "What's new" row from AZ are gone; What's new is under Updates.
+- Shortcuts still land on the right row: Device drawer › Updates opens Settings › Updates; "Add your key" messages
+  point to Settings › Appearance › Artwork.
+
+### BC. Square artwork stays on after a restart (#328)
+- Settings › Appearance › Artwork › **Square artwork on Home**. Close Game Atlas fully and open it again: Home opens
+  with square tiles straight away, and Settings still shows the row on. Change another setting (e.g. a sound) and
+  restart again: still square.
+- **Not visible:** the app now logs which shape Home opened with, and a setting saved from an old copy can no longer
+  turn square artwork off.
+
+### BD. Xbox games don't vanish after a restart (#329)
+- With Xbox (Game Pass) games installed, restart the handheld and open Game Atlas straight after boot: the Xbox games
+  are still on Home and in Library. A game you uninstalled (its folder gone) disappears after the next sync.
+- **Not visible:** when the Xbox scan misses a game whose folder is still there, the game is kept and the library
+  syncs again a minute later.
+
+### BE. No Xbox cover art in the logo spot (#330)
+- Open an Xbox game's details on Home and start one: the title above the details and on the launch splash is the
+  game's real logo or its name in text, never a small copy of the cover. Xbox games look up a proper logo once after
+  this update.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

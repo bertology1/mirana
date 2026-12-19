@@ -17,7 +17,7 @@ public static class ServiceMessages
 
     public static string Fix(SgdbStatus status, string service) => status switch
     {
-        SgdbStatus.NoKey or SgdbStatus.InvalidKey => $"Add your own free {service} API key in Settings › Online services.",
+        SgdbStatus.NoKey or SgdbStatus.InvalidKey => $"Add your own free {service} API key in Settings › Appearance › Artwork.",
         SgdbStatus.RateLimited => "Try again in a minute.",
         SgdbStatus.Offline => "Check your internet connection and try again.",
         _ => "Try again later.",
