@@ -5,6 +5,9 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-19 | 0.27 | Square artwork on Home still reverts to posters after a device restart (reported before as #302, which is closed). | #328 |
+| 2026-12-19 | 0.27 | Xbox / Game Pass games disappear from Home even though they're still installed; they come back only after syncing the library again. | #329 |
+| 2026-12-19 | 0.27 | Xbox games on Home show the game's cover art in the logo spot instead of the game's logo. | #330 |
 | 2026-12-18 | 0.27.747.0 (updating to 0.27.751 from Settings › Updates) | Update fails: "Windows couldn't install it (0x80073CF0). Package could not be opened. error 0x800B0109: The root certificate of the signature in the app package or bundle must be trusted." (screenshot). The row shows the raw error, not the "signed differently, install once with Install-GameAtlas.ps1" message. | #326 |
 | 2026-12-18 | 0.27.747 (build to confirm: .0 or the AOT trial .1) | Settings › Store accounts: the Steam card says "Couldn't read Steam's app cache" with Problem, and a Try again row (screenshot). | #321 |
 | 2026-12-18 | 0.27.744 (build to confirm: .0 or the AOT trial .1) | Other platforms games still don't launch (as in #311). No other details yet. | #319 |
