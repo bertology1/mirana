@@ -371,6 +371,15 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - Tap the ticker on the touch screen: storage opens Library, updates open Settings › Updates, play time, battery
   and releases open Analytics.
 
+### BK. Footlights and Wall of Fame appear (#338)
+- **Fix for 0.27.762:** the new layouts still didn't appear. The layout is switched while Settings covers Home, and
+  Home now lays itself out again when it comes back.
+- Settings › Appearance › Home screen › Home layout › **Footlights** (◀ ▶, then A), B twice: details at the top,
+  the games along the bottom. Then **Wall of Fame**: a poster grid, recently played first, with the focused game's
+  name and play time above it. Then **Top Shelf** again.
+- **Not visible:** each switch now writes "Home layout" lines to log.txt in the app's LocalState folder; if it still
+  doesn't change, that file says why.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
