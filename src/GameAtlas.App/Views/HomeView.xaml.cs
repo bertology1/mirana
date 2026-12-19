@@ -213,6 +213,7 @@ public sealed partial class HomeView : UserControl, IInputView
 
     public void OnShown()
     {
+        Layout(); // #333: a layout switched while Home was hidden behind Settings is placed now
         UpdateSelection();
         if ((IsWall ? _wallTiles : _tiles).Count > 0 && Motion.FirstVisit("home"))
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlayEntrance);

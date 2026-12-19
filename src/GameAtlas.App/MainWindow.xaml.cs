@@ -831,7 +831,9 @@ public sealed partial class MainWindow : Window
         if (profileChanged) _ = RefreshProfileAsync();
         Home.SetSquare(next.Artwork.SquareTiles, animate: false); // #287: turning it off switches at once
         Home.SetStoreIcons(next.StoreIconsOnHome); // #309: at once, no restart
-        Home.SetLayout(next.HomeLayout, animate: true); // #331: at once, cross-faded
+        // #331: at once, cross-faded. #333: a failure here must never stop the change being saved.
+        try { Home.SetLayout(next.HomeLayout, animate: true); }
+        catch (Exception ex) { CrashLog.Write("Home layout", ex); }
         if (ReferenceEquals(_current, Home)) Backdrop.Dimmed = next.HomeLayout == HomeLayout.WallOfFame;
         Home.RefreshTiles();
         RefreshSettings();

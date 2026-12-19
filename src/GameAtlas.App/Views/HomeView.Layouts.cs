@@ -2,6 +2,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
@@ -41,16 +42,19 @@ public sealed partial class HomeView
     {
         if (layout == _layoutTarget) return;
         _layoutTarget = layout;
-        if (!animate || !Motion.Allowed || _games.Count == 0)
+        // #333: at once while Home is hidden (behind Settings) or there's nothing to fade.
+        if (!animate || !Motion.Allowed || _games.Count == 0 || Visibility != Visibility.Visible || ActualWidth <= 0)
         {
             ApplyLayout(layout);
             return;
         }
-        UIElement[] parts = [CarouselHost, DetailsPanel, ScrimLayer, WallStrip, WallScroller];
-        foreach (var p in parts)
+        // #333: compositor fades, not XAML opacity transitions: the details panel's entrance already drives its
+        // visual, and a XAML transition on it threw, which left the row invisible and the layout never applied.
+        UIElement[] parts = [RowHost, DetailsPanel, ScrimLayer, WallStrip, WallScroller];
+        if (!Fade(parts, 0))
         {
-            p.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(125) };
-            p.Opacity = 0;
+            ApplyLayout(layout);
+            return;
         }
         var timer = _dispatcher.CreateTimer();
         timer.Interval = TimeSpan.FromMilliseconds(125);
@@ -58,10 +62,47 @@ public sealed partial class HomeView
         timer.Tick += (_, _) =>
         {
             timer.Stop();
-            if (_layoutTarget == layout) ApplyLayout(layout);
-            foreach (var p in parts) p.Opacity = 1;
+            try { if (_layoutTarget == layout) ApplyLayout(layout); }
+            catch (Exception ex) { CrashLog.Write("Home layout", ex); }
+            if (!Fade(parts, 1)) foreach (var p in parts) ElementCompositionPreview.GetElementVisual(p).Opacity = 1;
         };
         timer.Start();
+    }
+
+    /// <summary>Fades the parts' visuals to <paramref name="to"/> over 125 ms. False if the compositor refused.</summary>
+    private static bool Fade(UIElement[] parts, float to)
+    {
+        try
+        {
+            foreach (var p in parts)
+            {
+                var visual = ElementCompositionPreview.GetElementVisual(p);
+                var fade = visual.Compositor.CreateScalarKeyFrameAnimation();
+                fade.InsertKeyFrame(1, to);
+                fade.Duration = TimeSpan.FromMilliseconds(125);
+                visual.StartAnimation("Opacity", fade);
+            }
+            return true;
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write("Home layout fade", ex);
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// #333: the element that holds the row in Home's grid. The edge fade (#117) wraps the row in grids of its own, so
+    /// its row, alignment and visibility are set on the outermost of those, never on the row itself.
+    /// </summary>
+    private FrameworkElement RowHost
+    {
+        get
+        {
+            FrameworkElement e = CarouselHost;
+            while (e.Parent is FrameworkElement p && !ReferenceEquals(p, Root)) e = p;
+            return e.Parent is null ? CarouselHost : e;
+        }
     }
 
     private void ApplyLayout(HomeLayout layout)
@@ -91,7 +132,8 @@ public sealed partial class HomeView
     private void ArrangeLayout(double vw)
     {
         var wall = IsWall;
-        CarouselHost.Visibility = wall ? Visibility.Collapsed : Visibility.Visible;
+        var row = RowHost;
+        row.Visibility = wall ? Visibility.Collapsed : Visibility.Visible;
         ScrimLayer.Visibility = wall ? Visibility.Collapsed : Visibility.Visible;
         WallStrip.Visibility = wall && _games.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         WallScroller.Visibility = wall && _games.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -99,15 +141,14 @@ public sealed partial class HomeView
         {
             // The details from the content line (164 px at 1080p), the row resting on the bottom smoke above the prompts.
             Grid.SetRow(DetailsPanel, 0);
-            Grid.SetRow(CarouselHost, 1);
-            CarouselHost.VerticalAlignment = VerticalAlignment.Bottom;
-            CarouselHost.Margin = new Thickness(0);
+            Grid.SetRow(row, 1);
+            row.VerticalAlignment = VerticalAlignment.Bottom;
         }
         else
         {
             Grid.SetRow(DetailsPanel, 1);
-            Grid.SetRow(CarouselHost, 0);
-            CarouselHost.VerticalAlignment = VerticalAlignment.Top;
+            Grid.SetRow(row, 0);
+            row.VerticalAlignment = VerticalAlignment.Top;
         }
         if (wall) LayoutWall(vw);
     }

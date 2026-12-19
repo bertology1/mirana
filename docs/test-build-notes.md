@@ -331,6 +331,14 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - Switching keeps the same game focused and fades over in a quarter of a second (at once with Reduce motion).
 - **Restart:** pick Wall of Fame, close Game Atlas fully and reopen it: Home opens as the wall.
 
+### BG. Footlights and Wall of Fame show the games (#333)
+- **Fix for 0.27.760:** switching to Footlights or Wall of Fame left Home with no tiles and the details in the corner.
+- Settings › Appearance › Home screen › Home layout › **Footlights** (◀ ▶, then A), then B twice: the details are at
+  the top, the game row along the bottom. Then **Wall of Fame**: a poster grid with the strip above it. Then
+  **Top Shelf**: Home as before. Each time the same game stays focused.
+- Restart Game Atlas on Footlights and on Wall of Fame: Home opens in that layout with its tiles showing.
+- **Not visible:** the change is also saved now; before, the failed switch could stop the setting being written.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
