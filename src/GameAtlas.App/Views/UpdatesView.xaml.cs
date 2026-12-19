@@ -155,7 +155,7 @@ public sealed partial class UpdatesView : UserControl, IInputView
                 : _store switch
                 {
                     SystemIntegration.UpdateCheck.Available => ("Update Game Atlas", "A new version is ready from the Microsoft Store"),
-                    SystemIntegration.UpdateCheck.UpToDate => (version, "Up to date" + (_checkedAt is { } at ? $" · checked {at:t}" : "")),
+                    SystemIntegration.UpdateCheck.UpToDate => (version, "Up to date" + (_checkedAt is { } checkedAt ? $" · checked {checkedAt:t}" : "")),
                     SystemIntegration.UpdateCheck.Failed => (version, "Couldn't reach the Microsoft Store · X checks again"),
                     _ => (version, _checking ? "Checking…" : "Updates come from the Microsoft Store"),
                 };
