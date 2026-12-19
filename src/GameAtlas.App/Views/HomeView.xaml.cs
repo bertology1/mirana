@@ -214,6 +214,7 @@ public sealed partial class HomeView : UserControl, IInputView
     public void OnShown()
     {
         Layout(); // #333: a layout switched while Home was hidden behind Settings is placed now
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, Layout); // #338: and again once measured
         UpdateSelection();
         if ((IsWall ? _wallTiles : _tiles).Count > 0 && Motion.FirstVisit("home"))
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlayEntrance);
@@ -430,7 +431,11 @@ public sealed partial class HomeView : UserControl, IInputView
 
     private void Layout()
     {
-        if (ActualWidth <= 0 || XamlRoot is null) return;
+        if (ActualWidth <= 0 || XamlRoot is null)
+        {
+            if (_layout != HomeLayout.TopShelf) CrashLog.Note("Home layout", $"Layout skipped: width {ActualWidth:0}, root {(XamlRoot is null ? "none" : "set")}");
+            return;
+        }
         var vw = XamlRoot.Size.Width;
         var vh = XamlRoot.Size.Height;
         PageLayout.Update(vh);

@@ -40,6 +40,7 @@ public sealed partial class HomeView
     /// <summary>Switch layout, keeping the focused game. <paramref name="animate"/>: cross-fade unless Reduce motion.</summary>
     public void SetLayout(HomeLayout layout, bool animate)
     {
+        CrashLog.Note("Home layout", $"Asked for {layout} (shown {_layout}, wanted {_layoutTarget}, visible {Visibility}, width {ActualWidth:0})");
         if (layout == _layoutTarget) return;
         _layoutTarget = layout;
         // #333: at once while Home is hidden (behind Settings) or there's nothing to fade.
@@ -109,7 +110,7 @@ public sealed partial class HomeView
     {
         var focused = Selected?.Id;
         _layout = layout;
-        CrashLog.Note("Home layout", layout.ToString());
+        CrashLog.Note("Home layout", $"Applying {layout}");
         if (IsWall)
         {
             if (_wallDirty) BuildWall();
@@ -126,6 +127,8 @@ public sealed partial class HomeView
         UpdateEmpty();
         UpdateSelection();
         if (IsWall) BringWallIntoView(animate: false);
+        CrashLog.Note("Home layout", $"Applied {layout}: row host {RowHost.GetType().Name} in row {Grid.GetRow(RowHost)}, {RowHost.Visibility}; " +
+            $"details row {Grid.GetRow(DetailsPanel)}, {DetailsPanel.Visibility}; wall {WallScroller.Visibility}, {_wallTiles.Count} tiles");
     }
 
     /// <summary>Puts the row, details and wall where the layout wants them. Called from <see cref="Layout"/>.</summary>

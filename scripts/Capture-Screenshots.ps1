@@ -179,6 +179,49 @@ Assert-Chrome '01-home' @('Search', 'Play')
 Send '{RIGHT}' 4000
 Save-Screen '02-home-next-game'
 
+# #331 / #333 / #338: Home layouts, switched from Settings › Appearance › Home screen › Home layout, as on the device.
+function Open-HomeLayout {
+    Send '{UP}' 1200                 # Up from Home: the settings cog in the top bar (#164)
+    Send '~' 2500                    # A: Settings, on the rail
+    1..12 | ForEach-Object { Send '{UP}' 150 }
+    1..2 | ForEach-Object { Send '{DOWN}' 250 }   # Accounts & profile, Library, Appearance
+    Send '{RIGHT}' 1200              # into the pane
+    1..8 | ForEach-Object { Send '{UP}' 150 }     # the first row: Home layout
+}
+function Show-LayoutLog([string] $step) {
+    $f = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\log.txt"
+    if (Test-Path $f) { Write-Host "--- log.txt, Home layout lines ($step) ---"; Get-Content $f | Select-String 'Home layout' | Select-Object -Last 8 | ForEach-Object { Write-Host $_.Line } }
+    $c = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
+    if (Test-Path $c) { Get-Content $c | Select-String 'Home layout' -Context 0, 6 | Select-Object -Last 2 | ForEach-Object { Write-Host $_ } }
+}
+Open-HomeLayout
+Send '{RIGHT}' 800               # look at Footlights
+Save-Screen '63a-settings-home-layout'
+Send '~' 1500                    # A: switch
+Send '{ESC}' 800                 # B: the categories
+Send '{ESC}' 3000                # B: Home
+Save-Screen '63b-home-footlights'
+Show-LayoutLog 'Footlights'
+Open-HomeLayout
+Send '{RIGHT}' 800               # Wall of Fame
+Send '~' 1500
+Send '{ESC}' 800
+Send '{ESC}' 3500
+Save-Screen '63c-home-wall'
+Send '{DOWN}' 600
+Send '{RIGHT}' 2500
+Save-Screen '63d-home-wall-moved'
+Show-LayoutLog 'Wall of Fame'
+Send '{ESC}' 1000                # B: back to the first game, the top row
+Open-HomeLayout
+Send '{LEFT}' 400
+Send '{LEFT}' 600                # Top Shelf, for the rest of the run
+Send '~' 1500
+Send '{ESC}' 800
+Send '{ESC}' 3000
+Save-Screen '63e-home-top-shelf'
+Show-LayoutLog 'Top Shelf'
+
 Send '`' 3000                    # View: Device drawer (quick settings are read when it opens)
 Save-Screen '03-device-drawer'
 1..10 | ForEach-Object { Send '{DOWN}' 150 }   # to the last row, Power
