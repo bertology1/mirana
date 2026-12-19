@@ -482,6 +482,7 @@ public sealed partial class HomeView : UserControl, IInputView
         DetailsPanel.Spacing = _detailsSpacing;
         // #148: a 180 px logo area, the logo centred in it vertically.
         _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(736 * _scale * DetailsBoost, vw * 0.52)), Math.Round(180 * _scale * DetailsBoost));
+        _logoFull = _logoBox;
         LogoHost.MinHeight = _logoBox.Height;
         PlaceLogo();
         TitleText.FontSize = Math.Round(TitleFallback * _scale * DetailsBoost);
@@ -495,6 +496,16 @@ public sealed partial class HomeView : UserControl, IInputView
     private double _topGap = 26, _bottomGap = 64;
     /// <summary>#342: the gap between the details' parts, before Home makes room for the description.</summary>
     private double _detailsSpacing = 22;
+    /// <summary>#342: the logo area at its usual size, before Home makes room for the description.</summary>
+    private Windows.Foundation.Size _logoFull = new(640, 170);
+
+    /// <summary>#342: the logo area at a share of its usual height (1 = usual).</summary>
+    private void SizeLogo(double share)
+    {
+        _logoBox = new Windows.Foundation.Size(_logoFull.Width, Math.Round(_logoFull.Height * share));
+        LogoHost.MinHeight = _logoBox.Height;
+        PlaceLogo();
+    }
 
     /// <summary>
     /// #148 (replaces #40/#95's bottom anchoring): the details sit at the top, right under the row, so there's no
@@ -521,6 +532,8 @@ public sealed partial class HomeView : UserControl, IInputView
             chart.Visibility = Visibility.Collapsed;
         else if (room > 0 && DetailsPanel.ActualHeight > room && DetailsPanel.Spacing > Math.Round(10 * _scale))
             DetailsPanel.Spacing = Math.Round(10 * _scale);
+        else if (room > 0 && DetailsPanel.ActualHeight > room && SynopsisBlock.Visibility == Visibility.Visible && _logoBox.Height > _logoFull.Height * 0.7)
+            SizeLogo(0.65);
         else if (room > 0 && DetailsPanel.ActualHeight > room && SynopsisBlock.Visibility == Visibility.Visible)
         {
             if (SynopsisLine.MaxLines != 1)

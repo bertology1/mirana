@@ -19,7 +19,8 @@ public sealed partial class HomeView
     private void UpdateSynopsis(Game? game)
     {
         _synopsisFor = game?.Id;
-        DetailsPanel.Spacing = _detailsSpacing; // #342: a new game starts with the usual gaps; AnchorDetails tightens them
+        DetailsPanel.Spacing = _detailsSpacing; // #342: a new game starts with the usual gaps and logo; AnchorDetails
+        if (_logoBox.Height != _logoFull.Height) SizeLogo(1); // makes room again if the description needs it
 
         Show(game is null ? null : App.Services.Synopses.For(game));
         if (game is null || !App.Services.Synopses.Needs(game, DateTimeOffset.UtcNow)) return;
