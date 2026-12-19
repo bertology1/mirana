@@ -165,6 +165,10 @@ public enum BackdropMode { On, Dimmed, Off }
 [JsonConverter(typeof(JsonStringEnumConverter<BottomShadow>))]
 public enum BottomShadow { Smoke, Smooth }
 
+/// <summary>#331: how Home arranges the same games: the row on top (default), the row at the bottom, or a poster grid.</summary>
+[JsonConverter(typeof(JsonStringEnumConverter<HomeLayout>))]
+public enum HomeLayout { TopShelf, Footlights, WallOfFame }
+
 [JsonConverter(typeof(JsonStringEnumConverter<VignetteStrength>))]
 public enum VignetteStrength { Off, Subtle, Strong }
 
@@ -216,6 +220,8 @@ public sealed record GameAtlasSettings
     public BottomShadow BottomShadow { get; set; } = BottomShadow.Smoke;
     /// <summary>#309: Settings › Appearance › Store icons on tiles: the store's icon on Home's tiles. On by default; the Library always shows it.</summary>
     public bool StoreIconsOnHome { get; set; } = true;
+    /// <summary>#331: Settings › Appearance › Home screen › Home layout. Top Shelf by default.</summary>
+    public HomeLayout HomeLayout { get; set; } = HomeLayout.TopShelf;
     /// <summary>Unused since #164 removed the device maker's button bindings; kept so older settings files still load.</summary>
     public bool HandheldButtonsSetUp { get; set; }
     /// <summary>Each game's real exe (#127), by game id: guessed from the store's files, then learned at launch.</summary>

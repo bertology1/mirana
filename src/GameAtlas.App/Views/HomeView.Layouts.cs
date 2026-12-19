@@ -1,0 +1,249 @@
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using GameAtlas.App.Controls;
+using GameAtlas.App.Services;
+using GameAtlas.Core.Details;
+using GameAtlas.Core.Models;
+
+namespace GameAtlas.App.Views;
+
+/// <summary>
+/// #331: Home's three layouts, picked in Settings › Appearance › Home screen. The same games, tiles and buttons in each:
+/// <list type="bullet">
+/// <item>Top Shelf (default): the row on top, the focused game's details under it.</item>
+/// <item>Footlights: the details at the top (larger), the row along the bottom above the hint bar, on the smoke.</item>
+/// <item>Wall of Fame: a poster grid of every Home game, recently played first then A–Z, under a slim strip with the
+/// focused game's name, last session and play time; the backdrop blurred and dimmed (MainWindow).</item>
+/// </list>
+/// Switching keeps the focused game, cross-fades in 250 ms (at once with Reduce motion), and each layout keeps its own
+/// place: the row its index, the wall its scroll position.
+/// </summary>
+public sealed partial class HomeView
+{
+    private const int WallColumns = 7;
+
+    private HomeLayout _layout = HomeLayout.TopShelf;
+    private HomeLayout _layoutTarget = HomeLayout.TopShelf;
+    private IReadOnlyList<Game> _wall = [];
+    private readonly List<GameTile> _wallTiles = [];
+    private int _wallIndex;
+    private bool _wallDirty = true;
+    private double _wallTile = 224, _wallGap = 40, _wallRowGap = 48, _wallPad = 16;
+
+    /// <summary>True while Home shows the poster grid (the mouse wheel scrolls it rather than moving along a row).</summary>
+    internal bool IsWall => _layout == HomeLayout.WallOfFame;
+
+    /// <summary>Switch layout, keeping the focused game. <paramref name="animate"/>: cross-fade unless Reduce motion.</summary>
+    public void SetLayout(HomeLayout layout, bool animate)
+    {
+        if (layout == _layoutTarget) return;
+        _layoutTarget = layout;
+        if (!animate || !Motion.Allowed || _games.Count == 0)
+        {
+            ApplyLayout(layout);
+            return;
+        }
+        UIElement[] parts = [CarouselHost, DetailsPanel, ScrimLayer, WallStrip, WallScroller];
+        foreach (var p in parts)
+        {
+            p.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(125) };
+            p.Opacity = 0;
+        }
+        var timer = _dispatcher.CreateTimer();
+        timer.Interval = TimeSpan.FromMilliseconds(125);
+        timer.IsRepeating = false;
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            if (_layoutTarget == layout) ApplyLayout(layout);
+            foreach (var p in parts) p.Opacity = 1;
+        };
+        timer.Start();
+    }
+
+    private void ApplyLayout(HomeLayout layout)
+    {
+        var focused = Selected?.Id;
+        _layout = layout;
+        CrashLog.Note("Home layout", layout.ToString());
+        if (IsWall)
+        {
+            if (_wallDirty) BuildWall();
+            var i = focused is null ? -1 : _wall.ToList().FindIndex(g => g.Id == focused);
+            if (i >= 0) _wallIndex = i;
+        }
+        else
+        {
+            var i = focused is null ? -1 : _recent.ToList().FindIndex(g => g.Id == focused);
+            if (i >= 0) _index = i;
+        }
+        _zone = Zone.Row;
+        Layout();
+        UpdateEmpty();
+        UpdateSelection();
+        if (IsWall) BringWallIntoView(animate: false);
+    }
+
+    /// <summary>Puts the row, details and wall where the layout wants them. Called from <see cref="Layout"/>.</summary>
+    private void ArrangeLayout(double vw)
+    {
+        var wall = IsWall;
+        CarouselHost.Visibility = wall ? Visibility.Collapsed : Visibility.Visible;
+        ScrimLayer.Visibility = wall ? Visibility.Collapsed : Visibility.Visible;
+        WallStrip.Visibility = wall && _games.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        WallScroller.Visibility = wall && _games.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_layout == HomeLayout.Footlights)
+        {
+            // The details from the content line (164 px at 1080p), the row resting on the bottom smoke above the prompts.
+            Grid.SetRow(DetailsPanel, 0);
+            Grid.SetRow(CarouselHost, 1);
+            CarouselHost.VerticalAlignment = VerticalAlignment.Bottom;
+            CarouselHost.Margin = new Thickness(0);
+        }
+        else
+        {
+            Grid.SetRow(DetailsPanel, 1);
+            Grid.SetRow(CarouselHost, 0);
+            CarouselHost.VerticalAlignment = VerticalAlignment.Top;
+        }
+        if (wall) LayoutWall(vw);
+    }
+
+    /// <summary>The details are bigger in Footlights, where they have the top of the screen to themselves.</summary>
+    private double DetailsBoost => _layout == HomeLayout.Footlights ? 1.15 : 1;
+
+    // ----- Wall of Fame -----
+
+    private void BuildWall()
+    {
+        _wallDirty = false;
+        var before = GameAtlas.Core.Navigation.SelectionFollow.At(_wall, _wallIndex)?.Id;
+        var s = App.Services.CurrentSettings;
+        _wall = GameAtlas.Core.Navigation.HomeRow.Wall(_games, s.HiddenFromHome);
+        WallCanvas.Children.Clear();
+        _wallTiles.Clear();
+        foreach (var g in _wall) AddWallTile(g);
+        var i = before is null ? -1 : _wall.ToList().FindIndex(g => g.Id == before);
+        _wallIndex = Math.Clamp(i < 0 ? _wallIndex : i, 0, Math.Max(0, _wallTiles.Count - 1));
+        if (XamlRoot is not null) LayoutWall(XamlRoot.Size.Width);
+    }
+
+    private void AddWallTile(Game game)
+    {
+        var index = _wallTiles.Count;
+        var tile = new GameTile
+        {
+            FocusScale = FocusScale, Width = _wallTile, Height = TileGrid.PosterHeight(_wallTile), DecodeWidth = (int)_wallTile,
+            Shape = TileShape.Poster, // the wall always uses posters, like the Library
+            ShowStoreIcon = App.Services.CurrentSettings.StoreIconsOnHome, // #309
+        };
+        tile.SetGame(game);
+        tile.Tapped += (_, _) =>
+        {
+            App.Services.Sounds.Play(UiSound.Move);
+            if (index == _wallIndex) LaunchRequested?.Invoke(game);
+            else { _wallIndex = index; UpdateSelection(); }
+        };
+        tile.PointerEntered += (_, e) =>
+        {
+            if (e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse || !PointerCursor.MovedLast) return;
+            if (index == _wallIndex) return;
+            _wallIndex = index;
+            UpdateSelection(scroll: false);
+        };
+        tile.RightTapped += (_, e) =>
+        {
+            e.Handled = true;
+            if (index != _wallIndex) { _wallIndex = index; UpdateSelection(scroll: false); }
+            App.Services.Sounds.Play(UiSound.Open);
+            OptionsRequested?.Invoke(game);
+        };
+        _wallTiles.Add(tile);
+        WallCanvas.Children.Add(tile);
+    }
+
+    /// <summary>Seven 2:3 columns filling the page's width at the 224 : 40 rule, rows 48 apart, room for the focus glow.</summary>
+    private void LayoutWall(double vw)
+    {
+        var raster = XamlRoot?.RasterizationScale ?? 1;
+        var inner = Math.Max(200, vw - 2 * _left - 2);
+        (_wallTile, _wallGap) = TileGrid.Fit(inner, WallColumns, raster);
+        _wallRowGap = TileGrid.RowGapFor(_wallGap);
+        _wallPad = TileGrid.Pad(_scale) + Math.Round(TileGrid.Glow * _scale);
+        var h = TileGrid.PosterHeight(_wallTile);
+        for (var i = 0; i < _wallTiles.Count; i++)
+        {
+            var t = _wallTiles[i];
+            t.Width = _wallTile;
+            t.Height = h;
+            t.SetDecodeWidth((int)Math.Round(_wallTile * FocusScale * raster));
+            Canvas.SetLeft(t, _left + i % WallColumns * (_wallTile + _wallGap));
+            Canvas.SetTop(t, _wallPad + i / WallColumns * (h + _wallRowGap));
+        }
+        var rows = (_wallTiles.Count + WallColumns - 1) / WallColumns;
+        WallCanvas.Width = vw;
+        WallCanvas.Height = 2 * _wallPad + rows * h + Math.Max(0, rows - 1) * _wallRowGap + Math.Round(32 * _scale);
+        // The strip sits on the content line; the grid starts just under it.
+        WallStrip.Margin = new Thickness(_left, PageLayout.ContentY, _left, 0);
+        WallScroller.Margin = new Thickness(0, Math.Round(8 * _scale), 0, 0);
+        TypeScale.Style(WallTitle, TypeScale.DisplayToken);
+        WallTitle.FontSize = TypeScale.Scaled(34);
+        WallTitle.MaxWidth = Math.Round(vw * 0.5);
+        WallFacts.FontFamily = TypeScale.UiFont;
+        WallFacts.FontSize = TypeScale.Scaled(20);
+        WallFacts.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
+    }
+
+    private void UpdateWallStrip(Game? game)
+    {
+        WallTitle.Text = game?.Title ?? "";
+        WallFacts.Text = game is null ? "" : HomeFacts.WallLine(game.LastPlayed, game.PlaytimeMinutes, DateTime.Now);
+        AutomationProperties.SetName(WallStrip, game is null ? "" : $"{game.Title}. {WallFacts.Text}");
+    }
+
+    private void BringWallIntoView(bool animate)
+    {
+        if (_wallIndex >= _wallTiles.Count) return;
+        var tile = _wallTiles[_wallIndex];
+        if (_wallIndex < WallColumns) { WallScroller.ChangeView(null, 0, null, !animate); return; }
+        tile.StartBringIntoView(new BringIntoViewOptions
+        {
+            AnimationDesired = animate && Motion.Allowed,
+            TopOffset = _wallPad, BottomOffset = _wallPad,
+        });
+    }
+
+    /// <summary>The grid's D-pad: Up from the top row goes to the top bar, B back to the first game.</summary>
+    private void WallAction(GameAction action)
+    {
+        var sounds = App.Services.Sounds;
+        var last = _wallTiles.Count - 1;
+        switch (action)
+        {
+            case GameAction.Left when _wallIndex % WallColumns > 0: WallMove(_wallIndex - 1); break;
+            case GameAction.Right when _wallIndex % WallColumns < WallColumns - 1 && _wallIndex < last: WallMove(_wallIndex + 1); break;
+            case GameAction.Left or GameAction.Right: sounds.Play(UiSound.Bump); break;
+            case GameAction.Up when _wallIndex >= WallColumns: WallMove(_wallIndex - WallColumns); break;
+            case GameAction.Up: TopBarFocus.Request(); break;
+            case GameAction.Down when _wallIndex < last && (_wallIndex / WallColumns) < (last / WallColumns): WallMove(Math.Min(last, _wallIndex + WallColumns)); break;
+            case GameAction.Down: sounds.Play(UiSound.Bump); break;
+            case GameAction.A when Selected is { } game: Motion.PressFeedback(_wallTiles[_wallIndex]); LaunchRequested?.Invoke(game); break;
+            case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
+            case GameAction.B:
+                sounds.Play(_wallIndex == 0 ? UiSound.Bump : UiSound.Back);
+                _wallIndex = 0;
+                UpdateSelection();
+                break;
+        }
+    }
+
+    private void WallMove(int next)
+    {
+        App.Services.Sounds.Play(UiSound.Move);
+        _wallIndex = next;
+        UpdateSelection();
+    }
+}

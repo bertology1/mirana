@@ -115,10 +115,12 @@ public sealed partial class HomeView : UserControl, IInputView
     internal const double RowCaptureSide = 380 * 1.1 + 2 * FocusRoom * 1.4 + 2 * GameTile.ShadowReach;
 
     /// <summary>The highlighted game.</summary>
-    internal Game? Selected => GameAtlas.Core.Navigation.SelectionFollow.At(_recent, _index);
+    internal Game? Selected => IsWall
+        ? GameAtlas.Core.Navigation.SelectionFollow.At(_wall, _wallIndex)
+        : GameAtlas.Core.Navigation.SelectionFollow.At(_recent, _index);
 
     /// <summary>The tile a launch flies out of (#32).</summary>
-    internal GameTile? TileFor(Game game) => _tiles.FirstOrDefault(t => t.Game?.Id == game.Id);
+    internal GameTile? TileFor(Game game) => (IsWall ? _wallTiles : _tiles).FirstOrDefault(t => t.Game?.Id == game.Id);
 
     public void SetGames(IReadOnlyList<Game> games)
     {
@@ -144,6 +146,9 @@ public sealed partial class HomeView : UserControl, IInputView
         // #119: by id, so a game that moved off the row hands over to its neighbour, never to whatever now sits at the old index.
         var found = GameAtlas.Core.Navigation.SelectionFollow.IndexAfter(before, beforeIndex, _recent.Select(g => g.Id).ToList());
         _index = Math.Clamp(found, 0, Math.Max(0, _tiles.Count - 1));
+        // #331: the wall is rebuilt now if it's showing, else the next time it is.
+        _wallDirty = true;
+        if (IsWall) BuildWall();
         _detailsFor = null;
         UpdateEmpty();
         Layout();
@@ -157,7 +162,7 @@ public sealed partial class HomeView : UserControl, IInputView
     /// <summary>#309: show or hide the store icon on every Home tile at once (Settings › Appearance › Store icons on tiles).</summary>
     public void SetStoreIcons(bool show)
     {
-        foreach (var tile in _tiles) tile.ShowStoreIcon = show;
+        foreach (var tile in _tiles.Concat(_wallTiles)) tile.ShowStoreIcon = show;
     }
 
     public void SetSquare(bool square, bool animate)
@@ -209,7 +214,7 @@ public sealed partial class HomeView : UserControl, IInputView
     public void OnShown()
     {
         UpdateSelection();
-        if (_tiles.Count > 0 && Motion.FirstVisit("home"))
+        if ((IsWall ? _wallTiles : _tiles).Count > 0 && Motion.FirstVisit("home"))
             DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlayEntrance);
     }
 
@@ -220,7 +225,7 @@ public sealed partial class HomeView : UserControl, IInputView
     /// </summary>
     private void PlayEntrance()
     {
-        var onScreen = _tiles.Take(7).Cast<UIElement>().ToList();
+        var onScreen = (IsWall ? _wallTiles.Take(14) : _tiles.Take(7)).Cast<UIElement>().ToList();
         Motion.Entrance(onScreen, EntranceKind.Slide, TimeSpan.FromMilliseconds(30), TimeSpan.FromMilliseconds(320), distance: 48);
         Motion.Entrance([DetailsPanel], EntranceKind.Rise, TimeSpan.Zero, TimeSpan.FromMilliseconds(260), distance: 14,
             delay: _ => TimeSpan.FromMilliseconds(220));
@@ -308,6 +313,7 @@ public sealed partial class HomeView : UserControl, IInputView
             SearchRequested?.Invoke();
             return;
         }
+        if (IsWall) { WallAction(action); return; } // #331
 
         switch (_zone)
         {
@@ -442,6 +448,7 @@ public sealed partial class HomeView : UserControl, IInputView
             _tile = Math.Round(_tileH / 1.5);
         }
         _left = Inset(vw);
+        ArrangeLayout(vw); // #331
         // Room round the tile for the focus scale, the ring and the soft glow (28 px blur + 2 px spread, #94), so the
         // row and the top bar never cut the glow off.
         var grow = Math.Ceiling(_tileH * (FocusScale - 1) / 2) + Math.Round((TileGrid.Glow + TileGrid.GlowSpread) * _scale);
@@ -450,7 +457,7 @@ public sealed partial class HomeView : UserControl, IInputView
         CarouselHost.Height = _tileH + 2 * grow + shadow;
         // #152: the tiles start where every page's content starts (164 px from the top at 1080p); the room for the
         // focus growth and glow sits above that line.
-        CarouselHost.Margin = new Thickness(0, Math.Max(0, PageLayout.ContentY - grow), 0, 0);
+        CarouselHost.Margin = _layout == HomeLayout.Footlights ? new Thickness(0) : new Thickness(0, Math.Max(0, PageLayout.ContentY - grow), 0, 0);
         Canvas.SetTop(Track, grow);
         Track.Spacing = Math.Round(32 * _scale); // 32 px at 1080p (#94)
         foreach (var t in _tiles)
@@ -467,10 +474,10 @@ public sealed partial class HomeView : UserControl, IInputView
         AnchorDetails();
         DetailsPanel.Spacing = Math.Round(22 * _scale);
         // #148: a 180 px logo area, the logo centred in it vertically.
-        _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(736 * _scale, vw * 0.48)), Math.Round(180 * _scale));
+        _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(736 * _scale * DetailsBoost, vw * 0.52)), Math.Round(180 * _scale * DetailsBoost));
         LogoHost.MinHeight = _logoBox.Height;
         PlaceLogo();
-        TitleText.FontSize = Math.Round(TitleFallback * _scale);
+        TitleText.FontSize = Math.Round(TitleFallback * _scale * DetailsBoost);
         TitleText.LineHeight = Math.Round(TitleText.FontSize * 1.05);
         TitleText.MaxWidth = Math.Round(vw * 0.6);
         SessionsBlock.MaxWidth = Math.Min(820 * Math.Max(1, TypeScale.Factor * 0.9), vw - 2 * _left);
@@ -489,9 +496,13 @@ public sealed partial class HomeView : UserControl, IInputView
     {
         if (DetailsPanel.Parent is not Grid root || root.RowDefinitions.Count < 2) return;
         DetailsPanel.VerticalAlignment = VerticalAlignment.Top;
-        DetailsPanel.Margin = new Thickness(_left, _topGap, _left, 0);
+        var footlights = _layout == HomeLayout.Footlights;
+        // #331 Footlights: the details start on the content line and must stay clear of the row at the bottom.
+        DetailsPanel.Margin = footlights ? new Thickness(_left, PageLayout.ContentY, _left, 0) : new Thickness(_left, _topGap, _left, 0);
         // #284: on a short screen the sessions caption gives way rather than run into the hint bar.
-        var room = root.RowDefinitions[1].ActualHeight - _topGap - _bottomGap;
+        var room = footlights
+            ? root.RowDefinitions[0].ActualHeight + root.RowDefinitions[1].ActualHeight - CarouselHost.Height - PageLayout.ContentY - _bottomGap
+            : root.RowDefinitions[1].ActualHeight - _topGap - _bottomGap;
         if (room > 0 && DetailsPanel.ActualHeight > room && _caption is { Visibility: Visibility.Visible } caption)
             caption.Visibility = Visibility.Collapsed;
     }
@@ -531,10 +542,12 @@ public sealed partial class HomeView : UserControl, IInputView
 
     private Action<bool, bool>? _rowFade;
 
-    private void UpdateSelection()
+    private void UpdateSelection(bool scroll = true)
     {
-        Position();
+        if (IsWall) { if (scroll) BringWallIntoView(animate: true); }
+        else Position();
         var game = Selected;
+        UpdateWallStrip(game); // #331
         SelectionChanged?.Invoke(game);
         _ = UpdateLogoAsync(game);
         TitleText.Text = game?.Title ?? "";
@@ -561,6 +574,8 @@ public sealed partial class HomeView : UserControl, IInputView
                 : _zone == Zone.Row && !_covered ? TileFocus.Focused
                 : TileFocus.Current;
         }
+        for (var i = 0; i < _wallTiles.Count; i++) // #331
+            _wallTiles[i].FocusLevel = i != _wallIndex ? TileFocus.None : !_covered ? TileFocus.Focused : TileFocus.Current;
         for (var i = 0; i < _actions.Count; i++)
             SetButtonFocus(_actions[i].Element, _zone == Zone.Actions && !_covered && i == _actionIndex);
         Hints.Status = _syncing ? "Syncing stores…" : "";
@@ -822,7 +837,8 @@ public sealed partial class HomeView : UserControl, IInputView
     private void UpdateEmpty()
     {
         EmptyText.Visibility = _games.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        DetailsPanel.Visibility = _games.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        DetailsPanel.Visibility = _games.Count == 0 || IsWall ? Visibility.Collapsed : Visibility.Visible; // #331: the wall has its strip
+        WallStrip.Visibility = WallScroller.Visibility = _games.Count > 0 && IsWall ? Visibility.Visible : Visibility.Collapsed;
         PlaceScrim();
         EmptyText.Text = _syncing ? "Looking for your games…" : "No games found yet. Press View (⧉) › Device Settings › Sync library to look again.";
         UpdateHints();

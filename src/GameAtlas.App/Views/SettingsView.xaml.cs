@@ -256,6 +256,7 @@ public sealed partial class SettingsView : UserControl, IInputView
     private void ShowCategory(int index, bool keepFocus = false)
     {
         var changed = index != _category;
+        if (changed) _layoutLook = -1; // #331
         _category = index;
         var category = Categories[index];
         if (changed && category.Sections.Contains("Frame Generation")) LsRefreshRequested?.Invoke(); // #122: when settings open
@@ -295,6 +296,9 @@ public sealed partial class SettingsView : UserControl, IInputView
             .Select(r => (r.Section == category.Sections[0] && !category.KeepFirstHeader) || r.Section == "Exit" ? r with { Section = null } : r);
 
     private void Rebuild() => ShowCategory(_category, keepFocus: true);
+
+    /// <summary>#331: the Home layout card looked at with ◀ ▶ (-1: the chosen one). Forgotten on leaving the page.</summary>
+    private int _layoutLook = -1;
 
     // ---- #327: section chips, LT / RT -------------------------------------------------------------------------------
 
@@ -605,6 +609,27 @@ public sealed partial class SettingsView : UserControl, IInputView
         foreach (var row in OtherPlatformRows()) yield return row;
 
         // Home screen
+        // #331: three picture cards; ◀ ▶ look, A (or a tap) switches, at once.
+        var layout = (int)s.HomeLayout;
+        var look = _layoutLook < 0 ? layout : _layoutLook;
+        yield return new OptionRow("homeLayout", "Home layout")
+        {
+            Section = "Home screen",
+            Detail = "The same games, arranged differently.",
+            Choices = GameAtlas.Core.Navigation.HomeRow.LayoutNames,
+            ChoiceIndex = layout,
+            CardLook = look,
+            CardPreview = i => HomeLayoutPreview.Draw((HomeLayout)i),
+            CardTapped = i => { _layoutLook = i; Change(s with { HomeLayout = (HomeLayout)i }); },
+            ActivateHint = look == layout ? null : "Switch",
+            Activate = () => { if (look != layout) Change(s with { HomeLayout = (HomeLayout)look }); },
+            Adjust = d =>
+            {
+                var next = Math.Clamp(look + Math.Sign(d), 0, GameAtlas.Core.Navigation.HomeRow.LayoutNames.Count - 1);
+                _layoutLook = next;
+                Rebuild();
+            },
+        };
         BackdropMode[] modes = [BackdropMode.On, BackdropMode.Dimmed, BackdropMode.Off];
         yield return new OptionRow("backdrop", "Backdrop")
         {

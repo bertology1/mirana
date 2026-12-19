@@ -754,6 +754,58 @@ public class HomeRowTests
     }
 }
 
+/// <summary>#331: Home layouts.</summary>
+public class HomeLayoutTests
+{
+    private static Game G(string id, int? daysAgo, bool installed = true) => new()
+    {
+        Id = id, Store = StoreId.Steam, StoreGameId = id, Title = id, Launch = new UriLaunch("x:"),
+        LastPlayed = daysAgo is { } d ? DateTimeOffset.UnixEpoch.AddDays(1000 - d) : null,
+        Install = installed ? InstallState.Installed : InstallState.NotInstalled,
+    };
+
+    [Fact]
+    public void Wall_of_fame_puts_recently_played_first_then_the_rest_A_to_Z()
+    {
+        IReadOnlyList<Game> games = [G("zelda", null), G("old", 30), G("alpha", null), G("new", 1), G("hidden", 0), G("owned", 2, installed: false)];
+
+        var wall = HomeRow.Wall(games, hidden: ["hidden"]);
+
+        Assert.Equal(["new", "old", "alpha", "zelda"], wall.Select(g => g.Id));
+    }
+
+    [Fact]
+    public void The_home_layout_is_top_shelf_by_default_and_kept_across_a_save()
+    {
+        Assert.Equal(HomeLayout.TopShelf, new GameAtlasSettings().HomeLayout);
+        var s = new GameAtlasSettings { HomeLayout = HomeLayout.WallOfFame };
+        var json = System.Text.Json.JsonSerializer.Serialize(s, GameAtlas.Core.Services.GameAtlasJson.Default.GameAtlasSettings);
+        Assert.Contains("\"WallOfFame\"", json);
+        var back = System.Text.Json.JsonSerializer.Deserialize(json, GameAtlas.Core.Services.GameAtlasJson.Default.GameAtlasSettings)!;
+        Assert.Equal(HomeLayout.WallOfFame, back.HomeLayout);
+        var old = System.Text.Json.JsonSerializer.Deserialize("{}", GameAtlas.Core.Services.GameAtlasJson.Default.GameAtlasSettings)!;
+        Assert.Equal(HomeLayout.TopShelf, old.HomeLayout);
+    }
+
+    [Fact]
+    public void The_wall_strip_says_when_and_how_long()
+    {
+        var today = new DateTime(2026, 12, 19, 12, 0, 0);
+        Assert.Equal("Last played yesterday · 64 h played", GameAtlas.Core.Details.HomeFacts.WallLine(new DateTimeOffset(today.AddDays(-1)), 64 * 60 + 5, today));
+        Assert.Equal("45 min played", GameAtlas.Core.Details.HomeFacts.WallLine(null, 45, today));
+        Assert.Equal("Not played yet", GameAtlas.Core.Details.HomeFacts.WallLine(null, null, today));
+    }
+
+    [Fact]
+    public void Layout_names_follow_the_setting_and_name_no_console()
+    {
+        Assert.Equal(Enum.GetValues<HomeLayout>().Length, HomeRow.LayoutNames.Count);
+        Assert.Equal("Wall of Fame", HomeRow.LayoutNames[(int)HomeLayout.WallOfFame]);
+        foreach (var name in HomeRow.LayoutNames)
+            Assert.DoesNotContain(["Xbox", "PlayStation", "Switch", "Steam", "Wii"], c => name.Contains(c, StringComparison.OrdinalIgnoreCase));
+    }
+}
+
 /// <summary>#303: the smoke drifts only when nothing keeps it still, and says what does.</summary>
 public class SmokeDriftTests
 {

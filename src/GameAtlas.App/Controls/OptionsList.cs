@@ -51,6 +51,12 @@ public sealed record OptionRow(string Key, string Label)
     /// <summary>A segmented choice (power mode, #24): the options, and which is chosen (with a check mark and fill).</summary>
     public IReadOnlyList<string>? Choices { get; init; }
     public int ChoiceIndex { get; init; }
+    /// <summary>#331: picture cards (a small preview, the name, a radio dot) in place of the segments; Choices names them.</summary>
+    public Func<int, FrameworkElement>? CardPreview { get; init; }
+    /// <summary>#331: the card looked at with ◀ ▶ (outlined in the accent line); ChoiceIndex is the chosen one (filled dot).</summary>
+    public int CardLook { get; init; } = -1;
+    /// <summary>#331: a card was tapped: choose it.</summary>
+    public Action<int>? CardTapped { get; init; }
     /// <summary>Differs from the default: an Ultraviolet dot and "Modified"; Y puts it back (#23).</summary>
     public bool Modified { get; init; }
     public Action? Reset { get; init; }
@@ -357,7 +363,8 @@ public sealed partial class OptionsList : UserControl
             text.Children.Add(why);
         }
         if (row.Fraction is { } fraction) text.Children.Add(Slider(fraction, row.Enabled));
-        if (row.Choices is { Count: > 0 } choices) text.Children.Add(Segments(choices, row.ChoiceIndex));
+        if (row.Choices is { Count: > 0 } choices)
+            text.Children.Add(row.CardPreview is { } preview ? Cards(choices, row.ChoiceIndex, row.CardLook, preview, row.CardTapped) : Segments(choices, row.ChoiceIndex));
 
         var grid = new Grid { ColumnSpacing = 20 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
@@ -499,6 +506,56 @@ public sealed partial class OptionsList : UserControl
     }
 
     /// <summary>A three-way (or more) choice; the chosen one is filled and checked, so it never relies on colour alone.</summary>
+    /// <summary>
+    /// #331: picture cards side by side: a preview of each choice, its name and a radio dot. The chosen one has a
+    /// filled dot; the one looked at with ◀ ▶ is outlined in the accent line.
+    /// </summary>
+    private static Grid Cards(IReadOnlyList<string> choices, int chosen, int look, Func<int, FrameworkElement> preview, Action<int>? tapped)
+    {
+        var g = new Grid { ColumnSpacing = 14, Margin = new Thickness(0, 12, 0, 2) };
+        for (var i = 0; i < choices.Count; i++)
+        {
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var on = i == chosen;
+            var looked = i == (look < 0 ? chosen : look);
+            var stack = new StackPanel { Spacing = 10 };
+            var art = preview(i);
+            stack.Children.Add(new Viewbox { Child = art, Stretch = Stretch.Uniform, StretchDirection = StretchDirection.Both });
+            var label = new Grid { ColumnSpacing = 8 };
+            label.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            label.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            var dot = new Grid { Width = 18, Height = 18, VerticalAlignment = VerticalAlignment.Center };
+            dot.Children.Add(new Ellipse { Stroke = new SolidColorBrush(on ? Accent.Fill : TypeScale.SecondaryColor), StrokeThickness = 2 });
+            if (on) dot.Children.Add(new Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Microsoft.UI.Colors.White) });
+            if (on) ((Ellipse)dot.Children[0]).Fill = new SolidColorBrush(Accent.Fill);
+            label.Children.Add(dot);
+            var name = Ui(choices[i], 16, 600, on || looked ? TypeScale.Primary : TypeScale.SecondaryColor);
+            name.TextWrapping = TextWrapping.NoWrap;
+            name.TextTrimming = TextTrimming.CharacterEllipsis;
+            Grid.SetColumn(name, 1);
+            label.Children.Add(name);
+            stack.Children.Add(label);
+            var card = new Border
+            {
+                Padding = new Thickness(10),
+                CornerRadius = new CornerRadius(12),
+                BorderThickness = new Thickness(2),
+                BorderBrush = new SolidColorBrush(looked ? Accent.Line : Microsoft.UI.Colors.Transparent),
+                Background = new SolidColorBrush(Color.FromArgb(on ? (byte)0x24 : (byte)0x12, 0xFF, 0xFF, 0xFF)),
+                Child = stack,
+            };
+            AutomationProperties.SetName(card, on ? $"{choices[i]}, chosen" : choices[i]);
+            if (tapped is not null)
+            {
+                var index = i;
+                card.Tapped += (_, e) => { e.Handled = true; tapped(index); };
+            }
+            Grid.SetColumn(card, i);
+            g.Children.Add(card);
+        }
+        return g;
+    }
+
     private static Grid Segments(IReadOnlyList<string> choices, int chosen)
     {
         var g = new Grid { ColumnSpacing = 4, Margin = new Thickness(0, 8, 0, 0) };

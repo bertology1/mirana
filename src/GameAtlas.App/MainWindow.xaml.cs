@@ -268,6 +268,11 @@ public sealed partial class MainWindow : Window
             Home.SetSquare(_settings.Artwork.SquareTiles, animate: false);
             CrashLog.Note("Square artwork", $"Home opens with {(_settings.Artwork.SquareTiles ? "square tiles" : "posters")}");
         });
+        Step("Home layout", () =>
+        {
+            Home.SetLayout(_settings.HomeLayout, animate: false); // #331
+            if (ReferenceEquals(_current, Home)) Backdrop.Dimmed = _settings.HomeLayout == HomeLayout.WallOfFame;
+        });
         Toasts.Position = _settings.NotificationPosition;
         Step("Look", () => ApplyLook(_settings));
         CrashLog.Note("Settings", $"Loaded: font style {_settings.FontStyle}{(_settings.EasyReadText ? ", easy-read text" : "")}"); // #235
@@ -569,7 +574,7 @@ public sealed partial class MainWindow : Window
         PlaceTopBar();
         // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
         // plain background elsewhere.
-        Backdrop.Dimmed = view is not HomeView;
+        Backdrop.Dimmed = view is not HomeView || _settings.HomeLayout == HomeLayout.WallOfFame; // #331: dimmed so the wall reads
         UpdateHintsScrim();
         if (under is null)
             Backdrop.Show(view switch
@@ -803,7 +808,7 @@ public sealed partial class MainWindow : Window
         UpdateHintsScrim();
         Backdrop.Style = s.BackdropStyle;
         Backdrop.GrainEnabled = s.BackdropGrain; // #205
-        Backdrop.SoftFocus = s.BackdropSoftFocus; // #225
+        Backdrop.SoftFocus = s.BackdropSoftFocus || s.HomeLayout == HomeLayout.WallOfFame; // #225; #331: the wall's art is always blurred
         Backdrop.BottomShadow = s.BottomShadow; // #278
         Backdrop.MotionEnabled = s.BackdropMotion && !s.ReduceMotion;
         Backdrop.SetVignette(s.Vignette);
@@ -826,6 +831,8 @@ public sealed partial class MainWindow : Window
         if (profileChanged) _ = RefreshProfileAsync();
         Home.SetSquare(next.Artwork.SquareTiles, animate: false); // #287: turning it off switches at once
         Home.SetStoreIcons(next.StoreIconsOnHome); // #309: at once, no restart
+        Home.SetLayout(next.HomeLayout, animate: true); // #331: at once, cross-faded
+        if (ReferenceEquals(_current, Home)) Backdrop.Dimmed = next.HomeLayout == HomeLayout.WallOfFame;
         Home.RefreshTiles();
         RefreshSettings();
         if (GameOptions.IsOpen) GameOptions.Refresh(null);

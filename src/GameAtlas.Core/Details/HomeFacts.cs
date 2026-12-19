@@ -43,6 +43,20 @@ public static class HomeFacts
     }
 
     /// <summary>
+    /// #331: the Wall of Fame strip under the game's name: "Last played yesterday · 64 h played", either half left out
+    /// when unknown, "Not played yet" when both are.
+    /// </summary>
+    public static string WallLine(DateTimeOffset? last, int? minutes, DateTime today)
+    {
+        var parts = new List<string>();
+        if (last is { } l) parts.Add("Last played " + LowerFirst(PlayedAgo(l, today)));
+        if (Playtime(minutes) is { } p) parts.Add(p + " played");
+        return parts.Count == 0 ? "Not played yet" : string.Join(" · ", parts);
+    }
+
+    private static string LowerFirst(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
+
+    /// <summary>
     /// The description without a store tagline heading in front of it (#148): a short first line or paragraph that
     /// isn't a sentence ("The Unknown Journey Continues…", "A NEW ADVENTURE AWAITS!") and has more text after it is
     /// dropped, as is a first line that repeats the tagline the store gives separately, or the game's title. The

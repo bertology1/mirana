@@ -317,6 +317,20 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
   game's real logo or its name in text, never a small copy of the cover. Xbox games look up a proper logo once after
   this update.
 
+### BF. Home layouts: Top Shelf, Footlights and Wall of Fame (#331)
+- **Where:** Settings (cog) › Appearance › Home screen › **Home layout**, the first row. Three picture cards, each with
+  a small drawing of the layout, its name and a radio dot. **◀ ▶** outlines a card (the hint says **A Switch**), **A**
+  switches to it; tapping a card switches too. Press **B** twice to go back to Home and see it.
+- **Footlights:** the game's logo (a little larger), chips and Your sessions sit at the top of Home; the game row runs
+  along the bottom, just above the hint bar, on the smoke. ◀ ▶, A, X and Y work as before.
+- **Wall of Fame:** Home becomes a poster grid, seven across, recently played first, then the rest A–Z. Above it a
+  slim strip shows the focused game's name and "Last played yesterday · 64 h played". The backdrop is blurred and
+  darker. D-pad moves around the grid and it scrolls; Up from the top row goes to the top bar; **B** jumps back to the
+  first game; the mouse wheel scrolls the grid. Square artwork doesn't apply here: always posters.
+- **Top Shelf** is today's Home and the default.
+- Switching keeps the same game focused and fades over in a quarter of a second (at once with Reduce motion).
+- **Restart:** pick Wall of Fame, close Game Atlas fully and reopen it: Home opens as the wall.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         var props = e.GetCurrentPoint(Shell).Properties;
         if (props.MouseWheelDelta == 0) return;
         var back = props.MouseWheelDelta > 0;
-        var sideways = props.IsHorizontalMouseWheel || _current is HomeView ||
+        var sideways = props.IsHorizontalMouseWheel || _current is HomeView { IsWall: false } ||
             Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
         if (props.IsHorizontalMouseWheel) back = !back; // a tilt to the right is positive
         e.Handled = true;
