@@ -511,6 +511,9 @@ public sealed partial class HomeView : UserControl, IInputView
             : root.RowDefinitions[1].ActualHeight - _topGap - _bottomGap;
         if (room > 0 && DetailsPanel.ActualHeight > room && _caption is { Visibility: Visibility.Visible } caption)
             caption.Visibility = Visibility.Collapsed;
+        // #332: then the synopsis, so the details never run into the hint bar (150 % text).
+        else if (room > 0 && DetailsPanel.ActualHeight > room && SynopsisBlock.Visibility == Visibility.Visible)
+            SynopsisBlock.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>
@@ -559,6 +562,7 @@ public sealed partial class HomeView : UserControl, IInputView
         TitleText.Text = game?.Title ?? "";
         AutomationProperties.SetName(LogoImage, game?.Title ?? "");
         UpdateSessions(game);
+        UpdateSynopsis(game); // #332
         if (game is null) _detailsFor = null;
         else
         {

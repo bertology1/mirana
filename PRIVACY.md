@@ -51,6 +51,10 @@ The only network requests it makes are:
 
 - **Artwork:** for Steam games without local artwork, it downloads the game's public artwork from Steam's image
   servers (`shared.steamstatic.com`), using the game's public Steam app ID.
+- **Wikipedia synopsis:** to show a short synopsis of a game's story on Home, Game Atlas asks Wikipedia
+  (`en.wikipedia.org`) and Wikidata (`www.wikidata.org`) about the game, once per game. These requests contain only
+  the game's title and Game Atlas's version and support address; the answer is kept on your handheld. A description
+  you write yourself stays on your handheld.
 - **SteamGridDB artwork:** to fill in missing artwork, and when you browse artwork for a game, Game Atlas asks
   SteamGridDB (`steamgriddb.com`) for images. These requests contain only the game's title or its public Steam
   app ID, plus Game Atlas's API key, and it downloads the chosen images from SteamGridDB's image servers. You can
@@ -76,7 +80,7 @@ The only network requests it makes are:
   also share crash data with Microsoft (and through it with us, as Partner Center health reports) according to
   your Windows diagnostic data settings.
 
-These services have their own privacy policies (Valve, SteamGridDB, Sentry and Microsoft).
+These services have their own privacy policies (Valve, SteamGridDB, the Wikimedia Foundation, Sentry and Microsoft).
 
 ## Children
 

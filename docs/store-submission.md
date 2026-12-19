@@ -68,6 +68,7 @@ Paste into the submission's *What's new in this version* field:
 • The Game Bar widget's Image tab adds Brightness, Contrast and Gamma next to Saturation, on AMD handhelds.
 • Apps you add on the Apps tab, and your launchers, stay after the device restarts, and the error at start-up after a restart is gone.
 • Home comes in three layouts, picked in Settings › Appearance: Top Shelf, Footlights (details on top, games along the bottom) and Wall of Fame (a poster grid, recently played first).
+• Home shows a short description of the focused game, from Wikipedia; write your own in Wrong game? › Description.
 • Settings is grouped into seven categories, with an Updates page for Game Atlas, Windows and drivers; LT and RT jump between the sections of a page, and long texts open in a sheet.
 
 ## What's new in 0.26.0

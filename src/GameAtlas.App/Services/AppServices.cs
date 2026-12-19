@@ -36,6 +36,9 @@ public sealed class AppServices
         Posters = new GameAtlas.Core.ForYou.PosterLookup(sgdb, Path.Combine(DataDir, "for-you-posters.json"));
         Analytics = new AnalyticsService(http, DataDir) { CurrentSettings = () => CurrentSettings };
         Analytics.Platform = () => Device.Value.Gpus.FirstOrDefault()?.DriverVersion;
+        // #332: Wikimedia asks for a contactable User-Agent; the project's public support page, never anything about the player.
+        Synopses = new GameAtlas.Core.Details.SynopsisService(http, Path.Combine(DataDir, "synopses.json"),
+            $"GameAtlas/{SystemIntegration.Version} (https://github.com/bertology1/mirana/issues)") { Log = m => CrashLog.Note("Synopsis", m) };
         LosslessService.Note = CrashLog.Note;
         LosslessService.Error = CrashLog.Write;
         Lossless = new LosslessService(DataDir);
@@ -43,6 +46,9 @@ public sealed class AppServices
 
     /// <summary>Lossless Scaling, for frame generation (#122–#129). Sold separately; nothing of it ships with Game Atlas.</summary>
     public LosslessService Lossless { get; }
+
+    /// <summary>#332: short plot synopses from Wikipedia, looked up once per game.</summary>
+    public GameAtlas.Core.Details.SynopsisService Synopses { get; }
 
     public string DataDir { get; }
     public LibraryService Library { get; }

@@ -394,7 +394,46 @@ public sealed partial class ArtPickerView : UserControl, IInputView
                 Section = "Show images for",
                 Detail = client.LastStatus == SgdbStatus.Ok ? null : ServiceMessages.Fix(client.LastStatus, "SteamGridDB"),
             });
+        rows.AddRange(DescriptionRows(game)); // #332
         MatchList.SetRows(rows, resetFocus: true);
+    }
+
+    /// <summary>#332: a line of text from the keyboard (MainWindow's prompt): title, help, current value.</summary>
+    public Func<string, string, string, Task<string?>>? EditText { get; set; }
+
+    /// <summary>#332: the game's own description changed; Home shows it at once.</summary>
+    public event Action? SynopsisChanged;
+
+    /// <summary>
+    /// #332: Wrong game? › Description: the player's own synopsis replaces Wikipedia's on Home; "Use Wikipedia's" puts
+    /// it back.
+    /// </summary>
+    private IEnumerable<OptionRow> DescriptionRows(Game game)
+    {
+        var own = App.Services.Synopses.Own(game);
+        yield return new OptionRow("own-synopsis", own is null ? "Write your own description" : "Your own description")
+        {
+            Section = "Description",
+            Detail = own ?? "Replaces the short synopsis from Wikipedia on Home",
+            Activate = () => _ = EditOwnAsync(game, own),
+        };
+        if (own is not null)
+            yield return new OptionRow("wiki-synopsis", "Use Wikipedia's")
+            {
+                Section = "Description",
+                Detail = "Home shows the synopsis from Wikipedia again, when there is one",
+                Activate = () => { App.Services.Synopses.SetOwn(game, null); SynopsisChanged?.Invoke(); _ = OpenMatchAsync(); },
+            };
+    }
+
+    private async Task EditOwnAsync(Game game, string? own)
+    {
+        if (EditText is null) return;
+        var text = await EditText("Description", $"A sentence or two about how {game.Title} starts. Home shows it in place of Wikipedia's.", own ?? "");
+        if (text is null) return;
+        App.Services.Synopses.SetOwn(game, text);
+        SynopsisChanged?.Invoke();
+        await OpenMatchAsync();
     }
 
     private async Task ChooseGameAsync(Game game, SgdbGame choice)

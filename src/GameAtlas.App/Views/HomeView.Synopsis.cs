@@ -1,0 +1,85 @@
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using GameAtlas.App.Services;
+using GameAtlas.Core.Details;
+using GameAtlas.Core.Models;
+
+namespace GameAtlas.App.Views;
+
+/// <summary>
+/// #332: a short, spoiler-free synopsis under Your sessions: how the story starts, from Wikipedia's plot section (or the
+/// player's own words from Wrong game? › Description), at most two lines, with "From Wikipedia" under it. A game is
+/// looked up the first time it's focused and remembered for good; games with no plot section show nothing.
+/// </summary>
+public sealed partial class HomeView
+{
+    private string? _synopsisFor;
+
+    private void UpdateSynopsis(Game? game)
+    {
+        _synopsisFor = game?.Id;
+        Show(game is null ? null : App.Services.Synopses.For(game));
+        if (game is null || !App.Services.Synopses.Needs(game, DateTimeOffset.UtcNow)) return;
+        _ = LookUpAsync(game);
+    }
+
+    private async Task LookUpAsync(Game game)
+    {
+        try
+        {
+            if (!await App.Services.Synopses.LookupAsync(game)) return;
+            if (_synopsisFor == game.Id) Show(App.Services.Synopses.For(game));
+        }
+        catch (Exception ex) { CrashLog.Write("Synopsis", ex); }
+    }
+
+    /// <summary>The player changed the game's own description (Wrong game? › Description): show it at once.</summary>
+    public void RefreshSynopsis() => UpdateSynopsis(Selected);
+
+    private void Show(Synopsis? synopsis)
+    {
+        if (synopsis is null)
+        {
+            SynopsisBlock.Visibility = Visibility.Collapsed;
+            return;
+        }
+        SynopsisLine.FontFamily = TypeScale.UiFont;
+        SynopsisLine.FontSize = TypeScale.Scaled(18);
+        SynopsisLine.Foreground = new SolidColorBrush(DescriptionColor);
+        SynopsisCredit.FontFamily = TypeScale.UiFont;
+        SynopsisCredit.FontSize = TypeScale.Scaled(14);
+        SynopsisCredit.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0xC9, 0xD2, 0xDC));
+        SynopsisCredit.Visibility = synopsis.FromWikipedia ? Visibility.Visible : Visibility.Collapsed;
+        var width = SessionsBlock.MaxWidth is > 0 and < double.PositiveInfinity ? SessionsBlock.MaxWidth : 820;
+        SynopsisLine.MaxWidth = width;
+        SynopsisLine.Text = FitTwoLines(synopsis.Text, width);
+        SynopsisBlock.Visibility = SynopsisLine.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
+    /// The text if it fits in two lines at this width; otherwise up to the last whole sentence that does, with no "…".
+    /// A first sentence that doesn't fit shows nothing rather than a cut one.
+    /// </summary>
+    private string FitTwoLines(string text, double width)
+    {
+        var sentences = GameAtlas.Core.Details.SynopsisText.SplitSentences(text);
+        if (sentences.Count == 0) sentences = [text];
+        var probe = new TextBlock
+        {
+            FontFamily = SynopsisLine.FontFamily, FontSize = SynopsisLine.FontSize,
+            TextWrapping = TextWrapping.WrapWholeWords, Width = width,
+        };
+        probe.Text = "M";
+        probe.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+        var line = Math.Max(1, probe.DesiredSize.Height);
+        for (var n = sentences.Count; n > 0; n--)
+        {
+            var candidate = string.Join(" ", sentences.Take(n));
+            probe.Text = candidate;
+            probe.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
+            if (probe.DesiredSize.Height <= line * 2.2) return candidate;
+        }
+        return "";
+    }
+}

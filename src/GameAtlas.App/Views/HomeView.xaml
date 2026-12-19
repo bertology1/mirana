@@ -48,6 +48,11 @@
             <StackPanel x:Name="FactsBlock" Orientation="Horizontal" Spacing="12" />
             <!-- #284: Your sessions (last session, totals, the last seven sessions, caption), built in HomeView.Sessions.cs. -->
             <StackPanel x:Name="SessionsBlock" HorizontalAlignment="Left" Visibility="Collapsed" />
+            <!-- #332: up to two lines of how the story starts, from Wikipedia (or the player's own words), with the credit. -->
+            <StackPanel x:Name="SynopsisBlock" Spacing="4" Visibility="Collapsed">
+                <TextBlock x:Name="SynopsisLine" TextWrapping="WrapWholeWords" MaxLines="2" TextTrimming="None" />
+                <TextBlock x:Name="SynopsisCredit" Text="From Wikipedia" />
+            </StackPanel>
             <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="16" Margin="0,6,0,0" Visibility="Collapsed" />
         </StackPanel>
 

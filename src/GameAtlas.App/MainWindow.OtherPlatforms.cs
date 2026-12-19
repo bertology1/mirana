@@ -25,6 +25,8 @@ public sealed partial class MainWindow
         AddLauncherPage.BackRequested += GoBack;
         AddLauncherPage.Confirm = (title, text, primary) => ConfirmAsync(title, text, primary);
         AddLauncherPage.EditText = PromptTextAsync;
+        ArtPicker.EditText = PromptTextAsync; // #332: Wrong game? › Description
+        ArtPicker.SynopsisChanged += () => Home.RefreshSynopsis();
         AddLauncherPage.BringToFront = BringToFront;
         AddLauncherPage.Added += launcher => _ = SaveLauncherAsync(launcher);
         ChooseDisc.Sound += sound => _services.Sounds.Play(sound);

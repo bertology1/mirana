@@ -1,0 +1,319 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
+using GameAtlas.Core.Models;
+
+namespace GameAtlas.Core.Details;
+
+/// <summary>
+/// #332: a short, spoiler-free synopsis from Wikipedia's plot section, as plain text. Kept apart from the lookup, so it
+/// can be tested: which section to use, how much of it, and whether an article is the game at all.
+/// </summary>
+public static partial class SynopsisText
+{
+    /// <summary>About how long the synopsis may be: whole sentences up to this, never cut mid-sentence.</summary>
+    public const int MaxLength = 180;
+
+    /// <summary>A sentence longer than this on its own is too long for two lines: no synopsis rather than a cut one.</summary>
+    public const int LongestSentence = 260;
+
+    private static readonly string[] Preferred = ["Premise", "Setting"];
+    private static readonly string[] Story = ["Plot", "Story", "Synopsis"];
+
+    /// <summary>
+    /// The text to trim from a plain-text article ("== Plot ==" headings, as Wikipedia's extracts give them): the
+    /// Premise or Setting section when there is one (at any level), else the first paragraph of Plot, Story or
+    /// Synopsis. Null when there's none of them.
+    /// </summary>
+    public static string? Section(string extract)
+    {
+        var sections = Sections(extract);
+        foreach (var names in new[] { Preferred, Story })
+            foreach (var (title, body) in sections)
+                if (names.Any(n => title.Equals(n, StringComparison.OrdinalIgnoreCase)) && FirstParagraph(body) is { } p)
+                    return p;
+        return null;
+    }
+
+    /// <summary>The headings and bodies of a plain-text extract, in order; text before the first heading is left out.</summary>
+    public static IReadOnlyList<(string Title, string Body)> Sections(string extract)
+    {
+        var list = new List<(string, string)>();
+        string? title = null;
+        var body = new StringBuilder();
+        foreach (var raw in extract.Replace("\r\n", "\n").Split('\n'))
+        {
+            var heading = Heading().Match(raw.Trim());
+            if (heading.Success)
+            {
+                if (title is not null) list.Add((title, body.ToString()));
+                title = heading.Groups[1].Value.Trim();
+                body.Clear();
+            }
+            else if (title is not null) body.AppendLine(raw);
+        }
+        if (title is not null) list.Add((title, body.ToString()));
+        return list;
+    }
+
+    private static string? FirstParagraph(string body) =>
+        body.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
+
+    /// <summary>
+    /// Whole sentences from the start until about <see cref="MaxLength"/> characters; never past the paragraph given
+    /// (that's where twists start), never cut mid-sentence. Null when even the first sentence is too long.
+    /// </summary>
+    public static string? Trim(string? paragraph, int max = MaxLength)
+    {
+        if (string.IsNullOrWhiteSpace(paragraph)) return null;
+        var text = Bracketed().Replace(paragraph, "");
+        text = Spaces().Replace(text, " ").Trim();
+        var sentences = SplitSentences(text);
+        if (sentences.Count == 0 || sentences[0].Length > LongestSentence) return null;
+        var result = sentences[0];
+        foreach (var s in sentences.Skip(1))
+        {
+            if (result.Length + 1 + s.Length > max) break;
+            result += " " + s;
+        }
+        return result;
+    }
+
+    /// <summary>Sentences: ends at . ! ? followed by a space and a capital or a quote; "Dr." and initials don't end one.</summary>
+    public static List<string> SplitSentences(string text)
+    {
+        var list = new List<string>();
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] is not ('.' or '!' or '?')) continue;
+            var end = i + 1;
+            while (end < text.Length && text[end] is '"' or '\'' or '”' or '’' or ')') end++;
+            if (end < text.Length && text[end] != ' ') continue;
+            var word = text[start..(i + 1)].Split(' ').Last();
+            if (Abbreviation().IsMatch(word)) continue;
+            if (end + 1 < text.Length && !char.IsUpper(text[end + 1]) && text[end + 1] is not ('"' or '“' or '\'')) continue;
+            list.Add(text[start..end].Trim());
+            start = end + 1;
+            i = end;
+        }
+        if (start < text.Length)
+        {
+            var rest = text[start..].Trim();
+            // An unfinished last piece (no full stop) isn't a sentence: leave it out.
+            if (rest.Length > 0 && rest[^1] is '.' or '!' or '?' or '"' or '”') list.Add(rest);
+        }
+        return list;
+    }
+
+    /// <summary>
+    /// The article is this game, for certain: its title (less a "(video game)" or "(1998 video game)" note) equals the
+    /// game's, ignoring case, marks and punctuation.
+    /// </summary>
+    public static bool SameTitle(string article, string game)
+    {
+        var bare = Disambiguation().Replace(article, "");
+        return Normal(bare) == Normal(game) && Normal(game).Length > 0;
+    }
+
+    /// <summary>For Other platforms: the article names the platform somewhere ("released for the PlayStation").</summary>
+    public static bool NamesPlatform(string extract, string platform)
+    {
+        if (!PlatformNames.TryGetValue(platform, out var names)) names = [platform];
+        return names.Any(n => extract.Contains(n, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static readonly Dictionary<string, string[]> PlatformNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["PS1"] = ["PlayStation"], ["PS2"] = ["PlayStation 2"], ["PSP"] = ["PlayStation Portable", "PSP"],
+        ["NES"] = ["Nintendo Entertainment System", "NES", "Famicom"], ["SNES"] = ["Super Nintendo", "SNES", "Super Famicom"],
+        ["N64"] = ["Nintendo 64"], ["GameCube"] = ["GameCube"], ["Wii"] = ["Wii"], ["Wii U"] = ["Wii U"],
+        ["GB"] = ["Game Boy"], ["GBC"] = ["Game Boy Color"], ["GBA"] = ["Game Boy Advance"], ["NDS"] = ["Nintendo DS"],
+        ["Genesis"] = ["Genesis", "Mega Drive"], ["Saturn"] = ["Saturn"], ["Dreamcast"] = ["Dreamcast"], ["Arcade"] = ["arcade"],
+    };
+
+    public static string Normal(string title)
+    {
+        var text = title.Replace("&", " and ").Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder();
+        foreach (var c in text)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(c) == UnicodeCategory.NonSpacingMark) continue;
+            if (char.IsLetterOrDigit(c)) sb.Append(char.ToLowerInvariant(c));
+            else if (sb.Length > 0 && sb[^1] != ' ') sb.Append(' ');
+        }
+        return sb.ToString().Trim();
+    }
+
+    [GeneratedRegex(@"^={2,}\s*(.+?)\s*={2,}$")]
+    private static partial Regex Heading();
+    [GeneratedRegex(@"\s*\[[^\]]*\]")]
+    private static partial Regex Bracketed();
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex Spaces();
+    [GeneratedRegex(@"^(?:[A-Z]\.|Dr\.|Mr\.|Mrs\.|Ms\.|St\.|Jr\.|Sr\.|vs\.|e\.g\.|i\.e\.|U\.S\.|c\.)$")]
+    private static partial Regex Abbreviation();
+    [GeneratedRegex(@"\s*\((?:[^()]*\s)?video game\)\s*$", RegexOptions.IgnoreCase)]
+    private static partial Regex Disambiguation();
+}
+
+/// <summary>One game's synopsis as remembered: Wikipedia's trimmed text (or none), the article, and the player's own.</summary>
+public sealed record SynopsisEntry
+{
+    /// <summary>The trimmed text; null when the game has no plot section or the match wasn't certain.</summary>
+    public string? Text { get; init; }
+    /// <summary>The Wikipedia article it came from, for the credit and a later refresh.</summary>
+    public string? Article { get; init; }
+    public DateTimeOffset CheckedAt { get; init; }
+    /// <summary>The player's own description (Wrong game? › Description): replaces Wikipedia's for this game.</summary>
+    public string? Own { get; init; }
+    /// <summary>The title the lookup used; a different title (Wrong game? changed the match) looks up again.</summary>
+    public string? ForTitle { get; init; }
+}
+
+/// <summary>What Home shows: the text, and whether to credit Wikipedia under it.</summary>
+public sealed record Synopsis(string Text, bool FromWikipedia);
+
+/// <summary>
+/// #332: looks each game up on Wikipedia once (search, then the article's plain text and its Wikidata item) and
+/// remembers the answer for good, refreshed every half year. Only a certain match is used: the article's title is the
+/// game's, Wikidata says it's a video game, and for Other platforms the article names the platform. Requests carry a
+/// contactable User-Agent, as Wikimedia asks. Nothing is sent but the game's title.
+/// </summary>
+public sealed class SynopsisService(HttpClient http, string cacheFile, string userAgent)
+{
+    /// <summary>How long a looked-up answer (text or none) is kept before it's checked again.</summary>
+    public static readonly TimeSpan Refresh = TimeSpan.FromDays(180);
+
+    /// <summary>Wikidata classes taken as "a video game": video game, remake, remaster, expansion.</summary>
+    private static readonly HashSet<string> VideoGame = ["Q7889", "Q4393107", "Q65963104", "Q209163"];
+
+    private readonly SemaphoreSlim _gate = new(1, 1);
+    private Dictionary<string, SynopsisEntry>? _cache;
+
+    public Action<string>? Log { get; init; }
+
+    /// <summary>What Home shows for the game now, from the cache only: the player's own text first.</summary>
+    public Synopsis? For(Game game)
+    {
+        var cache = _cache ??= Load();
+        if (!cache.TryGetValue(game.Id, out var e)) return null;
+        if (!string.IsNullOrWhiteSpace(e.Own)) return new Synopsis(e.Own.Trim(), false);
+        return e.Text is { Length: > 0 } t ? new Synopsis(t, true) : null;
+    }
+
+    /// <summary>The player's own description, or null to use Wikipedia's again.</summary>
+    public void SetOwn(Game game, string? text)
+    {
+        var cache = _cache ??= Load();
+        cache.TryGetValue(game.Id, out var e);
+        cache[game.Id] = (e ?? new SynopsisEntry()) with { Own = string.IsNullOrWhiteSpace(text) ? null : text.Trim() };
+        Save(cache);
+    }
+
+    /// <summary>The player's own description for the game, if any.</summary>
+    public string? Own(Game game) => (_cache ??= Load()).TryGetValue(game.Id, out var e) ? e.Own : null;
+
+    /// <summary>Whether the game still needs a lookup: never looked up, its title changed, or the answer is old.</summary>
+    public bool Needs(Game game, DateTimeOffset now)
+    {
+        var cache = _cache ??= Load();
+        return !cache.TryGetValue(game.Id, out var e) || e.ForTitle != game.Title || now - e.CheckedAt > Refresh;
+    }
+
+    /// <summary>Looks the game up if it needs it. True when the answer changed what Home shows.</summary>
+    public async Task<bool> LookupAsync(Game game, CancellationToken ct = default)
+    {
+        if (!Needs(game, DateTimeOffset.UtcNow)) return false;
+        await _gate.WaitAsync(ct);
+        try
+        {
+            if (!Needs(game, DateTimeOffset.UtcNow)) return false;
+            var before = For(game);
+            var (text, article, certain) = await FindAsync(game, ct);
+            if (!certain && text is null && article is null) return false; // couldn't reach Wikipedia: try again later
+            var cache = _cache!;
+            cache.TryGetValue(game.Id, out var e);
+            cache[game.Id] = (e ?? new SynopsisEntry()) with { Text = text, Article = article, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title };
+            Save(cache);
+            Log?.Invoke($"{game.Title}: {(text is null ? "no synopsis" : "synopsis")} ({article ?? "no certain article"})");
+            return For(game) != before;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
+        {
+            Log?.Invoke($"{game.Title}: lookup failed ({ex.GetType().Name})");
+            return false;
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>(text, article, certain): certain is true when Wikipedia answered, whether or not there was a synopsis.</summary>
+    private async Task<(string? Text, string? Article, bool Certain)> FindAsync(Game game, CancellationToken ct)
+    {
+        var search = await GetAsync("https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=5&format=json&formatversion=2&srsearch="
+            + Uri.EscapeDataString(game.Title + " (video game)"), ct);
+        if (search is null) return (null, null, false);
+        var titles = search.Value.GetProperty("query").GetProperty("search").EnumerateArray()
+            .Select(r => r.GetProperty("title").GetString() ?? "").Where(t => SynopsisText.SameTitle(t, game.Title)).ToList();
+        if (titles.Count == 0) return (null, null, true);
+        // "Title (video game)" is the surer article when both it and a plain "Title" come back.
+        var article = titles.OrderByDescending(t => t.Contains("video game", StringComparison.OrdinalIgnoreCase)).First();
+
+        var page = await GetAsync("https://en.wikipedia.org/w/api.php?action=query&prop=extracts%7Cpageprops&explaintext=1&exsectionformat=wiki&redirects=1&format=json&formatversion=2&titles="
+            + Uri.EscapeDataString(article), ct);
+        if (page is null) return (null, null, false);
+        var p = page.Value.GetProperty("query").GetProperty("pages")[0];
+        var extract = p.TryGetProperty("extract", out var x) ? x.GetString() ?? "" : "";
+        var item = p.TryGetProperty("pageprops", out var props) && props.TryGetProperty("wikibase_item", out var q) ? q.GetString() : null;
+        if (item is null) return (null, article, true);
+
+        var entity = await GetAsync($"https://www.wikidata.org/wiki/Special:EntityData/{Uri.EscapeDataString(item)}.json", ct);
+        if (entity is null) return (null, null, false);
+        if (!IsVideoGame(entity.Value, item)) return (null, article, true);
+        if (game.Other is { } other && !SynopsisText.NamesPlatform(extract, other.Platform)) return (null, article, true);
+
+        return (SynopsisText.Trim(SynopsisText.Section(extract)), article, true);
+    }
+
+    private static bool IsVideoGame(JsonElement entity, string item)
+    {
+        if (!entity.GetProperty("entities").TryGetProperty(item, out var e) || !e.TryGetProperty("claims", out var claims)
+            || !claims.TryGetProperty("P31", out var p31)) return false;
+        foreach (var claim in p31.EnumerateArray())
+            if (claim.TryGetProperty("mainsnak", out var snak) && snak.TryGetProperty("datavalue", out var dv)
+                && dv.TryGetProperty("value", out var v) && v.TryGetProperty("id", out var id) && VideoGame.Contains(id.GetString() ?? ""))
+                return true;
+        return false;
+    }
+
+    private async Task<JsonElement?> GetAsync(string url, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode) return null;
+        using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
+        return doc.RootElement.Clone();
+    }
+
+    private Dictionary<string, SynopsisEntry> Load()
+    {
+        try { return File.Exists(cacheFile) ? JsonSerializer.Deserialize(File.ReadAllText(cacheFile), SynopsisJson.Default.DictionaryStringSynopsisEntry) ?? [] : []; }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return []; }
+    }
+
+    private void Save(Dictionary<string, SynopsisEntry> cache)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(cacheFile)!);
+            File.WriteAllText(cacheFile, JsonSerializer.Serialize(cache, SynopsisJson.Default.DictionaryStringSynopsisEntry));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+    }
+}
+
+[JsonSerializable(typeof(Dictionary<string, SynopsisEntry>))]
+internal sealed partial class SynopsisJson : JsonSerializerContext;

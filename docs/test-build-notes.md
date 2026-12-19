@@ -339,6 +339,20 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - Restart Game Atlas on Footlights and on Wall of Fame: Home opens in that layout with its tiles showing.
 - **Not visible:** the change is also saved now; before, the failed switch could stop the setting being written.
 
+### BH. A short description on Home, from Wikipedia (#332)
+- On Home, focus a story game (Xenogears, The Witcher 3, Hollow Knight): under its details, up to two lines describe
+  it, with **From Wikipedia** under them. The first time a game is focused it can take a second to appear.
+- Focus a game Wikipedia has no article for, or one whose article is about something else: no description, nothing
+  else moves.
+- Y › Game options › Wrong game? › **Write your own description**, type a line, OK: Home shows yours, without
+  "From Wikipedia". **Use Wikipedia's** brings the other back.
+- Airplane mode, then focus a game never focused before: no description, no error; back online it appears.
+- **Not visible:** descriptions are kept for 180 days, so each game is looked up once.
+
+### BI. AI chip rules (#335, not visible)
+- **Not visible:** the rules for when AI features may run (AI chip when idle; graphics chip only while idle and
+  charging; never during a game) are in place for #336 and #337. Nothing uses them yet.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

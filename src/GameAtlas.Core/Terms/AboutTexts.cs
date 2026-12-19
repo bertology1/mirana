@@ -23,6 +23,7 @@ public static class AboutTexts
         "The Game Bar widget's Image tab adds Brightness, Contrast and Gamma next to Saturation, on AMD handhelds.",
         "Apps you add on the Apps tab, and your launchers, stay after the device restarts, and the error at start-up after a restart is gone.",
         "Home comes in three layouts, picked in Settings › Appearance: Top Shelf, Footlights (details on top, games along the bottom) and Wall of Fame (a poster grid, recently played first).",
+        "Home shows a short description of the focused game, from Wikipedia; write your own in Wrong game? › Description.",
         "Settings is grouped into seven categories, with an Updates page for Game Atlas, Windows and drivers; LT and RT jump between the sections of a page, and long texts open in a sheet.",
     ];
 
@@ -48,7 +49,8 @@ public static class AboutTexts
             "Your own SteamGridDB key, if you add one, is kept encrypted in Windows' Credential Locker."),
         new("What Game Atlas sends",
             "Nothing about you: no account, no analytics, no ads, no tracking. The only requests it makes are for public artwork " +
-            "(Steam's image servers and SteamGridDB, with the game's title or Steam app ID), your public Steam profile picture if you choose it, " +
+            "(Steam's image servers and SteamGridDB, with the game's title or Steam app ID), a short synopsis of each game's story from Wikipedia (with its title), " +
+            "your public Steam profile picture if you choose it, " +
             "and update checks (the Microsoft Store and Windows Update; test builds also read the public list of test builds on GitHub)."),
         new("Crash reports",
             "Only if you say yes (Settings › System › Crash reports). A report is cleaned of your names, accounts, game titles, folders and keys before it is sent to Sentry, which stores it so the crash can be fixed."),
