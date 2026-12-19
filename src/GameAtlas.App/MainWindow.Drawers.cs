@@ -232,7 +232,7 @@ public sealed partial class MainWindow
         {
             Section = "Game Atlas", Glyph = "\uE777", Opens = true,
             Value = UpdateDot.Visibility == Visibility.Visible ? "Available" : null,
-            Activate = () => { CloseDrawers(); Open(Updates); },
+            Activate = () => { CloseDrawers(); OpenUpdates(); },
         };
         yield return new OptionRow("profile", "Profile")
         {

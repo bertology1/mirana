@@ -17,7 +17,9 @@ namespace GameAtlas.App.Views;
 public sealed partial class SettingsView : UserControl, IInputView
 {
     /// <summary>A category in the rail (#57) and the row sections it shows.</summary>
-    private sealed record Category(string Name, string Glyph, string Text, string[] Sections);
+    private sealed record Category(string Name, string Glyph, string Text, string[] Sections, bool KeepFirstHeader = false);
+
+    private static int IndexOf(string name) => Array.FindIndex(Categories, c => c.Name == name);
 
     private static readonly Category[] Categories =
     [
@@ -35,7 +37,9 @@ public sealed partial class SettingsView : UserControl, IInputView
         new("Frame Generation", "\uE945", "Smoother motion with Lossless Scaling's frame generation, set per game.", ["Frame Generation"]),
         new("Online services", "\uE774", "The services that supply artwork and game details.", ["Online services"]),
         new("System", "\uE713", "Starting with Windows, crash reports and leaving Game Atlas.", ["System"]),
-        new("About", "\uE946", "Updates, credits and trademarks.", ["About"]),
+        new("Updates", "\uE72C", "Game Atlas, Windows and drivers. Nothing installs or restarts unless you choose it.",
+            ["Game Atlas", "Windows Update", "Drivers"], KeepFirstHeader: true), // #324
+        new("About", "\uE946", "Your version, credits and the small print.", ["About", "Credits", "The small print"]),
     ];
 
     private GameAtlasSettings _settings = new();
@@ -57,7 +61,37 @@ public sealed partial class SettingsView : UserControl, IInputView
     public event Action<string>? Toast;
     /// <summary>Asks MainWindow to prompt for the user's own key for a service.</summary>
     public event Action<OnlineService>? ApiKeyRequested;
-    public event Action? UpdatesRequested;
+    /// <summary>#325: a long text for the sheet (title, sections); B closes it.</summary>
+    public event Action<string, IReadOnlyList<GameAtlas.Core.Terms.TermsSection>>? SheetRequested;
+    /// <summary>#325: Fonts › the licence: MainWindow reads the licence files installed with the fonts.</summary>
+    public event Action? FontLicenceRequested;
+
+    private UpdatesView? _updates;
+
+    /// <summary>#324: Settings › Updates shows this view's rows; its changes redraw the pane and the rail's dot.</summary>
+    public UpdatesView? UpdatesSource
+    {
+        get => _updates;
+        set
+        {
+            _updates = value;
+            if (value is null) return;
+            value.Changed += () =>
+            {
+                var shown = _category == IndexOf("Updates") || _category == IndexOf("About");
+                if (shown && Visibility == Visibility.Visible) Rebuild();
+                else UpdateRail();
+            };
+        }
+    }
+
+    /// <summary>#324: opens Settings › Updates with focus on its first row (the Device drawer, the start-up toast).</summary>
+    public void ShowUpdates()
+    {
+        ShowCategory(IndexOf("Updates"));
+        _inPane = true;
+        UpdateFocus();
+    }
     /// <summary>#315: Settings › About › Performance opens the numbers measured on this device.</summary>
     public event Action? PerformanceRequested;
     /// <summary>#315: the Performance row's detail line ("8 of 24 numbers measured…").</summary>
@@ -202,10 +236,16 @@ public sealed partial class SettingsView : UserControl, IInputView
         if (action == GameAction.Y && List.Focused?.Key == "ls-card" && _ls.Availability == GameAtlas.Core.FrameGen.LsAvailability.UnsupportedVersion && !_ls.Corrupt)
         {
             App.Services.Sounds.Play(UiSound.Open);
-            UpdatesRequested?.Invoke(); // #129: Y = Check for Game Atlas update
+            ShowUpdates(); // #129: Y = Check for Game Atlas update
             return true;
         }
-        return List.HandleAction(action);
+        if (List.HandleAction(action)) return true;
+        if (action == GameAction.X && Categories[_category].Name == "Updates" && _updates is { } u) // #324: X checks again
+        {
+            u.CheckAgain();
+            return true;
+        }
+        return false;
     }
 
     private void LeavePane()
@@ -223,6 +263,13 @@ public sealed partial class SettingsView : UserControl, IInputView
         PaneIcon.Glyph = category.Glyph;
         PaneTitle.Text = category.Name;
         PaneText.Text = category.Text;
+        var updates = category.Name == "Updates";
+        PaneStatus.Visibility = updates && _updates is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (updates && _updates is { } u)
+        {
+            PaneStatus.Text = u.HeaderStatus;
+            if (changed) u.CheckIfNeverChecked();
+        }
         var accounts = index == 0;
         List.Visibility = accounts ? Visibility.Collapsed : Visibility.Visible;
         AccountsScroller.Visibility = accounts ? Visibility.Visible : Visibility.Collapsed;
@@ -242,7 +289,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         BuildRows()
             .Where(r => r.Section is not null && category.Sections.Contains(r.Section))
             // The pane's title already names the first section; later ones (Accessibility) keep their header.
-            .Select(r => r.Section == category.Sections[0] ? r with { Section = null } : r);
+            .Select(r => r.Section == category.Sections[0] && !category.KeepFirstHeader ? r with { Section = null } : r);
 
     private void Rebuild() => ShowCategory(_category, keepFocus: true);
 
@@ -261,6 +308,8 @@ public sealed partial class SettingsView : UserControl, IInputView
             Hints.SetHints(("◀▶", "Change"), ("B", "Categories"), ("A", hint));
         else if (List.Focused is { SecondaryHint: { } x } focused)
             Hints.SetHints(("X", x), ("B", "Categories"), ("A", focused.ActivateHint ?? "Select")); // #306
+        else if (Categories[_category].Name == "Updates")
+            Hints.SetHints(("X", "Check again"), ("B", "Categories"), ("A", List.Focused?.ActivateHint ?? "Select")); // #324
         else Hints.SetHints(("◀▶", "Change"), ("B", "Categories"), ("A", List.Focused?.ActivateHint ?? "Select"));
     }
 
@@ -309,9 +358,18 @@ public sealed partial class SettingsView : UserControl, IInputView
             var row = new Grid { ColumnSpacing = 16 };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             row.Children.Add(box);
             Grid.SetColumn(label, 1);
             row.Children.Add(label);
+            // #324: a dot on Updates while something waits.
+            var dot = new Border
+            {
+                Width = 10, Height = 10, CornerRadius = new CornerRadius(5), VerticalAlignment = VerticalAlignment.Center,
+                Background = new SolidColorBrush(Color.FromArgb(255, 0xF5, 0xC5, 0x18)), Visibility = Visibility.Collapsed,
+            };
+            Grid.SetColumn(dot, 2);
+            row.Children.Add(dot);
             var item = new Border
             {
                 MinHeight = 62,
@@ -343,6 +401,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             var label = (TextBlock)row.Children[1];
             label.Foreground = new SolidColorBrush(on ? TypeScale.Primary : TypeScale.SecondaryColor);
             label.FontWeight = on ? FontWeights.SemiBold : FontWeights.Medium;
+            row.Children[2].Visibility = Categories[i].Name == "Updates" && _updates?.NeedsAttention == true ? Visibility.Visible : Visibility.Collapsed;
         }
         // #236: the chosen category is always on screen, whatever the text size.
         if (_railShown != _category && _category >= 0 && _category < _railItems.Count)
@@ -831,11 +890,25 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
         yield return new OptionRow("exit", "Exit Game Atlas") { Section = "System", Activate = () => ExitRequested?.Invoke() };
 
-        yield return new OptionRow("updates", "Updates")
+        if (_updates is { } updates)
+            foreach (var row in updates.Rows()) yield return row; // #324: Settings › Updates
+
+        // #325: About: the version card, then short rows; long texts open in a sheet.
+        yield return new OptionRow("version-card", $"Game Atlas {SystemIntegration.Version}")
         {
             Section = "About",
-            Detail = $"Game Atlas {SystemIntegration.Version} · Game Atlas, Windows and driver updates",
-            Activate = () => UpdatesRequested?.Invoke(),
+            Image = System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "GameAtlas.ico"),
+            Detail = VersionLine(),
+            Value = "Updates",
+            Opens = true,
+            ActivateHint = "Updates",
+            Activate = ShowUpdates,
+        };
+        yield return new OptionRow("whats-new", $"What's new in {GameAtlas.Core.Terms.AboutTexts.WhatsNewVersion}")
+        {
+            Section = "About",
+            Opens = true,
+            Activate = ShowWhatsNew,
         };
         string perfDetail;
         try { perfDetail = PerformanceDetail?.Invoke() ?? ""; } catch (Exception) { perfDetail = ""; }
@@ -843,30 +916,64 @@ public sealed partial class SettingsView : UserControl, IInputView
         {
             Section = "About",
             Detail = perfDetail,
+            Opens = true,
             Activate = () => PerformanceRequested?.Invoke(),
         };
         yield return new OptionRow("creditSgdb", "Artwork from SteamGridDB")
         {
-            Section = "About",
-            Detail = "Covers, backgrounds, logos and icons for games without their own come from SteamGridDB.",
+            Section = "Credits",
+            Detail = "Covers, backgrounds and logos for games without their own",
         };
         // #221: every bundled font is OFL; its licence file ships beside it (Assets\Fonts).
-        yield return new OptionRow("licences", "Licences")
+        yield return new OptionRow("licences", "Fonts")
         {
-            Section = "About",
-            Detail = $"Fonts under the SIL Open Font License 1.1: {string.Join(", ", FontStyles.Licensed.Select(f => f.Name))}. "
-                + "Each font's licence file is installed with Game Atlas.",
-            Activate = () => Open("https://openfontlicense.org"),
+            Section = "Credits",
+            Detail = GameAtlas.Core.Terms.AboutTexts.Fonts(FontStyles.All.Select(f => f.Name)),
+            Opens = true,
+            ActivateHint = "Licence",
+            Activate = () => FontLicenceRequested?.Invoke(),
         };
         yield return new OptionRow("trademarks", "Trademarks")
         {
-            Section = "About",
-            Detail = "Steam and the Steam logo are trademarks and/or registered trademarks of Valve Corporation. "
-                + "Xbox is a trademark of the Microsoft group of companies. Epic Games is a trademark of Epic Games, Inc. "
-                + "GOG and GOG.com are trademarks of CD PROJEKT S.A. Game Atlas is not affiliated with or endorsed by these companies; "
-                + "game names and artwork belong to their owners.",
+            Section = "The small print",
+            Detail = GameAtlas.Core.Terms.AboutTexts.TrademarksSummary,
+            Opens = true,
+            Activate = () => SheetRequested?.Invoke("Trademarks", GameAtlas.Core.Terms.AboutTexts.Trademarks),
+        };
+        yield return new OptionRow("privacy", "Privacy")
+        {
+            Section = "The small print",
+            Detail = GameAtlas.Core.Terms.AboutTexts.PrivacySummary,
+            Opens = true,
+            Activate = () => SheetRequested?.Invoke("Privacy", GameAtlas.Core.Terms.AboutTexts.Privacy),
+        };
+        yield return new OptionRow("beta-terms", "Beta terms")
+        {
+            Section = "The small print",
+            Detail = GameAtlas.Core.Terms.AboutTexts.Agreed(s.TermsAcceptedAt),
+            Opens = true,
+            Activate = () => SheetRequested?.Invoke("Beta terms", GameAtlas.Core.Terms.BetaTerms.Sections),
         };
     }
+
+    /// <summary>#325: "Test build · up to date", "Microsoft Store · 1 update waiting".</summary>
+    private string VersionLine()
+    {
+        var kind = SystemIntegration.BuildKind switch
+        {
+            GameAtlas.Core.Navigation.BuildKind.Store => "Microsoft Store",
+            GameAtlas.Core.Navigation.BuildKind.Test => "Test build",
+            _ => "Development run",
+        };
+        if (_updates is not { } u) return kind;
+        var status = u.Checking ? "checking…" : u.NeedsAttention ? "update waiting" : u.HeaderStatus.StartsWith("Everything", StringComparison.Ordinal) ? "up to date" : null;
+        return status is null ? kind : $"{kind} · {status}";
+    }
+
+    /// <summary>#325: the release notes in the sheet.</summary>
+    public void ShowWhatsNew() =>
+        SheetRequested?.Invoke($"What's new in {GameAtlas.Core.Terms.AboutTexts.WhatsNewVersion}",
+            GameAtlas.Core.Terms.AboutTexts.WhatsNew.Select(l => new GameAtlas.Core.Terms.TermsSection("", l)).ToList());
 
     private void Open(string uri)
     {

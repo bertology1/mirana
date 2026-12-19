@@ -67,17 +67,35 @@ public class TestBuildsTests
     {
         var installed = new Version(0, 27, 746, 0);
         var build = TestBuilds.Newest(TestBuilds.Parse(Json), installed)!;
-        Assert.Equal(("Install test build 0.27.752", "A newer test build is ready (70 MB). Game Atlas closes, installs it and opens again."),
-            TestBuilds.Row(TestUpdateState.Available, build, installed, null, false, null));
-        Assert.Equal("Downloading test build 0.27.752… 50%", TestBuilds.Row(TestUpdateState.Available, build, installed, 0.5, false, null).Title.Replace("\u00a0", " ").Replace("50 %", "50%"));
-        Assert.Equal("Installing test build 0.27.752…", TestBuilds.Row(TestUpdateState.Available, build, installed, null, true, null).Title);
-        Assert.Equal("Game Atlas 0.27.746 · test build", TestBuilds.Row(TestUpdateState.UpToDate, null, installed, null, false, null).Title);
+        var at = new DateTimeOffset(2026, 12, 19, 15, 10, 0, TimeSpan.Zero);
+        var available = TestBuilds.Row(TestUpdateState.Available, build, installed, null, false, false, null, at);
+        Assert.Equal(("Update to Game Atlas 0.27.752", "70 MB · Game Atlas restarts when it's done", "Update", SelfUpdateTone.Waiting),
+            (available.Title, available.Detail, available.Value, available.Tone));
+        var downloading = TestBuilds.Row(TestUpdateState.Available, build, installed, 0.43, false, false, null);
+        Assert.Equal("Downloading Game Atlas 0.27.752", downloading.Title);
+        Assert.Equal("30 of 70 MB · B leaves this page; it keeps going", downloading.Detail);
+        Assert.Equal("43%", downloading.Value);
+        Assert.Equal(0.43, downloading.Progress);
+        var ready = TestBuilds.Row(TestUpdateState.Available, build, installed, null, true, false, null);
+        Assert.Equal(("Restart to finish updating", "Restart now"), (ready.Title, ready.Value));
+        Assert.Contains("0.27.752", ready.Detail);
+        var failed = TestBuilds.Row(TestUpdateState.Available, build, installed, null, false, false, "Reason.");
+        Assert.Equal(("Couldn't install the update", "Reason.", "Try again", SelfUpdateTone.Failed), (failed.Title, failed.Detail, failed.Value, failed.Tone));
+        var upToDate = TestBuilds.Row(TestUpdateState.UpToDate, null, installed, null, false, false, null, at);
+        Assert.Equal("Game Atlas 0.27.746", upToDate.Title);
+        Assert.StartsWith("Up to date · checked ", upToDate.Detail);
+        Assert.Equal(SelfUpdateTone.Ok, upToDate.Tone);
     }
 
     [Fact]
     public void InstallErrorsExplainTheCertificate()
     {
-        Assert.StartsWith("This build is signed differently", TestBuilds.InstallError(unchecked((int)0x800B0109), null));
+        Assert.StartsWith("The update's certificate isn't trusted", TestBuilds.InstallError(unchecked((int)0x800B0109), null));
+        // #326: Windows reports the certificate inside "package could not be opened".
+        Assert.StartsWith("The update's certificate isn't trusted", TestBuilds.InstallError(unchecked((int)0x80073CF0),
+            "Package could not be opened. error 0x800B0109: The root certificate of the signature in the app package or bundle must be trusted."));
+        Assert.Equal("Windows couldn't install it (0x80073CF0). Package could not be opened.",
+            TestBuilds.InstallError(unchecked((int)0x80073CF0), "Package could not be opened."));
         Assert.Equal("Windows couldn't install it (0x80070005). Access is denied.", TestBuilds.InstallError(unchecked((int)0x80070005), "Access is denied."));
     }
 }

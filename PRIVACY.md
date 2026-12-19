@@ -59,7 +59,9 @@ The only network requests it makes are:
   this PC, Game Atlas downloads your public Steam profile (`steamcommunity.com/profiles/<your Steam ID>?xml=1`) to
   get the picture's address, then the picture itself.
 - **Updates:** when updates are checked (by you, or at most once a day while Game Atlas is open), Windows asks the
-  Microsoft Store and Windows Update whether new versions exist. Game Atlas reads which graphics card and device
+  Microsoft Store and Windows Update whether new versions exist. Test builds (installed with Install-GameAtlas.ps1,
+  not from the Store) also read the public list of test builds on GitHub (`api.github.com`) and download a newer one
+  from GitHub when you choose Update; no account or token is used. Game Atlas reads which graphics card and device
   model you have from Windows to suggest the right driver tools; this isn't sent anywhere.
 
 - **Crash reports (only with your consent):** the first time you open Game Atlas, it asks whether to send crash

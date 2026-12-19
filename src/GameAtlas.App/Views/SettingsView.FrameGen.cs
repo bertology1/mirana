@@ -117,7 +117,7 @@ public sealed partial class SettingsView
                 {
                     Section = section, Glyph = "", Value = "Check for update",
                     Help = "Y  Check for Game Atlas update",
-                    Activate = () => UpdatesRequested?.Invoke(),
+                    Activate = ShowUpdates,
                 };
                 break;
             default:

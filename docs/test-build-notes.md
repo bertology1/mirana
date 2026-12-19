@@ -247,6 +247,42 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - **Not visible:** discs kept in folders of their own ("Xenogears (USA) (Disc 1)\…") and names like "Game - Disc 1"
   now group into one game. A merged game is new to the Library, so its art may need picking again.
 
+### AY. Updates moved into Settings, and the Game Atlas row updates in two steps (#324)
+- **Where:** Settings (cog) › **Updates**, just above About in the category rail. The separate Updates page is gone.
+  The Device drawer's **Updates** row (View button) and the "Updates need your attention" toast open Settings ›
+  Updates. A yellow dot sits on Updates in the rail while something waits.
+- **Header:** under "Game Atlas, Windows and drivers. Nothing installs or restarts unless you choose it." an accent
+  line says "Checking…", then "1 update waiting · checked 3:10 PM" or "Everything is up to date · checked 3:10 PM".
+  **X** checks again. **B** goes back to the categories.
+- **Sections:** Game Atlas, Windows Update, Drivers (the same Windows Update and driver rows as before).
+- **Game Atlas row (test builds), always first, never a pop-up.** Once a newer test build is on GitHub:
+  1. "Update to Game Atlas 0.27.x · 70 MB · Game Atlas restarts when it's done", with a yellow ↻. Press **A**.
+  2. "Downloading Game Atlas 0.27.x", "18 of 70 MB · B leaves this page; it keeps going", a percent and a thin bar.
+     The bottom bar's activity area shows the download too. Press **B** and come back: it's still going.
+  3. "Restart to finish updating · Game Atlas closes and opens again on 0.27.x (about 10 s)". Press **A** (Restart now):
+     Game Atlas closes and opens on the new build. Check the Device drawer shows the new version.
+  4. If Windows refuses: "Couldn't install the update" with the reason in plain words, amber; **A** tries again.
+- With nothing newer: "Game Atlas 0.27.x · Up to date · checked 3:10 PM" with a green ✓.
+- Under it: **What's new in 0.27.x** (the new build's test steps on GitHub) while an update waits, else **What's new
+  in 0.27**, which opens the notes in a sheet.
+
+### AZ. Settings › About: a version card and short rows (#325)
+- **Version card** at the top: the Game Atlas icon, "Game Atlas 0.27.x", "Test build · up to date" (or the update
+  status), "Updates ›" on the right. Press **A** on it: Settings › Updates opens.
+- Rows: **What's new in 0.27** (A opens the notes in a sheet), **Performance** (as before).
+- **Credits:** Artwork from SteamGridDB; **Fonts** ("SIL Open Font License 1.1 · Bitcount, Atlas, Famicom"; A opens
+  each font's copyright line and the licence).
+- **The small print:** **Trademarks**, **Privacy** ("What Game Atlas sends, and what stays on this handheld") and
+  **Beta terms** ("Agreed 11 Dec 2026", your own date). A on each opens the full text in a scrolling sheet over a
+  dimmed page: Up/Down scroll, LB/RB scroll a page, **B** closes it.
+- Nothing in the About list runs past two lines; the old Updates row and the long trademark paragraph are gone.
+
+### BA. A test update that Windows refuses explains why in plain words (#326)
+- **Not visible on a normal update:** only when Windows refuses a test build's certificate. The Game Atlas row then
+  says "Couldn't install the update · The update's certificate isn't trusted on this device. Run
+  Install-GameAtlas.ps1 once; after that, updates install here." instead of Windows' raw "0x80073CF0 … 0x800B0109"
+  message. Builds from 0.27.751 on share one certificate, so updating between them shouldn't hit this.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

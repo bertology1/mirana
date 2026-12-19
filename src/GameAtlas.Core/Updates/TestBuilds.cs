@@ -28,6 +28,12 @@ internal sealed partial class GitHubJson : JsonSerializerContext;
 /// <summary>A newer test build than the one installed, ready to download.</summary>
 public sealed record TestBuild(Version Version, string Tag, Uri Package, long Size, Uri? Notes);
 
+/// <summary>#324: how the Game Atlas row looks: green ✓, the update yellow ↻, in progress, or amber.</summary>
+public enum SelfUpdateTone { Ok, Waiting, Busy, Failed }
+
+/// <summary>#324: the Game Atlas row in Settings › Updates. <see cref="Value"/> is the A action's words or the percent.</summary>
+public sealed record SelfUpdateRow(string Title, string Detail, string? Value, SelfUpdateTone Tone, double? Progress = null);
+
 public enum TestUpdateState
 {
     /// <summary>Not checked yet, or a Store install (the Microsoft Store updates those).</summary>
@@ -94,37 +100,71 @@ public static class TestBuilds
     /// <summary>"0.27.750" (the fourth part is always 0 for a test build).</summary>
     public static string Label(Version v) => $"{v.Major}.{v.Minor}.{v.Build}";
 
-    /// <summary>The Updates row for a test build: its title and detail line.</summary>
-    public static (string Title, string Detail) Row(TestUpdateState state, TestBuild? build, Version installed, double? downloaded, bool installing, string? error)
+    /// <summary>
+    /// #324: Settings › Updates › the Game Atlas row, one row that changes with the update: up to date, available,
+    /// downloading (with its percent and bar), ready (Restart now) and failed (Try again). Never a pop-up.
+    /// </summary>
+    public static SelfUpdateRow Row(TestUpdateState state, TestBuild? build, Version installed, double? downloaded,
+        bool ready, bool installing, string? error, DateTimeOffset? checkedAt = null)
     {
-        var mine = $"Game Atlas {Label(installed)} · test build";
-        if (installing) return ($"Installing test build {Label(build!.Version)}…", "Game Atlas closes, installs it and opens again.");
-        if (downloaded is { } d && build is not null) return ($"Downloading test build {Label(build.Version)}… {d:P0}", "Keep Game Atlas open until it's done.");
-        if (error is not null) return (mine, error);
+        var mine = $"Game Atlas {Label(installed)}";
+        var at = checkedAt is { } c ? $" · checked {c:t}" : "";
+        if (build is { } b)
+        {
+            var next = Label(b.Version);
+            if (installing)
+                return new(mine, $"Game Atlas closes and opens again on {next}", null, SelfUpdateTone.Busy);
+            if (downloaded is { } d)
+            {
+                var size = b.Size > 0 ? $"{Megabytes((long)(b.Size * d))} of {SizeText(b.Size)}" : "Downloading";
+                return new($"Downloading Game Atlas {next}", $"{size} · B leaves this page; it keeps going",
+                    $"{(int)Math.Round(d * 100)}%", SelfUpdateTone.Busy, d);
+            }
+            if (error is not null) return new("Couldn't install the update", error, "Try again", SelfUpdateTone.Failed);
+            if (ready)
+                return new("Restart to finish updating", $"Game Atlas closes and opens again on {next} (about 10 s)", "Restart now", SelfUpdateTone.Waiting);
+            if (state == TestUpdateState.Available)
+                return new($"Update to Game Atlas {next}", $"{SizeText(b.Size)} · Game Atlas restarts when it's done", "Update", SelfUpdateTone.Waiting);
+        }
+        if (error is not null) return new("Couldn't install the update", error, "Try again", SelfUpdateTone.Failed);
         return state switch
         {
-            TestUpdateState.Available when build is not null =>
-                ($"Install test build {Label(build.Version)}", $"A newer test build is ready ({SizeText(build.Size)}). Game Atlas closes, installs it and opens again."),
-            TestUpdateState.Checking => (mine, "Checking for a newer test build…"),
-            TestUpdateState.UpToDate => (mine, "Up to date: this is the newest test build."),
-            TestUpdateState.AotTrial => (mine, "Native AOT trial: install new trial builds by hand. The normal test build updates here."),
-            TestUpdateState.Failed => (mine, "Couldn't reach GitHub to check for a newer test build. X checks again."),
-            _ => (mine, "Not checked yet. X checks for a newer test build."),
+            TestUpdateState.Checking => new(mine, "Checking…", null, SelfUpdateTone.Busy),
+            TestUpdateState.UpToDate => new(mine, "Up to date" + at, "✓", SelfUpdateTone.Ok),
+            TestUpdateState.AotTrial => new(mine, "Native AOT trial: install new trial builds by hand", null, SelfUpdateTone.Ok),
+            TestUpdateState.Failed => new(mine, "Couldn't reach GitHub · X checks again", null, SelfUpdateTone.Failed),
+            _ => new(mine, "Not checked yet · X checks now", null, SelfUpdateTone.Ok),
         };
     }
+
+    private static string Megabytes(long bytes) => $"{bytes / (1024.0 * 1024):0}";
 
     public static string SizeText(long bytes) => bytes >= 1024 * 1024 ? $"{bytes / (1024.0 * 1024):0} MB" : $"{Math.Max(1, bytes / 1024)} KB";
 
     /// <summary>
     /// Why Windows didn't install the package, from the error code of the deployment: an untrusted signature means the
-    /// build was signed with another certificate, which only the install script can trust (it needs admin).
+    /// build was signed with another certificate, which only the install script can trust (it needs admin). Windows
+    /// often reports that as 0x80073CF0 ("package could not be opened") with the certificate code only in the message
+    /// (#326), so the message is checked for it too.
     /// </summary>
-    public static string InstallError(int hresult, string? message) => unchecked((uint)hresult) switch
+    public static string InstallError(int hresult, string? message)
     {
-        0x800B0109 or 0x800B010A or 0x800B0100 => "This build is signed differently. Install it once with Install-GameAtlas.ps1; after that, test builds update here.",
-        0x80073CFB => "This build is already installed.",
-        0x80073D02 => "Close Game Atlas's Game Bar widget, then try again.",
-        0x80073CF9 or 0x80073D05 or 0x80073CF6 => "Windows couldn't install it. Restart the device and try again.",
-        _ => $"Windows couldn't install it (0x{unchecked((uint)hresult):X8}). {message}".Trim(),
-    };
+        var code = unchecked((uint)hresult);
+        if (code is 0x800B0109 or 0x800B010A or 0x800B0100 || Untrusted(message)) return Untrusted();
+        return code switch
+        {
+            0x80073CFB => "This build is already installed.",
+            0x80073D02 => "Close Game Atlas's Game Bar widget, then try again.",
+            0x80073CF9 or 0x80073D05 or 0x80073CF6 => "Windows couldn't install it. Restart the device and try again.",
+            _ => $"Windows couldn't install it (0x{code:X8}). {message}".Trim(),
+        };
+    }
+
+    private static string Untrusted() =>
+        "The update's certificate isn't trusted on this device. Run Install-GameAtlas.ps1 once; after that, updates install here.";
+
+    private static bool Untrusted(string? message) =>
+        message is not null && (message.Contains("800B0109", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("800B010A", StringComparison.OrdinalIgnoreCase)
+            || message.Contains("800B0100", StringComparison.OrdinalIgnoreCase));
 }

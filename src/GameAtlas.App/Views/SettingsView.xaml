@@ -52,6 +52,8 @@
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock x:Name="PaneTitle" FontSize="32" FontWeight="Bold" Foreground="#FFF4F7FA" />
                         <TextBlock x:Name="PaneText" FontSize="18" Foreground="#FFC9D2DC" Margin="0,6,0,0" TextWrapping="Wrap" />
+                        <!-- #324: Settings › Updates' status ("1 update waiting · checked 3:10 PM"). -->
+                        <TextBlock x:Name="PaneStatus" FontSize="16" Foreground="{StaticResource AccentLineBrush}" Margin="0,4,0,0" Visibility="Collapsed" />
                     </StackPanel>
                 </StackPanel>
 

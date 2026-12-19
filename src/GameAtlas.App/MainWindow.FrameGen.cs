@@ -35,7 +35,7 @@ public sealed partial class MainWindow
         GameOptions.LsSetupRequested += () => _ = RunLsSetupAsync();
         GameOptions.LsRestoreRequested += () => _ = OfferLsRestoreAsync();
         GameOptions.LsOpenRequested += OpenLosslessScaling;
-        GameOptions.UpdateCheckRequested += () => { CloseGameOptions(); Open(Updates); };
+        GameOptions.UpdateCheckRequested += () => { CloseGameOptions(); OpenUpdates(); };
         GameOptions.GameExeChosen += (game, path) => _ = ChooseGameExeAsync(game, path);
         Settings.LsStoreRequested += OpenLsStorePage;
         Settings.LsSetupRequested += () => _ = RunLsSetupAsync();

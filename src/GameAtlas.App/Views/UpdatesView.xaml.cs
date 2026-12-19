@@ -9,18 +9,14 @@ using Windows.System;
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// One place for everything that keeps a gaming PC current: Game Atlas itself (Microsoft Store), Windows
+/// #324: shown in Settings › Updates (this control is no longer a page of its own: <see cref="Rows"/> and
+/// <see cref="HeaderStatus"/> feed the Settings pane, <see cref="Changed"/> redraws it). One place for everything that keeps a gaming PC current: Game Atlas itself (Microsoft Store), Windows
 /// Update, and graphics/handheld drivers. Searching happens here; installing Windows and driver updates is
 /// handed to Windows Settings, which has the rights to do it (Game Atlas runs without admin), and vendor
 /// driver tools are opened directly. Nothing installs or restarts without the user choosing it.
 /// </summary>
 public sealed partial class UpdatesView : UserControl, IInputView
 {
-    public const string ReleaseNotes =
-        "Home shows your games along the top with details below: your play time, when you last played and Your sessions, how you've played it on this device. " +
-        "Your profile picture from Windows or your store profile in the top bar. This Updates page. The artwork picker explains SteamGridDB problems and has a darker, clearer layout. " +
-        "Backgrounds drift slowly (Ken Burns), and the launch screen shows the game's art full screen.";
-
     private SystemIntegration.UpdateCheck? _store;
     private IReadOnlyList<StorePackageUpdate> _storeUpdates = [];
     private double? _storeProgress;
@@ -37,6 +33,10 @@ public sealed partial class UpdatesView : UserControl, IInputView
     public event Action? RestartRequested;
     /// <summary>True when something is waiting (an update or a restart): the dock shows a dot.</summary>
     public event Action<bool>? AttentionChanged;
+    /// <summary>#324: the rows or the status changed (Settings › Updates redraws).</summary>
+    public event Action? Changed;
+    /// <summary>#325: "What's new in 0.27": open the notes in a sheet.</summary>
+    public event Action? NotesRequested;
 
     public nint WindowHandle { get; set; }
 
@@ -48,6 +48,42 @@ public sealed partial class UpdatesView : UserControl, IInputView
 
     public bool NeedsAttention =>
         _store == SystemIntegration.UpdateCheck.Available || _windows.Count > 0 || _drivers.Count > 0 || _restartPending || TestNeedsAttention;
+
+    /// <summary>#324: Settings › Updates' rows: Game Atlas, Windows Update, Drivers.</summary>
+    public IEnumerable<OptionRow> Rows() => BuildRows();
+
+    public bool Checking => _checking;
+
+    /// <summary>Updates waiting: Game Atlas, each Windows and driver update, and a restart.</summary>
+    public int WaitingCount =>
+        (_store == SystemIntegration.UpdateCheck.Available || TestNeedsAttention ? 1 : 0) + _windows.Count + _drivers.Count + (_restartPending ? 1 : 0);
+
+    /// <summary>#324: the accent line under Settings › Updates' title.</summary>
+    public string HeaderStatus
+    {
+        get
+        {
+            if (_checking) return "Checking…";
+            var at = _checkedAt is { } c ? $" · checked {c:t}" : "";
+            var waiting = WaitingCount;
+            if (waiting > 0) return (waiting == 1 ? "1 update waiting" : $"{waiting} updates waiting") + at;
+            return _checkedAt is null ? "Not checked yet · X checks now" : "Everything is up to date" + at;
+        }
+    }
+
+    /// <summary>X in Settings › Updates.</summary>
+    public void CheckAgain()
+    {
+        if (_checking) return;
+        App.Services.Sounds.Play(UiSound.Confirm);
+        _ = CheckAsync();
+    }
+
+    /// <summary>Settings › Updates opened: the first time, check.</summary>
+    public void CheckIfNeverChecked()
+    {
+        if (_checkedAt is null && !_checking) _ = CheckAsync();
+    }
 
     public void OnShown()
     {
@@ -114,23 +150,28 @@ public sealed partial class UpdatesView : UserControl, IInputView
         }
         else
         {
+            var available = _store == SystemIntegration.UpdateCheck.Available;
             var (label, detail) = _storeProgress is { } p ? ($"Installing… {p:P0}", "Game Atlas restarts when the update is done.")
                 : _store switch
                 {
-                    SystemIntegration.UpdateCheck.Available => ("Install the Game Atlas update", "A new version is ready from the Microsoft Store."),
-                    SystemIntegration.UpdateCheck.UpToDate => (version, "Up to date"),
-                    SystemIntegration.UpdateCheck.Failed => (version, "Couldn't reach the Microsoft Store."),
-                    _ => (version, _checking ? "Checking…" : "Not checked yet"),
+                    SystemIntegration.UpdateCheck.Available => ("Update Game Atlas", "A new version is ready from the Microsoft Store"),
+                    SystemIntegration.UpdateCheck.UpToDate => (version, "Up to date" + (_checkedAt is { } at ? $" · checked {at:t}" : "")),
+                    SystemIntegration.UpdateCheck.Failed => (version, "Couldn't reach the Microsoft Store · X checks again"),
+                    _ => (version, _checking ? "Checking…" : "Updates come from the Microsoft Store"),
                 };
             yield return new OptionRow("ga", label)
             {
                 Section = "Game Atlas",
                 Detail = detail,
-                Value = _store == SystemIntegration.UpdateCheck.Available && _storeProgress is null ? "Update" : null,
-                Activate = _store == SystemIntegration.UpdateCheck.Available && _storeProgress is null ? InstallStoreUpdate : null,
+                Glyph = available ? "\uE72C" : "\uE73E",
+                GlyphColor = available ? Windows.UI.Color.FromArgb(255, 0xF5, 0xC5, 0x18) : _store == SystemIntegration.UpdateCheck.UpToDate ? Windows.UI.Color.FromArgb(255, 0x3F, 0xBF, 0x5A) : null,
+                Value = available && _storeProgress is null ? "Update" : null,
+                Help = "Updates come from the Microsoft Store.",
+                Activate = available && _storeProgress is null ? InstallStoreUpdate : _storeProgress is null ? OpenStorePage : null,
+                ActivateHint = available ? "Update" : "Microsoft Store",
             };
+            yield return NotesRow();
         }
-        yield return new OptionRow("notes", $"What's new in {SystemIntegration.Version}") { Section = "Game Atlas", Detail = ReleaseNotes };
 
         // Windows Update
         yield return new OptionRow("wuStatus", _checking ? "Checking for updates…" : UpdatePolicy.Status(_windows.Count, _restartPending))
@@ -194,6 +235,24 @@ public sealed partial class UpdatesView : UserControl, IInputView
             yield return new OptionRow("drvNone", "No driver updates found") { Section = "Drivers" };
     }
 
+    /// <summary>"What's new in 0.27": the installed version's notes, in a sheet.</summary>
+    private OptionRow NotesRow() => new("notes", $"What's new in {GameAtlas.Core.Terms.AboutTexts.WhatsNewVersion}")
+    {
+        Section = "Game Atlas",
+        Opens = true,
+        Activate = () => NotesRequested?.Invoke(),
+    };
+
+    private void OpenStorePage()
+    {
+        try
+        {
+            var family = Windows.ApplicationModel.Package.Current.Id.FamilyName;
+            _ = Launcher.LaunchUriAsync(new Uri($"ms-windows-store://pdp/?PFN={family}"));
+        }
+        catch (Exception) { Toast?.Invoke("Couldn't open the Microsoft Store."); }
+    }
+
     private static string Describe(UpdateItem u) =>
         string.Join(" · ", new[] { u.Kb, u.SizeText, u.MayNeedRestart ? "may need a restart" : null, u.Optional ? "optional" : null }
             .Where(s => !string.IsNullOrEmpty(s)));
@@ -253,7 +312,8 @@ public sealed partial class UpdatesView : UserControl, IInputView
 
     private void Rebuild(bool resetFocus = false)
     {
-        StatusText.Text = _checking ? "Checking…" : NeedsAttention ? "Updates are waiting" : _checkedAt is null ? "" : "Everything is up to date";
+        StatusText.Text = HeaderStatus;
         List.SetRows(BuildRows(), resetFocus);
+        Changed?.Invoke();
     }
 }

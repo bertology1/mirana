@@ -128,7 +128,12 @@ public sealed partial class MainWindow : Window
         Settings.SettingsChanged += s => _ = ChangeSettingsAsync(s);
         Settings.Toast += ShowToast;
         Settings.ApiKeyRequested += service => _ = AskForApiKeyAsync(service);
-        Settings.UpdatesRequested += () => Open(Updates);
+        Settings.UpdatesSource = Updates; // #324: Updates is a Settings category
+        Settings.SheetRequested += (title, sections) => { _services.Sounds.Play(UiSound.Open); TextSheet.Show(title, sections); }; // #325
+        Settings.FontLicenceRequested += ShowFontLicences;
+        TextSheet.Sound += sound => _services.Sounds.Play(sound);
+        Updates.NotesRequested += () => Settings.ShowWhatsNew();
+        Updates.Changed += () => HintsBar.SetActivity("ga-update", Updates.TestActivity); // #324: the download in the bottom bar
         Settings.SquareArtRequested += OnSquareArtRequested; // #287
         SetupOtherPlatforms(); // #306
         Settings.FontStyleRequested += () => { FontStylePage.SetApplied(_settings.FontStyle); Open(FontStylePage); };
@@ -192,7 +197,7 @@ public sealed partial class MainWindow : Window
             UpdateDot.Visibility = attention ? Visibility.Visible : Visibility.Collapsed;
             if (attention && !was)
                 ShowToast(new GameAtlas.Core.Notifications.Toast("Updates need your attention", GameAtlas.Core.Notifications.ToastKind.Attention, HasAction: true),
-                    () => Open(Updates));
+                    OpenUpdates);
         };
         Updates.WindowHandle = _hwnd;
         ArtPicker.BackRequested += GoBack;
@@ -470,7 +475,7 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen || ChooseDisc.IsOpen) { if (_input.HandleKey(e.Key)) e.Handled = true; return; } // #261, #267, #308
+        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen || ChooseDisc.IsOpen || TextSheet.IsOpen) { if (_input.HandleKey(e.Key)) e.Handled = true; return; } // #261, #267, #308
         if (!_drawers.IsOpen && _current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
         if (_input.HandleKey(e.Key)) e.Handled = true;
     }
@@ -503,6 +508,11 @@ public sealed partial class MainWindow : Window
         if (ChooseDisc.IsOpen)
         {
             ChooseDisc.OnAction(action); // #308: Choose disc keeps the input until A or B
+            return;
+        }
+        if (TextSheet.IsOpen)
+        {
+            TextSheet.OnAction(action); // #325: the sheet keeps the input until B
             return;
         }
         if (_launching)
@@ -607,6 +617,27 @@ public sealed partial class MainWindow : Window
         _history.Push(_current);
         _gamePageFor = game;
         Show(view);
+    }
+
+    /// <summary>#324: Settings › Updates (the Device drawer, the start-up toast, Frame Generation's Check for update).</summary>
+    private void OpenUpdates()
+    {
+        Open(Settings);
+        Settings.ShowUpdates();
+    }
+
+    /// <summary>#325: About › Fonts: each font's licence file, installed beside it, in the sheet.</summary>
+    private void ShowFontLicences()
+    {
+        var files = new List<(string, string)>();
+        foreach (var (name, file) in FontStyles.Licensed)
+        {
+            try { files.Add((name, System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "Assets", "Fonts", file)))); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { CrashLog.Note("About", $"No licence file {file}"); }
+        }
+        if (files.Count == 0) { ShowToast("Couldn't open the licence files."); return; }
+        _services.Sounds.Play(UiSound.Open);
+        TextSheet.Show("Fonts", GameAtlas.Core.Terms.AboutTexts.FontLicences(files));
     }
 
     private void OpenProfileSettings()

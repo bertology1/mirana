@@ -48,7 +48,7 @@
                         <FontIcon Glyph="&#xE713;" FontSize="20" Foreground="#FFF4F7FA" />
                     </Border>
                     <Ellipse x:Name="UpdateDot" Width="10" Height="10" Fill="{StaticResource AccentLineBrush}" VerticalAlignment="Center"
-                             Visibility="Collapsed" ToolTipService.ToolTip="Updates available (View › Updates)" />
+                             Visibility="Collapsed" ToolTipService.ToolTip="Updates available (Settings › Updates)" />
                     <FontIcon x:Name="NetworkIcon" FontSize="22" Foreground="#FFF4F7FA" Visibility="Collapsed" />
                     <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
                         <FontIcon x:Name="BatteryIcon" FontSize="22" Foreground="#FFF4F7FA" />
@@ -101,6 +101,7 @@
             <!-- Uninstall (#267): hold A to confirm, over Game options. Built in code. -->
             <views:UninstallConfirmView x:Name="UninstallConfirm" Grid.RowSpan="2" Canvas.ZIndex="8" />
             <views:ChooseDiscView x:Name="ChooseDisc" Grid.RowSpan="2" Canvas.ZIndex="8" />
+            <views:TextSheetView x:Name="TextSheet" Grid.RowSpan="2" Canvas.ZIndex="8" />
             <views:SteamInstallView x:Name="SteamInstall" Grid.RowSpan="2" Canvas.ZIndex="8" />
 
             <!-- First run (#261): the Beta Terms, full screen over everything but the splash and toasts. Built in code. -->
