@@ -50,7 +50,8 @@ public sealed partial class WidgetPage : UserControl
     private readonly ScrollViewer _scroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Hidden };
     /// <summary>Elements with a 1 px outline when they don't have focus (buttons, #220).</summary>
     private readonly HashSet<FrameworkElement> _outlined = [];
-    private const double Pad = 24, Gap = 16, ButtonHeight = 52;
+    // #341: planned for Game Bar's narrowest compact width (464 epx): 16 px card padding, 8 px between rows.
+    private const double Pad = 16, Gap = 8, ButtonHeight = 52;
     private readonly Border _toast = new() { Visibility = Visibility.Collapsed };
     private readonly DispatcherTimer _toastTimer = new() { Interval = TimeSpan.FromSeconds(2.5) };
     private readonly DispatcherTimer _holdTimer = new() { Interval = TimeSpan.FromMilliseconds(30) };
@@ -73,7 +74,7 @@ public sealed partial class WidgetPage : UserControl
     {
         _app = app;
         _scroll.Content = _body;
-        // #220: 24 px on every side; the scroller sits inside it, so nothing reaches past the content edge.
+        // #220/#341: 16 px on every side; the scroller sits inside it, so nothing reaches past the content edge.
         _root.Padding = new Thickness(Pad);
         _root.Children.Add(_scroll);
         _toast.HorizontalAlignment = HorizontalAlignment.Center;
@@ -603,7 +604,8 @@ public sealed partial class WidgetPage : UserControl
         {
             var tab = tabs[i];
             var selected = tab.Id == active;
-            pills.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            // #341: each pill as wide as its name needs (by length), so every name fits on one line at 464 epx.
+            pills.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(tab.Label.Length + 4, GridUnitType.Star) });
             var pill = new Border
             {
                 Height = 36, CornerRadius = new CornerRadius(18), Background = new SolidColorBrush(selected ? Text : Raised),

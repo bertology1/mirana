@@ -85,7 +85,7 @@ public class ImageTabTests
     {
         var note = ImageTab.DoubleSharpening(Amd with { SharpeningOn = sharpening }, "Ashen Meridian", lsType);
         Assert.Equal(shown, note is not null);
-        if (shown) Assert.Equal($"Lossless Scaling is also sharpening Ashen Meridian ({lsType}). Turn one of them off so the picture isn't sharpened twice.", note);
+        if (shown) Assert.Equal($"Lossless Scaling ({lsType}) is also sharpening this game.", note);
         Assert.Null(ImageTab.DoubleSharpening(Amd with { SharpeningOn = true }, null, "FSR")); // no game running
     }
 

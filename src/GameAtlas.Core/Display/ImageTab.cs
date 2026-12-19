@@ -251,7 +251,7 @@ public static class ImageTab
     {
         if (!s.SharpeningSupported || !s.SharpeningOn || gameTitle is null) return null;
         if (lsScalingType is not (LsScaling.Ls1 or LsScaling.Fsr)) return null;
-        return $"Lossless Scaling is also sharpening {gameTitle} ({lsScalingType}). Turn one of them off so the picture isn't sharpened twice.";
+        return $"Lossless Scaling ({lsScalingType}) is also sharpening this game."; // #341: short enough for 464 epx
     }
 
     /// <summary>The next multiple of <paramref name="step"/> in the pressed direction (103 → 105 or 100).</summary>

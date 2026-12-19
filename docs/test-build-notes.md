@@ -399,6 +399,14 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - Restart the device: the added game is still there.
 - **Not in this build:** "Show programs from the Start menu" in step 1.
 
+### BM. Widget fits Game Bar's narrowest compact width (#341)
+- Start a game, Win+G (or the Xbox button) for Game Bar in compact mode, select Game Atlas. The card is tighter: 16 px
+  edges and 8 px between rows.
+- LT/RT through Lossless Scaling and Image: both tab names fit on one line, no "…", and each tab fits without
+  scrolling in its usual state. If a tab is taller, the D-pad keeps the focused row fully in view.
+- Image tab with sharpening on while Lossless Scaling uses FSR or LS1: the amber note now reads **Lossless Scaling
+  (FSR) is also sharpening this game.**
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
