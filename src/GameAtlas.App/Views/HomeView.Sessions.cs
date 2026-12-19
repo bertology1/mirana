@@ -42,6 +42,8 @@ public sealed partial class HomeView
     private readonly List<FrameworkElement> _barViews = [];
     private FrameworkElement? _glow;
     private TextBlock? _caption;
+    /// <summary>#342: the seven-session bars; left out before the description when Home is short.</summary>
+    private FrameworkElement? _chart;
 
     /// <summary>The play log Home reads; the demo replaces it with its made-up sessions.</summary>
     internal Func<IReadOnlyList<PlaySession>> SessionSource { get; set; } = () => App.Services.Analytics.Sessions.All;
@@ -151,6 +153,7 @@ public sealed partial class HomeView
         _barViews.Clear();
         _glow = null;
         _headline = _totals = _caption = null;
+        _chart = null;
         if (_sessions is not { } s)
         {
             SessionsBlock.Visibility = Visibility.Collapsed;
@@ -227,6 +230,7 @@ public sealed partial class HomeView
             });
         }
         SessionsBlock.Children.Add(chart);
+        _chart = chart;
 
         _caption = Line(TypeScale.Scaled(15), FontWeights.Normal, CaptionColor);
         _caption.Text = s.Caption;

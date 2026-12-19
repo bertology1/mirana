@@ -478,7 +478,8 @@ public sealed partial class HomeView : UserControl, IInputView
         _topGap = Math.Max(0, Math.Round(40 * _scale) - shadow);
         _bottomGap = Math.Round(32 * _scale);
         AnchorDetails();
-        DetailsPanel.Spacing = Math.Round(22 * _scale);
+        _detailsSpacing = Math.Round(22 * _scale);
+        DetailsPanel.Spacing = _detailsSpacing;
         // #148: a 180 px logo area, the logo centred in it vertically.
         _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(736 * _scale * DetailsBoost, vw * 0.52)), Math.Round(180 * _scale * DetailsBoost));
         LogoHost.MinHeight = _logoBox.Height;
@@ -492,6 +493,8 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     private double _topGap = 26, _bottomGap = 64;
+    /// <summary>#342: the gap between the details' parts, before Home makes room for the description.</summary>
+    private double _detailsSpacing = 22;
 
     /// <summary>
     /// #148 (replaces #40/#95's bottom anchoring): the details sit at the top, right under the row, so there's no
@@ -512,7 +515,12 @@ public sealed partial class HomeView : UserControl, IInputView
         if (room > 0 && DetailsPanel.ActualHeight > room && _caption is { Visibility: Visibility.Visible } caption)
             caption.Visibility = Visibility.Collapsed;
         // #332: then the synopsis, so the details never run into the hint bar (150 % text).
-        // #342: first down to one line (cut with "…"), and only then hidden, with a note in the log saying why.
+        // #342: room for the description: the session bars go first, then the gaps tighten, then the description
+        // drops to one line (cut with "…"), and only then is it hidden, with a note in the log saying why.
+        else if (room > 0 && DetailsPanel.ActualHeight > room && _chart is { Visibility: Visibility.Visible } chart)
+            chart.Visibility = Visibility.Collapsed;
+        else if (room > 0 && DetailsPanel.ActualHeight > room && DetailsPanel.Spacing > Math.Round(10 * _scale))
+            DetailsPanel.Spacing = Math.Round(10 * _scale);
         else if (room > 0 && DetailsPanel.ActualHeight > room && SynopsisBlock.Visibility == Visibility.Visible)
         {
             if (SynopsisLine.MaxLines != 1)

@@ -19,6 +19,8 @@ public sealed partial class HomeView
     private void UpdateSynopsis(Game? game)
     {
         _synopsisFor = game?.Id;
+        DetailsPanel.Spacing = _detailsSpacing; // #342: a new game starts with the usual gaps; AnchorDetails tightens them
+
         Show(game is null ? null : App.Services.Synopses.For(game));
         if (game is null || !App.Services.Synopses.Needs(game, DateTimeOffset.UtcNow)) return;
         _ = LookUpAsync(game);
