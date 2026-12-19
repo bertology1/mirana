@@ -263,12 +263,19 @@ public static class ImageTab
 /// <summary>#304: the widget's tabs. Lossless Scaling is per game; Image is the driver's global settings (#305).</summary>
 public static class WidgetTabs
 {
-    public const string LosslessScaling = "ls", Image = "image";
+    public const string LosslessScaling = "ls", Image = "image", Amdnr = Core.Amdnr.AmdnrTab.TabId;
 
-    /// <summary>The tabs to show: Lossless Scaling always, Image only where the driver supports something.</summary>
-    public static IReadOnlyList<string> Available(bool imageSupported) => imageSupported ? [LosslessScaling, Image] : [LosslessScaling];
+    /// <summary>The tabs to show: Lossless Scaling always, Image only where the driver supports something, AMDNR (#340)
+    /// only on a chip it supports.</summary>
+    public static IReadOnlyList<string> Available(bool imageSupported, bool amdnr = false)
+    {
+        var tabs = new List<string> { LosslessScaling };
+        if (imageSupported) tabs.Add(Image);
+        if (amdnr) tabs.Add(Amdnr);
+        return tabs;
+    }
 
-    public static string Label(string tab) => tab == Image ? "Image" : "Lossless Scaling";
+    public static string Label(string tab) => tab switch { Image => "Image", Amdnr => Core.Amdnr.AmdnrTab.Label, _ => "Lossless Scaling" };
 
     /// <summary>LT/RT (or Left/Right on the tab row): the next tab that way, stopping at the ends.</summary>
     public static string Move(IReadOnlyList<string> tabs, string current, int direction)

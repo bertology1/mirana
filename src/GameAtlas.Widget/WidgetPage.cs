@@ -179,6 +179,7 @@ public sealed partial class WidgetPage : UserControl
 
         if (view.Tabs is { Count: > 1 } tabs) AddTabs(tabs, view.Tab);
         if (view.Tab == ImageTab) AddImage(view);
+        else if (view.Tab == AmdnrTab) AddAmdnr(view);
         else
         {
             if (view.GameTitle is not null) _body.Children.Add(Header(view));
@@ -582,14 +583,16 @@ public sealed partial class WidgetPage : UserControl
 
     // ---- #304: tabs; #305: the Image tab ----
 
-    private const string TabsId = "tabs", ImageTab = "image";
+    private const string TabsId = "tabs", ImageTab = "image", AmdnrTab = "amdnr";
     /// <summary>Where focus goes once the broker shows the new tab.</summary>
     private string? _tabFocus;
     /// <summary>The tab a finger went down on, for the tab row's Click.</summary>
     private string? _tabTouched;
 
     private string? FirstRowId(WidgetView view) =>
-        view.Tab == ImageTab ? view.ImageRows.FirstOrDefault()?.Id : FrameGenId;
+        view.Tab == ImageTab ? view.ImageRows.FirstOrDefault()?.Id
+        : view.Tab == AmdnrTab ? (view.AmdnrRows.FirstOrDefault(r => !r.ReadOnly) ?? view.AmdnrRows.FirstOrDefault())?.Id
+        : FrameGenId;
 
     /// <summary>The tab row: LT · pills · RT. The active tab is a white pill with dark text.</summary>
     private void AddTabs(IReadOnlyList<WidgetTabView> tabs, string active)
@@ -693,6 +696,40 @@ public sealed partial class WidgetPage : UserControl
         if (view.ImageError is { } error) _body.Children.Add(AmberNote(error, Error));
     }
 
+    /// <summary>#340: the AMDNR tab: title and credit, the amber risk note (always, above any action), status, actions.</summary>
+    private void AddAmdnr(WidgetView view)
+    {
+        if (view.AmdnrTitle is { } title)
+        {
+            var heading = new StackPanel { Spacing = 2 };
+            heading.Children.Add(Label(title, LabelSize, Text, FontWeights.SemiBold));
+            if (view.AmdnrCredit is { } credit) heading.Children.Add(Label(credit, CaptionSize, Text3, FontWeights.Normal));
+            _body.Children.Add(heading);
+        }
+        foreach (var note in view.AmdnrNotes) _body.Children.Add(AmberNote(note, Amber));
+        string? group = null;
+        foreach (var row in view.AmdnrRows)
+        {
+            if (row.Group is { } g && g != group)
+            {
+                group = g;
+                _body.Children.Add(new TextBlock
+                {
+                    Text = g, FontFamily = Inter, FontSize = CaptionSize, FontWeight = FontWeights.SemiBold,
+                    Foreground = new SolidColorBrush(Text3), Margin = new Thickness(0, 8, 0, -8),
+                });
+            }
+            AddTarget(row.Id, RowElement(row), () => Press(row), row);
+            // The actions' help is always shown: where the launcher opens, when the keys are sent.
+            if (!row.ReadOnly && row.Help is { Length: > 0 } help)
+                _body.Children.Add(new TextBlock
+                {
+                    Text = help, FontFamily = Inter, FontSize = CaptionSize, Foreground = new SolidColorBrush(Text3),
+                    TextWrapping = TextWrapping.WrapWholeWords, Margin = new Thickness(12, -4, 12, 0),
+                });
+        }
+    }
+
     private UIElement AmberNote(string text, Color accent)
     {
         var line = new Grid { ColumnSpacing = 10 };
@@ -778,7 +815,7 @@ public sealed partial class WidgetPage : UserControl
     // ---- Input (#240): rows are Buttons; B, LB and RB stay with Game Bar. ----
 
     private WidgetRowView? FocusedRow() =>
-        _focusId is { } id ? _view?.Rows.Concat(_view.ImageRows).FirstOrDefault(r => r.Id == id) : null;
+        _focusId is { } id ? _view?.Rows.Concat(_view.ImageRows).Concat(_view.AmdnrRows).FirstOrDefault(r => r.Id == id) : null;
 
     /// <summary>Game Bar is open with the widget showing. Set by App: opening puts focus back on the row it was on.</summary>
     public bool GameBarOpen
@@ -868,7 +905,7 @@ public sealed partial class WidgetPage : UserControl
             return;
         }
         // #304: Save (X) and undo (Y) belong to the Lossless Scaling tab only.
-        if (_view?.Tab == ImageTab) return;
+        if (_view?.Tab is ImageTab or AmdnrTab) return;
         switch (e.OriginalKey)
         {
             case VirtualKey.GamepadX or VirtualKey.X:

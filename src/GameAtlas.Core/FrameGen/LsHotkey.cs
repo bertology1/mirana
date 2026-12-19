@@ -256,6 +256,17 @@ public static class LsHotkey
         return (int)pid;
     }
 
+    /// <summary>#340: true when the window in front belongs to the game.</summary>
+    public static bool InFront(Func<nint, bool> isGame) => OperatingSystem.IsWindows() && GetForegroundWindow() is var w && w != 0 && isGame(w);
+
+    /// <summary>#340: presses one key (AMDNR's Home or Insert, an arrow, Enter) if the game is in front.</summary>
+    public static bool PressIfInFront(ushort vk, Func<nint, bool> isGame)
+    {
+        if (!InFront(isGame)) return false;
+        Send([vk]);
+        return true;
+    }
+
     private static HashSet<uint> LsPids()
     {
         var pids = new HashSet<uint>();

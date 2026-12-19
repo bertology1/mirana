@@ -407,6 +407,23 @@ Steam's window must never appear. If it doesn't work, note what the screen said 
 - Image tab with sharpening on while Lossless Scaling uses FSR or LS1: the amber note now reads **Lossless Scaling
   (FSR) is also sharpening this game.**
 
+### BN. AMDNR tab in the widget, without any download (#340)
+Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or base-Z1 device shows no AMDNR tab.
+- Start a game, open Game Atlas in Game Bar, RT until **AMDNR** (the tab after Image). At the top: **AMDNR
+  (third-party)** with "AMDNR by 3zwr1 · Experimental", then the amber note "Unofficial mod, not made by AMD or Game
+  Atlas…". A game with anti-cheat adds a second amber line: "This game uses anti-cheat. AMDNR may get you banned."
+- Adrenalin older than 26.9.1: the Device row says **Needs a driver update** and nothing else is offered.
+- No launcher saved yet: **AMDNR Launcher: Not on this device** and **Get AMDNR Launcher**. A on it opens the official
+  release page on the desktop (Game Atlas downloads nothing). Save AMDNR-Launcher.exe in Downloads.
+- Open Game Bar again: the row shows the launcher's version and **Open AMDNR Launcher**. A opens it on the desktop,
+  not as administrator.
+- Quit the game, install AMDNR into it with the launcher, start the game again: **In <game>** shows AMDNR's version (or
+  Installed), and a **While playing** group appears.
+- **Toggle Neural Rendering**, then close Game Bar: AMDNR toggles (Home key). **Open AMDNR menu**, then close Game
+  Bar: the menu opens (Insert); the D-pad moves in it, A selects, B closes it. Note the game also sees those presses.
+- **Not visible:** the widget log (GameAtlas data folder, broker log) has an "AMDNR:" line with the chip, driver and
+  what was found.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

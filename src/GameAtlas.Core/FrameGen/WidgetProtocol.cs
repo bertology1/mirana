@@ -21,7 +21,7 @@ public static class WidgetProtocol
         RunAction = "action", Hidden = "hidden", Shown = "shown",
         /// <summary>Start a game from "Jump back in" (#220), through Game Atlas; <see cref="ActionKey"/> carries the game id.</summary>
         Play = "play",
-        /// <summary>#304: switch tab; <see cref="ActionKey"/> carries the tab id ("ls" or "image").</summary>
+        /// <summary>#304: switch tab; <see cref="ActionKey"/> carries the tab id ("ls", "image" or "amdnr").</summary>
         Tab = "tab";
     // Operations the broker sends to the widget.
     public const string Update = "update", Launch = "launch";
@@ -106,6 +106,12 @@ public sealed record WidgetView
     public string? ImageNote { get; init; }
     /// <summary>#305: a change the driver refused, shown on the Image tab.</summary>
     public string? ImageError { get; init; }
+
+    /// <summary>#340: the AMDNR tab: its title and credit, amber notes (risk always, anti-cheat when it applies), rows.</summary>
+    public string? AmdnrTitle { get; init; }
+    public string? AmdnrCredit { get; init; }
+    public IReadOnlyList<string> AmdnrNotes { get; init; } = [];
+    public IReadOnlyList<WidgetRowView> AmdnrRows { get; init; } = [];
 }
 
 [JsonSerializable(typeof(WidgetView))]

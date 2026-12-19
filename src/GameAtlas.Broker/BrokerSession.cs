@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using GameAtlas.Core.Amdnr;
 using GameAtlas.Core.Art;
 using GameAtlas.Core.Display;
 using GameAtlas.Core.FrameGen;
@@ -18,7 +19,7 @@ namespace GameAtlas.Broker;
 /// #132); Save profile also stores them as the game's profile in Game Atlas's settings. Unsaved values are put back
 /// when the game closes.
 /// </summary>
-public sealed class BrokerSession(string dataDir)
+public sealed partial class BrokerSession(string dataDir)
 {
     private static readonly TimeSpan Debounce = TimeSpan.FromMilliseconds(700);
 
@@ -61,16 +62,21 @@ public sealed class BrokerSession(string dataDir)
             case WidgetProtocol.Adjust or WidgetProtocol.Press when ImageTab.IsImageRow(row):
                 ChangeImage(row!, op == WidgetProtocol.Press ? null : dir);
                 break;
+            case WidgetProtocol.Press when AmdnrTab.IsRow(row):
+                PressAmdnr(row!);
+                break;
             case WidgetProtocol.Open:
                 await OpenAsync(hwnd, target);
                 break;
             case WidgetProtocol.Shown:
                 _paused = true;
                 OpenedWith();
+                AmdnrShownAgain();
                 break;
             case WidgetProtocol.Hidden:
                 // Back to the game: apply now, so frame generation resumes with the new values (#168: within 2 s).
                 _paused = false;
+                AmdnrHidden();
                 if (_applyPending) await ApplyAsync();
                 var restarted = _wroteSinceShown;
                 if (_model?.Current.IsOn == true) StartScalingByHotkey(restarted);
@@ -225,12 +231,13 @@ public sealed class BrokerSession(string dataDir)
         OpenedWith();
         // #305: the driver's values as they are now (AMD Software may have changed them); #304: the tab used last.
         ReadImage();
+        ReadAmdnr();
         _tab = WidgetTabs.Open(Tabs(), _settings.WidgetTab);
     }
 
     // ---- #304/#305: tabs and the Image tab --------------------------------------------------------------------
 
-    private IReadOnlyList<string> Tabs() => WidgetTabs.Available(_imageState?.AnySupported == true);
+    private IReadOnlyList<string> Tabs() => WidgetTabs.Available(_imageState?.AnySupported == true, AmdnrShown);
 
     private void ReadImage()
     {
@@ -252,6 +259,7 @@ public sealed class BrokerSession(string dataDir)
         _tab = tab;
         Log.Write($"Widget: tab {WidgetTabs.Label(tab)}");
         if (tab == WidgetTabs.Image) ReadImage();
+        if (tab == WidgetTabs.Amdnr) ReadAmdnr();
         try { _settings = await _store.UpdateAsync(latest => latest with { WidgetTab = tab }); }
         catch (Exception ex) { Log.Write($"Tab not saved: {ex.Message}"); }
     }
@@ -456,11 +464,11 @@ public sealed class BrokerSession(string dataDir)
     {
         var tabs = Tabs();
         if (!tabs.Contains(_tab)) _tab = tabs[0];
-        if (tabs.Count < 2 || _imageState is not { } s) return view with { Tab = WidgetTabs.LosslessScaling };
+        if (tabs.Count < 2) return view with { Tab = WidgetTabs.LosslessScaling };
+        view = WithAmdnr(view with { Tabs = tabs.Select(t => new WidgetTabView(t, WidgetTabs.Label(t))).ToList(), Tab = _tab });
+        if (_imageState is not { AnySupported: true } s) return view;
         return view with
         {
-            Tabs = tabs.Select(t => new WidgetTabView(t, WidgetTabs.Label(t))).ToList(),
-            Tab = _tab,
             ImageTopLine = ImageTab.TopLine,
             ImageRows = ImageTab.Rows(s),
             ImageNote = ImageTab.DoubleSharpening(s, _game?.Title, _model?.Current.ScalingType),
