@@ -424,6 +424,16 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 - **Not visible:** the widget log (GameAtlas data folder, broker log) has an "AMDNR:" line with the chip, driver and
   what was found.
 
+### BO. Wikipedia descriptions show on Home (#342, reported on 0.27.772.0)
+- Home: move through several of your games, pausing a moment on each the first time. Most now show one or two lines
+  with **From Wikipedia** under them. Games whose article has no story section show what the game is ("… is a 2020
+  roguelike action game developed by …").
+- A game whose store title differs from its article (a "Remastered" title, or one with ™ or ®) can now show one too.
+- Games that showed nothing before are looked up again once.
+- On a short screen the description first shrinks to one line ending in "…", and only hides when there's still no
+  room.
+- **Not visible:** when it has to hide, log.txt gets a "Synopsis: hidden: no room" line with the sizes.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

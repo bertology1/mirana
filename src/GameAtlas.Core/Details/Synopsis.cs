@@ -37,6 +37,20 @@ public static partial class SynopsisText
         return null;
     }
 
+    /// <summary>
+    /// #342: what Home shows: the story's start (<see cref="Section"/>) when the article has one, else the article's
+    /// opening paragraph (what the game is), with notes in brackets ("(Japanese: …)", "(stylized as …)") taken out.
+    /// </summary>
+    public static string? Description(string extract) =>
+        Trim(Section(extract)) ?? Trim(Lead(extract) is { } lead ? Parenthetical().Replace(lead, "") : null);
+
+    /// <summary>The first paragraph before the first heading.</summary>
+    public static string? Lead(string extract) =>
+        extract.Replace("\r\n", "\n").Split('\n').Select(l => l.Trim()).TakeWhile(l => !Heading().IsMatch(l)).FirstOrDefault(l => l.Length > 0);
+
+    /// <summary>#342: ™, ® and © aren't part of the title Wikipedia knows.</summary>
+    public static string SearchTitle(string title) => Spaces().Replace(title.Replace("™", " ").Replace("®", " ").Replace("©", " "), " ").Trim();
+
     /// <summary>The headings and bodies of a plain-text extract, in order; text before the first heading is left out.</summary>
     public static IReadOnlyList<(string Title, string Body)> Sections(string extract)
     {
@@ -151,6 +165,8 @@ public static partial class SynopsisText
     private static partial Regex Heading();
     [GeneratedRegex(@"\s*\[[^\]]*\]")]
     private static partial Regex Bracketed();
+    [GeneratedRegex(@"\s*\((?:[^()]|\([^()]*\))*\)")]
+    private static partial Regex Parenthetical();
     [GeneratedRegex(@"\s+")]
     private static partial Regex Spaces();
     [GeneratedRegex(@"^(?:[A-Z]\.|Dr\.|Mr\.|Mrs\.|Ms\.|St\.|Jr\.|Sr\.|vs\.|e\.g\.|i\.e\.|U\.S\.|c\.)$")]
@@ -171,6 +187,8 @@ public sealed record SynopsisEntry
     public string? Own { get; init; }
     /// <summary>The title the lookup used; a different title (Wrong game? changed the match) looks up again.</summary>
     public string? ForTitle { get; init; }
+    /// <summary>#342: the lookup rules the answer came from; an empty answer from older rules is looked up again.</summary>
+    public int Rules { get; init; }
 }
 
 /// <summary>What Home shows: the text, and whether to credit Wikipedia under it.</summary>
@@ -186,6 +204,9 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
 {
     /// <summary>How long a looked-up answer (text or none) is kept before it's checked again.</summary>
     public static readonly TimeSpan Refresh = TimeSpan.FromDays(180);
+
+    /// <summary>#342: raised when the lookup finds more than before (2: the lead, redirects).</summary>
+    public const int CurrentRules = 2;
 
     /// <summary>Wikidata classes taken as "a video game": video game, remake, remaster, expansion.</summary>
     private static readonly HashSet<string> VideoGame = ["Q7889", "Q4393107", "Q65963104", "Q209163"];
@@ -213,6 +234,13 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
         Save(cache);
     }
 
+    /// <summary>The demo (CI screenshots): a Wikipedia-style description, kept in memory only, never looked up.</summary>
+    public void Seed(Game game, string text)
+    {
+        var cache = _cache ??= Load();
+        cache[game.Id] = new SynopsisEntry { Text = text, Article = game.Title, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules };
+    }
+
     /// <summary>The player's own description for the game, if any.</summary>
     public string? Own(Game game) => (_cache ??= Load()).TryGetValue(game.Id, out var e) ? e.Own : null;
 
@@ -220,7 +248,8 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     public bool Needs(Game game, DateTimeOffset now)
     {
         var cache = _cache ??= Load();
-        return !cache.TryGetValue(game.Id, out var e) || e.ForTitle != game.Title || now - e.CheckedAt > Refresh;
+        return !cache.TryGetValue(game.Id, out var e) || e.ForTitle != game.Title || now - e.CheckedAt > Refresh
+            || (e.Text is null && e.Rules < CurrentRules);
     }
 
     /// <summary>Looks the game up if it needs it. True when the answer changed what Home shows.</summary>
@@ -236,7 +265,7 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
             if (!certain && text is null && article is null) return false; // couldn't reach Wikipedia: try again later
             var cache = _cache!;
             cache.TryGetValue(game.Id, out var e);
-            cache[game.Id] = (e ?? new SynopsisEntry()) with { Text = text, Article = article, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title };
+            cache[game.Id] = (e ?? new SynopsisEntry()) with { Text = text, Article = article, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules };
             Save(cache);
             Log?.Invoke($"{game.Title}: {(text is null ? "no synopsis" : "synopsis")} ({article ?? "no certain article"})");
             return For(game) != before;
@@ -252,29 +281,39 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     /// <summary>(text, article, certain): certain is true when Wikipedia answered, whether or not there was a synopsis.</summary>
     private async Task<(string? Text, string? Article, bool Certain)> FindAsync(Game game, CancellationToken ct)
     {
+        var title = SynopsisText.SearchTitle(game.Title);
         var search = await GetAsync("https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=5&format=json&formatversion=2&srsearch="
-            + Uri.EscapeDataString(game.Title + " (video game)"), ct);
+            + Uri.EscapeDataString(title + " (video game)"), ct);
         if (search is null) return (null, null, false);
         var titles = search.Value.GetProperty("query").GetProperty("search").EnumerateArray()
-            .Select(r => r.GetProperty("title").GetString() ?? "").Where(t => SynopsisText.SameTitle(t, game.Title)).ToList();
-        if (titles.Count == 0) return (null, null, true);
-        // "Title (video game)" is the surer article when both it and a plain "Title" come back.
-        var article = titles.OrderByDescending(t => t.Contains("video game", StringComparison.OrdinalIgnoreCase)).First();
+            .Select(r => r.GetProperty("title").GetString() ?? "").Where(t => SynopsisText.SameTitle(t, title)).ToList();
+        // "Title (video game)" is the surer article when both it and a plain "Title" come back. #342: with no exact
+        // title, the title itself is tried as an article (Wikipedia's redirects lead from store titles to the game).
+        var candidates = titles.Count > 0
+            ? [titles.OrderByDescending(t => t.Contains("video game", StringComparison.OrdinalIgnoreCase)).First()]
+            : new List<string> { title + " (video game)", title };
 
-        var page = await GetAsync("https://en.wikipedia.org/w/api.php?action=query&prop=extracts%7Cpageprops&explaintext=1&exsectionformat=wiki&redirects=1&format=json&formatversion=2&titles="
-            + Uri.EscapeDataString(article), ct);
-        if (page is null) return (null, null, false);
-        var p = page.Value.GetProperty("query").GetProperty("pages")[0];
-        var extract = p.TryGetProperty("extract", out var x) ? x.GetString() ?? "" : "";
-        var item = p.TryGetProperty("pageprops", out var props) && props.TryGetProperty("wikibase_item", out var q) ? q.GetString() : null;
-        if (item is null) return (null, article, true);
+        string? found = null;
+        foreach (var candidate in candidates)
+        {
+            var page = await GetAsync("https://en.wikipedia.org/w/api.php?action=query&prop=extracts%7Cpageprops&explaintext=1&exsectionformat=wiki&redirects=1&format=json&formatversion=2&titles="
+                + Uri.EscapeDataString(candidate), ct);
+            if (page is null) return (null, null, false);
+            var p = page.Value.GetProperty("query").GetProperty("pages")[0];
+            if (p.TryGetProperty("missing", out _)) continue;
+            var article = p.TryGetProperty("title", out var t) ? t.GetString() ?? candidate : candidate;
+            found ??= article;
+            var extract = p.TryGetProperty("extract", out var x) ? x.GetString() ?? "" : "";
+            var item = p.TryGetProperty("pageprops", out var props) && props.TryGetProperty("wikibase_item", out var q) ? q.GetString() : null;
+            if (item is null) continue;
 
-        var entity = await GetAsync($"https://www.wikidata.org/wiki/Special:EntityData/{Uri.EscapeDataString(item)}.json", ct);
-        if (entity is null) return (null, null, false);
-        if (!IsVideoGame(entity.Value, item)) return (null, article, true);
-        if (game.Other is { } other && !SynopsisText.NamesPlatform(extract, other.Platform)) return (null, article, true);
-
-        return (SynopsisText.Trim(SynopsisText.Section(extract)), article, true);
+            var entity = await GetAsync($"https://www.wikidata.org/wiki/Special:EntityData/{Uri.EscapeDataString(item)}.json", ct);
+            if (entity is null) return (null, null, false);
+            if (!IsVideoGame(entity.Value, item)) continue;
+            if (game.Other is { } other && !SynopsisText.NamesPlatform(extract, other.Platform)) return (null, article, true);
+            return (SynopsisText.Description(extract), article, true);
+        }
+        return (null, found, true);
     }
 
     private static bool IsVideoGame(JsonElement entity, string item)

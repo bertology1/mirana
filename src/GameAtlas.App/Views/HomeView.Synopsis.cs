@@ -53,13 +53,17 @@ public sealed partial class HomeView
         SynopsisCredit.Visibility = synopsis.FromWikipedia ? Visibility.Visible : Visibility.Collapsed;
         var width = SessionsBlock.MaxWidth is > 0 and < double.PositiveInfinity ? SessionsBlock.MaxWidth : 820;
         SynopsisLine.MaxWidth = width;
-        SynopsisLine.Text = FitTwoLines(synopsis.Text, width);
+        SynopsisLine.MaxLines = 2;
+        var fitted = FitTwoLines(synopsis.Text, width);
+        // #342: a first sentence too long for two lines is cut at a word with "…" rather than not shown at all.
+        SynopsisLine.TextTrimming = fitted.Length > 0 ? TextTrimming.None : TextTrimming.WordEllipsis;
+        SynopsisLine.Text = fitted.Length > 0 ? fitted : synopsis.Text;
         SynopsisBlock.Visibility = SynopsisLine.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>
     /// The text if it fits in two lines at this width; otherwise up to the last whole sentence that does, with no "…".
-    /// A first sentence that doesn't fit shows nothing rather than a cut one.
+    /// Empty when even the first sentence doesn't fit (Show then cuts it with "…", #342).
     /// </summary>
     private string FitTwoLines(string text, double width)
     {

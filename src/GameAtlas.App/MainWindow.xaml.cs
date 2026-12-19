@@ -364,6 +364,9 @@ public sealed partial class MainWindow : Window
         var games = _demoLibrary.Games;
         var demoSessions = GameAtlas.Core.Demo.DemoAnalytics.Create(games, DateTimeOffset.Now).Sessions;
         Home.SessionSource = () => demoSessions; // #284: Home's Your sessions in the screenshots
+        // #342: Home's Wikipedia description in the screenshots (made up; nothing is looked up in the demo).
+        foreach (var g in games.Take(6))
+            _services.Synopses.Seed(g, $"{g.Title} is an action role-playing game set in a drowned kingdom. A lone cartographer maps the ruins as the tide returns each night.");
         ShowGames(games);
         if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-crash-report", StringComparison.OrdinalIgnoreCase)))
             ShowDemoCrashReport(); // CI screenshots of the prompt (#36); nothing is sent

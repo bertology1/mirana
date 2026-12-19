@@ -512,8 +512,20 @@ public sealed partial class HomeView : UserControl, IInputView
         if (room > 0 && DetailsPanel.ActualHeight > room && _caption is { Visibility: Visibility.Visible } caption)
             caption.Visibility = Visibility.Collapsed;
         // #332: then the synopsis, so the details never run into the hint bar (150 % text).
+        // #342: first down to one line (cut with "…"), and only then hidden, with a note in the log saying why.
         else if (room > 0 && DetailsPanel.ActualHeight > room && SynopsisBlock.Visibility == Visibility.Visible)
-            SynopsisBlock.Visibility = Visibility.Collapsed;
+        {
+            if (SynopsisLine.MaxLines != 1)
+            {
+                SynopsisLine.MaxLines = 1;
+                SynopsisLine.TextTrimming = TextTrimming.WordEllipsis;
+            }
+            else
+            {
+                SynopsisBlock.Visibility = Visibility.Collapsed;
+                CrashLog.Note("Synopsis", $"hidden: no room (details {DetailsPanel.ActualHeight:0} px, room {room:0} px)");
+            }
+        }
     }
 
     /// <summary>

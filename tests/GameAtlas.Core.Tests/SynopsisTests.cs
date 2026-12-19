@@ -175,3 +175,78 @@ public class AiRulesTests
         Assert.Equal("Runs while charging (slower on this device)", GameAtlas.Core.Ai.AiRules.Describe(gpu));
     }
 }
+
+/// <summary>#342: descriptions for games with no story section, and store titles that differ from the article.</summary>
+public class SynopsisLookupTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "ga-synopsis2-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_dir, true); } catch (DirectoryNotFoundException) { }
+    }
+
+    private const string NoPlot = """
+        Hades (stylized as HADES) is a 2020 roguelike action game developed and published by Supergiant Games. Players control Zagreus as he attempts to escape the underworld.
+
+        == Gameplay ==
+        Players fight through rooms.
+        """;
+
+    [Fact]
+    public void No_story_section_uses_the_lead_without_bracketed_notes()
+    {
+        Assert.Equal("Hades is a 2020 roguelike action game developed and published by Supergiant Games.", SynopsisText.Description(NoPlot)![..82]);
+        Assert.DoesNotContain("stylized", SynopsisText.Description(NoPlot));
+        Assert.Equal("Final Fantasy VII is a 1997 role-playing game.",
+            SynopsisText.Description("Final Fantasy VII (Japanese: ファイナルファンタジーVII (Hepburn: Fainaru))  is a 1997 role-playing game.\n== Plot ==\n"));
+        Assert.Null(SynopsisText.Description("== Gameplay ==\nMatch three gems."));
+    }
+
+    [Fact]
+    public void Trademark_signs_are_dropped_from_the_title()
+    {
+        Assert.Equal("ELDEN RING", SynopsisText.SearchTitle("ELDEN RING™"));
+        Assert.Equal("Tom Clancy's The Division 2", SynopsisText.SearchTitle("Tom Clancy's® The Division 2"));
+    }
+
+    private static Func<string, string?> Wiki(bool searchFinds, string extract) => url =>
+        url.Contains("list=search") ? (searchFinds ? """{"query":{"search":[{"title":"Hades (video game)"}]}}""" : """{"query":{"search":[{"title":"Something Else"}]}}""")
+        : url.Contains("prop=extracts") && url.Contains("Remastered%20%28video%20game%29") ? """{"query":{"pages":[{"title":"Spirit Tide Remastered (video game)","missing":true}]}}"""
+        : url.Contains("prop=extracts") ? "{\"query\":{\"pages\":[{\"title\":\"Hades (video game)\",\"pageprops\":{\"wikibase_item\":\"Q1\"},\"extract\":" + System.Text.Json.JsonSerializer.Serialize(extract) + "}]}}"
+        : url.Contains("wikidata") ? """{"entities":{"Q1":{"claims":{"P31":[{"mainsnak":{"datavalue":{"value":{"id":"Q7889"}}}}]}}}}"""
+        : null;
+
+    private static Game G(string title) => new() { Id = "g-" + title, Store = StoreId.Steam, StoreGameId = title, Title = title, Launch = new UriLaunch("x:") };
+
+    [Fact]
+    public async Task A_store_title_reaches_the_article_through_redirects()
+    {
+        var service = new SynopsisService(new HttpClient(new FakeHttp(Wiki(false, NoPlot))), Path.Combine(_dir, "a.json"), "x");
+        var game = G("Spirit Tide Remastered");
+        Assert.True(await service.LookupAsync(game));
+        Assert.StartsWith("Hades is a 2020", service.For(game)!.Text);
+    }
+
+    [Fact]
+    public void Empty_answers_from_the_older_rules_are_looked_up_again()
+    {
+        var file = Path.Combine(_dir, "old.json");
+        Directory.CreateDirectory(_dir);
+        var game = G("Hades");
+        File.WriteAllText(file, "{\"g-Hades\":{\"CheckedAt\":\"" + DateTimeOffset.UtcNow.ToString("o") + "\",\"ForTitle\":\"Hades\"}}");
+        var service = new SynopsisService(new HttpClient(new FakeHttp(_ => null)), file, "x");
+        Assert.True(service.Needs(game, DateTimeOffset.UtcNow));
+    }
+
+    private sealed class FakeHttp(Func<string, string?> answer) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            var body = answer(request.RequestUri!.ToString());
+            return Task.FromResult(body is null
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.ServiceUnavailable)
+                : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) });
+        }
+    }
+}

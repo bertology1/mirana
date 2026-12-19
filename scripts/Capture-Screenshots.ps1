@@ -190,7 +190,7 @@ function Open-HomeLayout {
 }
 function Show-LayoutLog([string] $step) {
     $f = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\log.txt"
-    if (Test-Path $f) { Write-Host "--- log.txt, Home layout lines ($step) ---"; Get-Content $f | Select-String 'Home layout' | Select-Object -Last 8 | ForEach-Object { Write-Host $_.Line } }
+    if (Test-Path $f) { Write-Host "--- log.txt, Home layout lines ($step) ---"; Get-Content $f | Select-String 'Home layout|Synopsis' | Select-Object -Last 8 | ForEach-Object { Write-Host $_.Line } }
     $c = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
     if (Test-Path $c) { Get-Content $c | Select-String 'Home layout' -Context 0, 6 | Select-Object -Last 2 | ForEach-Object { Write-Host $_ } }
 }
