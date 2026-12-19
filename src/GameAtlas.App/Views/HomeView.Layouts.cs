@@ -204,16 +204,18 @@ public sealed partial class HomeView
         AutomationProperties.SetName(WallStrip, game is null ? "" : $"{game.Title}. {WallFacts.Text}");
     }
 
+    /// <summary>Scrolls only as far as needed to show the focused poster with its focus glow; the top row scrolls to 0.</summary>
     private void BringWallIntoView(bool animate)
     {
         if (_wallIndex >= _wallTiles.Count) return;
-        var tile = _wallTiles[_wallIndex];
-        if (_wallIndex < WallColumns) { WallScroller.ChangeView(null, 0, null, !animate); return; }
-        tile.StartBringIntoView(new BringIntoViewOptions
-        {
-            AnimationDesired = animate && Motion.Allowed,
-            TopOffset = _wallPad, BottomOffset = _wallPad,
-        });
+        var h = TileGrid.PosterHeight(_wallTile);
+        var row = _wallIndex / WallColumns;
+        var top = row * (h + _wallRowGap); // the tile's top minus the pad above it
+        var bottom = top + h + 2 * _wallPad;
+        var offset = WallScroller.VerticalOffset;
+        var view = WallScroller.ViewportHeight;
+        double? to = row == 0 ? 0 : top < offset ? top : bottom > offset + view ? bottom - view : null;
+        if (to is { } y) WallScroller.ChangeView(null, Math.Max(0, y), null, !(animate && Motion.Allowed));
     }
 
     /// <summary>The grid's D-pad: Up from the top row goes to the top bar, B back to the first game.</summary>
