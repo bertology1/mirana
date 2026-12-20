@@ -5,6 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-20 | 0.27.777.0 | Home: obvious lines along the top and bottom of the page area, where it meets the top bar and the bottom bar. They should go, so Home runs seamlessly into both bars. | Noted |
 | 2026-12-20 | 0.27.777.0 | Wall of Fame with Square artwork on Home: the square tiles are small (same width as the posters, so shorter) and leave the screen under-used. The wall should always fill the whole screen and use the space available. | #347 |
 | 2026-12-19 | 0.27.772.0 | Home doesn't show game descriptions from Wikipedia (#332). | #342 — fix in next build (BO) |
 | 2026-12-19 | 0.27.768.0 | Wall of Fame (Home layout) doesn't show square artwork: its grid shows posters even with Square artwork on Home on. | Noted — fix in next build (BQ) |
