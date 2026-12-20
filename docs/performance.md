@@ -62,6 +62,6 @@ open an issue for each measure that misses its target.
 
 ## Native AOT (#316)
 
-The release package stays on ReadyToRun. CI also builds a Native AOT trial package (GameAtlas-test-aot-x64) to
+The release package stays on ReadyToRun. CI can also build a Native AOT trial package (GameAtlas-test-aot-x64; paused for now, see the `aot` job in ci.yml) to
 compare: install it, take the numbers above, and keep AOT only if every screen works and cold start and idle memory
 improve. The outcome goes here.
