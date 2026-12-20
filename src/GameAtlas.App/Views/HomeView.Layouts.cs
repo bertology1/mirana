@@ -116,6 +116,17 @@ public sealed partial class HomeView
         }
     }
 
+    /// <summary>#351: the element that holds the wall in Home's grid: the edge fade wraps the scroller in grids of its own.</summary>
+    private FrameworkElement WallHost
+    {
+        get
+        {
+            FrameworkElement e = WallScroller;
+            while (e.Parent is FrameworkElement p && !ReferenceEquals(p, Root)) e = p;
+            return e.Parent is null ? WallScroller : e;
+        }
+    }
+
     private void ApplyLayout(HomeLayout layout)
     {
         var focused = Selected?.Id;
@@ -151,8 +162,8 @@ public sealed partial class HomeView
         WallStrip.Visibility = wall && !IsStage && _games.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         WallScroller.Visibility = wall && _games.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         Grid.SetRowSpan(DetailsPanel, IsStage ? 2 : 1);
-        Grid.SetRowSpan(WallScroller, IsStage ? 2 : 1);
-        Grid.SetRow(WallScroller, IsStage ? 0 : 1);
+        Grid.SetRowSpan(WallHost, IsStage ? 2 : 1);
+        Grid.SetRow(WallHost, IsStage ? 0 : 1);
         // #348: a soft fade from the details into the grid, darker under the tiles.
         WallScroller.Background = IsStage ? new LinearGradientBrush
         {
@@ -333,6 +344,13 @@ public sealed partial class HomeView
         var bottom = top + h + 2 * _wallPad;
         var offset = WallScroller.VerticalOffset;
         var view = WallScroller.ViewportHeight;
+        // #351: clear of the soft edges too (they show only while there's more to scroll), unless that can't fit.
+        var lastRow = row == (_wallTiles.Count - 1) / WallColumns;
+        var fadeTop = EdgeFade.Top + EdgeFade.Clearance - _wallPad;
+        var fadeBottom = lastRow ? 0 : EdgeFade.Bottom + EdgeFade.Clearance - _wallPad;
+        if (bottom - top + fadeTop + fadeBottom > view) fadeTop = fadeBottom = 0;
+        top -= fadeTop;
+        bottom += fadeBottom;
         double? to = row == 0 ? 0 : top < offset ? top : bottom > offset + view ? bottom - view : null;
         if (to is { } y) WallScroller.ChangeView(null, Math.Max(0, y), null, !(animate && Motion.Allowed));
     }
