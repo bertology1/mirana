@@ -36,7 +36,7 @@ public sealed partial class MainWindow
         try
         {
             var picked = _settings.CloseBeforeGamesApps;
-            var running = await Task.Run(ReadyReader.Background);
+            var running = await Task.Run(() => ReadyReader.Background());
             var toClose = ReadyToPlay.ToClose(running, picked);
             if (toClose.Count == 0) return;
             var names = string.Join(", ", toClose.Select(a => a.Name));

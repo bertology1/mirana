@@ -127,11 +127,11 @@ public sealed partial class CleanupView : UserControl, IInputView
         {
             var (roots, categories, facts, drive) = await Task.Run(() =>
             {
-                var roots = ReadyReader.Roots(dataDir);
-                var categories = Cleanup.Scan(roots, CleanupDisk.Instance, DateTime.UtcNow, cts.Token);
-                ReadyFacts? facts = null;
-                try { facts = ReadyReader.Facts(); } catch (Exception ex) { CrashLog.Write("Get ready to play", ex); }
-                return (roots, categories, facts, ReadyReader.SystemDrive());
+                var r = ReadyReader.Roots(dataDir);
+                var found = Cleanup.Scan(r, CleanupDisk.Instance, DateTime.UtcNow, cts.Token);
+                ReadyFacts? read = null;
+                try { read = ReadyReader.Facts(); } catch (Exception ex) { CrashLog.Write("Get ready to play", ex); }
+                return (r, found, read, ReadyReader.SystemDrive());
             }, cts.Token);
             if (cts.IsCancellationRequested) return;
             _roots = roots;

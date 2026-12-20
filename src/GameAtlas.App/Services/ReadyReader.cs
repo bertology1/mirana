@@ -81,7 +81,7 @@ public static class ReadyReader
             {
                 using var run = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
                 using var approved = root.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run");
-                foreach (var name in run?.GetValueNames() ?? [])
+                foreach (var name in run?.GetValueNames() ?? Array.Empty<string>())
                     if (!Disabled(approved, name)) count++;
             }
             var folder = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
