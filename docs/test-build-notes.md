@@ -570,6 +570,14 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
   goes. With nothing waiting, A on the avatar opens your profile as before.
 - **Not visible:** Narrator reads the avatar as "[name], 2 unread notifications".
 
+### CB. Stage Left: details on the left third, 5 posters across (#348, updated)
+- Settings › Appearance › Home screen › **Stage Left** (its picture now shows five posters across). Go back to Home.
+- **Check:** the game's details take the left **third** of the screen (about 640 px), and the grid takes the right
+  two-thirds with **5 posters per row**, or **4** with Square artwork on Home.
+- The logo is no bigger than about 520 × 200 px. The Wikipedia line can run to three lines; Play and Options stay below it.
+- A game without a logo shows its name, wrapping to two lines, then "…".
+- Settings › Appearance › Text size 150 %: the details side stays readable (at least 600 px wide), and the grid takes the rest.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

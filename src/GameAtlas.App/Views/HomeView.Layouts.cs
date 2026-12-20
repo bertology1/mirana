@@ -18,8 +18,8 @@ namespace GameAtlas.App.Views;
 /// <item>Footlights: the details at the top (larger), the row along the bottom above the hint bar, on the smoke.</item>
 /// <item>Wall of Fame: a poster grid of every Home game, recently played first then A–Z, under a slim strip with the
 /// focused game's name, last session and play time; the backdrop blurred and dimmed (MainWindow).</item>
-/// <item>#348 Stage Left: the focused game's details on the left 2/5 (logo, facts, Your sessions, the Wikipedia line,
-/// Play and Options), and the Wall of Fame's grid filling the right 3/5 (about 4 posters or 3 squares across).</item>
+/// <item>#348 Stage Left: the focused game's details on the left 1/3 (logo, facts, Your sessions, the Wikipedia line,
+/// Play and Options), and the Wall of Fame's grid filling the right 2/3 (about 5 posters or 4 squares across).</item>
 /// </list>
 /// Switching keeps the focused game, cross-fades in 250 ms (at once with Reduce motion), and each layout keeps its own
 /// place: the row its index, the wall its scroll position.
@@ -41,11 +41,11 @@ public sealed partial class HomeView
     /// <summary>True while Home shows the poster grid (the mouse wheel scrolls it rather than moving along a row).</summary>
     internal bool IsWall => _layout is HomeLayout.WallOfFame or HomeLayout.StageLeft;
 
-    /// <summary>#348: Stage Left, the grid on the right 3/5 and the details on the left.</summary>
+    /// <summary>#348: Stage Left, the grid on the right 2/3 and the details on the left 1/3.</summary>
     private bool IsStage => _layout == HomeLayout.StageLeft;
 
-    /// <summary>#348: where Stage Left's grid starts: the left 2/5 of the screen holds the details.</summary>
-    private static double StageSplit(double vw) => Math.Round(vw * 0.4);
+    /// <summary>#348: where Stage Left's grid starts: the left 1/3 of the screen (at least 600 px) holds the details.</summary>
+    private static double StageSplit(double vw) => GameAtlas.Core.Navigation.WallGrid.StageSplit(vw);
 
     /// <summary>Switch layout, keeping the focused game. <paramref name="animate"/>: cross-fade unless Reduce motion.</summary>
     public void SetLayout(HomeLayout layout, bool animate)
@@ -265,7 +265,7 @@ public sealed partial class HomeView
     {
         var raster = XamlRoot?.RasterizationScale ?? 1;
         _wallPad = TileGrid.Pad(_scale) + Math.Round(TileGrid.Glow * _scale);
-        // #348 Stage Left: the grid fills the right 3/5, from just past the split (room for the focus glow) to the page margin.
+        // #348 Stage Left: the grid fills the right 2/3, from just past the split (room for the focus glow) to the page margin.
         var split = IsStage ? StageSplit(vw) : 0;
         var x0 = IsStage ? _wallPad : _left;
         var inner = IsStage ? Math.Max(200, vw - split - _wallPad - _left - 2) : Math.Max(200, vw - 2 * _left - 2);

@@ -59,8 +59,10 @@ public sealed partial class HomeView
         SynopsisCredit.Visibility = synopsis.FromWikipedia ? Visibility.Visible : Visibility.Collapsed;
         var width = SessionsBlock.MaxWidth is > 0 and < double.PositiveInfinity ? SessionsBlock.MaxWidth : 820;
         SynopsisLine.MaxWidth = width;
-        SynopsisLine.MaxLines = 2;
-        var fitted = FitTwoLines(synopsis.Text, width);
+        // #348: Stage Left's narrow column takes up to three lines, so Play and Options stay put; the others two.
+        var lines = IsStage ? 3 : 2;
+        SynopsisLine.MaxLines = lines;
+        var fitted = FitLines(synopsis.Text, width, lines);
         // #342: a first sentence too long for two lines is cut at a word with "…" rather than not shown at all.
         SynopsisLine.TextTrimming = fitted.Length > 0 ? TextTrimming.None : TextTrimming.WordEllipsis;
         SynopsisLine.Text = fitted.Length > 0 ? fitted : synopsis.Text;
@@ -68,10 +70,10 @@ public sealed partial class HomeView
     }
 
     /// <summary>
-    /// The text if it fits in two lines at this width; otherwise up to the last whole sentence that does, with no "…".
+    /// The text if it fits in <paramref name="lines"/> lines at this width; otherwise up to the last whole sentence that does, with no "…".
     /// Empty when even the first sentence doesn't fit (Show then cuts it with "…", #342).
     /// </summary>
-    private string FitTwoLines(string text, double width)
+    private string FitLines(string text, double width, int lines)
     {
         var sentences = GameAtlas.Core.Details.SynopsisText.SplitSentences(text);
         if (sentences.Count == 0) sentences = [text];
@@ -88,7 +90,7 @@ public sealed partial class HomeView
             var candidate = string.Join(" ", sentences.Take(n));
             probe.Text = candidate;
             probe.Measure(new Windows.Foundation.Size(width, double.PositiveInfinity));
-            if (probe.DesiredSize.Height <= line * 2.2) return candidate;
+            if (probe.DesiredSize.Height <= line * (lines + 0.2)) return candidate;
         }
         return "";
     }

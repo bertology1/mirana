@@ -46,13 +46,13 @@ internal static class HomeLayoutPreview
                 Row(canvas, 52);
                 break;
             case HomeLayout.StageLeft:
-                // #348: the details on the left 2/5, a grid of four posters across on the right.
-                Details(canvas, 14, small: false);
-                Box(canvas, 10, 46, 22, 7, 0xC0); // Play
-                Box(canvas, 36, 46, 22, 7, 0x50); // Options
+                // #348: the details on the left 1/3, a grid of five posters across on the right 2/3.
+                Details(canvas, 14, small: true);
+                Box(canvas, 10, 46, 20, 7, 0xC0); // Play
+                Box(canvas, 33, 46, 20, 7, 0x50); // Options
                 for (var r = 0; r < 3; r++)
-                    for (var c = 0; c < 4; c++)
-                        Poster(canvas, 76 + c * 21.5, 10 + r * 26, 17, 23, r == 0 && c == 0);
+                    for (var c = 0; c < 5; c++)
+                        Poster(canvas, 64 + c * 19, 10 + r * 25, 15, 21, r == 0 && c == 0);
                 break;
             default:
                 Box(canvas, 10, 10, 70, 4, 0x80); // the slim strip: name, last session, play time

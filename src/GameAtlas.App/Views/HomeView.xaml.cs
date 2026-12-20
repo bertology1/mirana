@@ -498,9 +498,12 @@ public sealed partial class HomeView : UserControl, IInputView
         _detailsSpacing = Math.Round(22 * _scale);
         DetailsPanel.Spacing = _detailsSpacing;
         // #148: a 180 px logo area, the logo centred in it vertically.
-        // #348: Stage Left's details have the left 2/5 less the margins.
+        // #348: Stage Left's details have the left 1/3 less the margins.
         var detailsWidth = IsStage ? Math.Max(240, StageSplit(vw) - _left - Math.Round(32 * _scale)) : vw - 2 * _left;
-        _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(Math.Min(736 * _scale * DetailsBoost, vw * 0.52), detailsWidth)), Math.Round(180 * _scale * DetailsBoost));
+        _logoBox = IsStage
+            // #348: Stage Left's logo fits within 520 × 200 px (at 1080p).
+            ? new Windows.Foundation.Size(Math.Round(Math.Min(520 * _scale * DetailsBoost, detailsWidth)), Math.Round(200 * _scale * DetailsBoost))
+            : new Windows.Foundation.Size(Math.Round(Math.Min(Math.Min(736 * _scale * DetailsBoost, vw * 0.52), detailsWidth)), Math.Round(180 * _scale * DetailsBoost));
         _logoFull = _logoBox;
         LogoHost.MinHeight = _logoBox.Height;
         PlaceLogo();
@@ -537,7 +540,7 @@ public sealed partial class HomeView : UserControl, IInputView
         DetailsPanel.VerticalAlignment = VerticalAlignment.Top;
         var footlights = _layout == HomeLayout.Footlights;
         // #331 Footlights: the details start on the content line and must stay clear of the row at the bottom.
-        // #348 Stage Left: from the content line, on the left 2/5 (the grid has the rest).
+        // #348 Stage Left: from the content line, on the left 1/3 (the grid has the rest).
         var stageRight = IsStage && XamlRoot is { } xr ? xr.Size.Width - StageSplit(xr.Size.Width) + Math.Round(32 * _scale) : _left;
         DetailsPanel.Margin = footlights || IsStage ? new Thickness(_left, PageLayout.ContentY, stageRight, 0) : new Thickness(_left, _topGap, _left, 0);
         // #284: on a short screen the sessions caption gives way rather than run into the hint bar.

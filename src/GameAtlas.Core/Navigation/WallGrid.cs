@@ -25,12 +25,18 @@ public static class WallGrid
         return columns;
     }
 
-    /// <summary>#348 Stage Left: a poster about 234 px wide (at 1080p), a square about 312 px (close to a poster's area).</summary>
-    public const double StagePoster = 234, StageSquare = 312;
+    /// <summary>#348 Stage Left: a poster about 207 px wide (at 1080p), a square about 262 px (close to a poster's area).</summary>
+    public const double StagePoster = 207, StageSquare = 262;
+
+    /// <summary>#348 Stage Left's details column: the left 1/3 of the screen, never under 600 px, never over half.</summary>
+    public const double StageMinDetails = 600;
+
+    /// <summary>#348: where Stage Left's grid starts: 640 px at 1920, 600 px at 1280 (the minimum), at most half the width.</summary>
+    public static double StageSplit(double width) => Math.Round(Math.Min(width / 2, Math.Max(StageMinDetails, width / 3)));
 
     /// <summary>
-    /// #348: the columns of Stage Left's grid on the right 3/5: as many as keep the tiles near their size at this scale
-    /// (about 4 posters or 3 squares at 1920 × 1080), at least 2, and for square tiles one more while fewer than 1⅓
+    /// #348: the columns of Stage Left's grid on the right 2/3: as many as keep the tiles near their size at this scale
+    /// (about 5 posters or 4 squares at 1920 × 1080), at least 2, and for square tiles one more while fewer than 1⅓
     /// rows fit, so the next row peeks in.
     /// </summary>
     public static int StageColumns(bool square, double width, double height, double scale, double pad = 0, double gapUnit = GapUnit)
