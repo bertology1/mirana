@@ -99,8 +99,9 @@ public sealed partial class HintsBar : UserControl
         ActivityFront.Shadow = new ThemeShadow();
         ActivityFront.Translation = new System.Numerics.Vector3(0, 0, 16);
         ActivityTrack.SizeChanged += (_, _) => { ActivityTrack.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, ActivityTrack.ActualWidth, ActivityTrack.ActualHeight) }; _sweepWidth = -1; ShowActivity(); };
-        ActivityText.SizeChanged += (_, _) => FitTitle();
-        ActivityMore.SizeChanged += (_, _) => FitTitle();
+        // #352: the value is shortened ("of 74 GB" goes) before it ends in "…"; the title is never cut.
+        ActivityDetail.IsTextTrimmedChanged += ShortenValue;
+        TickerDetail.IsTextTrimmedChanged += ShortenValue;
         Unloaded += (_, _) => StopSweep();
         SizeChanged += (_, e) => ActivityPanel.Width = Math.Round(Math.Clamp(e.NewSize.Width * 0.32, 280, 620));
         InitTicker();
@@ -131,11 +132,10 @@ public sealed partial class HintsBar : UserControl
         ShowActivityArt(first, ActivityBoard.Front(Activities.Values).Second, problem ? amber : Accent.Fill);
         ActivityTitle.Foreground = new SolidColorBrush(problem ? amber : Color.FromArgb(255, 0xF4, 0xF7, 0xFA));
         ActivityTitle.Text = first.Title;
-        ActivityDetail.Text = first.Detail ?? "";
+        SetLineValue(ActivityDetail, first.Detail ?? "");
         ActivityDetail.Visibility = string.IsNullOrEmpty(first.Detail) ? Visibility.Collapsed : Visibility.Visible;
         ActivityMore.Visibility = more is null ? Visibility.Collapsed : Visibility.Visible;
         ActivityMoreText.Text = more ?? "";
-        FitTitle();
         // #282: installs and updates always have a bar; with no figure yet it's the moving segment.
         var busy = first.Progress is null && first.Kind is ActivityKind.Install or ActivityKind.Update;
         ActivityTrack.Visibility = first.Progress is null && !busy ? Visibility.Collapsed : Visibility.Visible;
@@ -143,11 +143,17 @@ public sealed partial class HintsBar : UserControl
         if (busy) StartSweep(); else StopSweep();
     }
 
-    /// <summary>#282: the title takes what's left beside "+N", so the chip sits right after it.</summary>
-    private void FitTitle()
+    /// <summary>#352: the line's value in full; <see cref="ShortenValue"/> swaps in the short form if it doesn't fit.</summary>
+    private static void SetLineValue(TextBlock block, string value)
     {
-        var chip = ActivityMore.Visibility == Visibility.Visible ? ActivityMore.ActualWidth + 10 : 0;
-        ActivityTitle.MaxWidth = Math.Max(0, ActivityText.ActualWidth - chip);
+        block.Tag = GameAtlas.Core.HomeInfo.TickerLine.Short(value);
+        block.Text = value;
+    }
+
+    /// <summary>#352: a value that's cut loses its sizes first ("of 1 TB"); only then does it end in "…".</summary>
+    private static void ShortenValue(TextBlock block, IsTextTrimmedChangedEventArgs _)
+    {
+        if (block.IsTextTrimmed && block.Tag is string shorter && shorter.Length < block.Text.Length) block.Text = shorter;
     }
 
     private Microsoft.UI.Xaml.Media.Animation.Storyboard? _sweep;
@@ -211,9 +217,9 @@ public sealed partial class HintsBar : UserControl
         _artKey = key;
         ActivityStoreMark.Source = StoreIcons.Mark(game.Store);
         _ = LoadPictureAsync(ActivityImage, game, key);
-        ActivityPeek.Visibility = next is null ? Visibility.Collapsed : Visibility.Visible;
+        // #352: the next in line is the "+N" on the line now, not an icon peeking out behind.
+        ActivityPeek.Visibility = Visibility.Collapsed;
         ActivityPeekImage.Source = null;
-        if (next is not null) _ = LoadPictureAsync(ActivityPeekImage, next, key);
     }
 
     private async Task LoadPictureAsync(Image target, Game game, string key)
@@ -222,7 +228,7 @@ public sealed partial class HintsBar : UserControl
         if (ActivityBoard.Picture(game.Art) is not { } picture) return; // the store's logo stays
         target.VerticalAlignment = picture.Crop ? VerticalAlignment.Top : VerticalAlignment.Center;
         var scale = XamlRoot?.RasterizationScale ?? 1.0;
-        var image = await ImageLoader.LoadAsync(picture.Source, (int)Math.Ceiling(44 * scale));
+        var image = await ImageLoader.LoadAsync(picture.Source, (int)Math.Ceiling(32 * scale)); // #352: 32 px
         if (key == _artKey) target.Source = image;
     }
 

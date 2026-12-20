@@ -147,14 +147,14 @@ public sealed partial class HintsBar
         TickerTile.Background = new SolidColorBrush(Color.FromArgb(36, tint.R, tint.G, tint.B)); // 14 %
         TickerIcon.Glyph = card.Glyph;
         TickerIcon.Foreground = new SolidColorBrush(card.Problem ? amber : Accent.Line);
-        TickerTitle.Text = card.Title;
+        // #352: one line: title · mini bar · value · dots.
+        var (title, value) = TickerLine.Of(card);
+        TickerTitle.Text = title;
         TickerTitle.Foreground = new SolidColorBrush(card.Problem ? amber : Color.FromArgb(255, 0xF4, 0xF7, 0xFA));
-        TickerDetail.Text = card.Detail ?? "";
-        TickerDetail.Visibility = string.IsNullOrEmpty(card.Detail) ? Visibility.Collapsed : Visibility.Visible;
-        var width = Math.Max(0, TickerPanel.ActualWidth - 56);
+        SetLineValue(TickerDetail, value);
+        TickerDetail.Visibility = string.IsNullOrEmpty(value) ? Visibility.Collapsed : Visibility.Visible;
         TickerBar.Visibility = card.Used is null ? Visibility.Collapsed : Visibility.Visible;
-        TickerBar.Width = Math.Min(width, 360);
-        var bar = TickerBar.Width;
+        var bar = TickerBar.Width; // 96 px
         TickerUsed.Width = bar * (card.Used ?? 0);
         // Games in the fill accent where their size is known; else the whole use is in the accent.
         TickerGames.Width = bar * (card.GamesShare ?? card.Used ?? 0);
@@ -169,6 +169,6 @@ public sealed partial class HintsBar
                 });
         // Screen readers hear problems only; the cycle cards are left out of the reading order.
         AutomationProperties.SetAccessibilityView(TickerPanel, card.Problem ? AccessibilityView.Content : AccessibilityView.Raw);
-        AutomationProperties.SetName(TickerPanel, card.Problem ? $"{card.Title}, {card.Detail}" : "");
+        AutomationProperties.SetName(TickerPanel, card.Problem ? TickerLine.Spoken(card.Title, card.Detail ?? "") : "");
     }
 }

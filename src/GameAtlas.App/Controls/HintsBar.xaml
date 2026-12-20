@@ -24,100 +24,89 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <TextBlock x:Name="LeftText" VerticalAlignment="Center" Foreground="#FFC9D2DC" FontSize="16" FontWeight="Medium" />
-        <!-- #237: what Game Atlas or a store is doing now, on the left: an icon, a title, a second line ("42% · 31.2 of
-             74 GB · 18 min left"), "+2" for the rest and a thin bar in the fill accent. Empty when nothing is running.
+        <!-- #237: what Game Atlas or a store is doing now, on the left. #352: one line, centred in the 64 px bar like the
+             hints: the game's 32 px icon (or the activity's), the title (never cut), a 96 × 6 mini bar, the value
+             ("42% · 12 min left", shortened before it's cut) and "+2" for the rest. Empty when nothing is running.
              It's text the screen reader announces as it starts and ends; never focusable. Library sync (#64) is one. -->
-        <Grid x:Name="ActivityPanel" HorizontalAlignment="Left" VerticalAlignment="Center" Width="620" RowSpacing="8"
+        <Grid x:Name="ActivityPanel" HorizontalAlignment="Left" VerticalAlignment="Center" Width="620" ColumnSpacing="12"
               Margin="0,0,32,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <Grid ColumnSpacing="12">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <!-- #276: the game's square icon (44 px, 8 px corners, a soft shadow) with a badge for the kind of activity;
-                     the next game's icon peeks out 18 px behind it at 55 %. Library sync (no game) keeps the plain icon. -->
-                <Grid VerticalAlignment="Center">
-                    <FontIcon x:Name="ActivityIcon" FontSize="18" VerticalAlignment="Center" Foreground="{StaticResource AccentLineBrush}" />
-                    <Grid x:Name="ActivityArt" Height="52" Visibility="Collapsed">
-                        <Border x:Name="ActivityPeek" Width="44" Height="44" CornerRadius="8" Margin="18,0,0,0" Opacity="0.55"
-                                HorizontalAlignment="Left" VerticalAlignment="Center" Background="#FF1A1F27" Visibility="Collapsed">
-                            <Image x:Name="ActivityPeekImage" Stretch="UniformToFill" VerticalAlignment="Top" />
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <!-- #276: the game's square icon (#352: 32 px, 6 px corners, a soft shadow) with a badge for the kind of
+                 activity; the next game's icon peeks out 12 px behind it at 55 %. Library sync (no game) keeps the plain icon. -->
+            <Grid VerticalAlignment="Center">
+                <FontIcon x:Name="ActivityIcon" FontSize="18" VerticalAlignment="Center" Foreground="{StaticResource AccentLineBrush}" />
+                <Grid x:Name="ActivityArt" Height="36" Visibility="Collapsed">
+                    <Border x:Name="ActivityPeek" Width="32" Height="32" CornerRadius="6" Margin="12,0,0,0" Opacity="0.55"
+                            HorizontalAlignment="Left" VerticalAlignment="Center" Background="#FF1A1F27" Visibility="Collapsed">
+                        <Image x:Name="ActivityPeekImage" Stretch="UniformToFill" VerticalAlignment="Top" />
+                    </Border>
+                    <Grid x:Name="ActivityFront" Width="32" Height="32" HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <Border x:Name="ActivityFace" CornerRadius="6" Background="#FF1A1F27">
+                            <Grid>
+                                <Image x:Name="ActivityStoreMark" Width="18" Height="18" Stretch="Uniform" />
+                                <Image x:Name="ActivityImage" Stretch="UniformToFill" VerticalAlignment="Top" />
+                            </Grid>
                         </Border>
-                        <Grid x:Name="ActivityFront" Width="44" Height="44" HorizontalAlignment="Left" VerticalAlignment="Center">
-                            <Border x:Name="ActivityFace" CornerRadius="8" Background="#FF1A1F27">
-                                <Grid>
-                                    <Image x:Name="ActivityStoreMark" Width="24" Height="24" Stretch="Uniform" />
-                                    <Image x:Name="ActivityImage" Stretch="UniformToFill" VerticalAlignment="Top" />
-                                </Grid>
-                            </Border>
-                            <Border x:Name="ActivityBadge" Width="20" Height="20" CornerRadius="10" BorderThickness="2" BorderBrush="#FF0B0F14"
-                                    HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-6">
-                                <FontIcon x:Name="ActivityBadgeGlyph" FontSize="9" Foreground="#FF0B0F14" />
-                            </Border>
-                        </Grid>
+                        <Border x:Name="ActivityBadge" Width="16" Height="16" CornerRadius="8" BorderThickness="2" BorderBrush="#FF0B0F14"
+                                HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-5,-5">
+                            <FontIcon x:Name="ActivityBadgeGlyph" FontSize="7" Foreground="#FF0B0F14" />
+                        </Border>
                     </Grid>
                 </Grid>
-                <StackPanel x:Name="ActivityText" Grid.Column="1" VerticalAlignment="Center" Spacing="2">
-                    <!-- #282: "+N" sits right after the title (its MaxWidth leaves room for it), not at the panel's far right. -->
-                    <StackPanel Orientation="Horizontal" Spacing="10">
-                        <TextBlock x:Name="ActivityTitle" FontSize="16" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                        <Border x:Name="ActivityMore" Height="22" Padding="8,0" CornerRadius="11" Background="#26FFFFFF"
-                                VerticalAlignment="Center" Visibility="Collapsed">
-                            <TextBlock x:Name="ActivityMoreText" FontSize="13" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
-                        </Border>
-                    </StackPanel>
-                    <TextBlock x:Name="ActivityDetail" FontSize="14" FontWeight="Medium" Foreground="#FFC9D2DC"
-                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                </StackPanel>
             </Grid>
+            <TextBlock x:Name="ActivityTitle" Grid.Column="1" FontSize="17" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center"
+                       TextWrapping="NoWrap" />
             <!-- #282: always shown while installing or updating; before Steam reports progress a short segment slides
-                 along it (ActivitySweep, clipped to the track) instead of no bar. -->
-            <Grid x:Name="ActivityTrack" Grid.Row="1" Height="4" CornerRadius="2" Background="#26FFFFFF">
-                <Rectangle x:Name="ActivityFill" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="{StaticResource AccentFillBrush}" />
-                <Rectangle x:Name="ActivitySweep" HorizontalAlignment="Left" Width="96" RadiusX="2" RadiusY="2" Visibility="Collapsed"
+                 along it (ActivitySweep, clipped to the track) instead of no bar. #352: a 96 × 6 mini bar in the line. -->
+            <Grid x:Name="ActivityTrack" Grid.Column="2" Width="96" Height="6" CornerRadius="3" Background="#26FFFFFF" VerticalAlignment="Center">
+                <Rectangle x:Name="ActivityFill" HorizontalAlignment="Left" Width="0" RadiusX="3" RadiusY="3" Fill="{StaticResource AccentFillBrush}" />
+                <Rectangle x:Name="ActivitySweep" HorizontalAlignment="Left" Width="32" RadiusX="3" RadiusY="3" Visibility="Collapsed"
                            Fill="{StaticResource AccentFillBrush}">
                     <Rectangle.RenderTransform>
                         <TranslateTransform x:Name="ActivitySweepMove" />
                     </Rectangle.RenderTransform>
                 </Rectangle>
             </Grid>
+            <TextBlock x:Name="ActivityDetail" Grid.Column="3" FontSize="17" Foreground="#FFC9D2DC" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            <!-- #282: "+N" for the rest; #352: on the line, after the value. -->
+            <Border x:Name="ActivityMore" Grid.Column="4" Height="22" Padding="8,0" CornerRadius="11" Background="#26FFFFFF"
+                    VerticalAlignment="Center" Visibility="Collapsed">
+                <TextBlock x:Name="ActivityMoreText" FontSize="13" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
+            </Border>
         </Grid>
-        <!-- #334: Home's info ticker, in the same place when nothing is running: one card at a time (a 44 px icon tile
-             at 14 % accent, a title, a second line, a storage bar for drives) and a dot per card. Never focusable; touch
-             or mouse opens the card's page. Problems are amber and announced; the cycle cards are not. -->
+        <!-- #334: Home's info ticker, in the same place when nothing is running: one card at a time and a dot per card.
+             #352: one line: a 32 px icon tile at 14 % accent, the title (never cut), a 96 × 6 storage bar for drives,
+             the value (shortened before it's cut) and the dots. Never focusable; touch or mouse opens the card's page.
+             Problems are amber and announced; the cycle cards are not. -->
         <Grid x:Name="TickerPanel" HorizontalAlignment="Left" VerticalAlignment="Center" Width="620" Margin="0,0,32,0"
               Visibility="Collapsed" Background="Transparent" ColumnSpacing="12"
               AutomationProperties.LiveSetting="Polite">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <Border x:Name="TickerTile" Width="44" Height="44" CornerRadius="8" VerticalAlignment="Center">
-                <FontIcon x:Name="TickerIcon" FontSize="20" />
+            <Border x:Name="TickerTile" Width="32" Height="32" CornerRadius="6" VerticalAlignment="Center">
+                <FontIcon x:Name="TickerIcon" FontSize="16" />
             </Border>
-            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3">
-                <TextBlock x:Name="TickerTitle" FontSize="16" FontWeight="SemiBold" Foreground="#FFF4F7FA"
-                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                <Grid x:Name="TickerBar" Height="4" HorizontalAlignment="Left" CornerRadius="2" Background="#26FFFFFF" Margin="0,2,0,2" Visibility="Collapsed">
-                    <Rectangle x:Name="TickerUsed" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="#FF6B7480" />
-                    <Rectangle x:Name="TickerGames" HorizontalAlignment="Left" Width="0" RadiusX="2" RadiusY="2" Fill="{StaticResource AccentFillBrush}" />
-                </Grid>
-                <Grid ColumnSpacing="12">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock x:Name="TickerDetail" FontSize="14" FontWeight="Medium" Foreground="#FFC9D2DC"
-                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                    <StackPanel x:Name="TickerDots" Grid.Column="1" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" />
-                </Grid>
-            </StackPanel>
+            <TextBlock x:Name="TickerTitle" Grid.Column="1" FontSize="17" FontWeight="SemiBold" Foreground="#FFF4F7FA"
+                       VerticalAlignment="Center" TextWrapping="NoWrap" />
+            <Grid x:Name="TickerBar" Grid.Column="2" Width="96" Height="6" CornerRadius="3" Background="#26FFFFFF" VerticalAlignment="Center" Visibility="Collapsed">
+                <Rectangle x:Name="TickerUsed" HorizontalAlignment="Left" Width="0" RadiusX="3" RadiusY="3" Fill="#FF6B7480" />
+                <Rectangle x:Name="TickerGames" HorizontalAlignment="Left" Width="0" RadiusX="3" RadiusY="3" Fill="{StaticResource AccentFillBrush}" />
+            </Grid>
+            <TextBlock x:Name="TickerDetail" Grid.Column="3" FontSize="17" Foreground="#FFC9D2DC" VerticalAlignment="Center"
+                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+            <StackPanel x:Name="TickerDots" Grid.Column="4" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" />
         </Grid>
         <!-- When the hints are wider than the room left (large text on a small screen, or an activity showing),
              they shrink to fit rather than lose the ones on the right (#65). -->

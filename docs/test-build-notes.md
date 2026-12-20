@@ -523,6 +523,35 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 - Turn Square artwork on Home on or off: the grid changes at once and keeps the focused game.
 - Switch back to another layout: it keeps the focused game.
 
+### BW. Home: no lines where the page meets the bars (#351)
+- Settings › Appearance › Home screen: pick **Wall of Fame**, go back to Home and press Down a few times so the grid
+  scrolls. **Check:** tiles fade out softly under the top strip and above the button hints, with no hard edge cutting
+  them. The focused tile always stops clear of the fades, so it's never half-faded.
+- Do the same in **Stage Left**: the grid on the right fades at the top and bottom the same way.
+- Top Shelf and Footlights: look along the top bar and the bottom hints. There should be no thin line or band where
+  the page meets them.
+- **Not visible:** the wall's scroller moved into the shared soft-edge wrapper the Home row already used.
+
+### BX. Tile spacing (#350)
+- Settings › Appearance › Home screen › **Tile spacing**: Roomy (40 px, as before), Cozy (24), Snug (16), Tight (8).
+  Press ▶ from Roomy to Tight. Each step applies at once.
+- Go back to Home: the row's tiles sit closer. In **Wall of Fame** and **Stage Left** the tiles are closer and bigger,
+  with the same number per row. On Tight, move along: the focused tile has its white outline and glow, sits on top of
+  its neighbours and doesn't cover them; its glow is smaller.
+- Check **Library** and **Apps** too: closer and bigger tiles, the same columns, the focused game or app still focused.
+- Restart Game Atlas: the setting is kept. Set it back to Roomy: everything is as in the last build.
+
+### BY. Home's bottom-left on one line (#352)
+- On Home, watch the bottom-left as the info ticker cycles. **Check:** each card is **one line**, level with the button
+  hints, with space above and below: a small icon, the title, a short bar for storage, the value and the dots. For
+  example "Internal SSD ▬ 212 GB free of 1 TB ••••".
+- If a value doesn't fit, it loses "of 1 TB" first, and only then ends in "…". The title is never cut.
+- Start a game install or update: "Installing [game] ▬ 42% · 12 min left" on one line, with the game's small icon. With
+  two at once, "+1" sits at the end of the line (the second game's icon no longer peeks out behind).
+- A low-storage warning is amber (icon and title) on the same one line.
+- **Not in this build:** the "Ⓐ Manage" action on problem cards. A on Home plays the game and the ticker can't take
+  controller focus, so a button prompt there would be wrong. Tap the card to open it, as before.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
