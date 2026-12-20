@@ -228,9 +228,9 @@ public sealed partial class GameTile : UserControl
     {
         if (_shadow is null) return;
         // #350: the glow and the shadow shrink with Tile spacing, so they don't spill onto the next tile.
-        var k = TileGrid.GlowFactor;
-        var offset = new Vector3(0, lifted ? 0 : 8 * k, 0);
-        var blur = (lifted ? 28f : 24f) * k;
+        var shrink = TileGrid.GlowFactor;
+        var offset = new Vector3(0, lifted ? 0 : 8 * shrink, 0);
+        var blur = (lifted ? 28f : 24f) * shrink;
         var opacity = lifted ? 0.85f : 0.5f;
         // The 2 px spread: the shape the glow is cast from grows 2 px on every side while focused.
         if (_shadowShape is not null && _shadowVisual is not null)
