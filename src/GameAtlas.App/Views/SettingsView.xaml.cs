@@ -771,6 +771,17 @@ public sealed partial class SettingsView : UserControl, IInputView
             Activate = () => Change(s with { StoreIconsOnHome = !s.StoreIconsOnHome }),
             Adjust = _ => Change(s with { StoreIconsOnHome = !s.StoreIconsOnHome }),
         };
+        // #350: the gap between tiles in every grid; ◀ ▶ changes it and the grids change at once.
+        var spacing = s.TileSpacing;
+        yield return new OptionRow("tileSpacing", "Tile spacing")
+        {
+            Section = "Home screen",
+            Detail = $"{GameAtlas.Core.Navigation.TileSpacings.Gap(spacing):0} px between tiles on Home, in the Library and in Apps. Closer tiles are bigger.",
+            Choices = GameAtlas.Core.Navigation.TileSpacings.Names,
+            ChoiceIndex = (int)spacing,
+            Adjust = d => { var next = GameAtlas.Core.Navigation.TileSpacings.Step(spacing, d); if (next != spacing) Change(s with { TileSpacing = next }); },
+            Activate = () => Change(s with { TileSpacing = (GameAtlas.Core.Navigation.TileSpacing)(((int)spacing + 1) % GameAtlas.Core.Navigation.TileSpacings.Names.Length) }),
+        };
         // #334: the info ticker in Home's bottom-left: a main switch and one per card. Activity and problems always show.
         GameAtlasSettings WithTicker(Action<GameAtlas.Core.HomeInfo.TickerSettings> change) { var t = s.Ticker.Copy(); change(t); return s with { Ticker = t }; }
         yield return new OptionRow("ticker", "Info ticker")

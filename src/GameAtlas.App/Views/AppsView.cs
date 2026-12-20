@@ -114,6 +114,9 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         if (_add.Visibility == Visibility.Visible) RenderAdd();
     }
 
+    /// <summary>#350: Settings › Appearance › Tile spacing changed: the grid lays out again, the same app focused.</summary>
+    public void SetSpacing() => Layout();
+
     private void Layout()
     {
         if (ActualWidth <= 0 || XamlRoot is null) return;
@@ -312,7 +315,8 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
             var was = cell.Tile.BorderThickness.Left > 0;
             cell.Tile.BorderThickness = new Thickness(on ? TileGrid.Ring : 0);
             if (cell.Lift.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
-            cell.Lift.Scale = on && Motion.Allowed ? new Vector3(TileGrid.FocusScale, TileGrid.FocusScale, 1) : Vector3.One;
+            cell.Lift.Scale = on && Motion.Allowed ? new Vector3(TileGrid.Focus, TileGrid.Focus, 1) : Vector3.One;
+            Canvas.SetZIndex(cell.Root, on ? 1 : 0); // #350: the focused tile draws on top
             cell.Name.FontWeight = on ? FontWeights.Bold : FontWeights.SemiBold;
             cell.Name.Foreground = new SolidColorBrush(on ? NameFocused : NameColor);
             if (was != on) cell.Glow?.Lift(on);

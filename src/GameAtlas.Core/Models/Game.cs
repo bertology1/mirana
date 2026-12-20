@@ -224,6 +224,8 @@ public sealed record GameAtlasSettings
     public bool StoreIconsOnHome { get; set; } = true;
     /// <summary>#331: Settings › Appearance › Home screen › Home layout. Top Shelf by default.</summary>
     public HomeLayout HomeLayout { get; set; } = HomeLayout.TopShelf;
+    /// <summary>#350: Settings › Appearance › Tile spacing: the gap between tiles in every grid. Roomy (40 px) by default.</summary>
+    public Navigation.TileSpacing TileSpacing { get; set; } = Navigation.TileSpacing.Roomy;
     /// <summary>#334: Home's info ticker in the bottom-left, and which cards it cycles through.</summary>
     public HomeInfo.TickerSettings Ticker { get; set; } = new();
     /// <summary>Unused since #164 removed the device maker's button bindings; kept so older settings files still load.</summary>

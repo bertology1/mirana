@@ -286,8 +286,8 @@ public sealed partial class HomeView
             };
         }
         WallColumns = IsStage
-            ? GameAtlas.Core.Navigation.WallGrid.StageColumns(_square, inner, height, _scale, _wallPad)
-            : GameAtlas.Core.Navigation.WallGrid.Columns(_square, inner, height, _wallPad);
+            ? GameAtlas.Core.Navigation.WallGrid.StageColumns(_square, inner, height, _scale, _wallPad, TileGrid.Spacing)
+            : GameAtlas.Core.Navigation.WallGrid.Columns(_square, inner, height, _wallPad, TileGrid.Spacing);
         (_wallTile, _wallGap) = TileGrid.Fit(inner, WallColumns, raster);
         _wallRowGap = TileGrid.RowGapFor(_wallGap);
         var h = WallTileHeight;

@@ -54,7 +54,16 @@ public sealed partial class GameTile : UserControl
     }
 
     /// <summary>Scale of the focused tile: the grid rule's 1.04 (#61); Home's row sets its own (#29: 1.08).</summary>
-    public float FocusScale { get; set; } = TileGrid.FocusScale;
+    public float FocusScale
+    {
+        get => _focusScale;
+        set
+        {
+            _focusScale = value;
+            if (_focus == TileFocus.Focused) Root.Scale = new Vector3(value, value, 1); // #350: Tile spacing changed while focused
+        }
+    }
+    private float _focusScale = TileGrid.Focus;
 
     /// <summary>
     /// Square (Home) or Poster (Library, #63). A poster shows the store's own 2:3 poster, the user's pick first; art of
@@ -155,6 +164,7 @@ public sealed partial class GameTile : UserControl
             FaintRing.Visibility = value == TileFocus.Current ? Visibility.Visible : Visibility.Collapsed;
             if (Root.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
             Root.Scale = focused ? new Vector3(FocusScale, FocusScale, 1) : Vector3.One;
+            Canvas.SetZIndex(this, focused ? 1 : 0); // #350: the focused tile draws on top of its neighbours
             if (changed) LiftShadow(focused);
         }
     }
@@ -217,8 +227,10 @@ public sealed partial class GameTile : UserControl
     private void LiftShadow(bool lifted, bool animate = true)
     {
         if (_shadow is null) return;
-        var offset = new Vector3(0, lifted ? 0 : 8, 0);
-        var blur = lifted ? 28f : 24f;
+        // #350: the glow and the shadow shrink with Tile spacing, so they don't spill onto the next tile.
+        var k = TileGrid.GlowFactor;
+        var offset = new Vector3(0, lifted ? 0 : 8 * k, 0);
+        var blur = (lifted ? 28f : 24f) * k;
         var opacity = lifted ? 0.85f : 0.5f;
         // The 2 px spread: the shape the glow is cast from grows 2 px on every side while focused.
         if (_shadowShape is not null && _shadowVisual is not null)

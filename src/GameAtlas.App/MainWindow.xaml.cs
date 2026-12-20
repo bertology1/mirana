@@ -266,6 +266,7 @@ public sealed partial class MainWindow : Window
             _ = _services.Settings.SaveAsync(_settings).ContinueWith(t => CrashLog.Write("Saving settings", t.Exception), TaskContinuationOptions.OnlyOnFaulted);
         }
         _services.CurrentSettings = _settings;
+        Controls.TileGrid.Spacing = TileSpacings.Gap(_settings.TileSpacing); // #350: before any grid lays out
         // #328: Home's tile shape from the settings just read, before any game is shown, never from defaults.
         Step("Square artwork", () =>
         {
@@ -852,6 +853,12 @@ public sealed partial class MainWindow : Window
         if (profileChanged) _ = RefreshProfileAsync();
         Home.SetSquare(next.Artwork.SquareTiles, animate: false); // #287: turning it off switches at once
         Home.SetStoreIcons(next.StoreIconsOnHome); // #309: at once, no restart
+        if (TileSpacings.Gap(next.TileSpacing) != Controls.TileGrid.Spacing) // #350: every grid at once, the same game focused
+        {
+            Controls.TileGrid.Spacing = TileSpacings.Gap(next.TileSpacing);
+            try { Home.SetSpacing(); Library.SetSpacing(); Apps.SetSpacing(); }
+            catch (Exception ex) { CrashLog.Write("Tile spacing", ex); }
+        }
         // #331: at once, cross-faded. #333: a failure here must never stop the change being saved.
         try { Home.SetLayout(next.HomeLayout, animate: true); }
         catch (Exception ex) { CrashLog.Write("Home layout", ex); }

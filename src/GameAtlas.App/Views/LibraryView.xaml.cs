@@ -393,8 +393,22 @@ public sealed partial class LibraryView : UserControl, IInputView
 
     private double _tileSize;
 
-    /// <summary>Focused tiles grow by the grid rule's 1.04 (#61).</summary>
-    private const float GridFocusScale = TileGrid.FocusScale;
+    /// <summary>Focused tiles grow by the grid rule's 1.04 (#61); #350: less when Tile spacing is Tight.</summary>
+    private static float GridFocusScale => TileGrid.Focus;
+
+    /// <summary>
+    /// #350: Settings › Appearance › Tile spacing changed: the grid takes the new gaps and tile size at once. The
+    /// focused game stays focused and is kept in view.
+    /// </summary>
+    public void SetSpacing()
+    {
+        for (var i = 0; i < _shown.Count; i++)
+            if (Repeater.TryGetElement(i) is GameTile tile) tile.FocusScale = GridFocusScale;
+        _tileSize = 0; // size again even if the tile width rounds the same
+        if (Scroller.ActualWidth > 0) SizeTiles(Scroller.ActualWidth);
+        if (Repeater.TryGetElement(_index) is FrameworkElement focused)
+            focused.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false });
+    }
 
     /// <summary>
     /// Seven columns that fill the width exactly, at the shared grid's 224 : 32 ratio (#61): 224 × 336 posters 32 px apart at

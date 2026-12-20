@@ -31,8 +31,8 @@ public sealed partial class HomeView : UserControl, IInputView
     private enum Zone { Row, Actions }
 
     private const int RecentCount = 16;
-    /// <summary>The focused tile's scale (#94): the grid's 1.04, down from 1.08.</summary>
-    private const float FocusScale = TileGrid.FocusScale;
+    /// <summary>The focused tile's scale (#94): the grid's 1.04, down from 1.08. #350: less when Tile spacing is Tight.</summary>
+    private static float FocusScale => TileGrid.Focus;
     /// <summary>Extra room either side of the focused tile at 1080p (#94), animated with the focus move.</summary>
     private const double FocusRoom = 16;
     /// <summary>The title shown when a game has no logo, at 1080p (#95).</summary>
@@ -166,6 +166,19 @@ public sealed partial class HomeView : UserControl, IInputView
     public void SetStoreIcons(bool show)
     {
         foreach (var tile in _tiles.Concat(_wallTiles)) tile.ShowStoreIcon = show;
+    }
+
+    /// <summary>
+    /// #350: Settings › Appearance › Tile spacing changed (TileGrid.Spacing already set): every tile takes the new focus
+    /// growth and glow, and the row and wall lay out again at once. The focused game stays focused and the wall keeps
+    /// its row in view.
+    /// </summary>
+    public void SetSpacing()
+    {
+        foreach (var tile in _tiles.Concat(_wallTiles)) tile.FocusScale = FocusScale;
+        if (XamlRoot is null) return;
+        Layout();
+        if (IsWall) BringWallIntoView(animate: false);
     }
 
     public void SetSquare(bool square, bool animate)
@@ -469,7 +482,7 @@ public sealed partial class HomeView : UserControl, IInputView
         // focus growth and glow sits above that line.
         CarouselHost.Margin = _layout == HomeLayout.Footlights ? new Thickness(0) : new Thickness(0, Math.Max(0, PageLayout.ContentY - grow), 0, 0);
         Canvas.SetTop(Track, grow);
-        Track.Spacing = Math.Round(32 * _scale); // 32 px at 1080p (#94)
+        Track.Spacing = Math.Round(32 * TileGrid.Spacing / TileGrid.Gap * _scale); // 32 px at 1080p (#94); #350: closer with Tile spacing
         foreach (var t in _tiles)
         {
             t.Width = _tile;
