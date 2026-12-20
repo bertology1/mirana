@@ -5,7 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
-| 2026-12-20 | 0.27.777.0 | Wall of Fame with Square artwork on Home: the square tiles are small (same width as the posters, so shorter) and leave the screen under-used. The wall should always fill the whole screen and use the space available. | Noted |
+| 2026-12-20 | 0.27.777.0 | Wall of Fame with Square artwork on Home: the square tiles are small (same width as the posters, so shorter) and leave the screen under-used. The wall should always fill the whole screen and use the space available. | #347 |
 | 2026-12-19 | 0.27.772.0 | Home doesn't show game descriptions from Wikipedia (#332). | #342 — fix in next build (BO) |
 | 2026-12-19 | 0.27.768.0 | Wall of Fame (Home layout) doesn't show square artwork: its grid shows posters even with Square artwork on Home on. | Noted — fix in next build (BQ) |
 | 2026-12-19 | 0.27.762.0 | Home layouts still don't appear after the #333 fix: picking Footlights or Wall of Fame in Settings › Appearance › Home layout leaves Home looking as before. | #338 — fix in next build (BK) |
