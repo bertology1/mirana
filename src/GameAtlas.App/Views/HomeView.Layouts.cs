@@ -24,7 +24,8 @@ namespace GameAtlas.App.Views;
 /// </summary>
 public sealed partial class HomeView
 {
-    private const int WallColumns = 7;
+    /// <summary>#347: 7 for posters; for square tiles, chosen from the screen's size each time the wall is laid out.</summary>
+    private int WallColumns = GameAtlas.Core.Navigation.WallGrid.PosterColumns;
 
     private HomeLayout _layout = HomeLayout.TopShelf;
     private HomeLayout _layoutTarget = HomeLayout.TopShelf;
@@ -32,6 +33,7 @@ public sealed partial class HomeView
     private readonly List<GameTile> _wallTiles = [];
     private int _wallIndex;
     private bool _wallDirty = true;
+    private bool _wallSizeHooked;
     private double _wallTile = 224, _wallGap = 40, _wallRowGap = 48, _wallPad = 16;
 
     /// <summary>True while Home shows the poster grid (the mouse wheel scrolls it rather than moving along a row).</summary>
@@ -220,14 +222,31 @@ public sealed partial class HomeView
         if (IsWall) BringWallIntoView(animate: false);
     }
 
-    /// <summary>Seven 2:3 columns filling the page's width at the 224 : 40 rule, rows 48 apart, room for the focus glow.</summary>
+    /// <summary>Seven 2:3 columns (#347: or fewer, larger square tiles) filling the page's width at the 224 : 40 rule, rows 48 apart, room for the focus glow.</summary>
     private void LayoutWall(double vw)
     {
         var raster = XamlRoot?.RasterizationScale ?? 1;
         var inner = Math.Max(200, vw - 2 * _left - 2);
+        _wallPad = TileGrid.Pad(_scale) + Math.Round(TileGrid.Glow * _scale);
+        // #347: the height the wall scrolls in: the scroller's, else the page under the strip down to the hint bar.
+        var height = WallScroller.ActualHeight > 0 ? WallScroller.ActualHeight
+            : XamlRoot is { } root ? root.Size.Height - PageLayout.ContentY - Math.Round(160 * _scale) : 0;
+        if (!_wallSizeHooked)
+        {
+            // The scroller's real height arrives after the first layout: square columns may change with it.
+            _wallSizeHooked = true;
+            WallScroller.SizeChanged += (_, e) =>
+            {
+                if (_square && Math.Abs(e.NewSize.Height - e.PreviousSize.Height) > 1 && _wallTiles.Count > 0 && XamlRoot is { } r)
+                {
+                    LayoutWall(r.Size.Width);
+                    if (IsWall) BringWallIntoView(animate: false);
+                }
+            };
+        }
+        WallColumns = GameAtlas.Core.Navigation.WallGrid.Columns(_square, inner, height, _wallPad);
         (_wallTile, _wallGap) = TileGrid.Fit(inner, WallColumns, raster);
         _wallRowGap = TileGrid.RowGapFor(_wallGap);
-        _wallPad = TileGrid.Pad(_scale) + Math.Round(TileGrid.Glow * _scale);
         var h = WallTileHeight;
         for (var i = 0; i < _wallTiles.Count; i++)
         {

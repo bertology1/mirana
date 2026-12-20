@@ -1,6 +1,6 @@
 # Game Atlas Beta Terms
 
-*Version beta-1.0 · Last updated: 9 December 2026*
+*Version beta-1.1 · Last updated: 20 December 2026*
 
 Game Atlas shows these terms once, the first time it starts. The same text is in the app (Y: Read the terms).
 
@@ -19,6 +19,8 @@ Game Atlas is provided "as is" and "as available", without warranties of any kin
 Game Atlas lists the games you have in Steam, the Xbox app, Epic Games and GOG, shows their artwork and starts them through each store's own app. It doesn't install, buy or change games itself; installing, updating and uninstalling are handed to the store.
 
 If you use Lossless Scaling and turn frame generation on for a game, Game Atlas starts Lossless Scaling and adds or changes that game's profile in Lossless Scaling's settings file. It backs up the file before each change, changes only the profiles it made, and doesn't change Lossless Scaling's settings on a version it hasn't been tested with.
+
+When you ask, Game Atlas can also clean up files and help with Windows settings for gaming. Clean up removes only the kinds of files it lists (leftovers from uninstalled games, old temporary files, crash dumps and, if you tick them, shader caches and Game Atlas's own artwork cache) and never your saves, screenshots or personal files. For Windows settings it opens the matching Windows Settings page, or makes a change only after you say OK. It always asks first.
 
 ## 4. Other apps and services
 

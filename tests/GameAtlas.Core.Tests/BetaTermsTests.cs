@@ -23,7 +23,7 @@ public class BetaTermsTests
     {
         var at = new DateTimeOffset(2026, 12, 9, 16, 30, 0, TimeSpan.FromHours(8));
         var s = BetaTerms.Accept(new GameAtlasSettings(), at, "0.19.600.0");
-        Assert.Equal("beta-1.0", s.TermsAcceptedVersion);
+        Assert.Equal(BetaTerms.Version, s.TermsAcceptedVersion);
         Assert.Equal(TimeSpan.Zero, s.TermsAcceptedAt!.Value.Offset);
         Assert.Equal(at, s.TermsAcceptedAt);
         Assert.Equal("0.19.600.0", s.TermsAcceptedAppVersion);

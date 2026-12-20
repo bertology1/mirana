@@ -18,9 +18,10 @@ public sealed record TermsSection(string Heading, string Body);
 /// </summary>
 public static class BetaTerms
 {
-    /// <summary>Saved as TermsAcceptedVersion. A new version doesn't ask again (the screen is shown once).</summary>
-    public const string Version = "beta-1.0";
-    public const string LastUpdated = "9 December 2026";
+    /// <summary>Saved as TermsAcceptedVersion. A new version doesn't ask again (the screen is shown once): #346 (beta-1.1, cleanup
+    /// and Windows settings) needs no new consent, since neither does anything without its own OK.</summary>
+    public const string Version = "beta-1.1";
+    public const string LastUpdated = "20 December 2026";
     public const string TermsUrl = "https://github.com/bertology1/mirana/blob/claude/friendly-faraday-1f9y9d/BETA-TERMS.md";
     public const string PrivacyUrl = "https://github.com/bertology1/mirana/blob/claude/friendly-faraday-1f9y9d/PRIVACY.md";
 
@@ -34,7 +35,7 @@ public static class BetaTerms
             "Features may change, and you might hit the odd bug. Game Atlas is provided as is while we polish it, and your feedback shapes what comes next.",
             TermsIcon.Flask),
         new("Works with your other apps",
-            "Your games still launch through their own stores. If you use Lossless Scaling, Game Atlas can start it and adjust its profiles for you, and it backs up your settings first.",
+            "Your games still launch through their own stores. If you use Lossless Scaling, Game Atlas can start it and adjust its profiles for you, and it backs up your settings first. When you ask, it can also clean up leftover files and open or change Windows settings for gaming. It always asks first.",
             TermsIcon.Puzzle),
         new("Their rules still apply",
             "Game stores, online games and Lossless Scaling each have their own terms. Using Game Atlas doesn’t change those.",
@@ -53,7 +54,8 @@ public static class BetaTerms
             "Game Atlas is provided \"as is\" and \"as available\", without warranties of any kind, as far as the law allows. Keep your own backups of anything that matters to you."),
         new("3. What Game Atlas does on your PC",
             "Game Atlas lists the games you have in Steam, the Xbox app, Epic Games and GOG, shows their artwork and starts them through each store's own app. It doesn't install, buy or change games itself; installing, updating and uninstalling are handed to the store.\n\n" +
-            "If you use Lossless Scaling and turn frame generation on for a game, Game Atlas starts Lossless Scaling and adds or changes that game's profile in Lossless Scaling's settings file. It backs up the file before each change, changes only the profiles it made, and doesn't change Lossless Scaling's settings on a version it hasn't been tested with."),
+            "If you use Lossless Scaling and turn frame generation on for a game, Game Atlas starts Lossless Scaling and adds or changes that game's profile in Lossless Scaling's settings file. It backs up the file before each change, changes only the profiles it made, and doesn't change Lossless Scaling's settings on a version it hasn't been tested with.\n\n" +
+            "When you ask, Game Atlas can also clean up files and help with Windows settings for gaming. Clean up removes only the kinds of files it lists (leftovers from uninstalled games, old temporary files, crash dumps and, if you tick them, shader caches and Game Atlas's own artwork cache) and never your saves, screenshots or personal files. For Windows settings it opens the matching Windows Settings page, or makes a change only after you say OK. It always asks first."),
         new("4. Other apps and services",
             "Game stores, online games, anti-cheat systems and Lossless Scaling each have their own terms, and those still apply to you. Game Atlas isn't made by, or affiliated with, any of them. Some online games don't allow overlays or frame generation tools: Game Atlas warns you about the games it knows of, but it's up to you to follow each game's rules."),
         new("5. Your data",
