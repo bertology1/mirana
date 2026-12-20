@@ -16,6 +16,19 @@
 
             <!-- Full-screen artwork of the highlighted game, behind everything. -->
             <controls:Backdrop x:Name="Backdrop" Grid.RowSpan="2" />
+            <!-- #355: a 140 px scrim under the top bar, dark to clear, so the battery and time stay readable over bright art.
+                 It sits over the backdrop only (pages draw above it) and eases out with no edge (#351). -->
+            <Rectangle x:Name="TopScrim" Grid.RowSpan="2" Height="140" VerticalAlignment="Top" IsHitTestVisible="False">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                        <GradientStop Color="#B30B0F14" Offset="0" />
+                        <GradientStop Color="#8C0B0F14" Offset="0.3" />
+                        <GradientStop Color="#4D0B0F14" Offset="0.6" />
+                        <GradientStop Color="#140B0F14" Offset="0.85" />
+                        <GradientStop Color="#000B0F14" Offset="1" />
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
 
             <!-- Top bar (#20). Left: the sections, LB Home · Library · Apps · Analytics RB, with an Ultraviolet underline that glides between them.
                  Right: the settings cog (#164), Wi-Fi, battery, clock and the profile picture. The version is in the Device drawer. -->
@@ -41,21 +54,28 @@
                     </Canvas>
                 </Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="26">
-                    <!-- Settings (#164): a 44 px round cog before the status icons. Up from a page's first row, then A. -->
-                    <Border x:Name="SettingsCog" Width="44" Height="44" CornerRadius="22" Background="#33FFFFFF"
+                    <!-- Settings (#164): the cog before the status icons. Up from a page's first row, then A. #355: a bare white
+                         icon like the others; the round fill and ring show only while it has focus. -->
+                    <Border x:Name="SettingsCog" Width="44" Height="44" CornerRadius="22" Background="Transparent"
                             BorderBrush="White" BorderThickness="0" Tapped="SettingsCog_Tapped"
                             AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings">
-                        <FontIcon Glyph="&#xE713;" FontSize="20" Foreground="#FFF4F7FA" />
+                        <FontIcon Glyph="&#xE713;" FontSize="22" Foreground="White" />
                     </Border>
-                    <Ellipse x:Name="UpdateDot" Width="10" Height="10" Fill="{StaticResource AccentLineBrush}" VerticalAlignment="Center"
-                             Visibility="Collapsed" ToolTipService.ToolTip="Updates available (Settings › Updates)" />
                     <FontIcon x:Name="NetworkIcon" FontSize="22" Foreground="#FFF4F7FA" Visibility="Collapsed" />
                     <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
                         <FontIcon x:Name="BatteryIcon" FontSize="22" Foreground="#FFF4F7FA" />
-                        <TextBlock x:Name="BatteryText" FontSize="20" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
+                        <!-- #355: 22 px semibold white with a soft shadow (TextShadow), readable over bright art. -->
+                        <Grid VerticalAlignment="Center">
+                            <Canvas x:Name="BatteryShadow" IsHitTestVisible="False" />
+                            <TextBlock x:Name="BatteryText" FontSize="22" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
+                        </Grid>
                     </StackPanel>
-                    <TextBlock x:Name="ClockText" FontSize="20" FontWeight="SemiBold" Foreground="#FFF4F7FA" VerticalAlignment="Center" />
+                    <Grid VerticalAlignment="Center">
+                        <Canvas x:Name="ClockShadow" IsHitTestVisible="False" />
+                        <TextBlock x:Name="ClockText" FontSize="22" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
+                    </Grid>
                     <!-- The profile picture only (#84): no name. The name is the picture's accessible name and tooltip. -->
+                    <Grid>
                     <Border x:Name="ProfileButton" CornerRadius="23" Padding="3" BorderBrush="White" BorderThickness="0"
                             Tapped="ProfileButton_Tapped">
                         <Border x:Name="AvatarCircle" Width="40" Height="40" CornerRadius="20">
@@ -65,6 +85,15 @@
                             </Grid>
                         </Border>
                     </Border>
+                    <!-- #355: unread notifications (updates waiting, a restart) as a number on the avatar, in place of the
+                         old lone dot: accent fill, a dark ring, top-right. None at zero. -->
+                    <Border x:Name="NoticeBadge" MinWidth="22" Height="22" Padding="5,0" CornerRadius="11" BorderThickness="2"
+                            BorderBrush="#FF0B0F14" Background="{StaticResource AccentFillBrush}" HorizontalAlignment="Right"
+                            VerticalAlignment="Top" Margin="0,-6,-8,0" IsHitTestVisible="False" Visibility="Collapsed">
+                        <TextBlock x:Name="NoticeBadgeText" FontSize="12" FontWeight="Bold" Foreground="White"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    </Grid>
                 </StackPanel>
             </Grid>
 

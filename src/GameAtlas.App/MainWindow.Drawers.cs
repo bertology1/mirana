@@ -231,7 +231,7 @@ public sealed partial class MainWindow
         yield return new OptionRow("updates", "Updates")
         {
             Section = "Game Atlas", Glyph = "\uE777", Opens = true,
-            Value = UpdateDot.Visibility == Visibility.Visible ? "Available" : null,
+            Value = _updatesWaiting ? "Available" : null,
             Activate = () => { CloseDrawers(); OpenUpdates(); },
         };
         yield return new OptionRow("profile", "Profile")

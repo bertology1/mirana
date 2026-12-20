@@ -3,7 +3,7 @@ using GameAtlas.Core.Navigation;
 namespace GameAtlas.App.Controls;
 
 /// <summary>
-/// The one grid every artwork grid uses (#61, #93): 224 px columns, 40 px between columns and 48 px between rows at
+/// The one grid every artwork grid uses (#61, #93; #354: 4 px ring, 22 px accent glow): 224 px columns, 40 px between columns and 48 px between rows at
 /// 1080p, all scaled with the screen. Posters are 224 × 336, squares (covers, icons) 224 × 224, and wide art
 /// (backgrounds, logos) spans two columns (488 px). Focus is the same everywhere: 1.04× scale, a 3 px white ring and a
 /// soft glow in the art's colour (28 px blur, 2 px spread), and every container that clips tiles keeps
@@ -31,9 +31,9 @@ public static class TileGrid
     /// <summary>Scale of the focused tile.</summary>
     public const float FocusScale = 1.04f;
     /// <summary>The white focus ring.</summary>
-    public const double Ring = 3;
+    public const double Ring = 4; // #354
     /// <summary>The glow outside the ring, in the art's colour: its blur (#93).</summary>
-    public const double Glow = 28;
+    public const double Glow = 22; // #354: tight, in the accent purple
     /// <summary>How far the glow's shape reaches past the card (#93).</summary>
     public const float GlowSpread = 2;
     /// <summary>Room a clipping container leaves inside its edge: ring + glow + scale growth is about 14 px.</summary>

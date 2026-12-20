@@ -552,6 +552,24 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 - **Not in this build:** the "Ⓐ Manage" action on problem cards. A on Home plays the game and the ticker can't take
   controller focus, so a button prompt there would be wrong. Tap the card to open it, as before.
 
+### BZ. One badge per tile, and an accent focus glow (#354)
+- Find an Other platforms game with 2 discs, on Home and in the Library. **Check:** one pill bottom-left reads
+  "PS2 · ◎ 2". Nothing in the top-right corner except the store icon (when Settings › Appearance › Store icons on tiles
+  is on). A one-disc game shows just "PS2". Game options still says "2 discs" and has Choose disc.
+- Move focus onto a bright cover (a white or yellow one). **Check:** a white 4 px outline and a tight purple glow, with
+  the art's edges sharp. No wide white bloom, and the tiles beside it aren't washed out.
+- Set Tile spacing to Tight: the glow gets smaller still.
+
+### CA. Top bar: matching icons, a count on the avatar, readable status (#355)
+- On Home, focus a game with bright art. **Check:** the settings gear is a plain white icon like Wi-Fi and the battery;
+  it gets its round fill only when you press Up and land on it.
+- Battery and time are bigger (22 px), bold and white with a soft shadow, easy to read at arm's length. A soft dark
+  fade sits behind the top bar, with no line or band where it ends.
+- When Game Atlas, Windows or a driver has an update waiting (or a restart is needed), the avatar shows a **number**
+  in place of the old lone dot. Press Up, move to the avatar and press A: it opens Settings › Updates and the number
+  goes. With nothing waiting, A on the avatar opens your profile as before.
+- **Not visible:** Narrator reads the avatar as "[name], 2 unread notifications".
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

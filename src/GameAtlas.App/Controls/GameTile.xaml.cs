@@ -230,7 +230,7 @@ public sealed partial class GameTile : UserControl
         // #350: the glow and the shadow shrink with Tile spacing, so they don't spill onto the next tile.
         var shrink = TileGrid.GlowFactor;
         var offset = new Vector3(0, lifted ? 0 : 8 * shrink, 0);
-        var blur = (lifted ? 28f : 24f) * shrink;
+        var blur = (lifted ? (float)TileGrid.Glow : 24f) * shrink; // #354: a tight 22 px glow
         var opacity = lifted ? 0.85f : 0.5f;
         // The 2 px spread: the shape the glow is cast from grows 2 px on every side while focused.
         if (_shadowShape is not null && _shadowVisual is not null)
@@ -239,7 +239,7 @@ public sealed partial class GameTile : UserControl
             _shadowShape.Offset = new Vector2(-spread);
             _shadowShape.Size = _shadowVisual.Size + new Vector2(2 * spread);
         }
-        var color = lifted ? _accent ?? DefaultGlow : Colors.Black;
+        var color = lifted ? Accent.Fill : Colors.Black; // #354: the accent purple, never the art's (a white cover bloomed)
         if (!animate || !Motion.Allowed)
         {
             _shadow.Offset = offset;
@@ -382,7 +382,6 @@ public sealed partial class GameTile : UserControl
         if (render != _render) return;
         _accent = accent;
         PaintGlow();
-        if (_focus == TileFocus.Focused && _shadow is not null) _shadow.Color = _accent ?? DefaultGlow;
     }
 
     /// <summary>Fills the tile with square art; crops portrait art from the top and landscape art from the centre (#287).</summary>
@@ -510,7 +509,7 @@ public sealed partial class GameTile : UserControl
         MissingDim.Visibility = missing ? Visibility.Visible : Visibility.Collapsed;
         MissingMark.Visibility = missing ? Visibility.Visible : Visibility.Collapsed;
         DiscTag.Visibility = o is { HasSeveralDiscs: true } && !missing ? Visibility.Visible : Visibility.Collapsed;
-        DiscText.Text = o is null ? "" : $"{o.Discs.Count} discs";
+        DiscText.Text = o is null ? "" : $"{o.Discs.Count}"; // #354: "PS2 · ◎ 2" in the one pill
         DiscText.FontFamily = TypeScale.UiFont;
         if (o is null) return;
         if (added) { AutomationProperties.SetName(this, $"{game.Title}, added by you{(missing ? ", program not found" : "")}"); return; }

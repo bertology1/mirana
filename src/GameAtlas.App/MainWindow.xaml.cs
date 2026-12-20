@@ -197,8 +197,10 @@ public sealed partial class MainWindow : Window
         Updates.RestartRequested += () => _ = ConfirmRestartAsync();
         Updates.AttentionChanged += attention =>
         {
-            var was = UpdateDot.Visibility == Visibility.Visible;
-            UpdateDot.Visibility = attention ? Visibility.Visible : Visibility.Collapsed;
+            var was = _updatesWaiting;
+            _updatesWaiting = attention;
+            _notices.SetWaiting(attention ? Math.Max(1, Updates.WaitingCount) : 0); // #355: the count on the avatar
+            RenderNoticeBadge();
             if (attention && !was)
                 ShowToast(new GameAtlas.Core.Notifications.Toast("Updates need your attention", GameAtlas.Core.Notifications.ToastKind.Attention, HasAction: true),
                     OpenUpdates);
@@ -643,6 +645,8 @@ public sealed partial class MainWindow : Window
     /// <summary>#324: Settings › Updates (the Device drawer, the start-up toast, Frame Generation's Check for update).</summary>
     private void OpenUpdates()
     {
+        _notices.MarkSeen(); // #355: opened, so the number on the avatar goes
+        RenderNoticeBadge();
         Open(Settings);
         Settings.ShowUpdates();
     }
@@ -670,7 +674,28 @@ public sealed partial class MainWindow : Window
     private void ProfileButton_Tapped(object sender, TappedRoutedEventArgs e)
     {
         _services.Sounds.Play(UiSound.Open);
-        OpenProfileSettings();
+        OpenAvatar();
+    }
+
+    /// <summary>#355: updates or a restart waiting, unread; replaces the top bar's lone dot.</summary>
+    private readonly GameAtlas.Core.Notifications.NoticeBadge _notices = new();
+    private bool _updatesWaiting;
+    private string _profileName = "Profile";
+
+    /// <summary>#355: the avatar opens what its number is about (Settings › Updates) while there is one, else the profile.</summary>
+    private void OpenAvatar()
+    {
+        if (_notices.Unread > 0) OpenUpdates(); else OpenProfileSettings();
+    }
+
+    /// <summary>#355: the unread count on the avatar (accent, dark ring, top-right); none at zero. Narrator hears it with the name.</summary>
+    private void RenderNoticeBadge()
+    {
+        var unread = _notices.Unread;
+        NoticeBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
+        NoticeBadgeText.Text = GameAtlas.Core.Notifications.NoticeBadge.Text(unread);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ProfileButton,
+            unread > 0 ? $"{_profileName}, {GameAtlas.Core.Notifications.NoticeBadge.Spoken(unread)}" : _profileName);
     }
 
     private void GoBack() => Show(_history.Count > 0 ? _history.Pop() : Home);
@@ -1011,7 +1036,8 @@ public sealed partial class MainWindow : Window
             ImageLoader.Forget(path, 96);
             _ = LoadAvatarAsync(path);
         }
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ProfileButton, info.DisplayName);
+        _profileName = info.DisplayName;
+        RenderNoticeBadge(); // #355: the name, with the unread count when there is one
         ToolTipService.SetToolTip(ProfileButton, info.DisplayName);
         ProfileButton.Padding = new Thickness(3);
         RefreshSettings();

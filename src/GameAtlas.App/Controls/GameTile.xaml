@@ -67,17 +67,17 @@
 
                 <!-- #307 Other platforms: a game whose file or program is missing stays, dimmed, with an amber ! top-right. -->
                 <Rectangle x:Name="MissingDim" Fill="#990B0F14" Visibility="Collapsed" IsHitTestVisible="False" />
-                <!-- #307: the platform as a small bold text badge bottom-left (never a console logo). -->
+                <!-- #307: the platform as a small bold text badge bottom-left (never a console logo). #354: one pill per
+                     tile: a game with several discs (#308) adds " · ◎ 2" to it; the top-right stays for the store icon. -->
                 <Border x:Name="PlatformBadge" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="10" Padding="8,3,8,4"
                         CornerRadius="6" Background="#D90B0F14" BorderBrush="#59FFFFFF" BorderThickness="1" Visibility="Collapsed">
-                    <TextBlock x:Name="PlatformText" FontSize="14" FontWeight="Bold" CharacterSpacing="60" Foreground="White" />
-                </Border>
-                <!-- #308: a game with several discs is one tile with a disc tag top-right. -->
-                <Border x:Name="DiscTag" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Padding="8,3,8,4"
-                        CornerRadius="6" Background="#D90B0F14" BorderBrush="#59FFFFFF" BorderThickness="1" Visibility="Collapsed">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE958;" FontSize="13" Foreground="White" VerticalAlignment="Center" />
-                        <TextBlock x:Name="DiscText" FontSize="14" Foreground="White" VerticalAlignment="Center" />
+                        <TextBlock x:Name="PlatformText" FontSize="14" FontWeight="Bold" CharacterSpacing="60" Foreground="White" VerticalAlignment="Center" />
+                        <StackPanel x:Name="DiscTag" Orientation="Horizontal" Spacing="6" Visibility="Collapsed">
+                            <TextBlock Text="·" FontSize="14" Foreground="#B3FFFFFF" VerticalAlignment="Center" />
+                            <FontIcon Glyph="&#xE958;" FontSize="13" Foreground="White" VerticalAlignment="Center" />
+                            <TextBlock x:Name="DiscText" FontSize="14" Foreground="White" VerticalAlignment="Center" />
+                        </StackPanel>
                     </StackPanel>
                 </Border>
                 <Border x:Name="MissingMark" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="10" Width="30" Height="30"
@@ -99,7 +99,8 @@
                 IsHitTestVisible="False" Visibility="Collapsed" />
         <Border x:Name="GlowRing" Margin="-9" CornerRadius="23" BorderThickness="6" BorderBrush="#8C7A5CFF"
                 IsHitTestVisible="False" Visibility="Collapsed" />
-        <Border x:Name="FocusRing" Margin="-3" CornerRadius="17" BorderThickness="3" BorderBrush="White"
+        <!-- #354: a 4 px white outline; the glow outside it is the accent purple (the tile's shadow layer). -->
+        <Border x:Name="FocusRing" Margin="-4" CornerRadius="18" BorderThickness="4" BorderBrush="White"
                 IsHitTestVisible="False" Visibility="Collapsed" />
     </Grid>
 </UserControl>

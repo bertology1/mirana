@@ -8,6 +8,7 @@ using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Services;
 using GameAtlas.App.Views;
 using Windows.UI;
+using TextShadow = GameAtlas.App.Controls.TextShadow;
 
 namespace GameAtlas.App;
 
@@ -28,6 +29,8 @@ public sealed partial class MainWindow
         AppsTab.SizeChanged += (_, _) => UpdateTabs();
         AnalyticsTab.SizeChanged += (_, _) => UpdateTabs();
         StyleTopBar();
+        TextShadow.Attach(ClockText, ClockShadow); // #355
+        TextShadow.Attach(BatteryText, BatteryShadow);
         TypeScale.Changed += () => { StyleTopBar(); UpdateTabs(); };
         Shell.SizeChanged += (_, _) => PlaceTopBar();
         TopBar.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Height - e.PreviousSize.Height) > 0.5) PlaceTopBar(); };
@@ -66,7 +69,7 @@ public sealed partial class MainWindow
         foreach (var t in new[] { ClockText, BatteryText })
         {
             t.FontFamily = TypeScale.UiFont;
-            t.FontSize = TypeScale.Scaled(20);
+            t.FontSize = TypeScale.Scaled(22); // #355: 22 px semibold, readable over bright art
             TypeScale.Tabular(t);
         }
     }
@@ -196,8 +199,9 @@ public sealed partial class MainWindow
     private void RenderTopBarFocus()
     {
         SettingsCog.BorderThickness = new Thickness(_topFocus == 0 ? 3 : 0);
+        // #355: a bare icon like the others; the round fill shows only with focus, so it never reads as a second focus.
         SettingsCog.Background = new SolidColorBrush(_topFocus == 0
-            ? Windows.UI.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF) : Windows.UI.Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF));
+            ? Windows.UI.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF) : Windows.UI.Color.FromArgb(0, 0xFF, 0xFF, 0xFF));
         ProfileButton.BorderThickness = new Thickness(_topFocus == 1 ? 3 : 0);
         if (_topFocus < 0) { ShowDrawerHints(); return; }
         DrawerHints.Visibility = Visibility.Visible;
@@ -220,7 +224,7 @@ public sealed partial class MainWindow
                 var cog = _topFocus == 0;
                 _services.Sounds.Play(UiSound.Open);
                 LeaveTopBar();
-                if (cog) Open(Settings); else OpenProfileSettings();
+                if (cog) Open(Settings); else OpenAvatar();
                 return true;
             case GameAction.B or GameAction.Down:
                 _services.Sounds.Play(UiSound.Move);
