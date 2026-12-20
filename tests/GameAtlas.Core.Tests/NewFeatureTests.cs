@@ -788,12 +788,16 @@ public class HomeLayoutTests
     }
 
     [Fact]
-    public void The_wall_strip_says_when_and_how_long()
+    public void The_wall_strip_shows_genre_and_play_time()
     {
-        var today = new DateTime(2026, 12, 19, 12, 0, 0);
-        Assert.Equal("Last played yesterday · 64 h played", GameAtlas.Core.Details.HomeFacts.WallLine(new DateTimeOffset(today.AddDays(-1)), 64 * 60 + 5, today));
-        Assert.Equal("45 min played", GameAtlas.Core.Details.HomeFacts.WallLine(null, 45, today));
-        Assert.Equal("Not played yet", GameAtlas.Core.Details.HomeFacts.WallLine(null, null, today));
+        // #349: the same facts as Home's facts line: genre · play time (the store's logo follows; platforms as text).
+        Assert.Equal("Action role-playing · 64 h played", GameAtlas.Core.Details.HomeFacts.WallLine("Action role-playing", 64 * 60 + 5));
+        Assert.Equal("45 min played", GameAtlas.Core.Details.HomeFacts.WallLine(null, 45));
+        Assert.Equal("Platform", GameAtlas.Core.Details.HomeFacts.WallLine("Platform", null));
+        Assert.Equal("Not played yet", GameAtlas.Core.Details.HomeFacts.WallLine(null, null));
+        Assert.Equal("Platform · 2 h played · SNES", GameAtlas.Core.Details.HomeFacts.WallLine("Platform", 130, "SNES"));
+        Assert.Equal("14 h played", GameAtlas.Core.Details.HomeFacts.Played(14 * 60));
+        Assert.Null(GameAtlas.Core.Details.HomeFacts.Played(0));
     }
 
     [Fact]

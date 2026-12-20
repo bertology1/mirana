@@ -24,6 +24,23 @@ public static class WallGrid
         return columns;
     }
 
+    /// <summary>#348 Stage Left: a poster about 234 px wide (at 1080p), a square about 312 px (close to a poster's area).</summary>
+    public const double StagePoster = 234, StageSquare = 312;
+
+    /// <summary>
+    /// #348: the columns of Stage Left's grid on the right 3/5: as many as keep the tiles near their size at this scale
+    /// (about 4 posters or 3 squares at 1920 × 1080), at least 2, and for square tiles one more while fewer than 1⅓
+    /// rows fit, so the next row peeks in.
+    /// </summary>
+    public static int StageColumns(bool square, double width, double height, double scale, double pad = 0)
+    {
+        var target = (square ? StageSquare : StagePoster) * Math.Max(0.1, scale);
+        var gap = target * GapUnit / TileUnit;
+        var columns = Math.Clamp((int)Math.Round((width + gap) / (target + gap)), 2, MaxColumns);
+        while (square && columns < MaxColumns && height > 0 && RowsFitting(columns, width, height, pad) < RowsShown) columns++;
+        return columns;
+    }
+
     /// <summary>The tile's width with <paramref name="columns"/> across <paramref name="width"/> at the 224 : 40 rule.</summary>
     public static double Tile(int columns, double width) => width / (columns + (columns - 1) * GapUnit / TileUnit);
 

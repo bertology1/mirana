@@ -30,5 +30,5 @@ public static class HomeRow
     }
 
     /// <summary>#331: the names shown in Settings, in the setting's order. No console names.</summary>
-    public static readonly IReadOnlyList<string> LayoutNames = ["Top Shelf", "Footlights", "Wall of Fame"];
+    public static readonly IReadOnlyList<string> LayoutNames = ["Top Shelf", "Footlights", "Wall of Fame", "Stage Left"];
 }

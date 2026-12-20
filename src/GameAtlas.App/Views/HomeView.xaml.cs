@@ -482,14 +482,16 @@ public sealed partial class HomeView : UserControl, IInputView
         _detailsSpacing = Math.Round(22 * _scale);
         DetailsPanel.Spacing = _detailsSpacing;
         // #148: a 180 px logo area, the logo centred in it vertically.
-        _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(736 * _scale * DetailsBoost, vw * 0.52)), Math.Round(180 * _scale * DetailsBoost));
+        // #348: Stage Left's details have the left 2/5 less the margins.
+        var detailsWidth = IsStage ? Math.Max(240, StageSplit(vw) - _left - Math.Round(32 * _scale)) : vw - 2 * _left;
+        _logoBox = new Windows.Foundation.Size(Math.Round(Math.Min(Math.Min(736 * _scale * DetailsBoost, vw * 0.52), detailsWidth)), Math.Round(180 * _scale * DetailsBoost));
         _logoFull = _logoBox;
         LogoHost.MinHeight = _logoBox.Height;
         PlaceLogo();
         TitleText.FontSize = Math.Round(TitleFallback * _scale * DetailsBoost);
         TitleText.LineHeight = Math.Round(TitleText.FontSize * 1.05);
-        TitleText.MaxWidth = Math.Round(vw * 0.6);
-        SessionsBlock.MaxWidth = Math.Min(820 * Math.Max(1, TypeScale.Factor * 0.9), vw - 2 * _left);
+        TitleText.MaxWidth = Math.Round(Math.Min(vw * 0.6, detailsWidth));
+        SessionsBlock.MaxWidth = Math.Min(820 * Math.Max(1, TypeScale.Factor * 0.9), detailsWidth);
         Position();
         PlaceScrim();
     }
@@ -519,9 +521,13 @@ public sealed partial class HomeView : UserControl, IInputView
         DetailsPanel.VerticalAlignment = VerticalAlignment.Top;
         var footlights = _layout == HomeLayout.Footlights;
         // #331 Footlights: the details start on the content line and must stay clear of the row at the bottom.
-        DetailsPanel.Margin = footlights ? new Thickness(_left, PageLayout.ContentY, _left, 0) : new Thickness(_left, _topGap, _left, 0);
+        // #348 Stage Left: from the content line, on the left 2/5 (the grid has the rest).
+        var stageRight = IsStage && XamlRoot is { } xr ? xr.Size.Width - StageSplit(xr.Size.Width) + Math.Round(32 * _scale) : _left;
+        DetailsPanel.Margin = footlights || IsStage ? new Thickness(_left, PageLayout.ContentY, stageRight, 0) : new Thickness(_left, _topGap, _left, 0);
         // #284: on a short screen the sessions caption gives way rather than run into the hint bar.
-        var room = footlights
+        var room = IsStage
+            ? root.RowDefinitions[0].ActualHeight + root.RowDefinitions[1].ActualHeight - PageLayout.ContentY - _bottomGap
+            : footlights
             ? root.RowDefinitions[0].ActualHeight + root.RowDefinitions[1].ActualHeight - CarouselHost.Height - PageLayout.ContentY - _bottomGap
             : root.RowDefinitions[1].ActualHeight - _topGap - _bottomGap;
         if (room > 0 && DetailsPanel.ActualHeight > room && _caption is { Visibility: Visibility.Visible } caption)
@@ -635,22 +641,19 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     /// <summary>
-    /// #148: one row of icon chips: time played, last played, main genre, release year, the critic score and the
-    /// store's logo (never its name). A missing value hides its chip; extra genres and tags are in About this game.
-    /// Each chip has a full name for Narrator.
+    /// #148/#349: one row under the logo, each fact once: the main genre, the time played ("14 h played") and the
+    /// store's logo (never its name). Last played is in Your sessions, not here. A missing value hides its chip. Each
+    /// chip has a full name for Narrator.
     /// </summary>
     private void RenderFacts()
     {
         FactsBlock.Children.Clear();
         if (Selected is not { } game) return;
 
-        if (HomeFacts.Playtime(game.PlaytimeMinutes) is { } played)
+        if (App.Services.Synopses.Genre(game) is { } genre)
+            FactsBlock.Children.Add(Chip(GenreGlyph, genre, $"Genre: {genre}"));
+        if (HomeFacts.Played(game.PlaytimeMinutes) is { } played)
             FactsBlock.Children.Add(Chip(ClockGlyph, played, HomeFacts.PlaytimeName(game.PlaytimeMinutes)!));
-        if (game.LastPlayed is { } last)
-        {
-            var ago = HomeFacts.PlayedAgo(last, DateTime.Now);
-            FactsBlock.Children.Add(Chip(HistoryGlyph, ago, $"Last played {ago.ToLowerInvariant()}"));
-        }
         if (game.Other is { } other)
         {
             // #307: Other platforms show the platform as text, never a store or console logo.
@@ -664,7 +667,7 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     // Segoe Fluent Icons / MDL2 line icons, 20 px (#148).
-    private const string ClockGlyph = "\uE121", HistoryGlyph = "\uE81C";
+    private const string ClockGlyph = "\uE121", GenreGlyph = "\uE8EC";
 
     /// <summary>A chip: 40 px tall, 20 px text, 14 px side padding, white 8 % fill with a 1 px inner outline (#148).</summary>
     private FrameworkElement Chip(string glyph, string text, string name)
@@ -729,6 +732,49 @@ public sealed partial class HomeView : UserControl, IInputView
         _actions.Clear();
         Actions.Visibility = Visibility.Collapsed;
         if (_zone == Zone.Actions) _zone = Zone.Row;
+        // #348 Stage Left: Play and Options under the details. Focus stays in the grid (A plays, X opens Game options);
+        // the buttons say so and can be tapped.
+        if (!IsStage || Selected is not { } game) return;
+        Actions.Children.Add(StageButton("A", game.IsInstalled ? "Play" : "Install", primary: true, () => LaunchRequested?.Invoke(game)));
+        Actions.Children.Add(StageButton("X", "Options", primary: false, () => OptionsRequested?.Invoke(game)));
+        Actions.Visibility = Visibility.Visible;
+    }
+
+    private FrameworkElement StageButton(string button, string label, bool primary, Action tapped)
+    {
+        var height = Math.Round(48 * _scale);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Math.Round(10 * _scale), VerticalAlignment = VerticalAlignment.Center };
+        var key = new Border
+        {
+            Width = Math.Round(26 * _scale), Height = Math.Round(26 * _scale), CornerRadius = new CornerRadius(Math.Round(13 * _scale)),
+            Background = new SolidColorBrush(primary ? Microsoft.UI.Colors.White : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
+            VerticalAlignment = VerticalAlignment.Center,
+            Child = new TextBlock
+            {
+                Text = button, FontFamily = TypeScale.UiFont, FontSize = TypeScale.Scaled(14), FontWeight = FontWeights.Bold,
+                Foreground = new SolidColorBrush(primary ? Accent.Fill : Microsoft.UI.Colors.White),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            },
+        };
+        row.Children.Add(key);
+        row.Children.Add(new TextBlock
+        {
+            Text = label, FontFamily = TypeScale.UiFont, FontSize = TypeScale.Scaled(20), FontWeight = FontWeights.SemiBold,
+            Foreground = new SolidColorBrush(Microsoft.UI.Colors.White), VerticalAlignment = VerticalAlignment.Center,
+        });
+        var pill = new Border
+        {
+            Height = height,
+            Padding = new Thickness(Math.Round(16 * _scale), 0, Math.Round(22 * _scale), 0),
+            CornerRadius = new CornerRadius(height / 2),
+            Background = new SolidColorBrush(primary ? Accent.Fill : Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
+            BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
+            BorderThickness = new Thickness(primary ? 0 : 1),
+            Child = row,
+        };
+        pill.Tapped += (_, _) => { App.Services.Sounds.Play(UiSound.Open); tapped(); };
+        AutomationProperties.SetName(pill, $"{label} (press {button})");
+        return pill;
     }
 
     /// <summary>The controller button that also does this, inside the button (#22).</summary>
@@ -882,8 +928,9 @@ public sealed partial class HomeView : UserControl, IInputView
     private void UpdateEmpty()
     {
         EmptyText.Visibility = _games.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        DetailsPanel.Visibility = _games.Count == 0 || IsWall ? Visibility.Collapsed : Visibility.Visible; // #331: the wall has its strip
-        WallStrip.Visibility = WallScroller.Visibility = _games.Count > 0 && IsWall ? Visibility.Visible : Visibility.Collapsed;
+        DetailsPanel.Visibility = _games.Count == 0 || (IsWall && !IsStage) ? Visibility.Collapsed : Visibility.Visible; // #331: the wall has its strip
+        WallStrip.Visibility = _games.Count > 0 && IsWall && !IsStage ? Visibility.Visible : Visibility.Collapsed; // #348: Stage Left shows the details instead
+        WallScroller.Visibility = _games.Count > 0 && IsWall ? Visibility.Visible : Visibility.Collapsed;
         PlaceScrim();
         EmptyText.Text = _syncing ? "Looking for your games…" : "No games found yet. Press View (⧉) › Device Settings › Sync library to look again.";
         UpdateHints();

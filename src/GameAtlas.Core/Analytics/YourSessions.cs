@@ -37,11 +37,11 @@ public enum SessionsKind
 
 /// <summary>
 /// #284: Home's "Your sessions": a headline, a totals line, up to seven bars (0–1 of the longest, oldest first), the
-/// dashed placeholders that fill the rest, and the caption. <see cref="StoreMark"/>: the headline and totals end with
-/// "on" and the store's logo goes after them (stores are shown by logo, never by name).
+/// dashed placeholders that fill the rest, and the caption. #349: neither line repeats the hours or the store, which
+/// are on the facts line under the logo.
 /// </summary>
 public sealed record SessionsSummary(SessionsKind Kind, CountLine Headline, CountLine? Totals, IReadOnlyList<double> Bars,
-    int Placeholders, string Caption, bool StoreMark = false);
+    int Placeholders, string Caption);
 
 public static class YourSessions
 {
@@ -62,9 +62,8 @@ public static class YourSessions
         {
             var last = mine[^1];
             var headline = CountLine.Of("Last session: ").Then(Duration(last.Length)).Then(", " + When(last.End, now));
-            var total = (int)Math.Round(mine.Sum(s => s.Length.TotalMinutes));
-            var totals = (total < 60 ? CountLine.Of(total, " min total") : CountLine.Of(total / 60, " h total"))
-                .Then(" · ", mine.Count, mine.Count == 1 ? " session" : " sessions");
+            // #349: the hours played are on the facts line under the logo, so the totals line leaves them out.
+            var totals = CountLine.Of(mine.Count, mine.Count == 1 ? " session" : " sessions");
             if (mine.Count >= 3) totals = totals.Then(" · usually about ").Then(Duration(Median(mine.Select(s => s.Length))));
             var recent = mine.TakeLast(Shown).ToList();
             var longest = recent.Max(s => s.Length.TotalSeconds);
@@ -74,13 +73,11 @@ public static class YourSessions
         }
         if (storeMinutes > 0 || storeLastPlayed is not null)
         {
+            // #349: no "on [store]" (the store's logo is on the facts line) and no hours total (also on the facts line).
             var headline = storeLastPlayed is { } lp
-                ? CountLine.Of($"Last played {HomeFacts.PlayedAgo(lp, now).ToLowerInvariant()}, on")
-                : CountLine.Of("Played before, on");
-            CountLine? totals = storeMinutes is { } m and > 0
-                ? m < 60 ? CountLine.Of(m, " min total on") : CountLine.Of(m / 60, " h total on")
-                : null;
-            return new SessionsSummary(SessionsKind.StoreOnly, headline, totals, [], Shown, "Your sessions show here after you play", StoreMark: true);
+                ? CountLine.Of($"Last played {HomeFacts.PlayedAgo(lp, now).ToLowerInvariant()}")
+                : CountLine.Of("Played before");
+            return new SessionsSummary(SessionsKind.StoreOnly, headline, null, [], Shown, "Your sessions show here after you play");
         }
         if (!installed) return null;
         return new SessionsSummary(SessionsKind.NotPlayed, CountLine.Of("Not played yet"),

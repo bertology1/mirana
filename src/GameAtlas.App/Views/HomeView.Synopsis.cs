@@ -32,7 +32,10 @@ public sealed partial class HomeView
         try
         {
             if (!await App.Services.Synopses.LookupAsync(game)) return;
-            if (_synopsisFor == game.Id) Show(App.Services.Synopses.For(game));
+            if (_synopsisFor != game.Id) return;
+            Show(App.Services.Synopses.For(game));
+            RenderFacts(); // #349: the genre came with it
+            if (Selected is { } focused) UpdateWallStrip(focused);
         }
         catch (Exception ex) { CrashLog.Write("Synopsis", ex); }
     }

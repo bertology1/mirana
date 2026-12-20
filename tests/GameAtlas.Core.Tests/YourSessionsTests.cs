@@ -29,7 +29,7 @@ public class YourSessionsTests
         var p = YourSessions.For("hades", log, 999, null, true, Now)!;
         Assert.Equal(SessionsKind.Played, p.Kind);
         Assert.Equal("Last session: 1 h 12 m, yesterday evening", p.Headline.Final);
-        Assert.Equal("7 h total · 9 sessions · usually about 45 min", p.Totals!.Final);
+        Assert.Equal("9 sessions · usually about 45 min", p.Totals!.Final);
         Assert.Equal(7, p.Bars.Count);
         Assert.Equal(0, p.Placeholders);
         Assert.Equal(1.0, p.Bars.Max());
@@ -44,7 +44,7 @@ public class YourSessionsTests
     {
         var p = YourSessions.For("g", [S("g", Now.AddHours(-2), 25), S("g", Now.AddHours(-1), 50)], null, null, true, Now)!;
         Assert.Equal("Last session: 50 min, this afternoon", p.Headline.Final);
-        Assert.Equal("1 h total · 2 sessions", p.Totals!.Final);
+        Assert.Equal("2 sessions", p.Totals!.Final);
         Assert.Equal(2, p.Bars.Count);
         Assert.Equal(5, p.Placeholders);
         Assert.Equal("2 of last 7", p.Caption);
@@ -55,9 +55,8 @@ public class YourSessionsTests
     {
         var store = YourSessions.For("g", [], 420, new DateTimeOffset(Now.AddDays(-21)), true, Now)!;
         Assert.Equal(SessionsKind.StoreOnly, store.Kind);
-        Assert.True(store.StoreMark);
-        Assert.Equal("Last played 3 weeks ago, on", store.Headline.Final);
-        Assert.Equal("7 h total on", store.Totals!.Final);
+        Assert.Equal("Last played 3 weeks ago", store.Headline.Final); // #349: no ", on" and no hours total
+        Assert.Null(store.Totals);
         Assert.Empty(store.Bars);
         Assert.Equal(7, store.Placeholders);
         Assert.Equal("Your sessions show here after you play", store.Caption);

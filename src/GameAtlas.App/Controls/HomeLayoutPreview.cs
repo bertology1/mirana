@@ -45,6 +45,15 @@ internal static class HomeLayoutPreview
                 Details(canvas, 14, small: false);
                 Row(canvas, 52);
                 break;
+            case HomeLayout.StageLeft:
+                // #348: the details on the left 2/5, a grid of four posters across on the right.
+                Details(canvas, 14, small: false);
+                Box(canvas, 10, 46, 22, 7, 0xC0); // Play
+                Box(canvas, 36, 46, 22, 7, 0x50); // Options
+                for (var r = 0; r < 3; r++)
+                    for (var c = 0; c < 4; c++)
+                        Poster(canvas, 76 + c * 21.5, 10 + r * 26, 17, 23, r == 0 && c == 0);
+                break;
             default:
                 Box(canvas, 10, 10, 70, 4, 0x80); // the slim strip: name, last session, play time
                 for (var r = 0; r < 3; r++)

@@ -213,7 +213,18 @@ Send '{RIGHT}' 2500
 Save-Screen '63d-home-wall-moved'
 Show-LayoutLog 'Wall of Fame'
 Send '{ESC}' 1000                # B: back to the first game, the top row
+Open-HomeLayout                  # #348: Stage Left, the fourth card
+Send '{RIGHT}' 800
+Send '~' 1500
+Send '{ESC}' 800
+Send '{ESC}' 3500
+Save-Screen '63f-home-stage-left'
+Send '{RIGHT}' 2500
+Save-Screen '63g-home-stage-left-moved'
+Show-LayoutLog 'Stage Left'
+Send '{ESC}' 1000
 Open-HomeLayout
+Send '{LEFT}' 400
 Send '{LEFT}' 400
 Send '{LEFT}' 600                # Top Shelf, for the rest of the run
 Send '~' 1500

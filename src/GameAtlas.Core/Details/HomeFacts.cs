@@ -42,19 +42,22 @@ public static class HomeFacts
         };
     }
 
+    /// <summary>#349: the play-time chip on the facts line: "14 h played", "45 min played"; null when never played.</summary>
+    public static string? Played(int? minutes) => Playtime(minutes) is { } p ? p + " played" : null;
+
     /// <summary>
-    /// #331: the Wall of Fame strip under the game's name: "Last played yesterday · 64 h played", either half left out
-    /// when unknown, "Not played yet" when both are.
+    /// #331/#349: the Wall of Fame strip after the game's name, the same facts as Home's facts line: "Action · 14 h played"
+    /// (the store's logo follows it), with a missing part left out; Other platforms add the platform as text.
+    /// "Not played yet" when there's no genre and no play time.
     /// </summary>
-    public static string WallLine(DateTimeOffset? last, int? minutes, DateTime today)
+    public static string WallLine(string? genre, int? minutes, string? platform = null)
     {
         var parts = new List<string>();
-        if (last is { } l) parts.Add("Last played " + LowerFirst(PlayedAgo(l, today)));
-        if (Playtime(minutes) is { } p) parts.Add(p + " played");
-        return parts.Count == 0 ? "Not played yet" : string.Join(" · ", parts);
+        if (genre is { Length: > 0 } g) parts.Add(g);
+        parts.Add(Played(minutes) ?? (parts.Count == 0 ? "Not played yet" : ""));
+        if (platform is { Length: > 0 } pl) parts.Add(pl);
+        return string.Join(" · ", parts.Where(x => x.Length > 0));
     }
-
-    private static string LowerFirst(string s) => s.Length == 0 ? s : char.ToLowerInvariant(s[0]) + s[1..];
 
     /// <summary>
     /// The description without a store tagline heading in front of it (#148): a short first line or paragraph that

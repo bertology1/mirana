@@ -49,6 +49,21 @@ public static partial class SynopsisText
         extract.Replace("\r\n", "\n").Split('\n').Select(l => l.Trim()).TakeWhile(l => !Heading().IsMatch(l)).FirstOrDefault(l => l.Length > 0);
 
     /// <summary>#342: ™, ® and © aren't part of the title Wikipedia knows.</summary>
+    /// <summary>
+    /// #349: a Wikidata genre label shortened for Home's facts line: "action role-playing game" → "Action role-playing",
+    /// "platform game" → "Platform", "first-person shooter" → "First-person shooter". Null for nothing, or a label that
+    /// is only "video game".
+    /// </summary>
+    public static string? Genre(string? label)
+    {
+        var g = (label ?? "").Trim();
+        if (g.Equals("video game", StringComparison.OrdinalIgnoreCase)) return null;
+        foreach (var end in new[] { " video game", " game" })
+            if (g.EndsWith(end, StringComparison.OrdinalIgnoreCase)) { g = g[..^end.Length].TrimEnd(); break; }
+        if (g.Length == 0 || g.Equals("video game", StringComparison.OrdinalIgnoreCase) || g.Length > 28) return null;
+        return char.ToUpperInvariant(g[0]) + g[1..];
+    }
+
     public static string SearchTitle(string title) => Spaces().Replace(title.Replace("™", " ").Replace("®", " ").Replace("©", " "), " ").Trim();
 
     /// <summary>The headings and bodies of a plain-text extract, in order; text before the first heading is left out.</summary>
@@ -189,6 +204,8 @@ public sealed record SynopsisEntry
     public string? ForTitle { get; init; }
     /// <summary>#342: the lookup rules the answer came from; an empty answer from older rules is looked up again.</summary>
     public int Rules { get; init; }
+    /// <summary>#349: the main genre from Wikidata, shortened for Home ("Action role-playing", "Platform").</summary>
+    public string? Genre { get; init; }
 }
 
 /// <summary>What Home shows: the text, and whether to credit Wikipedia under it.</summary>
@@ -205,8 +222,8 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     /// <summary>How long a looked-up answer (text or none) is kept before it's checked again.</summary>
     public static readonly TimeSpan Refresh = TimeSpan.FromDays(180);
 
-    /// <summary>#342: raised when the lookup finds more than before (2: the lead, redirects).</summary>
-    public const int CurrentRules = 2;
+    /// <summary>#342: raised when the lookup finds more than before (2: the lead, redirects; 3: the genre, #349).</summary>
+    public const int CurrentRules = 3;
 
     /// <summary>Wikidata classes taken as "a video game": video game, remake, remaster, expansion.</summary>
     private static readonly HashSet<string> VideoGame = ["Q7889", "Q4393107", "Q65963104", "Q209163"];
@@ -235,11 +252,14 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     }
 
     /// <summary>The demo (CI screenshots): a Wikipedia-style description, kept in memory only, never looked up.</summary>
-    public void Seed(Game game, string text)
+    public void Seed(Game game, string text, string? genre = null)
     {
         var cache = _cache ??= Load();
-        cache[game.Id] = new SynopsisEntry { Text = text, Article = game.Title, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules };
+        cache[game.Id] = new SynopsisEntry { Text = text, Article = game.Title, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules, Genre = genre };
     }
+
+    /// <summary>#349: the game's main genre, from the cache only; null when unknown.</summary>
+    public string? Genre(Game game) => (_cache ??= Load()).TryGetValue(game.Id, out var e) ? e.Genre : null;
 
     /// <summary>The player's own description for the game, if any.</summary>
     public string? Own(Game game) => (_cache ??= Load()).TryGetValue(game.Id, out var e) ? e.Own : null;
@@ -249,7 +269,7 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     {
         var cache = _cache ??= Load();
         return !cache.TryGetValue(game.Id, out var e) || e.ForTitle != game.Title || now - e.CheckedAt > Refresh
-            || (e.Text is null && e.Rules < CurrentRules);
+            || (e.Text is null && e.Rules < CurrentRules) || (e.Article is not null && e.Rules < 3); // #349: fetch the genre once
     }
 
     /// <summary>Looks the game up if it needs it. True when the answer changed what Home shows.</summary>
@@ -261,14 +281,15 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
         {
             if (!Needs(game, DateTimeOffset.UtcNow)) return false;
             var before = For(game);
-            var (text, article, certain) = await FindAsync(game, ct);
+            var beforeGenre = Genre(game);
+            var (text, article, certain, genre) = await FindAsync(game, ct);
             if (!certain && text is null && article is null) return false; // couldn't reach Wikipedia: try again later
             var cache = _cache!;
             cache.TryGetValue(game.Id, out var e);
-            cache[game.Id] = (e ?? new SynopsisEntry()) with { Text = text, Article = article, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules };
+            cache[game.Id] = (e ?? new SynopsisEntry()) with { Text = text, Article = article, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules, Genre = genre };
             Save(cache);
             Log?.Invoke($"{game.Title}: {(text is null ? "no synopsis" : "synopsis")} ({article ?? "no certain article"})");
-            return For(game) != before;
+            return For(game) != before || genre != beforeGenre;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
         {
@@ -279,12 +300,12 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     }
 
     /// <summary>(text, article, certain): certain is true when Wikipedia answered, whether or not there was a synopsis.</summary>
-    private async Task<(string? Text, string? Article, bool Certain)> FindAsync(Game game, CancellationToken ct)
+    private async Task<(string? Text, string? Article, bool Certain, string? Genre)> FindAsync(Game game, CancellationToken ct)
     {
         var title = SynopsisText.SearchTitle(game.Title);
         var search = await GetAsync("https://en.wikipedia.org/w/api.php?action=query&list=search&srlimit=5&format=json&formatversion=2&srsearch="
             + Uri.EscapeDataString(title + " (video game)"), ct);
-        if (search is null) return (null, null, false);
+        if (search is null) return (null, null, false, null);
         var titles = search.Value.GetProperty("query").GetProperty("search").EnumerateArray()
             .Select(r => r.GetProperty("title").GetString() ?? "").Where(t => SynopsisText.SameTitle(t, title)).ToList();
         // "Title (video game)" is the surer article when both it and a plain "Title" come back. #342: with no exact
@@ -298,7 +319,7 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
         {
             var page = await GetAsync("https://en.wikipedia.org/w/api.php?action=query&prop=extracts%7Cpageprops&explaintext=1&exsectionformat=wiki&redirects=1&format=json&formatversion=2&titles="
                 + Uri.EscapeDataString(candidate), ct);
-            if (page is null) return (null, null, false);
+            if (page is null) return (null, null, false, null);
             var p = page.Value.GetProperty("query").GetProperty("pages")[0];
             if (p.TryGetProperty("missing", out _)) continue;
             var article = p.TryGetProperty("title", out var t) ? t.GetString() ?? candidate : candidate;
@@ -308,12 +329,28 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
             if (item is null) continue;
 
             var entity = await GetAsync($"https://www.wikidata.org/wiki/Special:EntityData/{Uri.EscapeDataString(item)}.json", ct);
-            if (entity is null) return (null, null, false);
+            if (entity is null) return (null, null, false, null);
             if (!IsVideoGame(entity.Value, item)) continue;
-            if (game.Other is { } other && !SynopsisText.NamesPlatform(extract, other.Platform)) return (null, article, true);
-            return (SynopsisText.Description(extract), article, true);
+            if (game.Other is { } other && !SynopsisText.NamesPlatform(extract, other.Platform)) return (null, article, true, null);
+            return (SynopsisText.Description(extract), article, true, await GenreAsync(entity.Value, item, ct));
         }
-        return (null, found, true);
+        return (null, found, true, null);
+    }
+
+    /// <summary>#349: the first genre (P136) on the game's Wikidata item, by its English label; null when none.</summary>
+    private async Task<string?> GenreAsync(JsonElement entity, string item, CancellationToken ct)
+    {
+        if (!entity.GetProperty("entities").TryGetProperty(item, out var e) || !e.TryGetProperty("claims", out var claims)
+            || !claims.TryGetProperty("P136", out var p136)) return null;
+        var id = p136.EnumerateArray()
+            .Select(c => c.TryGetProperty("mainsnak", out var snak) && snak.TryGetProperty("datavalue", out var dv)
+                && dv.TryGetProperty("value", out var v) && v.TryGetProperty("id", out var i) ? i.GetString() : null)
+            .FirstOrDefault(i => i is { Length: > 1 } && i[0] == 'Q' && i[1..].All(char.IsDigit));
+        if (id is null) return null;
+        var labels = await GetAsync($"https://www.wikidata.org/w/api.php?action=wbgetentities&props=labels&languages=en&format=json&ids={id}", ct);
+        if (labels is null || !labels.Value.TryGetProperty("entities", out var all) || !all.TryGetProperty(id, out var g)
+            || !g.TryGetProperty("labels", out var l) || !l.TryGetProperty("en", out var en) || !en.TryGetProperty("value", out var value)) return null;
+        return SynopsisText.Genre(value.GetString());
     }
 
     private static bool IsVideoGame(JsonElement entity, string item)

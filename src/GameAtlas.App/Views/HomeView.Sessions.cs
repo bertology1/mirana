@@ -161,14 +161,12 @@ public sealed partial class HomeView
         }
         SessionsBlock.Visibility = Visibility.Visible;
         SessionsBlock.Spacing = Math.Round(6 * _scale);
-        var store = Selected?.Store;
-
         _headline = Line(TypeScale.Scaled(21), FontWeights.SemiBold, ChipText);
-        SessionsBlock.Children.Add(WithMark(_headline, s.StoreMark ? store : null));
+        SessionsBlock.Children.Add(_headline); // #349: no store logo after it
         if (s.Totals is not null)
         {
             _totals = Line(TypeScale.Scaled(18), FontWeights.Normal, DescriptionColor);
-            SessionsBlock.Children.Add(WithMark(_totals, s.StoreMark ? store : null));
+            SessionsBlock.Children.Add(_totals);
         }
 
         // The chart: seven columns, bars from the bottom. Real bars are relative to the longest (6 px at least); the
@@ -236,8 +234,8 @@ public sealed partial class HomeView
         _caption.Text = s.Caption;
         SessionsBlock.Children.Add(_caption);
 
-        var name = s.Headline.Final + (s.StoreMark ? $" {store}" : "");
-        if (s.Totals is { } t) name += ". " + t.Final + (s.StoreMark ? $" {store}" : "");
+        var name = s.Headline.Final;
+        if (s.Totals is { } t) name += ". " + t.Final;
         AutomationProperties.SetName(SessionsBlock, $"Your sessions. {name}. {s.Caption}.");
     }
 
@@ -257,21 +255,9 @@ public sealed partial class HomeView
         return t;
     }
 
-    /// <summary>A line followed by the store's logo when it ends with "on" (stores are shown by logo, never by name).</summary>
-    private FrameworkElement WithMark(TextBlock line, StoreId? store)
-    {
-        if (store is not { } id) return line;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Math.Round(8 * _scale) };
-        row.Children.Add(line);
-        var logo = StoreIcons.Logo(id, Math.Round(line.FontSize * 1.15));
-        logo.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(logo);
-        return row;
-    }
-
     private IEnumerable<UIElement> Lines()
     {
-        // The rows that hold the headline and totals (with their logos), so a logo fades with its text.
+        // The headline and totals lines.
         if (SessionsBlock.Children.Count > 0) yield return SessionsBlock.Children[0];
         if (_totals is not null && SessionsBlock.Children.Count > 1) yield return SessionsBlock.Children[1];
     }

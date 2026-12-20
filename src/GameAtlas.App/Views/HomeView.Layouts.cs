@@ -18,6 +18,8 @@ namespace GameAtlas.App.Views;
 /// <item>Footlights: the details at the top (larger), the row along the bottom above the hint bar, on the smoke.</item>
 /// <item>Wall of Fame: a poster grid of every Home game, recently played first then A–Z, under a slim strip with the
 /// focused game's name, last session and play time; the backdrop blurred and dimmed (MainWindow).</item>
+/// <item>#348 Stage Left: the focused game's details on the left 2/5 (logo, facts, Your sessions, the Wikipedia line,
+/// Play and Options), and the Wall of Fame's grid filling the right 3/5 (about 4 posters or 3 squares across).</item>
 /// </list>
 /// Switching keeps the focused game, cross-fades in 250 ms (at once with Reduce motion), and each layout keeps its own
 /// place: the row its index, the wall its scroll position.
@@ -37,7 +39,13 @@ public sealed partial class HomeView
     private double _wallTile = 224, _wallGap = 40, _wallRowGap = 48, _wallPad = 16;
 
     /// <summary>True while Home shows the poster grid (the mouse wheel scrolls it rather than moving along a row).</summary>
-    internal bool IsWall => _layout == HomeLayout.WallOfFame;
+    internal bool IsWall => _layout is HomeLayout.WallOfFame or HomeLayout.StageLeft;
+
+    /// <summary>#348: Stage Left, the grid on the right 3/5 and the details on the left.</summary>
+    private bool IsStage => _layout == HomeLayout.StageLeft;
+
+    /// <summary>#348: where Stage Left's grid starts: the left 2/5 of the screen holds the details.</summary>
+    private static double StageSplit(double vw) => Math.Round(vw * 0.4);
 
     /// <summary>Switch layout, keeping the focused game. <paramref name="animate"/>: cross-fade unless Reduce motion.</summary>
     public void SetLayout(HomeLayout layout, bool animate)
@@ -139,10 +147,29 @@ public sealed partial class HomeView
         var wall = IsWall;
         var row = RowHost;
         row.Visibility = wall ? Visibility.Collapsed : Visibility.Visible;
-        ScrimLayer.Visibility = wall ? Visibility.Collapsed : Visibility.Visible;
-        WallStrip.Visibility = wall && _games.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ScrimLayer.Visibility = wall && !IsStage ? Visibility.Collapsed : Visibility.Visible;
+        WallStrip.Visibility = wall && !IsStage && _games.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         WallScroller.Visibility = wall && _games.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (_layout == HomeLayout.Footlights)
+        Grid.SetRowSpan(DetailsPanel, IsStage ? 2 : 1);
+        Grid.SetRowSpan(WallScroller, IsStage ? 2 : 1);
+        Grid.SetRow(WallScroller, IsStage ? 0 : 1);
+        // #348: a soft fade from the details into the grid, darker under the tiles.
+        WallScroller.Background = IsStage ? new LinearGradientBrush
+        {
+            StartPoint = new Windows.Foundation.Point(0, 0),
+            EndPoint = new Windows.Foundation.Point(1, 0),
+            GradientStops =
+            {
+                new GradientStop { Color = Windows.UI.Color.FromArgb(0, 0x0B, 0x0F, 0x14), Offset = 0 },
+                new GradientStop { Color = Windows.UI.Color.FromArgb(0x8C, 0x0B, 0x0F, 0x14), Offset = 0.12 },
+                new GradientStop { Color = Windows.UI.Color.FromArgb(0xA6, 0x0B, 0x0F, 0x14), Offset = 1 },
+            },
+        } : null;
+        if (IsStage)
+        {
+            Grid.SetRow(DetailsPanel, 0);
+        }
+        else if (_layout == HomeLayout.Footlights)
         {
             // The details from the content line (164 px at 1080p), the row resting on the bottom smoke above the prompts.
             Grid.SetRow(DetailsPanel, 0);
@@ -226,8 +253,11 @@ public sealed partial class HomeView
     private void LayoutWall(double vw)
     {
         var raster = XamlRoot?.RasterizationScale ?? 1;
-        var inner = Math.Max(200, vw - 2 * _left - 2);
         _wallPad = TileGrid.Pad(_scale) + Math.Round(TileGrid.Glow * _scale);
+        // #348 Stage Left: the grid fills the right 3/5, from just past the split (room for the focus glow) to the page margin.
+        var split = IsStage ? StageSplit(vw) : 0;
+        var x0 = IsStage ? _wallPad : _left;
+        var inner = IsStage ? Math.Max(200, vw - split - _wallPad - _left - 2) : Math.Max(200, vw - 2 * _left - 2);
         // #347: the height the wall scrolls in: the scroller's, else the page under the strip down to the hint bar.
         var height = WallScroller.ActualHeight > 0 ? WallScroller.ActualHeight
             : XamlRoot is { } root ? root.Size.Height - PageLayout.ContentY - Math.Round(160 * _scale) : 0;
@@ -244,7 +274,9 @@ public sealed partial class HomeView
                 }
             };
         }
-        WallColumns = GameAtlas.Core.Navigation.WallGrid.Columns(_square, inner, height, _wallPad);
+        WallColumns = IsStage
+            ? GameAtlas.Core.Navigation.WallGrid.StageColumns(_square, inner, height, _scale, _wallPad)
+            : GameAtlas.Core.Navigation.WallGrid.Columns(_square, inner, height, _wallPad);
         (_wallTile, _wallGap) = TileGrid.Fit(inner, WallColumns, raster);
         _wallRowGap = TileGrid.RowGapFor(_wallGap);
         var h = WallTileHeight;
@@ -254,15 +286,16 @@ public sealed partial class HomeView
             t.Width = _wallTile;
             t.Height = h;
             t.SetDecodeWidth((int)Math.Round(_wallTile * FocusScale * raster));
-            Canvas.SetLeft(t, _left + i % WallColumns * (_wallTile + _wallGap));
+            Canvas.SetLeft(t, x0 + i % WallColumns * (_wallTile + _wallGap));
             Canvas.SetTop(t, _wallPad + i / WallColumns * (h + _wallRowGap));
         }
         var rows = (_wallTiles.Count + WallColumns - 1) / WallColumns;
-        WallCanvas.Width = vw;
+        WallCanvas.Width = vw - split;
         WallCanvas.Height = 2 * _wallPad + rows * h + Math.Max(0, rows - 1) * _wallRowGap + Math.Round(32 * _scale);
         // The strip sits on the content line; the grid starts just under it.
         WallStrip.Margin = new Thickness(_left, PageLayout.ContentY, _left, 0);
-        WallScroller.Margin = new Thickness(0, Math.Round(8 * _scale), 0, 0);
+        // #348: Stage Left's grid starts on the content line (less the glow's room), right of the split.
+        WallScroller.Margin = IsStage ? new Thickness(split, Math.Max(0, PageLayout.ContentY - _wallPad), 0, 0) : new Thickness(0, Math.Round(8 * _scale), 0, 0);
         TypeScale.Style(WallTitle, TypeScale.DisplayToken);
         WallTitle.FontSize = TypeScale.Scaled(34);
         WallTitle.MaxWidth = Math.Round(vw * 0.5);
@@ -271,10 +304,22 @@ public sealed partial class HomeView
         WallFacts.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
     }
 
+    private FrameworkElement? _wallLogo;
+
+    /// <summary>#349: the game's name, then the same facts as Home's facts line: genre · play time, then the store's logo.</summary>
     private void UpdateWallStrip(Game? game)
     {
         WallTitle.Text = game?.Title ?? "";
-        WallFacts.Text = game is null ? "" : HomeFacts.WallLine(game.LastPlayed, game.PlaytimeMinutes, DateTime.Now);
+        WallFacts.Text = game is null ? "" : HomeFacts.WallLine(App.Services.Synopses.Genre(game), game.PlaytimeMinutes, game.Other?.Platform);
+        if (_wallLogo is not null) WallStrip.Children.Remove(_wallLogo);
+        _wallLogo = null;
+        if (game is { Other: null })
+        {
+            // Other platforms show the platform as text (in the line), never a logo (#307).
+            _wallLogo = StoreIcons.Logo(game.Store, Math.Round(26 * _scale));
+            _wallLogo.VerticalAlignment = VerticalAlignment.Center;
+            WallStrip.Children.Add(_wallLogo);
+        }
         AutomationProperties.SetName(WallStrip, game is null ? "" : $"{game.Title}. {WallFacts.Text}");
     }
 

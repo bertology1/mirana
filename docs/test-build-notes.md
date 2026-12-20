@@ -499,6 +499,30 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 - **Y** measures again; **B** goes back to Your handheld.
 - **Not visible:** log.txt gets "Clean up" lines with every file kind's count and size, and each item removed or kept.
 
+### BU. Home shows each fact once (#349)
+- Home: move through your games. Under the logo, one line: the **genre** (with a tag icon, for example "Action
+  role-playing"), then "**14 h played**" (or "45 min played"), then the store's logo. There's no "Yesterday" chip any more.
+- The genre comes from Wikipedia's Wikidata, looked up once per game in the background. Games looked up before this
+  build are looked up once more, so the genre can appear a moment after you first stop on a game. Games with no
+  Wikipedia article show no genre.
+- **Your sessions** for a game you've only played in its store: "Last played yesterday", with no store logo after it and
+  no hours line under it. For a game you've played from Game Atlas: "Last session: …", then "6 sessions · usually about
+  50 min", without an hours total.
+- Wall of Fame's strip: the game's name, then "Action role-playing · 14 h played" and the store's logo.
+- Other platforms games: genre · play time · the platform as text, never a logo.
+
+### BV. Home layout: Stage Left (#348)
+- Settings › Appearance › Home screen: the fourth card, **Stage Left** (its picture shows details on the left and a
+  grid on the right). Pick it and go back to Home.
+- **Check:** the left 2/5 shows the focused game's logo (or its name), the facts line, Your sessions, the Wikipedia
+  line, and **Play** and **Options** buttons. The right 3/5 is a grid of your games: 4 posters per row (3 with Square
+  artwork on Home), the next row peeking in at the bottom.
+- Move through the grid with the D-pad: the left side changes to the focused game. **A** plays, **X** opens Game
+  options, **Y** searches, **B** jumps back to the first game, **Up** from the top row goes to the top bar. Move down:
+  the grid scrolls only as far as it needs to.
+- Turn Square artwork on Home on or off: the grid changes at once and keeps the focused game.
+- Switch back to another layout: it keeps the focused game.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

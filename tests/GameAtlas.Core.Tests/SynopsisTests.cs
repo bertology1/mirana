@@ -239,6 +239,37 @@ public class SynopsisLookupTests : IDisposable
         Assert.True(service.Needs(game, DateTimeOffset.UtcNow));
     }
 
+    [Fact]
+    public void Genre_labels_are_shortened_for_the_facts_line()
+    {
+        Assert.Equal("Action role-playing", SynopsisText.Genre("action role-playing game"));
+        Assert.Equal("Platform", SynopsisText.Genre("platform game"));
+        Assert.Equal("First-person shooter", SynopsisText.Genre("first-person shooter"));
+        Assert.Equal("Roguelike", SynopsisText.Genre("roguelike video game"));
+        Assert.Null(SynopsisText.Genre("video game"));
+        Assert.Null(SynopsisText.Genre(null));
+        Assert.Null(SynopsisText.Genre(""));
+    }
+
+    [Fact]
+    public async Task The_genre_comes_from_Wikidata_and_older_answers_fetch_it_once()
+    {
+        Func<string, string?> answer = url =>
+            url.Contains("wbgetentities") && url.Contains("ids=Q42") ? """{"entities":{"Q42":{"labels":{"en":{"value":"roguelike video game"}}}}}"""
+            : url.Contains("wikidata") ? """{"entities":{"Q1":{"claims":{"P31":[{"mainsnak":{"datavalue":{"value":{"id":"Q7889"}}}}],"P136":[{"mainsnak":{"datavalue":{"value":{"id":"Q42"}}}}]}}}}"""
+            : Wiki(true, NoPlot)(url);
+        var file = Path.Combine(_dir, "genre.json");
+        Directory.CreateDirectory(_dir);
+        var game = G("Hades");
+        // Looked up under the older rules, with an article: needs one more lookup, for the genre.
+        File.WriteAllText(file, "{\"g-Hades\":{\"Text\":\"x\",\"Article\":\"Hades (video game)\",\"Rules\":2,\"CheckedAt\":\"" + DateTimeOffset.UtcNow.ToString("o") + "\",\"ForTitle\":\"Hades\"}}");
+        var service = new SynopsisService(new HttpClient(new FakeHttp(answer)), file, "x");
+        Assert.True(service.Needs(game, DateTimeOffset.UtcNow));
+        Assert.True(await service.LookupAsync(game));
+        Assert.Equal("Roguelike", service.Genre(game));
+        Assert.False(service.Needs(game, DateTimeOffset.UtcNow));
+    }
+
     private sealed class FakeHttp(Func<string, string?> answer) : HttpMessageHandler
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)

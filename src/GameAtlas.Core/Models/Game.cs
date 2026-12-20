@@ -169,7 +169,7 @@ public enum BottomShadow { Smoke, Smooth }
 
 /// <summary>#331: how Home arranges the same games: the row on top (default), the row at the bottom, or a poster grid.</summary>
 [JsonConverter(typeof(JsonStringEnumConverter<HomeLayout>))]
-public enum HomeLayout { TopShelf, Footlights, WallOfFame }
+public enum HomeLayout { TopShelf, Footlights, WallOfFame, StageLeft }
 
 [JsonConverter(typeof(JsonStringEnumConverter<VignetteStrength>))]
 public enum VignetteStrength { Off, Subtle, Strong }

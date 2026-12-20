@@ -67,12 +67,13 @@ Paste into the submission's *What's new in this version* field:
 • New setting: hide the store icons on Home's tiles for clean artwork (Settings › Appearance › Store icons on tiles).
 • The Game Bar widget's Image tab adds Brightness, Contrast and Gamma next to Saturation, on AMD handhelds.
 • Apps you add on the Apps tab, and your launchers, stay after the device restarts, and the error at start-up after a restart is gone.
-• Home comes in three layouts, picked in Settings › Appearance: Top Shelf, Footlights (details on top, games along the bottom) and Wall of Fame (a poster grid, recently played first).
+• Home comes in four layouts, picked in Settings › Appearance: Top Shelf, Footlights (details on top, games along the bottom), Wall of Fame (a poster grid, recently played first) and Stage Left (the game's details on the left, a grid of your games on the right).
 • Home shows a short description of the focused game, from Wikipedia; write your own in Wrong game? › Description.
 • Home's bottom-left shows storage, updates waiting, today's play time, battery time left and release reminders, one at a time; choose them in Settings › Appearance › Home screen.
 • Add a game that isn't on any store from its program: Library › Installed › Add a game.
 • Game Bar widget: an AMDNR tab on supported AMD chips (experimental, third-party; Game Atlas downloads nothing).
 • Settings is grouped into seven categories, with an Updates page for Game Atlas, Windows and drivers; LT and RT jump between the sections of a page, and long texts open in a sheet.
+• Home shows each fact once: genre, play time and the store's logo on one line under the logo, and when you last played in Your sessions.
 • Clean up & get ready to play (For You › Your handheld › Y): see how much space leftovers from uninstalled games, old temporary files and caches take, and hold A to remove the ones you tick; check Windows settings that matter for games and open their Settings pages; and Close before games asks to close apps you pick when a game starts.
 
 ## What's new in 0.26.0
