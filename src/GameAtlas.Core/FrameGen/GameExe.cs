@@ -93,6 +93,9 @@ public static class GameExeLookup
         // #307: a game from Other platforms runs as its program: known from the start, never a guess.
         if (game.Other is { ProgramPath: { Length: > 0 } program })
             return new ResolvedExe(OtherPlatforms.OtherLaunch.FileName(program), program, null, now, ExeSource.Chosen);
+        // #343: a Steam shortcut runs as the program it points to (Steam only starts it); Explorer-started apps are guessed later.
+        if (game.Shortcut is { Aumid: null, Program: { Length: > 0 } shortcutProgram })
+            return new ResolvedExe(OtherPlatforms.OtherLaunch.FileName(shortcutProgram), shortcutProgram, null, now, ExeSource.Chosen);
         try
         {
             var path = game.Store switch

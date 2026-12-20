@@ -30,7 +30,7 @@ public static class GameManage
     };
 
     /// <summary>#310: Game Atlas starts the update itself, with the store in the background (Steam). Other stores update in their own app.</summary>
-    public static bool UpdatesInBackground(Game game) => game.Store == StoreId.Steam && game.Other is null;
+    public static bool UpdatesInBackground(Game game) => game.Store == StoreId.Steam && game.Other is null && game.Shortcut is null;
 
     /// <summary>#310: the Play row's second line while an update waits or runs; null otherwise.</summary>
     public static string? PlayUpdateLine(Game game) => game.Install switch

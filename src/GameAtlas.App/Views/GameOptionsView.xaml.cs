@@ -33,6 +33,8 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public event Action<Game>? HideRequested;
     /// <summary>Move this to the Apps tab (#73): for a program a store lists as a game.</summary>
     public event Action<Game>? MoveToAppsRequested;
+    /// <summary>#343: Launch directly, for a Steam non-Steam shortcut.</summary>
+    public event Action<Game>? LaunchDirectlyToggled;
     /// <summary>Now playing (#112): back to the running game.</summary>
     public event Action<Game>? ResumeRequested;
     /// <summary>Now playing (#112): close the running game.</summary>
@@ -269,6 +271,23 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             Detail = hidden ? "Still in the Library" : null,
             Activate = () => HideRequested?.Invoke(game), Adjust = _ => HideRequested?.Invoke(game),
         });
+        if (game.Shortcut is { } shortcut)
+        {
+            // #343: added to Steam as a non-Steam game: Steam starts it (its Steam Input layout and overlay), or the program
+            // itself. Nothing to update or uninstall here: it's kept in Steam.
+            var direct = settings.ShortcutsLaunchDirectly.Contains(game.Id);
+            if (shortcut.Aumid is null)
+                rows.Add(new OptionRow("launchDirect", "Launch directly")
+                {
+                    Section = "Library", Glyph = "\uE7FC", Value = direct ? "On" : "Off",
+                    Detail = direct ? "Starts the program itself, without Steam Input or the Steam overlay" : "Off: Steam starts it, with your Steam Input layout and overlay",
+                    Activate = () => LaunchDirectlyToggled?.Invoke(game), Adjust = _ => LaunchDirectlyToggled?.Invoke(game),
+                });
+            rows.Add(WrongGame(game));
+            rows.Add(MoveToApps(game));
+            List.SetRows(rows, resetFocus);
+            return;
+        }
         if (game.Other is { IsAdded: true })
         {
             // #339: added by the user: Edit details, Change artwork, Move to Apps, Remove (the entry only).
@@ -339,6 +358,8 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     {
         var played = game.LastPlayed is { } when ? HomeView.LastPlayedText(when) : "Not played yet";
         if (GameManage.PlayUpdateLine(game) is { } update) return update; // #310
+        if (game.Shortcut is { ProgramMissing: true }) return "Program not found"; // #343
+        if (game.Shortcut is not null) return $"Added in Steam · {played}"; // #343
         if (game.Other is not { } o) return played;
         if (o.ProgramMissing) return "Program not found";
         if (o.IsAdded) return $"Added by you · {played}"; // #339

@@ -436,6 +436,28 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
   shows.
 - **Not visible:** when it has to hide, log.txt gets a "Synopsis: hidden: no room" line with the sizes.
 
+### BP. Non-Steam games from Steam show as games (#343)
+- **Set up:** in Steam (desktop mode), use **Games › Add a Non-Steam Game to My Library** to add a game you have that
+  isn't on a store (a PC port, say) and an app such as a browser. Optional: in Steam, set a custom cover for the game.
+  Then open Game Atlas and wait for the library to sync (or Settings › Library › Sync).
+- **Check Home and Library:** the game shows on Home and in Library › Installed with the **Steam** icon in the
+  corner. If you set a cover in Steam, it uses that; otherwise SteamGridDB's art, or its title on colour.
+- **Check Apps:** the browser is in the **Apps** tab, not on Home.
+- **Check play:** **A** on the game starts it through Steam: your Steam controller layout for it works, and the Steam
+  overlay opens. Quit: you're back in Game Atlas, and Your sessions shows the session.
+- **Check Game options:** **X** shows "Added in Steam" under Play, **Launch directly** (Off), Change artwork and Move to
+  Apps. No Uninstall or Update rows. Turn Launch directly **On** and play again: the game starts without Steam (no
+  Steam overlay).
+- **Check no doubles:** a Steam game you also added as a shortcut (or a game added with Add a game) shows once.
+- **Check removal:** remove the shortcut in Steam and sync again: it leaves Home and the Library.
+- **Check a moved program:** move the game's folder, then sync: the tile stays, dimmed with an amber **!**; **A** says
+  "Program not found".
+
+### BQ. Wall of Fame uses square artwork (reported on 0.27.768.0)
+- Settings › Appearance: turn **Square artwork on Home** on, and pick **Wall of Fame** as the Home layout.
+- **Check:** the wall's tiles are square, seven to a row, with the focus glow fitting. Turn square artwork off: the
+  wall goes back to 2:3 posters at once.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

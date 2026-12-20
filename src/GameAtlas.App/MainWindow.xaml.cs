@@ -163,6 +163,7 @@ public sealed partial class MainWindow : Window
         GameOptions.DetailsRequested += game => { CloseGameOptions(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); ArtPicker.ShowMatch(); };
         GameOptions.FavouriteToggled += game => _ = ToggleFavouriteAsync(game);
         GameOptions.HideRequested += game => _ = ToggleHiddenAsync(game);
+        GameOptions.LaunchDirectlyToggled += game => _ = ToggleLaunchDirectlyAsync(game); // #343
         GameOptions.MoveToAppsRequested += game =>
         {
             CloseGameOptions();
@@ -717,6 +718,17 @@ public sealed partial class MainWindow : Window
         ShowToast(hide ? $"{game.Title} is hidden from Home. It's still in the Library." : $"{game.Title} is back on Home");
     }
 
+    /// <summary>#343: Game options › Launch directly for a Steam non-Steam shortcut: the program itself instead of through Steam.</summary>
+    private async Task ToggleLaunchDirectlyAsync(Game game)
+    {
+        var list = new List<string>(_settings.ShortcutsLaunchDirectly);
+        var direct = !list.Remove(game.Id);
+        if (direct) list.Add(game.Id);
+        await ChangeSettingsAsync(_settings with { ShortcutsLaunchDirectly = list });
+        GameOptions.Refresh(null);
+        ShowToast(direct ? $"{game.Title} starts directly, without Steam" : $"Steam starts {game.Title}", StoreId.Steam);
+    }
+
     /// <summary>Home's row after Favourite or Hide from Home changed (#62).</summary>
     private void RefreshHomeRow() => Home.SetGames(AppsCatalog.Games(AllGames, _settings.KindOverrides));
 
@@ -1147,6 +1159,18 @@ public sealed partial class MainWindow : Window
         // #307/#308: Other platforms: the disc last played; a missing file or program explains itself instead.
         if (PrepareOtherLaunch(game) is not { } ready) return;
         game = ready;
+        // #343: a Steam shortcut whose program is gone says so; one set to Launch directly starts its program, not Steam.
+        if (game.Shortcut is { } shortcut)
+        {
+            if (shortcut.ProgramMissing && shortcut.Aumid is null)
+            {
+                _services.Sounds.Play(UiSound.Bump);
+                ShowToast(new GameAtlas.Core.Notifications.Toast("Program not found", GameAtlas.Core.Notifications.ToastKind.Attention,
+                    Detail: $"{game.Title}: fix its shortcut in Steam, then sync", Store: StoreId.Steam));
+                return;
+            }
+            game = game with { Launch = GameAtlas.Core.Stores.SteamShortcuts.LaunchFor(shortcut, _settings.ShortcutsLaunchDirectly) };
+        }
         _launching = true;
         _services.Analytics.SessionStarted(game); // play session for Analytics (#79, #80)
         CrashReporter.Add("launch", "via " + game.Store.Display());
@@ -1163,6 +1187,7 @@ public sealed partial class MainWindow : Window
         {
             await PrepareFrameGenAsync(game); // #123: LS running (hidden) before a frame generation game starts
             if (game.Other is not null && game.Launch is ExeLaunch other) await StartOtherAsync(game, other); // #319
+            else if (game.Shortcut is not null && game.Launch is ExeLaunch direct) await Task.Run(() => GameLauncher.StartDirect(direct)?.Dispose()); // #343
             else await Task.Run(() => GameLauncher.Launch(game.Launch));
             await _services.Library.MarkPlayedAsync(game.Id);
         }

@@ -134,6 +134,8 @@ public sealed record Game
     public GameKind Kind { get; init; } = GameKind.Game;
     /// <summary>#307: a game from Other platforms: its program, platform and files. Null for store games.</summary>
     public OtherPlatforms.OtherGame? Other { get; init; }
+    /// <summary>#343: a game added to Steam with "Add a Non-Steam Game". Null for every other game.</summary>
+    public Stores.SteamShortcut? Shortcut { get; init; }
     /// <summary>The game's files are on this PC and it can be started (the store finishes a pending update itself).</summary>
     public bool IsInstalled => Install is InstallState.Installed or InstallState.UpdateAvailable or InstallState.Updating;
 }
@@ -315,6 +317,8 @@ public sealed record GameAtlasSettings
     public List<UserApp> UserApps { get; set; } = [];
     /// <summary>#339: games added from their program (.exe) in Library › Installed › Add a game.</summary>
     public List<OtherPlatforms.AddedGame> AddedGames { get; set; } = [];
+    /// <summary>#343: Steam non-Steam shortcuts set to Game options › Launch directly (by game id); the rest start through Steam.</summary>
+    public List<string> ShortcutsLaunchDirectly { get; set; } = [];
     /// <summary>#339: folders Add a game picked programs from, newest first.</summary>
     public List<string> AddGameFolders { get; set; } = [];
     /// <summary>Microsoft Store has been added to Apps once (first run, #74); removing it afterwards sticks.</summary>

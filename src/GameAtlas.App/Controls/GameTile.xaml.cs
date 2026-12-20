@@ -479,7 +479,7 @@ public sealed partial class GameTile : UserControl
     private void ShowOther(Game game)
     {
         var o = game.Other;
-        var missing = o is { FileMissing: true } or { ProgramMissing: true };
+        var missing = o is { FileMissing: true } or { ProgramMissing: true } || game.Shortcut is { ProgramMissing: true, Aumid: null }; // #343
         var added = o is { IsAdded: true }; // #339: ▣ (added by you) in the store's corner, no platform badge
         StoreBadge.Visibility = (o is null || added) && _showStoreIcon ? Visibility.Visible : Visibility.Collapsed;
         if (added)

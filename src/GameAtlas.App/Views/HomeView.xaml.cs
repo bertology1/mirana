@@ -170,7 +170,7 @@ public sealed partial class HomeView : UserControl, IInputView
         _shapeKnown = true;
         if (square == _squareTarget) return;
         _squareTarget = square;
-        if (!animate || !Motion.Allowed || _tiles.Count == 0)
+        if (!animate || !Motion.Allowed || _tiles.Count == 0 || IsWall) // #331: the wall changes at once
         {
             ApplyShape(square);
             return;
@@ -194,6 +194,7 @@ public sealed partial class HomeView : UserControl, IInputView
     {
         _square = square;
         foreach (var t in _tiles) t.Shape = square ? TileShape.Square : TileShape.Poster;
+        ApplyWallShape(); // #331
         Layout();
     }
 

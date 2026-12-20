@@ -132,7 +132,7 @@ public sealed class LibraryService(string cacheFile, IReadOnlyList<IStoreScanner
         var games = Merge(results.SelectMany(r => r.Games), ownedResults.SelectMany(o => o.Games))
             .Select(g => g with { LastPlayed = Max(g.LastPlayed, lastPlayed.GetValueOrDefault(g.Id)) });
 
-        IReadOnlyList<Game> list = games.ToList();
+        IReadOnlyList<Game> list = SteamShortcuts.DropDuplicates(games.ToList()); // #343: each game shows once
         if (enricher is not null) list = await enricher.ApplyKnownAsync(list, ct);
 
         var library = new GameLibrary

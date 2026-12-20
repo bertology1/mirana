@@ -364,7 +364,7 @@ public sealed class ArtworkService(SteamGridDbClient sgdb, ArtCache cache, ArtSt
 
     private async Task<int?> ResolveAsync(Game game, CancellationToken ct, bool paced)
     {
-        if (game.Store == StoreId.Steam)
+        if (game.Store == StoreId.Steam && game.Shortcut is null) // #343: a shortcut's id isn't a Steam app id
         {
             if (paced) await PaceAsync(ct);
             if (await sgdb.GameBySteamAppIdAsync(game.StoreGameId, ct) is { } byId) return byId.Id;

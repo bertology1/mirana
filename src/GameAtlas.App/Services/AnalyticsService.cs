@@ -102,7 +102,7 @@ public sealed class AnalyticsService
             var root = new SteamScanner(Registries.Default).FindSteamRoot();
             var user = root is null ? null : SteamAccount.CurrentUser(root);
             if (user is null) { Problem = null; return; }
-            var played = games.Where(g => g.Store == StoreId.Steam && (g.PlaytimeMinutes > 0 || g.LastPlayed is not null))
+            var played = games.Where(g => g.Store == StoreId.Steam && g.Shortcut is null && (g.PlaytimeMinutes > 0 || g.LastPlayed is not null))
                 .OrderByDescending(g => g.LastPlayed).Select(g => (g.Id, g.StoreGameId)).ToList();
             var n = await _achievements.RefreshAsync(user.SteamId64, played, DateTimeOffset.Now, ct);
             Problem = _achievements.ProfilePrivate

@@ -180,8 +180,8 @@ public sealed partial class HomeView
         var index = _wallTiles.Count;
         var tile = new GameTile
         {
-            FocusScale = FocusScale, Width = _wallTile, Height = TileGrid.PosterHeight(_wallTile), DecodeWidth = (int)_wallTile,
-            Shape = TileShape.Poster, // the wall always uses posters, like the Library
+            FocusScale = FocusScale, Width = _wallTile, Height = WallTileHeight, DecodeWidth = (int)_wallTile,
+            Shape = _square ? TileShape.Square : TileShape.Poster, // #331: square artwork on Home applies to the wall too
             ShowStoreIcon = App.Services.CurrentSettings.StoreIconsOnHome, // #309
         };
         tile.SetGame(game);
@@ -209,6 +209,17 @@ public sealed partial class HomeView
         WallCanvas.Children.Add(tile);
     }
 
+    /// <summary>#331: the wall's tiles follow Square artwork on Home: square, else 2:3 posters.</summary>
+    private double WallTileHeight => _square ? _wallTile : TileGrid.PosterHeight(_wallTile);
+
+    /// <summary>#331: Square artwork on Home turned on or off: the wall's tiles change shape and the grid lays out again.</summary>
+    private void ApplyWallShape()
+    {
+        foreach (var t in _wallTiles) t.Shape = _square ? TileShape.Square : TileShape.Poster;
+        if (XamlRoot is not null && _wallTiles.Count > 0) LayoutWall(XamlRoot.Size.Width);
+        if (IsWall) BringWallIntoView(animate: false);
+    }
+
     /// <summary>Seven 2:3 columns filling the page's width at the 224 : 40 rule, rows 48 apart, room for the focus glow.</summary>
     private void LayoutWall(double vw)
     {
@@ -217,7 +228,7 @@ public sealed partial class HomeView
         (_wallTile, _wallGap) = TileGrid.Fit(inner, WallColumns, raster);
         _wallRowGap = TileGrid.RowGapFor(_wallGap);
         _wallPad = TileGrid.Pad(_scale) + Math.Round(TileGrid.Glow * _scale);
-        var h = TileGrid.PosterHeight(_wallTile);
+        var h = WallTileHeight;
         for (var i = 0; i < _wallTiles.Count; i++)
         {
             var t = _wallTiles[i];
@@ -252,7 +263,7 @@ public sealed partial class HomeView
     private void BringWallIntoView(bool animate)
     {
         if (_wallIndex >= _wallTiles.Count) return;
-        var h = TileGrid.PosterHeight(_wallTile);
+        var h = WallTileHeight;
         var row = _wallIndex / WallColumns;
         var top = row * (h + _wallRowGap); // the tile's top minus the pad above it
         var bottom = top + h + 2 * _wallPad;

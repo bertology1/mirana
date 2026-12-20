@@ -87,6 +87,13 @@ public sealed class SteamScanner(IRegistry registry, string? steamRootOverride =
                 Kind = type is not null && IsAppType(type) ? GameKind.App : GameKind.Game,
             });
         }
+        // #343: games added to Steam with "Add a Non-Steam Game", for every account signed in on this PC.
+        try
+        {
+            foreach (var (shortcut, grid, lastPlayed) in SteamShortcuts.ReadAll(root, File.Exists))
+                games.Add(SteamShortcuts.ToGame(shortcut, SteamShortcuts.GridArt(grid, shortcut.AppId, File.Exists), lastPlayed));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { } // the store games still show
         return games;
     }
 

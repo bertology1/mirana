@@ -139,7 +139,7 @@ public sealed partial class GameArtHeader : Grid
             if (key != _shownKey) return;
             var capsule = false;
             // 2. Steam's header capsule (it carries the logo).
-            if (art is null && game.Store == StoreId.Steam)
+            if (art is null && game.Store == StoreId.Steam && game.Shortcut is null) // #343: shortcuts have no store page
             {
                 art = await ImageLoader.LoadAsync($"https://shared.steamstatic.com/store_item_assets/steam/apps/{game.StoreGameId}/header.jpg", width);
                 if (key != _shownKey) return;
