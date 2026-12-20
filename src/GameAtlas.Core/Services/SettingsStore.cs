@@ -87,6 +87,7 @@ public sealed class SettingsStore(string file)
             Artwork = saved.Artwork ?? new(),
             Profile = saved.Profile ?? new(),
             Ticker = saved.Ticker ?? new(),
+            CloseBeforeGamesApps = saved.CloseBeforeGamesApps ?? [],
         });
     }
 

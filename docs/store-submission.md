@@ -73,6 +73,7 @@ Paste into the submission's *What's new in this version* field:
 • Add a game that isn't on any store from its program: Library › Installed › Add a game.
 • Game Bar widget: an AMDNR tab on supported AMD chips (experimental, third-party; Game Atlas downloads nothing).
 • Settings is grouped into seven categories, with an Updates page for Game Atlas, Windows and drivers; LT and RT jump between the sections of a page, and long texts open in a sheet.
+• Clean up & get ready to play (For You › Your handheld › Y): see how much space leftovers from uninstalled games, old temporary files and caches take, and hold A to remove the ones you tick; check Windows settings that matter for games and open their Settings pages; and Close before games asks to close apps you pick when a game starts.
 
 ## What's new in 0.26.0
 

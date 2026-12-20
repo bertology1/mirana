@@ -46,6 +46,8 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     public event Action? BackRequested;
     public event Action<Func<GameAtlasSettings, GameAtlasSettings>, string>? SettingsChange;
     public event Action<string>? Toast;
+    /// <summary>#344/#345: Your handheld › Y, Clean up &amp; get ready to play.</summary>
+    public event Action? CleanupRequested;
 
     public nint WindowHandle { get => _share.WindowHandle; set => _share.WindowHandle = value; }
     public string DataDir { get => _share.DataDir; set => _share.DataDir = value; }
@@ -142,7 +144,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         {
             case Sub.Highlights: HighlightsHints(); break;
             case Sub.Games: _hints.SetHints(("X", FocusedProgress()?.Status == PlayStatus.NotTracked ? "Track anyway" : "Set status"), ("Y", "Share"), ("B", "Back"), ("A", "Play")); break;
-            case Sub.Health: _hints.SetHints(_chargeTip ? [("X", "Sort"), ("B", "Back"), ("A", "Open device settings")] : [("X", "Sort"), ("B", "Back")]); break;
+            case Sub.Health: _hints.SetHints(_chargeTip ? [("X", "Sort"), ("Y", "Clean up & get ready"), ("B", "Back"), ("A", "Open device settings")] : [("X", "Sort"), ("Y", "Clean up & get ready"), ("B", "Back")]); break;
             default: _hints.SetHints(("B", "Back"), ("A", "Open recap")); break;
         }
     }

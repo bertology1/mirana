@@ -138,6 +138,7 @@ public sealed partial class MainWindow : Window
         Settings.SquareArtRequested += OnSquareArtRequested; // #287
         SetupOtherPlatforms(); // #306
         SetupAddGame(); // #339
+        SetupCleanup(); // #344/#345
         Settings.FontStyleRequested += () => { FontStylePage.SetApplied(_settings.FontStyle); Open(FontStylePage); };
         FontStylePage.BackRequested += GoBack;
         FontStylePage.StyleChosen += id =>
@@ -555,7 +556,7 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, Search, CrashReport, FontStylePage, TuningPage, InGameControls, AddLauncherPage, AddGamePage];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, ArtPicker, Updates, Search, CrashReport, FontStylePage, TuningPage, InGameControls, AddLauncherPage, AddGamePage, CleanupPage];
 
     /// <summary>#277: Home's prompts sit on the backdrop's bottom fade; other pages (or no backdrop) keep their bar's scrim.</summary>
     private void UpdateHintsScrim() => Home.BackdropShades = _settings.Backdrop != BackdropMode.Off;
@@ -1171,6 +1172,8 @@ public sealed partial class MainWindow : Window
             }
             game = game with { Launch = GameAtlas.Core.Stores.SteamShortcuts.LaunchFor(shortcut, _settings.ShortcutsLaunchDirectly) };
         }
+        await AskCloseBeforeGameAsync(game); // #345
+        if (_launching) return;
         _launching = true;
         _services.Analytics.SessionStarted(game); // play session for Analytics (#79, #80)
         CrashReporter.Add("launch", "via " + game.Store.Display());

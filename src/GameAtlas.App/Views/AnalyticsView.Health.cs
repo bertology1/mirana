@@ -5,7 +5,6 @@ using Microsoft.UI.Xaml.Shapes;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Analytics;
 using GameAtlas.Core.Navigation;
-using Windows.Management.Deployment;
 using Windows.UI;
 
 namespace GameAtlas.App.Views;
@@ -172,6 +171,10 @@ public sealed partial class AnalyticsView
                 _drainSort = (_drainSort + 1) % 3;
                 Render();
                 break;
+            case GameAction.Y: // #344/#345
+                App.Services.Sounds.Play(UiSound.Open);
+                CleanupRequested?.Invoke();
+                break;
             case GameAction.A when _chargeTip:
                 App.Services.Sounds.Play(UiSound.Open);
                 _ = OpenMakerAppAsync();
@@ -184,14 +187,7 @@ public sealed partial class AnalyticsView
     /// <summary>The device maker's app, where the charge limit lives: Armoury Crate, Legion Space, MSI Center M.</summary>
     private async Task OpenMakerAppAsync()
     {
-        string[] names = ["ArmouryCrate", "LegionSpace", "LegionGo", "MSICenter", "MSI.Center"];
-        try
-        {
-            var packages = await Task.Run(() => new PackageManager().FindPackagesForUser("").ToList());
-            var match = packages.FirstOrDefault(p => names.Any(n => p.Id.Name.Contains(n, StringComparison.OrdinalIgnoreCase)));
-            if (match is not null && (await match.GetAppListEntriesAsync()).FirstOrDefault() is { } entry && await entry.LaunchAsync()) return;
-        }
-        catch (Exception ex) { CrashLog.Write("Open maker app", ex); }
+        if (await ReadyReader.OpenMakerAppAsync()) return;
         // Not installed (or not a handheld): Windows' battery settings instead.
         await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:batterysaver"));
         Toast?.Invoke("Your device maker's app wasn't found, so Windows' battery settings are open.");

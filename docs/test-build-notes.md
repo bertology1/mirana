@@ -455,8 +455,49 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 
 ### BQ. Wall of Fame uses square artwork (reported on 0.27.768.0)
 - Settings › Appearance: turn **Square artwork on Home** on, and pick **Wall of Fame** as the Home layout.
-- **Check:** the wall's tiles are square, seven to a row, with the focus glow fitting. Turn square artwork off: the
-  wall goes back to 2:3 posters at once.
+- **Check:** the wall's tiles are square, with the focus glow fitting (BR says how big). Turn square artwork off: the
+  wall goes back to 2:3 posters, seven to a row, at once.
+
+### BR. Wall of Fame: larger square tiles that fill the screen (#347, reported on 0.27.777.0)
+- Settings › Appearance: **Square artwork on Home** on, Home layout **Wall of Fame**. Go back to Home.
+- **Check:** the square tiles are clearly bigger than before: five or six to a row, and the rows fill the screen down
+  to the hint bar (about one and a third rows show, the next row peeking in). Move down: the wall scrolls a row at a
+  time and the focused tile is never cut off.
+- Try it at the device's lower resolution too (Windows display settings): still no empty band under the tiles.
+- Square artwork off: 2:3 posters, seven to a row, as before.
+
+### BS. Beta Terms mention Clean up and Windows settings (#346)
+- Settings › About › Beta Terms: the version reads **beta-1.1**, updated 20 December 2026. Section 3 has a new
+  paragraph: Clean up removes only the kinds of files it lists, never your saves, screenshots or personal files, and
+  Windows settings open their Windows Settings page or change only after you say OK.
+- **Not visible:** you are not asked to agree again; the first-run consent screen's "Works with your other apps" card
+  has the same sentence, which only new installs see.
+
+### BT. Clean up & get ready to play (#344, #345)
+- For You (LT/RT to **Your handheld**): the hint bar shows **Y Clean up & get ready**. Press **Y**.
+- **Check the page:** "Clean up & get ready to play" with "For You › Your handheld" above it. At the top, your C:
+  drive: a bar with used space in grey, the part Clean up would free in purple, then free space, and "N GB used of
+  N GB · N GB free · Found N that's safe to remove". It says "Measuring…" for a few seconds first.
+- **Free up space rows:** Leftovers from uninstalled games, Old temporary files, Crash dumps (ticked at first), Shader
+  caches and Game Atlas artwork cache (not ticked; each says what happens: games may stutter while they rebuild
+  them / downloads again when needed). Each shows its size. On Leftovers, the help under the list names the folders.
+  **A** ticks and unticks; the purple part of the bar and the total follow.
+- **Clean up:** focus **Hold A to clean up N** and hold A: a ring fills for a second; let go early and nothing
+  happens. When it's full: "Cleaning up…", then a toast "Freed N" (or how many items in use were kept), and the page
+  measures again: the bar and free space go up. Check a game you play still starts, and your saves and screenshots
+  are still there.
+- **Get ready to play rows**, each with a coloured dot (green fine, amber worth a look, grey for information):
+  Windows power mode (plugged in and on battery), Game Mode, Apps running in the background, Apps that start with
+  Windows, Graphics driver (with its version), Storage Sense. **A** on Power, Game Mode, Startup apps and Storage
+  Sense opens that Windows Settings page; nothing is changed by Game Atlas. **A** on Graphics driver opens your
+  device maker's app (Armoury Crate, Legion Space or MSI Center M); without it, Windows Update's optional updates.
+- **Close before games:** **A** on "Apps running in the background" turns it **On**; a "Close before games" list of
+  the apps using the most memory appears. Tick one you can close safely (a browser, say). Start any game from Home
+  while that app is open: a dialog asks "Close apps before playing?" naming it. **Keep open** leaves it; **Close**
+  asks it to close the way its own close button would (it can ask you to save). Windows' own processes, drivers and
+  Game Atlas are never in the list.
+- **Y** measures again; **B** goes back to Your handheld.
+- **Not visible:** log.txt gets "Clean up" lines with every file kind's count and size, and each item removed or kept.
 
 ## Earlier in 0.26
 

@@ -321,6 +321,10 @@ public sealed record GameAtlasSettings
     public List<string> ShortcutsLaunchDirectly { get; set; } = [];
     /// <summary>#339: folders Add a game picked programs from, newest first.</summary>
     public List<string> AddGameFolders { get; set; } = [];
+    /// <summary>#345: Clean up &amp; get ready to play › Close before games: ask to close the picked apps when a game starts.</summary>
+    public bool CloseBeforeGames { get; set; }
+    /// <summary>#345: the apps (process names) Close before games asks about. Never a protected Windows process.</summary>
+    public List<string> CloseBeforeGamesApps { get; set; } = [];
     /// <summary>Microsoft Store has been added to Apps once (first run, #74); removing it afterwards sticks.</summary>
     public bool AppsSeeded { get; set; }
     /// <summary>Statuses you set yourself in Analytics › Games (#77): Abandoned, or Playing again.</summary>
