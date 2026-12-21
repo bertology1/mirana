@@ -159,4 +159,32 @@ public class GameMetadataTests : IDisposable
         Assert.Equal(new Synopsis("Old words.", "From Wikipedia"), service.For(game));
         Assert.True(service.Needs(game, DateTimeOffset.UtcNow));
     }
+
+    [Fact]
+    public async Task The_details_sheet_gets_the_whole_text_year_and_developer()
+    {
+        const string long_ = "Sail the spirit sea. Free the drowned kings. Every voyage changes the map, and every king you free remembers you. The tide turns when the last bell rings.";
+        var fake = new Fake(url => url.StartsWith(Service)
+            ? (HttpStatusCode.OK, "{\"title\":\"Spirit Tide\",\"synopsis\":\"" + long_ + "\",\"genres\":[\"Adventure\"],\"released\":\"2021-05-04\",\"developer\":\"Tidewright\"}")
+            : null);
+        var http = new HttpClient(fake);
+        var service = new SynopsisService(http, Path.Combine(_dir, "e.json"), "x", new GameMetadataClient(http, Service, "x"));
+        var game = Epic("Spirit Tide");
+        Assert.Equal(new GameDetails(null, null, null, null, null), service.Details(game));
+
+        await service.LookupAsync(game);
+        var d = service.Details(game);
+        Assert.Equal(long_, d.Text);
+        Assert.Equal("Data from IGDB", d.Credit);
+        Assert.Equal("Adventure · 2021 · Tidewright", d.Facts);
+        Assert.True(service.For(game)!.Text.Length <= SynopsisText.MaxLength); // Home keeps the short cut
+
+        service.SetOwn(game, "Mine.");
+        Assert.Equal("Mine.", service.Details(game).Text);
+        Assert.Null(service.Details(game).Credit);
+    }
+
+    [Fact]
+    public void Facts_leave_out_what_is_missing() =>
+        Assert.Equal("Platform · Moonlit", new GameDetails("x", null, "Platform", null, "Moonlit").Facts);
 }

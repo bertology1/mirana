@@ -594,9 +594,36 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 - Focus a game from Other platforms (PS1, SNES…). **Check:** Wikipedia's description, as before (IGDB isn't asked).
 - Wrong game? › Description: **Write your own description**, then back to Home: your words, no credit line. Open it
   again: the second row is now **Use the found description**; A brings back the Steam/IGDB/Wikipedia text.
-- Settings › System › About: a new row **Data from IGDB** under "Artwork from SteamGridDB".
+- Settings › System › About: a new row **Game data from IGDB** (igdb.com) under "Artwork from SteamGridDB".
 - **Not visible:** the IGDB keys stay on the service; the app only knows the service's public address and never
   contacts IGDB or Twitch. The genre on Home's facts line comes from IGDB when the service answers.
+
+### CE. Home description: loading, empty and two whole lines (#357)
+- Focus a game Home hasn't described yet (or one you haven't focused since this install). **Check:** under Your
+  sessions, two grey bars hold the space for a moment, then the text fades in without anything below it jumping.
+- **Check the text:** 22 px, at most two lines (three in Stage Left), whole sentences only: never cut mid-sentence and
+  never "…". The source is directly under it, 16 px, light grey: **From Steam**, **Data from IGDB** or **From Wikipedia**.
+- Focus a game with no description anywhere. **Check:** nothing under Your sessions, no gap, no "No description yet".
+- Focus a non-Steam shortcut (#343) once the metadata service is set up: its genre appears on the facts line.
+- **Not visible:** offline, Home shows the saved text or nothing, and tries again later.
+
+### CF. About this game (#358)
+- On Home, press **X** on a game for Game options, then **About this game** (Library section; its second line shows
+  genre · year · developer when known). **Check:** a sheet opens at once: the game's title, the whole description in
+  big text, then genre · release year · developer (missing ones left out), then the source (**Data from IGDB**,
+  **From Steam** or **From Wikipedia**).
+- **Check scrolling:** on a long description, push the **right stick** down: the text scrolls smoothly; Up/Down on the
+  D-pad and LB/RB scroll too.
+- A game with no description: **No description yet** in grey. A game not looked up yet: the text fades in after a moment.
+- **B** closes the sheet and you're back in Game options; B again closes them.
+- Year and developer come from IGDB, so they show once the metadata service is set up.
+
+### CG. Wall of Fame and Library: deeper soft edges (#359)
+- Settings › Appearance › Home screen › **Wall of Fame**, then on Home move **down two rows**. **Check:** the tiles at
+  the top melt away over about 120 px, the same as at the bottom, with no hard edge or line under the top bar.
+- Go back **up to the first row**. **Check:** the fade goes away (150 ms) and the first row is fully bright.
+- **Check focus:** while moving around the wall, the focused tile and its glow are never inside a fade.
+- Library: the same, 120 px soft edges while there's more to scroll.
 
 ## Earlier in 0.26
 

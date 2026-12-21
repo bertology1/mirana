@@ -64,6 +64,11 @@ public static partial class SynopsisText
         return char.ToUpperInvariant(g[0]) + g[1..];
     }
 
+    /// <summary>#358: a whole description as plain text: one space between words, paragraphs kept.</summary>
+    public static string Plain(string text) =>
+        string.Join("\n\n", text.Replace("\r", "").Split("\n\n", StringSplitOptions.RemoveEmptyEntries)
+            .Select(p => Spaces().Replace(p, " ").Trim()).Where(p => p.Length > 0));
+
     public static string SearchTitle(string title) => Spaces().Replace(title.Replace("™", " ").Replace("®", " ").Replace("©", " "), " ").Trim();
 
     /// <summary>The headings and bodies of a plain-text extract, in order; text before the first heading is left out.</summary>
@@ -208,6 +213,18 @@ public sealed record SynopsisEntry
     public string? Genre { get; init; }
     /// <summary>#356: where Text came from: "Steam", "IGDB" or "Wikipedia" (null in older answers: Wikipedia).</summary>
     public string? Source { get; init; }
+    /// <summary>#358: the whole description from the same source, for the details sheet (Home shows the short Text).</summary>
+    public string? Full { get; init; }
+    /// <summary>#358: from IGDB: the first release date ("2020-09-17") and the developer.</summary>
+    public string? Released { get; init; }
+    public string? Developer { get; init; }
+}
+
+/// <summary>#358: what the details sheet shows: the whole text, its credit, and genre · year · developer.</summary>
+public sealed record GameDetails(string? Text, string? Credit, string? Genre, string? Year, string? Developer)
+{
+    /// <summary>Genre · year · developer, leaving out what isn't known; empty when none is.</summary>
+    public string Facts => string.Join(" · ", new[] { Genre, Year, Developer }.Where(f => !string.IsNullOrWhiteSpace(f)));
 }
 
 /// <summary>What Home shows: the text, and the credit under it (null for the player's own words).</summary>
@@ -236,7 +253,7 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     public static readonly TimeSpan Refresh = TimeSpan.FromDays(180);
 
     /// <summary>#342: raised when the lookup finds more than before (2: the lead, redirects; 3: the genre, #349).</summary>
-    public const int CurrentRules = 4; // #356: Steam and IGDB first
+    public const int CurrentRules = 5; // #356: Steam and IGDB first; #358: the whole text, year and developer
 
     /// <summary>Wikidata classes taken as "a video game": video game, remake, remaster, expansion.</summary>
     private static readonly HashSet<string> VideoGame = ["Q7889", "Q4393107", "Q65963104", "Q209163"];
@@ -271,6 +288,17 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
         cache[game.Id] = new SynopsisEntry { Text = text, Article = game.Title, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules, Genre = genre, Source = "Wikipedia" };
     }
 
+    /// <summary>#358: everything the details sheet shows, from the cache only (the player's own words first, no credit).</summary>
+    public GameDetails Details(Game game)
+    {
+        if (!(_cache ??= Load()).TryGetValue(game.Id, out var e)) return new GameDetails(null, null, null, null, null);
+        var year = e.Released is { Length: >= 4 } r && r[..4].All(char.IsAsciiDigit) ? r[..4] : null;
+        var own = string.IsNullOrWhiteSpace(e.Own) ? null : e.Own.Trim();
+        var text = own ?? (e.Full is { Length: > 0 } f ? f : e.Text);
+        var credit = own is null && text is not null ? Synopsis.CreditFor(e.Source) : null;
+        return new GameDetails(text, credit, e.Genre, year, e.Developer);
+    }
+
     /// <summary>#349: the game's main genre, from the cache only; null when unknown.</summary>
     public string? Genre(Game game) => (_cache ??= Load()).TryGetValue(game.Id, out var e) ? e.Genre : null;
 
@@ -295,11 +323,11 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
             if (!Needs(game, DateTimeOffset.UtcNow)) return false;
             var before = For(game);
             var beforeGenre = Genre(game);
-            var (reached, text, source, article, genre) = await FindAllAsync(game, ct);
+            var (reached, text, source, article, genre, full, released, developer) = await FindAllAsync(game, ct);
             if (!reached) return false; // couldn't reach any source: try again later
             var cache = _cache!;
             cache.TryGetValue(game.Id, out var e);
-            cache[game.Id] = (e ?? new SynopsisEntry()) with { Text = text, Article = article, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules, Genre = genre, Source = source };
+            cache[game.Id] = (e ?? new SynopsisEntry()) with { Text = text, Article = article, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules, Genre = genre, Source = source, Full = full, Released = released, Developer = developer };
             Save(cache);
             Log?.Invoke($"{game.Title}: {(text is null ? "no synopsis" : "synopsis from " + source)}{(genre is null ? "" : ", genre")}");
             return For(game) != before || genre != beforeGenre;
@@ -316,10 +344,10 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     /// #356: every source in order. Reached is true when at least one answered (found or not), so the answer is kept;
     /// a source that can't be reached is simply skipped this time.
     /// </summary>
-    private async Task<(bool Reached, string? Text, string? Source, string? Article, string? Genre)> FindAllAsync(Game game, CancellationToken ct)
+    private async Task<(bool Reached, string? Text, string? Source, string? Article, string? Genre, string? Full, string? Released, string? Developer)> FindAllAsync(Game game, CancellationToken ct)
     {
         bool reached = false;
-        string? text = null, source = null, article = null, genre = null;
+        string? text = null, source = null, article = null, genre = null, full = null, released = null, developer = null;
 
         if (GameMetadataClient.SteamAppId(game) is { } app)
         {
@@ -328,7 +356,8 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
                 if (await GetAsync(SteamDescription.Url(app), ct) is { } store)
                 {
                     reached = true;
-                    if (SteamDescription.Parse(store.GetRawText(), app) is { } t) (text, source) = (t, "Steam");
+                    if (SteamDescription.Parse(store.GetRawText(), app) is { } t)
+                        (text, source, full) = (t, "Steam", SteamDescription.Whole(store.GetRawText(), app));
                 }
             }
             catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException) { }
@@ -341,7 +370,8 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
             if (found is not null)
             {
                 genre = GameMetadataClient.Genre(found.Genres);
-                if (text is null && SynopsisText.Trim(found.Synopsis) is { } t) (text, source) = (t, "IGDB");
+                (released, developer) = (found.Released, found.Developer);
+                if (text is null && SynopsisText.Trim(found.Synopsis) is { } t) (text, source, full) = (t, "IGDB", SynopsisText.Plain(found.Synopsis!));
             }
         }
 
@@ -360,7 +390,7 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
                 if (!reached) throw;
             }
         }
-        return (reached, text, source, article, genre);
+        return (reached, text, source, article, genre, full, released, developer);
     }
 
     /// <summary>(text, article, certain): certain is true when Wikipedia answered, whether or not there was a synopsis.</summary>

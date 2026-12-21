@@ -37,6 +37,87 @@ public sealed partial class TextSheetView : UserControl
 
     public void Close() => _chrome.Hide();
 
+    /// <summary>#358: the right stick scrolls by this many pixels (smoothly, every poll).</summary>
+    public void ScrollBy(double pixels)
+    {
+        if (_scroller is not { } s) return;
+        s.ChangeView(null, Math.Clamp(s.VerticalOffset + pixels, 0, s.ScrollableHeight), null, disableAnimation: true);
+    }
+
+    private TextBlock? _gameText, _gameFacts, _gameCredit;
+    private FrameworkElement? _gameBody;
+    private string? _gameFor;
+
+    /// <summary>
+    /// #358: About this game: the whole description (up to 8 lines at 30 px before it scrolls; the right stick or
+    /// Up/Down scroll it), then genre · year · developer and the credit, 22 px. Opens at once; pass
+    /// <paramref name="loading"/> while the description is still being looked up, then call <see cref="UpdateGame"/>.
+    /// </summary>
+    public void ShowGame(string gameId, string title, GameAtlas.Core.Details.GameDetails details, bool loading)
+    {
+        _gameFor = gameId;
+        _chrome.Show();
+        _gameText = Words("", 30, Text, FontWeights.Normal);
+        _gameText.LineHeight = TypeScale.Scaled(40);
+        _gameFacts = Words("", 22, Text2, FontWeights.Normal);
+        _gameCredit = Words("", 22, Overline, FontWeights.Normal);
+        var body = new StackPanel { Spacing = 18, Padding = new Thickness(0, 0, 18, 0) };
+        body.Children.Add(_gameText);
+        body.Children.Add(_gameFacts);
+        body.Children.Add(_gameCredit);
+        _gameBody = body;
+        _scroller = new ScrollViewer
+        {
+            // 8 lines at 30 px, then the facts and credit; longer text scrolls.
+            Content = body, MaxHeight = TypeScale.Scaled(40 * 8 + 110), VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, IsTabStop = false,
+        };
+        var heading = Words(title, 30, Text, FontWeights.SemiBold);
+        heading.FontFamily = TypeScale.TitleFont;
+        heading.Margin = new Thickness(0, 0, 0, 16);
+        var hints = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, Margin = new Thickness(0, 18, 0, 0) };
+        hints.Children.Add(Hint("B", RedB, "Back"));
+        hints.Children.Add(Words("Right stick scrolls", 16, Overline, FontWeights.Normal));
+        var panel = new StackPanel { Width = 960 };
+        panel.Children.Add(heading);
+        panel.Children.Add(_scroller);
+        panel.Children.Add(hints);
+        _chrome.SetCard(new Border
+        {
+            Background = new SolidColorBrush(Card), CornerRadius = new CornerRadius(14), Padding = new Thickness(36, 30, 36, 26),
+            BorderThickness = new Thickness(1), BorderBrush = new SolidColorBrush(C(0x2A313C)),
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Child = panel,
+        });
+        Fill(details, loading, fade: false);
+        TypeScale.Sync(this, force: true);
+    }
+
+    /// <summary>#358: the looked-up description arrived: it fades in over 150 ms (at once with Reduce motion).</summary>
+    public void UpdateGame(string gameId, GameAtlas.Core.Details.GameDetails details)
+    {
+        if (!IsOpen || _gameFor != gameId) return;
+        Fill(details, loading: false, fade: true);
+    }
+
+    private void Fill(GameAtlas.Core.Details.GameDetails d, bool loading, bool fade)
+    {
+        if (_gameText is null || _gameFacts is null || _gameCredit is null || _gameBody is null) return;
+        _gameText.Text = d.Text ?? (loading ? "" : "No description yet");
+        _gameText.Foreground = new SolidColorBrush(d.Text is null ? Overline : Text);
+        _gameFacts.Text = d.Facts;
+        _gameFacts.Visibility = d.Facts.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _gameCredit.Text = d.Credit ?? "";
+        _gameCredit.Visibility = d.Credit is null ? Visibility.Collapsed : Visibility.Visible;
+        if (!fade || !Motion.Allowed) { _gameBody.Opacity = 1; return; }
+        _gameBody.Opacity = 0;
+        var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation { To = 1, Duration = new Duration(Motion.Focus) };
+        var story = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, _gameBody);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(animation, "Opacity");
+        story.Children.Add(animation);
+        story.Begin();
+    }
+
     public void OnAction(GameAction action)
     {
         if (_scroller is not { } s) { if (action is GameAction.A or GameAction.B) Close(); return; }
@@ -64,6 +145,7 @@ public sealed partial class TextSheetView : UserControl
 
     private void Render(string title, IReadOnlyList<TermsSection> sections)
     {
+        _gameFor = null;
         var body = new StackPanel { Spacing = 14, Padding = new Thickness(0, 0, 18, 0) };
         foreach (var section in sections)
         {

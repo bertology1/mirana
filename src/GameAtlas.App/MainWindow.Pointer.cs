@@ -27,6 +27,7 @@ public sealed partial class MainWindow
             Open(Settings);
         };
         _input.ScrollRequested += ScrollPage;
+        _input.RightStick += y => { if (TextSheet.IsOpen) TextSheet.ScrollBy(-y * 28); }; // #358: the right stick scrolls a sheet
         ControllerGlyphs.Changed += SectionGlyphs;
         SectionGlyphs();
         Shell.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnPointerMoved), true);

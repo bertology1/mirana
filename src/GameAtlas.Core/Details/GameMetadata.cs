@@ -103,6 +103,16 @@ public static partial class SteamDescription
         return Clean(raw);
     }
 
+    /// <summary>#358: the whole short_description, as plain text, untrimmed.</summary>
+    public static string? Whole(string json, string appId)
+    {
+        using var doc = JsonDocument.Parse(json);
+        return doc.RootElement.TryGetProperty(appId, out var app) && app.TryGetProperty("data", out var data)
+            && data.TryGetProperty("short_description", out var d) && d.GetString() is { Length: > 0 } raw
+            ? SynopsisText.Plain(WebUtility.HtmlDecode(Tags().Replace(raw, " ")))
+            : null;
+    }
+
     /// <summary>Tags out, entities decoded, whole sentences up to the usual length.</summary>
     public static string? Clean(string raw)
     {

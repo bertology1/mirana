@@ -335,10 +335,11 @@ public sealed partial class HomeView
         var bottom = top + h + 2 * _wallPad;
         var offset = WallScroller.VerticalOffset;
         var view = WallScroller.ViewportHeight;
-        // #351: clear of the soft edges too (they show only while there's more to scroll), unless that can't fit.
+        // #351/#359: the focused tile and its glow stay clear of the 120 px soft edges (they show only while there's more
+        // to scroll), unless that can't fit.
         var lastRow = row == (_wallTiles.Count - 1) / WallColumns;
-        var fadeTop = EdgeFade.Top + EdgeFade.Clearance - _wallPad;
-        var fadeBottom = lastRow ? 0 : EdgeFade.Bottom + EdgeFade.Clearance - _wallPad;
+        var fadeTop = EdgeFade.Grid + EdgeFade.Clearance - _wallPad;
+        var fadeBottom = lastRow ? 0 : EdgeFade.Grid + EdgeFade.Clearance - _wallPad;
         if (bottom - top + fadeTop + fadeBottom > view) fadeTop = fadeBottom = 0;
         top -= fadeTop;
         bottom += fadeBottom;

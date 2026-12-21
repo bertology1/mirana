@@ -27,6 +27,8 @@ namespace GameAtlas.App.Controls;
 public static class EdgeFade
 {
     public const double Top = 88, Bottom = 96, Side = 48, Clearance = 16;
+    /// <summary>#359: tile grids (Home's wall, the Library) fade over 120 px at both edges, as in the mockup.</summary>
+    public const double Grid = 120;
     /// <summary>Opacity at 28 of the top's 88 px (the mockup's rgba(0,0,0,.35) 28px stop).</summary>
     private const double KneeAlpha = 0.35, KneeAt = 28.0 / 88.0;
     private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(150);

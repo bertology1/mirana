@@ -43,6 +43,9 @@ public sealed class InputRouter
     /// <summary>#292: Page Up (-1) and Page Down (+1) scroll the page.</summary>
     public event Action<int>? ScrollRequested;
 
+    /// <summary>#358: the right stick's up/down past the dead zone, every poll (about 40 a second): +1 is fully up.</summary>
+    public event Action<double>? RightStick;
+
     /// <summary>A button (not a direction) held for 600 ms, raised once per press: Hold View opens a toast (#110).</summary>
     public event Action<GameAction>? Held;
     private const int HoldMs = 600;
@@ -108,6 +111,7 @@ public sealed class InputRouter
                 ControllerGlyphs.Tracker.Button();
                 PointerCursor.KeyOrButton();
             }
+            if (Math.Abs(r.RightThumbstickY) > Deadzone) RightStick?.Invoke(r.RightThumbstickY);
             var stickBefore = ControllerGlyphs.Mode;
             ControllerGlyphs.Tracker.Stick(r.LeftThumbstickX, r.LeftThumbstickY, Deadzone);
             ControllerGlyphs.Tracker.Stick(r.RightThumbstickX, r.RightThumbstickY, Deadzone);

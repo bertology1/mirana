@@ -110,7 +110,8 @@ public sealed partial class HomeView : UserControl, IInputView
         _rowFade = EdgeFade.AttachRow(CarouselHost, overflow: 64, sides: RowCaptureSide);
         // #351: the wall's tiles fade out under the strip and above the hint bar while there's more to scroll, instead of
         // being cut by a hard line where Home meets the top and bottom bars.
-        EdgeFade.Attach(WallScroller);
+        // #359: 120 px at both edges, the same at the top as at the bottom.
+        EdgeFade.Attach(WallScroller, top: EdgeFade.Grid, bottom: EdgeFade.Grid);
     }
 
     /// <summary>How far past each end of the row the fade's copy is captured: the largest tile, scaled for focus, plus
@@ -553,7 +554,7 @@ public sealed partial class HomeView : UserControl, IInputView
             caption.Visibility = Visibility.Collapsed;
         // #332: then the synopsis, so the details never run into the hint bar (150 % text).
         // #342: room for the description: the session bars go first, then the gaps tighten, then the description
-        // drops to one line (cut with "…"), and only then is it hidden, with a note in the log saying why.
+        // drops to one line of whole sentences (#357), and only then is it hidden, with a note in the log saying why.
         else if (room > 0 && DetailsPanel.ActualHeight > room && _chart is { Visibility: Visibility.Visible } chart)
             chart.Visibility = Visibility.Collapsed;
         else if (room > 0 && DetailsPanel.ActualHeight > room && DetailsPanel.Spacing > Math.Round(10 * _scale))
@@ -562,10 +563,11 @@ public sealed partial class HomeView : UserControl, IInputView
             SizeLogo(0.65);
         else if (room > 0 && DetailsPanel.ActualHeight > room && SynopsisBlock.Visibility == Visibility.Visible)
         {
-            if (SynopsisLine.MaxLines != 1)
+            // #357: one line of whole sentences, never "…"; if not even one fits, nothing.
+            if (SynopsisLine.MaxLines != 1 && FitLines(SynopsisLine.Text, SynopsisLine.MaxWidth, 1) is { Length: > 0 } one)
             {
                 SynopsisLine.MaxLines = 1;
-                SynopsisLine.TextTrimming = TextTrimming.WordEllipsis;
+                SynopsisLine.Text = one;
             }
             else
             {

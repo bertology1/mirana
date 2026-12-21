@@ -162,6 +162,7 @@ public sealed partial class MainWindow : Window
         GameOptions.ResetArtworkRequested += game => _ = ResetArtworkAsync(game);
         // #285: Wrong game? picks the right SteamGridDB game for the art (the game database is gone for now).
         GameOptions.DetailsRequested += game => { CloseGameOptions(); ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); ArtPicker.ShowMatch(); };
+        GameOptions.AboutRequested += game => _ = ShowAboutGameAsync(game); // #358: over Game options; B goes back to it
         GameOptions.FavouriteToggled += game => _ = ToggleFavouriteAsync(game);
         GameOptions.HideRequested += game => _ = ToggleHiddenAsync(game);
         GameOptions.LaunchDirectlyToggled += game => _ = ToggleLaunchDirectlyAsync(game); // #343
@@ -916,6 +917,22 @@ public sealed partial class MainWindow : Window
         await _services.Library.UpdateGameAsync(game);
         GameOptions.Refresh(_services.Library.Find(game.Id) ?? game);
         Backdrop.Show(game, immediately: true);
+    }
+
+    /// <summary>
+    /// #358: About this game, over Game options (B goes back to them). Opens at once with what's known; a game not
+    /// looked up yet is looked up now and its text fades in.
+    /// </summary>
+    private async Task ShowAboutGameAsync(Game game)
+    {
+        var synopses = _services.Synopses;
+        var needs = synopses.Needs(game, DateTimeOffset.UtcNow);
+        _services.Sounds.Play(UiSound.Open);
+        TextSheet.ShowGame(game.Id, game.Title, synopses.Details(game), loading: needs);
+        if (!needs) return;
+        try { await synopses.LookupAsync(game); }
+        catch (Exception ex) { CrashLog.Write("Synopsis", ex); }
+        TextSheet.UpdateGame(game.Id, synopses.Details(game));
     }
 
     private async Task ResetArtworkAsync(Game game)
