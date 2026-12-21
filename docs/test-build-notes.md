@@ -652,7 +652,7 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 - **Not visible:** Game Atlas changes nothing in Auto SR itself (Windows has no way for apps to). Findings in
   docs/ai.md.
 
-### CK. Huge Steam games start installing (reported on 0.27.777.0)
+### CK. Huge Steam games start installing (#363, reported on 0.27.777.0)
 - Pick an uninstalled Steam game of 100 GB or more, Game options (X) › Install, choose a drive, A. **Check:** after
   "Starting the download…" (it can take up to a few minutes for a huge game) the screen closes and the game's tile
   shows it installing, with progress in the bottom bar. Before, it gave up after 30 s and said Steam didn't start it.
