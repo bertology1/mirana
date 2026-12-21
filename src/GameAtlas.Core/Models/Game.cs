@@ -192,6 +192,12 @@ public sealed record ArtworkSettings
     /// once its square-art sync has finished for every installed game.
     /// </summary>
     public bool SquareTiles { get; set; }
+    /// <summary>#336: square crops of posters centre on the main subject (on-device AI), instead of the top.</summary>
+    public bool SmartCrops { get; set; } = true;
+    /// <summary>#336: a title cut out of the key art when a game has no logo, only if it's clearly a wordmark.</summary>
+    public bool LogoCutouts { get; set; } = true;
+    /// <summary>#336: covers smaller than their tile are upscaled once, up to the tile's size.</summary>
+    public bool SharpenCovers { get; set; } = true;
 }
 
 // Settings use { get; set; } rather than init: the source-generated serializer sets init-only

@@ -438,6 +438,7 @@ public sealed partial class MainWindow : Window
         // While a game is in front, toasts wait and play when you're back (#110).
         if (!active && _launchedSinceActive) Toasts.GameRunning = true;
         else if (active) Toasts.GameRunning = false;
+        AiArtwork.GameRunning = Toasts.GameRunning; // #336: no AI work while a game is in front
         Backdrop.SetActive(active && !_launching);
         HintsBar.TickerAwake(active); // #334: the ticker stands still while a game is in front
         if (active)
@@ -863,6 +864,10 @@ public sealed partial class MainWindow : Window
     private void ApplyLook(GameAtlasSettings s)
     {
         Motion.Reduced = s.ReduceMotion;
+        // #336: the on-device artwork switches.
+        AiArtwork.SmartCrops = s.Artwork.SmartCrops;
+        AiArtwork.LogoCutouts = s.Artwork.LogoCutouts;
+        AiArtwork.SharpenCovers = s.Artwork.SharpenCovers;
         Backdrop.Mode = s.Backdrop;
         UpdateHintsScrim();
         Backdrop.Style = s.BackdropStyle;

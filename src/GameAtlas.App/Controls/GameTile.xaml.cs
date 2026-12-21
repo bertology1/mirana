@@ -357,6 +357,7 @@ public sealed partial class GameTile : UserControl
             if (loading.ElapsedMilliseconds > 30) Motion.Entrance([CoverImage], EntranceKind.Fade, TimeSpan.Zero, TimeSpan.FromMilliseconds(150));
             FallbackTitle.Visibility = Visibility.Collapsed;
             _ = FitAsync(art, source, game, render);
+            _ = SharpenAsync(source, game, render);
         }
         void Failed()
         {
@@ -407,8 +408,38 @@ public sealed partial class GameTile : UserControl
         BlurImage.Source = null;
         CoverImage.Stretch = Stretch.UniformToFill;
         _cropAspect = GameAtlas.Core.Art.ImageSize.IsSquare(aspect) ? null : aspect;
+        _cropTop = null;
         PlaceCrop();
+        // #336: centre the crop on the main subject (on-device AI, cached), never on the player's own pick.
+        if (_cropAspect is < 1 && !GameAtlas.Core.Ai.ArtAi.IsUserPick(game, GameAtlas.Core.Models.ArtKind.Cover)
+            && !GameAtlas.Core.Ai.ArtAi.IsUserPick(game, GameAtlas.Core.Models.ArtKind.Square)
+            && await AiArtwork.CropTopAsync(source, art.PixelWidth, art.PixelHeight) is { } top
+            && render == _render && ReferenceEquals(game, _game))
+        {
+            _cropTop = top / art.PixelHeight;
+            PlaceCrop();
+        }
     }
+
+    /// <summary>
+    /// #336: a cover smaller than the tile is upscaled once with on-device AI (up to the tile's size, cached) and swapped
+    /// in; the player's own pick is never altered.
+    /// </summary>
+    private async Task SharpenAsync(string? source, Game game, int render)
+    {
+        var kind = _shape == TileShape.Poster ? GameAtlas.Core.Models.ArtKind.Cover : (game.Art.Square is not null ? GameAtlas.Core.Models.ArtKind.Square : GameAtlas.Core.Models.ArtKind.Cover);
+        if (GameAtlas.Core.Ai.ArtAi.IsUserPick(game, kind) || DecodeWidth <= 0) return;
+        try
+        {
+            if (await AiArtwork.SharperAsync(source, DecodeWidth) is not { } sharp || render != _render) return;
+            if (await ImageLoader.LoadAsync(sharp, DecodeWidth) is { } better && render == _render && !ImageLoader.HasFailed(better))
+                CoverImage.Source = better;
+        }
+        catch (Exception ex) { CrashLog.Write("AI sharpen", ex); }
+    }
+
+    /// <summary>#336: where the square crop starts, as a share of the image's height; null: the top.</summary>
+    private double? _cropTop;
 
     /// <summary>#287: portrait art's aspect while a square tile crops it from the top; null otherwise.</summary>
     private double? _cropAspect;
@@ -423,12 +454,14 @@ public sealed partial class GameTile : UserControl
             CoverImage.Width = width;
             CoverImage.Height = Math.Ceiling(width / a);
             CoverImage.VerticalAlignment = VerticalAlignment.Top;
+            CoverImage.Margin = new Thickness(0, -Math.Round((_cropTop ?? 0) * CoverImage.Height), 0, 0);
         }
         else
         {
             CoverImage.Width = double.NaN;
             CoverImage.Height = double.NaN;
             CoverImage.VerticalAlignment = VerticalAlignment.Stretch;
+            CoverImage.Margin = new Thickness(0);
         }
     }
 

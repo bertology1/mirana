@@ -60,6 +60,8 @@ public sealed partial class HomeView : UserControl, IInputView
     private double _left = 80;
     private double _scale = 1; // viewport factor for display sizes (logo box, title): 1 at 1080p
     private string? _logoSource;
+    /// <summary>#336: the game whose logo is being cut out of its key art.</summary>
+    private string? _logoFor;
     private Windows.Foundation.Size _logoBox = new(640, 170);
     private (double X0, double Y0, double X1, double Y1)? _logoBounds;
     private string? _detailsFor;
@@ -111,7 +113,7 @@ public sealed partial class HomeView : UserControl, IInputView
         // #351: the wall's tiles fade out under the strip and above the hint bar while there's more to scroll, instead of
         // being cut by a hard line where Home meets the top and bottom bars.
         // #359: 120 px at both edges, the same at the top as at the bottom.
-        EdgeFade.Attach(WallScroller, top: EdgeFade.GridFade, bottom: EdgeFade.GridFade);
+        EdgeFade.Attach(WallScroller, top: EdgeFade.GridFade, bottom: EdgeFade.GridFade, eased: true); // #360: shared eased 160 px
     }
 
     /// <summary>How far past each end of the row the fade's copy is captured: the largest tile, scaled for focus, plus
@@ -841,6 +843,21 @@ public sealed partial class HomeView : UserControl, IInputView
     private async Task UpdateLogoAsync(Game? game)
     {
         var source = game?.Art.TitleLogo; // #330
+        _logoFor = game?.Id;
+        if (source is null && game?.Art.Hero is { } hero && AiArtwork.LogoCutouts)
+        {
+            // #336: no real logo: a title cut out of the key art, only if it's clearly a wordmark (cached after the
+            // first time). Until then, and otherwise, the name in the display font; never cover art.
+            if (_logoSource is not null)
+            {
+                _logoSource = null;
+                LogoFrame.Visibility = Visibility.Collapsed;
+                TitleText.Visibility = Visibility.Visible;
+            }
+            var id = game.Id;
+            source = await AiArtwork.LogoCutoutAsync(hero);
+            if (_logoFor != id) return; // the selection moved on meanwhile
+        }
         if (source == _logoSource && game is not null) return;
         _logoSource = source;
         LogoFrame.Visibility = Visibility.Collapsed;

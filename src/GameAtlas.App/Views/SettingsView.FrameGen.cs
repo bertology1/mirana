@@ -54,6 +54,14 @@ public sealed partial class SettingsView
             Detail = "Start a game, press the Xbox button to open Game Bar, and pick Game Atlas near the top of the list. " +
                 "If you close the widget, it moves down the list: get it back in Game Bar Settings › Widgets.",
         };
+        // #337: Auto SR is Windows' own, set per game in Windows' Graphics settings; shown only where it's supported.
+        if (GameAtlas.Core.Ai.AutoSr.Supported(App.Services.Device.Value.HandheldName))
+            yield return new OptionRow("auto-sr", GameAtlas.Core.Ai.AutoSr.Title)
+            {
+                Section = section, Glyph = "\uE8A7", Opens = true,
+                Detail = "Windows can upscale games with the AI chip. Opens Windows' Graphics settings, where each game is set.",
+                Activate = () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri(GameAtlas.Core.Ai.AutoSr.SettingsUri)),
+            };
         if (App.Services.Analytics.Demo is not null)
         {
             yield return new OptionRow("preview-igc-ask", "Preview: Turn on in-game controls?")

@@ -27,14 +27,24 @@ namespace GameAtlas.App.Controls;
 public static class EdgeFade
 {
     public const double Top = 88, Bottom = 96, Side = 48, Clearance = 16;
-    /// <summary>#359: tile grids (Home's wall, the Library) fade over 120 px at both edges, as in the mockup.</summary>
-    public const double GridFade = 120;
+    /// <summary>
+    /// #359/#360: tile grids (Home's wall and Stage Left, the Library and For You) fade over 160 px at both edges on an
+    /// eased (S-shaped) curve; the focused tile is kept this far inside either edge.
+    /// </summary>
+    public const double GridFade = 160;
+
+    /// <summary>The default curve: transparent at the edge, 35 % at 28 of 88 px, solid inside (position, opacity).</summary>
+    private static readonly (double At, double Alpha)[] Knee = [(0, 0), (KneeAt, KneeAlpha), (1, 1)];
+
+    /// <summary>#360: smoothstep in 9 stops, so the fade has no visible start or end.</summary>
+    private static readonly (double At, double Alpha)[] Eased =
+        Enumerable.Range(0, 9).Select(i => { var t = i / 8.0; return (t, t * t * (3 - 2 * t)); }).ToArray();
     /// <summary>Opacity at 28 of the top's 88 px (the mockup's rgba(0,0,0,.35) 28px stop).</summary>
     private const double KneeAlpha = 0.35, KneeAt = 28.0 / 88.0;
     private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(150);
 
     /// <summary>Adds the fades once the scroller is in the tree. Horizontal: left and right instead of top and bottom.</summary>
-    public static void Attach(ScrollViewer scroller, bool horizontal = false, double top = Top, double bottom = Bottom)
+    public static void Attach(ScrollViewer scroller, bool horizontal = false, double top = Top, double bottom = Bottom, bool eased = false)
     {
         var attached = false;
         scroller.Loaded += (_, _) =>
@@ -44,7 +54,7 @@ public static class EdgeFade
             try
             {
                 var mask = Mask.Create(scroller, horizontal, horizontal ? Side : top, horizontal ? Side : bottom,
-                    overflowX: GameTile.ShadowReach, overflowY: GameTile.ShadowReach);
+                    overflowX: GameTile.ShadowReach, overflowY: GameTile.ShadowReach, curve: eased ? Eased : Knee);
                 if (mask is null) return;
                 void Update()
                 {
@@ -106,17 +116,21 @@ public static class EdgeFade
         private readonly Compositor _compositor;
         private readonly CompositionColorGradientStop[] _start;
         private readonly CompositionColorGradientStop[] _end;
+        private readonly (double At, double Alpha)[] _curve;
         private bool? _startOn, _endOn;
 
-        private Mask(Compositor compositor, CompositionColorGradientStop[] start, CompositionColorGradientStop[] end)
+        private Mask(Compositor compositor, CompositionColorGradientStop[] start, CompositionColorGradientStop[] end, (double At, double Alpha)[] curve)
         {
             _compositor = compositor;
+            _curve = curve;
             _start = start;
             _end = end;
         }
 
-        public static Mask? Create(FrameworkElement source, bool horizontal, double startPx, double endPx, double overflowX, double overflowY)
+        public static Mask? Create(FrameworkElement source, bool horizontal, double startPx, double endPx, double overflowX, double overflowY,
+            (double At, double Alpha)[]? curve = null)
         {
+            curve ??= Knee;
             // The element gets a grid of its own (so hiding it hides nothing else) and a sibling above it for the copy.
             if (source.Parent is not Panel parent)
             {
@@ -179,8 +193,9 @@ public static class EdgeFade
                 gradient.ColorStops.Add(stop);
                 return stop;
             }
-            var start = new[] { Stop(0, 0), Stop(0, KneeAlpha), Stop(0, 1) };
-            var end = new[] { Stop(1, 1), Stop(1, KneeAlpha), Stop(1, 0) };
+            // The start edge runs transparent → solid along the curve; the end edge the same, mirrored.
+            var start = curve.Select(c => Stop(0, c.Alpha)).ToArray();
+            var end = Enumerable.Reverse(curve).Select(c => Stop(1, c.Alpha)).ToArray();
 
             var mask = compositor.CreateMaskBrush();
             mask.Source = surfaceBrush;
@@ -216,12 +231,11 @@ public static class EdgeFade
                 gradient.StartPoint = Vector2.Zero;
                 gradient.EndPoint = horizontal ? new Vector2(length, 0) : new Vector2(0, length);
                 float O(double px) => (float)Math.Clamp(px / length, 0, 1);
-                start[0].Offset = O(lead);
-                start[1].Offset = O(lead + startPx * KneeAt);
-                start[2].Offset = O(lead + startPx);
-                end[0].Offset = O(length - lead - endPx);
-                end[1].Offset = O(length - lead - endPx * KneeAt);
-                end[2].Offset = O(length - lead);
+                for (var i = 0; i < curve.Length; i++)
+                {
+                    start[i].Offset = O(lead + startPx * curve[i].At);
+                    end[i].Offset = O(length - lead - endPx * curve[curve.Length - 1 - i].At);
+                }
             }
             capture.SizeChanged += (_, _) => Layout();
             capture.LayoutUpdated += (_, _) => Layout(); // a margin change moves it without resizing it
@@ -231,7 +245,7 @@ public static class EdgeFade
             // compositor (XAML still lays it out and renders it). The surface still draws it, as a visual surface
             // renders its source visual's tree, not the parents above it.
             innerVisual.Opacity = 0;
-            return new Mask(compositor, start, end);
+            return new Mask(compositor, start, end, curve);
         }
 
         /// <summary>Fades an edge in where there's more content beyond it, out where there isn't (150 ms).</summary>
@@ -243,8 +257,8 @@ public static class EdgeFade
 
         private void Animate(CompositionColorGradientStop[] stops, bool on, bool reversed)
         {
-            // Off: every stop of that edge is solid. On: transparent at the edge, 35 % at the knee, solid inside.
-            double[] alphas = reversed ? [1, KneeAlpha, 0] : [0, KneeAlpha, 1];
+            // Off: every stop of that edge is solid. On: the curve, transparent at the edge and solid inside.
+            var alphas = (reversed ? Enumerable.Reverse(_curve) : _curve).Select(c => c.Alpha).ToArray();
             var duration = Motion.Allowed ? Fade : TimeSpan.FromMilliseconds(1);
             for (var i = 0; i < stops.Length; i++)
             {

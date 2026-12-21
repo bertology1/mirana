@@ -973,6 +973,21 @@ public sealed partial class SettingsView : UserControl, IInputView
             Activate = () => Change(s with { Artwork = s.Artwork with { HideFlagged = !s.Artwork.HideFlagged } }),
             Adjust = _ => Change(s with { Artwork = s.Artwork with { HideFlagged = !s.Artwork.HideFlagged } }),
         };
+        // #336: on-device AI for artwork, one switch each, with the level it runs at on this handheld.
+        OptionRow AiRow(string id, string title, bool on, bool supported, Func<GameAtlasSettings, bool, GameAtlasSettings> set) => new(id, title)
+        {
+            Section = "Artwork",
+            Detail = AiArtwork.Describe(on, supported),
+            Value = OnOff(on),
+            Activate = () => Change(set(s, !on)),
+            Adjust = _ => Change(set(s, !on)),
+        };
+        yield return AiRow("aiCrops", "Smart square crops", s.Artwork.SmartCrops, AiArtwork.ExtractorSupported,
+            (x, v) => x with { Artwork = x.Artwork with { SmartCrops = v } });
+        yield return AiRow("aiLogos", "Logo cut-outs", s.Artwork.LogoCutouts, AiArtwork.ExtractorSupported,
+            (x, v) => x with { Artwork = x.Artwork with { LogoCutouts = v } });
+        yield return AiRow("aiSharpen", "Sharpen small covers", s.Artwork.SharpenCovers, AiArtwork.ScalerSupported,
+            (x, v) => x with { Artwork = x.Artwork with { SharpenCovers = v } });
         foreach (var row in ServiceRows()) yield return row;
 
         // #164: Game Atlas binds nothing to the device maker's buttons (Armoury Crate, Legion, MSI): they always do

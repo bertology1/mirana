@@ -381,6 +381,13 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             Section = "Game improvements", Glyph = "\uEC4A", Opens = true, Detail = "Find the sweet spot: power limit and frame cap",
             Activate = () => TuningRequested?.Invoke(game),
         };
+        // #337: Windows' Auto SR, set per game in Windows' Graphics settings (no app can change it); only where supported.
+        if (GameAtlas.Core.Ai.AutoSr.Supported(App.Services.Device.Value.HandheldName))
+            yield return new OptionRow("autoSr", GameAtlas.Core.Ai.AutoSr.Title)
+            {
+                Section = "Game improvements", Glyph = "\uE8A7", Opens = true, Detail = GameAtlas.Core.Ai.AutoSr.Detail,
+                Activate = () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri(GameAtlas.Core.Ai.AutoSr.SettingsUri)),
+            };
     }
 
     private OptionRow MoveToApps(Game game) => new("toApps", "Move to Apps")

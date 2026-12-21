@@ -41,6 +41,8 @@ public sealed class AppServices
         // #356: the Game Atlas metadata service (IGDB) by its public address only; the IGDB keys stay on the service.
         var metadata = new GameAtlas.Core.Details.GameMetadataClient(http, BuildSecrets.MetadataServiceUrl, agent);
         Synopses = new GameAtlas.Core.Details.SynopsisService(http, Path.Combine(DataDir, "synopses.json"), agent, metadata) { Log = m => CrashLog.Note("Synopsis", m) };
+        AiArtwork.Init(DataDir); // #336
+        AiArtwork.Log = m => CrashLog.Note("AI artwork", m);
         LosslessService.Note = CrashLog.Note;
         LosslessService.Error = CrashLog.Write;
         Lossless = new LosslessService(DataDir);

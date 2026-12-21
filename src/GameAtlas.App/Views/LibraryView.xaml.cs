@@ -55,7 +55,7 @@ public sealed partial class LibraryView : UserControl, IInputView
     public LibraryView()
     {
         InitializeComponent();
-        EdgeFade.Attach(Scroller, top: EdgeFade.GridFade, bottom: EdgeFade.GridFade); // soft edges instead of hard cuts (#108); 120 px like Home's wall (#359)
+        EdgeFade.Attach(Scroller, top: EdgeFade.GridFade, bottom: EdgeFade.GridFade, eased: true); // soft edges instead of hard cuts (#108); 120 px like Home's wall (#359)
         Pills.Requested += i => { if (i < _filters.Count) ShowFilter(i); };
         PageLayout.Changed += PlaceRows;
         Loaded += (_, _) => PlaceRows();

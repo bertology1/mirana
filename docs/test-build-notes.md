@@ -625,6 +625,33 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 - **Check focus:** while moving around the wall, the focused tile and its glow are never inside a fade.
 - Library: the same, 120 px soft edges while there's more to scroll.
 
+### CH. Stage Left: soft edges on the grid, the same everywhere (#360)
+- Settings › Appearance › Home screen › **Stage Left**, then on Home move **down two rows** in the grid. **Check:** the
+  tiles at the top melt away over about 160 px, right up to the top bar, on a smooth curve (no visible start or end);
+  the bottom too, with no dark band. The game's details on the left are never dimmed.
+- Back to the **first row**: the fade goes away and the first row is fully bright, where it was before.
+- **Check focus:** the focused tile and its glow are never inside a fade.
+- Wall of Fame, the Library and For You use the same fade now (160 px, eased).
+
+### CI. Artwork with the AI chip (#336)
+- Settings › Appearance › Artwork: three new rows: **Smart square crops**, **Logo cut-outs**, **Sharpen small
+  covers**, each On, with the level under it: **Uses the AI chip**, or **Not available on this device: uses the
+  normal artwork**. *Write down which one the Ally X shows: that's the device check #335 needs.*
+- If it says Uses the AI chip: turn on Square artwork on Home for a game without square art (a poster). **Check:**
+  after a moment the crop moves to show the character's face, not just the top of the poster. Next time it's
+  already there.
+- A game with no logo (some Xbox games): Home shows a cut-out title only if it's clearly lettering, otherwise the
+  name in text, never the cover.
+- A small cover (Other platforms, older games): it looks sharper on its tile after the first time.
+- A cover you picked yourself (Change artwork) is never changed. Nothing runs while a game is in front.
+
+### CJ. Auto SR row (#337)
+- On the **ROG Xbox Ally X** only: Game options (X on a game) › Game improvements has **Auto SR (Windows)**; A opens
+  Windows Settings › Display › Graphics, where Auto SR is set per game. Settings › Game improvements has the same row.
+- On other handhelds: no such row.
+- **Not visible:** Game Atlas changes nothing in Auto SR itself (Windows has no way for apps to). Findings in
+  docs/ai.md.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

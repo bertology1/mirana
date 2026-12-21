@@ -37,6 +37,8 @@ public sealed partial class HomeView
     private bool _wallDirty = true;
     private bool _wallSizeHooked;
     private double _wallTile = 224, _wallGap = 40, _wallRowGap = 48, _wallPad = 16;
+    /// <summary>#360: Stage Left's scroller reaches up to the top bar; the grid starts this far down inside it.</summary>
+    private double _wallTop;
 
     /// <summary>True while Home shows the poster grid (the mouse wheel scrolls it rather than moving along a row).</summary>
     internal bool IsWall => _layout is HomeLayout.WallOfFame or HomeLayout.StageLeft;
@@ -263,6 +265,9 @@ public sealed partial class HomeView
         // #347: the height the wall scrolls in: the scroller's, else the page under the strip down to the hint bar.
         var height = WallScroller.ActualHeight > 0 ? WallScroller.ActualHeight
             : XamlRoot is { } root ? root.Size.Height - PageLayout.ContentY - Math.Round(160 * _scale) : 0;
+        // #360: Stage Left's scroller starts at the top bar; the grid's first row stays on the content line inside it.
+        _wallTop = IsStage ? Math.Max(0, PageLayout.ContentY - _wallPad) : 0;
+        if (IsStage && WallScroller.ActualHeight > 0) height = Math.Max(0, height - _wallTop);
         if (!_wallSizeHooked)
         {
             // The scroller's real height arrives after the first layout: square columns may change with it.
@@ -289,15 +294,17 @@ public sealed partial class HomeView
             t.Height = h;
             t.SetDecodeWidth((int)Math.Round(_wallTile * FocusScale * raster));
             Canvas.SetLeft(t, x0 + i % WallColumns * (_wallTile + _wallGap));
-            Canvas.SetTop(t, _wallPad + i / WallColumns * (h + _wallRowGap));
+            Canvas.SetTop(t, _wallTop + _wallPad + i / WallColumns * (h + _wallRowGap));
         }
         var rows = (_wallTiles.Count + WallColumns - 1) / WallColumns;
         WallCanvas.Width = vw - split;
-        WallCanvas.Height = 2 * _wallPad + rows * h + Math.Max(0, rows - 1) * _wallRowGap + Math.Round(32 * _scale);
+        WallCanvas.Height = _wallTop + 2 * _wallPad + rows * h + Math.Max(0, rows - 1) * _wallRowGap + Math.Round(32 * _scale);
         // The strip sits on the content line; the grid starts just under it.
         WallStrip.Margin = new Thickness(_left, PageLayout.ContentY, _left, 0);
         // #348: Stage Left's grid starts on the content line (less the glow's room), right of the split.
-        WallScroller.Margin = IsStage ? new Thickness(split, Math.Max(0, PageLayout.ContentY - _wallPad), 0, 0) : new Thickness(0, Math.Round(8 * _scale), 0, 0);
+        // #360: its scroll area reaches up to the top bar, so tiles are fully faded before they meet it; at rest the first
+        // row still sits on the content line.
+        WallScroller.Margin = IsStage ? new Thickness(split, 0, 0, 0) : new Thickness(0, Math.Round(8 * _scale), 0, 0);
         TypeScale.Style(WallTitle, TypeScale.DisplayToken);
         WallTitle.FontSize = TypeScale.Scaled(34);
         WallTitle.MaxWidth = Math.Round(vw * 0.5);
@@ -331,7 +338,7 @@ public sealed partial class HomeView
         if (_wallIndex >= _wallTiles.Count) return;
         var h = WallTileHeight;
         var row = _wallIndex / WallColumns;
-        var top = row * (h + _wallRowGap); // the tile's top minus the pad above it
+        var top = _wallTop + row * (h + _wallRowGap); // the tile's top minus the pad above it
         var bottom = top + h + 2 * _wallPad;
         var offset = WallScroller.VerticalOffset;
         var view = WallScroller.ViewportHeight;
