@@ -21,7 +21,7 @@ Gallery app first:
 |---|---|---|---|---|
 | Imaging: Image Super Resolution | not tried | | | |
 | Imaging: Image Segmentation / Object Extractor | not tried | | | |
-| Imaging: Foreground Extractor | not tried | | | |
+| Imaging: Object Extractor | not tried | | | |
 | Phi Silica (text) | not tried | | | |
 | Text recognition | not tried | | | |
 
@@ -29,7 +29,7 @@ Until this is filled in on the device, the features below are built to fall back
 API isn't supported, Settings shows "Not available on this device" and the normal artwork is used.
 
 ## Artwork (#336)
-- **Smart square crops:** `ImageForegroundExtractor` on the poster (at most 512 px wide); the crop is centred on the
+- **Smart square crops:** `ImageObjectExtractor` (hint: the picture less a 4 % border) on the poster (at most 512 px wide); the crop is centred on the
   foreground's centre of mass (`ArtAi.CropTop`), else the top as before.
 - **Logo cut-outs:** foreground of the key art (at most 1600 px wide), kept only if it's clearly a wordmark
   (`ArtAi.IsWordmark`: at least 2.2 : 1, a quarter of the width, 15–85 % filled); else the name in the display font.

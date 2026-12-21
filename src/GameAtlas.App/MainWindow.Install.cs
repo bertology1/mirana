@@ -103,6 +103,7 @@ public sealed partial class MainWindow
             // #296: Steam reads new manifests most reliably as it starts, so when it isn't running the manifest is
             // written first and Steam started (hidden) after.
             var startSteam = !GameUninstaller.SteamRunning();
+            var wait = SteamInstaller.PickupWaitFor(model.NeedBytes);
             // #291: watched for up to 30 s, then written once more. Steam's own install window is never opened from
             // here: only if the player chooses Open in Steam.
             for (var attempt = 1; attempt <= SteamInstaller.Attempts; attempt++)
@@ -129,7 +130,7 @@ public sealed partial class MainWindow
                 StartActivityPolling();
 
                 // Steam takes it when it rewrites the manifest or starts the download folder (usually 2–5 s).
-                var until = DateTime.UtcNow + SteamInstaller.PickupWait;
+                var until = DateTime.UtcNow + wait;
                 while (DateTime.UtcNow < until)
                 {
                     await Task.Delay(500);
@@ -145,7 +146,7 @@ public sealed partial class MainWindow
                     }
                 }
                 var removed = await Task.Run(() => SteamInstaller.RemoveIfUntouched(library.Steamapps, appId, written));
-                CrashLog.Note("Install", $"{game.Title}: Steam didn't pick it up in {SteamInstaller.PickupWait.TotalSeconds:0} s; manifest {(removed ? "removed" : "kept (Steam changed it)")}");
+                CrashLog.Note("Install", $"{game.Title}: Steam didn't pick it up in {wait.TotalSeconds:0} s; manifest {(removed ? "removed" : "kept (Steam changed it)")}");
                 if (!removed) { SteamInstall.Close(); StartActivityPolling(); _ = WatchDownloadAsync(game, library.Steamapps, appId); return; } // Steam has it after all
                 if (attempt < SteamInstaller.Attempts) await Task.Delay(1000);
             }

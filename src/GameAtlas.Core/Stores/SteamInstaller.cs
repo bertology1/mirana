@@ -33,6 +33,18 @@ public static class SteamInstaller
     public static readonly TimeSpan PickupWait = TimeSpan.FromSeconds(30);
     public const int Attempts = 2;
 
+    /// <summary>
+    /// How long to watch for Steam to take an install of this size. A huge game takes Steam longer: it checks the
+    /// drive and sets aside the space before it touches the manifest or the download folder, so 30 s gave up on it
+    /// (and removed the manifest) while Steam was still getting ready. 30 s, plus 15 s for every 20 GB, at most 3 min.
+    /// </summary>
+    public static TimeSpan PickupWaitFor(long? bytes)
+    {
+        if (bytes is not { } b || b <= 0) return PickupWait;
+        var extra = Math.Min(150, b / (20L * 1024 * 1024 * 1024) * 15);
+        return PickupWait + TimeSpan.FromSeconds(extra);
+    }
+
     /// <summary>The manifest Game Atlas writes: the fewest fields Steam needs to queue the install.</summary>
     public static string Manifest(string appId, string name, string installDir)
     {

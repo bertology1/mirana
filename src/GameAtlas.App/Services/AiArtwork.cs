@@ -39,8 +39,8 @@ public static class AiArtwork
     /// <summary>Super resolution on this device (Windows' ImageScaler), as far as Windows says without loading it.</summary>
     public static bool ScalerSupported => _scalerSupported ??= Supported(() => ImageScaler.GetReadyState().ToString());
 
-    /// <summary>Foreground extraction on this device (Windows' ImageForegroundExtractor).</summary>
-    public static bool ExtractorSupported => _extractorSupported ??= Supported(() => ImageForegroundExtractor.GetReadyState().ToString());
+    /// <summary>Object extraction on this device (Windows' ImageObjectExtractor).</summary>
+    public static bool ExtractorSupported => _extractorSupported ??= Supported(() => ImageObjectExtractor.GetReadyState().ToString());
 
     /// <summary>"Ready" or "NotReady" (the model can be fetched by Windows); anything else, or no API, is unsupported.</summary>
     private static bool Supported(Func<string> state)
@@ -199,9 +199,14 @@ public static class AiArtwork
         var w = Math.Max(1, (int)Math.Round(probe.PixelWidth * scale));
         var h = Math.Max(1, (int)Math.Round(probe.PixelHeight * scale));
         using var small = await DecodeAsync(source, (uint)w, (uint)h);
-        if (ImageForegroundExtractor.GetReadyState().ToString() == "NotReady") await ImageForegroundExtractor.EnsureReadyAsync();
-        var extractor = await ImageForegroundExtractor.CreateAsync();
-        using var mask = extractor.GetMaskFromSoftwareBitmap(small);
+        if (ImageObjectExtractor.GetReadyState().ToString() == "NotReady") await ImageObjectExtractor.EnsureReadyAsync();
+        var extractor = await ImageObjectExtractor.CreateWithSoftwareBitmapAsync(small);
+        // The main object inside the picture, less a 4 % border (the edges are background, not the subject).
+        var mx = w / 25; var my = h / 25;
+        var hint = new ImageObjectExtractorHint(
+            new List<Windows.Graphics.RectInt32> { new(mx, my, Math.Max(1, w - 2 * mx), Math.Max(1, h - 2 * my)) },
+            new List<Windows.Graphics.PointInt32>(), new List<Windows.Graphics.PointInt32>());
+        using var mask = extractor.GetSoftwareBitmapObjectMask(hint);
         using var bgra = SoftwareBitmap.Convert(mask, BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied);
         var bytes = new byte[w * h * 4];
         bgra.CopyToBuffer(bytes.AsBuffer());

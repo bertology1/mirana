@@ -166,4 +166,14 @@ public class SteamInstallerTests
         Assert.Equal((150L, 360L), SteamAppInfo.Sizes(depots));
         Assert.Equal(((long?)null, (long?)null), SteamAppInfo.Sizes(new Dictionary<string, object>()));
     }
+
+    [Fact]
+    public void HugeGamesGetLongerToBeTakenUp()
+    {
+        const long Gb = 1024L * 1024 * 1024;
+        Assert.Equal(SteamInstaller.PickupWait, SteamInstaller.PickupWaitFor(null));
+        Assert.Equal(SteamInstaller.PickupWait, SteamInstaller.PickupWaitFor(5 * Gb));
+        Assert.Equal(TimeSpan.FromSeconds(105), SteamInstaller.PickupWaitFor(100 * Gb));
+        Assert.Equal(TimeSpan.FromSeconds(180), SteamInstaller.PickupWaitFor(500 * Gb));
+    }
 }
