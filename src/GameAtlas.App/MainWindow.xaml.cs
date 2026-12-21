@@ -278,7 +278,7 @@ public sealed partial class MainWindow : Window
         Step("Home layout", () =>
         {
             Home.SetLayout(_settings.HomeLayout, animate: false); // #331
-            if (ReferenceEquals(_current, Home)) Backdrop.Dimmed = _settings.HomeLayout == HomeLayout.WallOfFame;
+            if (ReferenceEquals(_current, Home)) DimForHome(_settings.HomeLayout);
         });
         Toasts.Position = _settings.NotificationPosition;
         Step("Look", () => ApplyLook(_settings));
@@ -586,7 +586,8 @@ public sealed partial class MainWindow : Window
         PlaceTopBar();
         // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
         // plain background elsewhere.
-        Backdrop.Dimmed = view is not HomeView || _settings.HomeLayout == HomeLayout.WallOfFame; // #331: dimmed so the wall reads
+        if (view is HomeView) DimForHome(_settings.HomeLayout); // #331: dimmed so the wall reads
+        else { Backdrop.DimLevel = 0.72; Backdrop.Dimmed = true; }
         UpdateHintsScrim();
         if (under is null)
             Backdrop.Show(view switch
@@ -683,6 +684,16 @@ public sealed partial class MainWindow : Window
     private string _profileName = "Profile";
 
     /// <summary>#355: the avatar opens what its number is about (Settings › Updates) while there is one, else the profile.</summary>
+    /// <summary>
+    /// #331: Wall of Fame dims the whole backdrop so the wall reads. #351: Stage Left dims it too, a little less, over the
+    /// whole screen (under the top bar as well), so there's no edge anywhere between the bar and the page.
+    /// </summary>
+    private void DimForHome(HomeLayout layout)
+    {
+        Backdrop.DimLevel = layout == HomeLayout.StageLeft ? 0.55 : 0.72;
+        Backdrop.Dimmed = layout is HomeLayout.WallOfFame or HomeLayout.StageLeft;
+    }
+
     private void OpenAvatar()
     {
         if (_notices.Unread > 0) OpenUpdates(); else OpenProfileSettings();
@@ -887,7 +898,7 @@ public sealed partial class MainWindow : Window
         // #331: at once, cross-faded. #333: a failure here must never stop the change being saved.
         try { Home.SetLayout(next.HomeLayout, animate: true); }
         catch (Exception ex) { CrashLog.Write("Home layout", ex); }
-        if (ReferenceEquals(_current, Home)) Backdrop.Dimmed = next.HomeLayout == HomeLayout.WallOfFame;
+        if (ReferenceEquals(_current, Home)) DimForHome(next.HomeLayout);
         Home.RefreshTiles();
         RefreshTicker(); // #334: its switches apply at once
         RefreshSettings();

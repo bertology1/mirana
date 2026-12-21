@@ -164,18 +164,9 @@ public sealed partial class HomeView
         Grid.SetRowSpan(DetailsPanel, IsStage ? 2 : 1);
         Grid.SetRowSpan(WallHost, IsStage ? 2 : 1);
         Grid.SetRow(WallHost, IsStage ? 0 : 1);
-        // #348: a soft fade from the details into the grid, darker under the tiles.
-        WallScroller.Background = IsStage ? new LinearGradientBrush
-        {
-            StartPoint = new Windows.Foundation.Point(0, 0),
-            EndPoint = new Windows.Foundation.Point(1, 0),
-            GradientStops =
-            {
-                new GradientStop { Color = Windows.UI.Color.FromArgb(0, 0x0B, 0x0F, 0x14), Offset = 0 },
-                new GradientStop { Color = Windows.UI.Color.FromArgb(0x8C, 0x0B, 0x0F, 0x14), Offset = 0.12 },
-                new GradientStop { Color = Windows.UI.Color.FromArgb(0xA6, 0x0B, 0x0F, 0x14), Offset = 1 },
-            },
-        } : null;
+        // #348: the grid has no shade of its own. #351: its dark background had a hard top edge just under the top bar;
+        // the main window dims the whole backdrop for Stage Left instead (MainWindow.DimForHome), with no edge anywhere.
+        WallScroller.Background = null;
         if (IsStage)
         {
             Grid.SetRow(DetailsPanel, 0);

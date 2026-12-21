@@ -578,6 +578,12 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 - A game without a logo shows its name, wrapping to two lines, then "…".
 - Settings › Appearance › Text size 150 %: the details side stays readable (at least 600 px wide), and the grid takes the rest.
 
+### CC. Stage Left: no edge under the top bar (#351)
+- Settings › Appearance › Home screen › **Stage Left**, then back to Home. **Check:** right under the top bar, above the
+  grid, there's no line or step in darkness: the whole screen is evenly dimmed (a little less than Wall of Fame), from
+  the very top to the button hints. The grid has no dark box of its own any more.
+- Wall of Fame: the same, no line under the top bar.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

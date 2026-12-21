@@ -218,6 +218,12 @@ public sealed partial class Backdrop : UserControl
         UpdateMotion();
     }
 
+    /// <summary>
+    /// How dark <see cref="Dimmed"/> makes the artwork: 72 % behind pages and Wall of Fame; #351: lighter (55 %) for
+    /// Stage Left, where it replaces the grid's own shade, which had a hard top edge under the top bar.
+    /// </summary>
+    public double DimLevel { get; set; } = 0.72;
+
     /// <summary>Darker artwork behind pages full of text, for readability. Motion pauses there.</summary>
     public bool Dimmed
     {
@@ -225,7 +231,7 @@ public sealed partial class Backdrop : UserControl
         set
         {
             _dimmed = value;
-            PageDim.Opacity = value ? 0.72 : 0;
+            PageDim.Opacity = value ? DimLevel : 0;
             UpdateFocusBand();
             UpdateMotion();
         }
