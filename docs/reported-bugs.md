@@ -5,6 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-21 | 0.27.777.0 | Still a visible line just below the top bar (photo, Wall of Fame with square art). It looks like the top edge of the dark gradient over the Home page area. Wants a seamless blend between the top bar and the Home area. Same as #351. | #351 |
 | 2026-12-20 | 0.27.777.0 | Seen again on the device (photo of Wall of Fame with square art): an awkward break between the top bar and the Home page area. Same as the top half of #351. | #351 |
 | 2026-12-20 | 0.27.777.0 | Home: obvious lines along the top and bottom of the page area, where it meets the top bar and the bottom bar. They should go, so Home runs seamlessly into both bars. | #351 |
 | 2026-12-20 | 0.27.777.0 | Wall of Fame with Square artwork on Home: the square tiles are small (same width as the posters, so shorter) and leave the screen under-used. The wall should always fill the whole screen and use the space available. | #347 |
