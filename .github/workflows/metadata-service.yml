@@ -1,0 +1,70 @@
+# #356: the Game Atlas metadata service (services/metadata). Tests run on every change; deploying is by hand
+# (Run workflow) once the project owner has set up Cloudflare and IGDB.
+#
+# Secrets used ONLY here, never by the app's build (ci.yml):
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID   Cloudflare account that hosts the Worker
+#   IGDB_CLIENT_ID, IGDB_CLIENT_SECRET            Twitch developer app for IGDB, copied into the Worker's secrets
+# Variable: METADATA_KV_ID                        the KV namespace id for the cache
+# The app's build gets only the service's public URL (variable METADATA_SERVICE_URL).
+name: Metadata service
+
+on:
+  push:
+    paths: ['services/metadata/**', '.github/workflows/metadata-service.yml']
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: 'Deploy to Cloudflare after the tests pass'
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/metadata
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm test
+
+  deploy:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && inputs.deploy
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/metadata
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      IGDB_CLIENT_ID: ${{ secrets.IGDB_CLIENT_ID }}
+      IGDB_CLIENT_SECRET: ${{ secrets.IGDB_CLIENT_SECRET }}
+      METADATA_KV_ID: ${{ vars.METADATA_KV_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the setup
+        run: |
+          missing=""
+          for v in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID IGDB_CLIENT_ID IGDB_CLIENT_SECRET METADATA_KV_ID; do
+            [ -n "${!v}" ] || missing="$missing $v"
+          done
+          if [ -n "$missing" ]; then echo "::error::Not set up yet:$missing (see services/metadata/README.md)"; exit 1; fi
+          case "$METADATA_KV_ID" in *[!0-9a-f]*) echo "::error::METADATA_KV_ID must be the KV namespace id (hex)"; exit 1;; esac
+      - name: Point at the KV namespace
+        run: sed -i "s/REPLACE_WITH_KV_NAMESPACE_ID/$METADATA_KV_ID/" wrangler.toml
+      - name: Deploy
+        run: npx --yes wrangler@3 deploy
+      - name: Copy the IGDB credentials into the Worker's secrets (values never printed)
+        run: |
+          printf '%s' "$IGDB_CLIENT_ID" | npx --yes wrangler@3 secret put IGDB_CLIENT_ID > /dev/null
+          printf '%s' "$IGDB_CLIENT_SECRET" | npx --yes wrangler@3 secret put IGDB_CLIENT_SECRET > /dev/null

@@ -65,18 +65,22 @@
     SteamGridDB access, injected at build time and never committed. CI sets STEAMGRIDDB_API_KEY from a repository
     secret (optionally STEAMGRIDDB_PROXY_URL for a proxy that holds the key instead).
     SENTRY_DSN (a secret too) is where crash reports go, only with the user's consent (#36); without it none are offered.
+    METADATA_SERVICE_URL (a repository variable, not a secret) is the public address of the Game Atlas metadata service
+    (#356, services/metadata). It holds the IGDB keys itself; none of them are ever passed to this build.
     The generated file lives in obj/, which is gitignored; its contents are never written to the log.
   -->
   <PropertyGroup>
     <SteamGridDbApiKey Condition="'$(SteamGridDbApiKey)' == ''">$(STEAMGRIDDB_API_KEY)</SteamGridDbApiKey>
     <SteamGridDbProxyUrl Condition="'$(SteamGridDbProxyUrl)' == ''">$(STEAMGRIDDB_PROXY_URL)</SteamGridDbProxyUrl>
     <SentryDsn Condition="'$(SentryDsn)' == ''">$(SENTRY_DSN)</SentryDsn>
+    <MetadataServiceUrl Condition="'$(MetadataServiceUrl)' == ''">$(METADATA_SERVICE_URL)</MetadataServiceUrl>
   </PropertyGroup>
   <Target Name="GenerateBuildSecrets" BeforeTargets="CoreCompile;XamlPreCompile" Condition="'$(DesignTimeBuild)' != 'true'">
     <PropertyGroup>
       <BuildSecretsFile>$(IntermediateOutputPath)BuildSecrets.g.cs</BuildSecretsFile>
       <_SgdbKey>$([System.Text.RegularExpressions.Regex]::Replace('$(SteamGridDbApiKey)', '[^A-Za-z0-9_\-]', ''))</_SgdbKey>
       <_SgdbProxy>$([System.Text.RegularExpressions.Regex]::Replace('$(SteamGridDbProxyUrl)', '[^A-Za-z0-9_:/\.\-]', ''))</_SgdbProxy>
+      <_MetadataUrl>$([System.Text.RegularExpressions.Regex]::Replace('$(MetadataServiceUrl)', '[^A-Za-z0-9_:/\.\-]', ''))</_MetadataUrl>
       <_SentryDsn>$([System.Text.RegularExpressions.Regex]::Replace('$(SentryDsn)', '[^A-Za-z0-9_:/@\.\-]', ''))</_SentryDsn>
       <_BuildSecretsText>namespace GameAtlas.App%3B
 internal static class BuildSecrets
@@ -84,6 +88,7 @@ internal static class BuildSecrets
     public const string SteamGridDbApiKey = "$(_SgdbKey)"%3B
     public const string SteamGridDbProxyUrl = "$(_SgdbProxy)"%3B
     public const string SentryDsn = "$(_SentryDsn)"%3B
+    public const string MetadataServiceUrl = "$(_MetadataUrl)"%3B
 }
 </_BuildSecretsText>
     </PropertyGroup>

@@ -55,6 +55,12 @@ The only network requests it makes are:
   (`en.wikipedia.org`) and Wikidata (`www.wikidata.org`) about the game, once per game. These requests contain only
   the game's title and Game Atlas's version and support address; the answer is kept on your handheld. A description
   you write yourself stays on your handheld.
+- **Game descriptions from Steam and IGDB:** for a Steam game, Game Atlas first reads the short description on its
+  public Steam store page (`store.steampowered.com`, with the game's public Steam app ID). It also asks the Game Atlas
+  metadata service, a small service run for Game Atlas on Cloudflare Workers, for the game's description and genre from
+  IGDB (`igdb.com`); that request contains only the game's public Steam app ID, or else its title, and Game Atlas's
+  version and support address. The service keeps a shared copy of each game's public details so IGDB is asked less
+  often; it keeps nothing about you. Game Atlas never contacts IGDB or Twitch itself. The answer is kept on your handheld.
 - **SteamGridDB artwork:** to fill in missing artwork, and when you browse artwork for a game, Game Atlas asks
   SteamGridDB (`steamgriddb.com`) for images. These requests contain only the game's title or its public Steam
   app ID, plus Game Atlas's API key, and it downloads the chosen images from SteamGridDB's image servers. You can
@@ -80,7 +86,7 @@ The only network requests it makes are:
   also share crash data with Microsoft (and through it with us, as Partner Center health reports) according to
   your Windows diagnostic data settings.
 
-These services have their own privacy policies (Valve, SteamGridDB, the Wikimedia Foundation, Sentry and Microsoft).
+These services have their own privacy policies (Valve, SteamGridDB, the Wikimedia Foundation, IGDB and Twitch, Cloudflare, Sentry and Microsoft).
 
 ## Children
 

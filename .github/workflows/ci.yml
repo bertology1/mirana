@@ -104,6 +104,7 @@ jobs:
           # Built into the app; never printed. Empty (artwork features off) when the secret isn't set, e.g. on forks.
           STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
+          METADATA_SERVICE_URL: ${{ vars.METADATA_SERVICE_URL }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal
@@ -124,6 +125,8 @@ jobs:
           else { Write-Host '::warning::No STEAMGRIDDB_API_KEY secret: artwork features need a user key in this build' }
           if ($text -match 'SentryDsn = "https://[^"]+@[^"]+/\d+"') { Write-Host 'Crash reports: built in' }
           else { Write-Host '::warning::No SENTRY_DSN secret: crash reports are off in this build' }
+          if ($text -match 'MetadataServiceUrl = "https://[^"]+"') { Write-Host 'Metadata service (IGDB): built in' }
+          else { Write-Host '::warning::No METADATA_SERVICE_URL variable: game descriptions come from Steam and Wikipedia only in this build' }
 
 
       - name: Check crash reports reach Sentry
@@ -364,6 +367,7 @@ jobs:
         env:
           STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
+          METADATA_SERVICE_URL: ${{ vars.METADATA_SERVICE_URL }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal
@@ -484,6 +488,7 @@ jobs:
         env:
           STEAMGRIDDB_API_KEY: ${{ secrets.STEAMGRIDDB_API_KEY }}
           STEAMGRIDDB_PROXY_URL: ${{ vars.STEAMGRIDDB_PROXY_URL }}
+          METADATA_SERVICE_URL: ${{ vars.METADATA_SERVICE_URL }}
           SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
         run: >
           msbuild src/GameAtlas.App/GameAtlas.App.csproj /restore /m /v:minimal

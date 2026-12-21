@@ -584,6 +584,20 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
   the very top to the button hints. The grid has no dark box of its own any more.
 - Wall of Fame: the same, no line under the top bar.
 
+### CD. Game descriptions from Steam and IGDB (#356)
+- Focus a Steam game on Home. **Check:** the short description under the title is the one from its Steam store page,
+  with **From Steam** under it (it used to be Wikipedia's). Games you'd already seen are looked up again once, so the
+  first time each is focused it can take a second to change.
+- Focus an Epic, GOG or Xbox game. **Check:** a description with **Data from IGDB** under it, or, where IGDB has
+  none, **From Wikipedia** as before. *Until the metadata service is set up (see the owner steps in
+  services/metadata/README.md), this build has no service address: these games show Wikipedia's text, as before.*
+- Focus a game from Other platforms (PS1, SNES…). **Check:** Wikipedia's description, as before (IGDB isn't asked).
+- Wrong game? › Description: **Write your own description**, then back to Home: your words, no credit line. Open it
+  again: the second row is now **Use the found description**; A brings back the Steam/IGDB/Wikipedia text.
+- Settings › System › About: a new row **Data from IGDB** under "Artwork from SteamGridDB".
+- **Not visible:** the IGDB keys stay on the service; the app only knows the service's public address and never
+  contacts IGDB or Twitch. The genre on Home's facts line comes from IGDB when the service answers.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

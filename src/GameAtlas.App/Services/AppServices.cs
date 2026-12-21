@@ -37,8 +37,10 @@ public sealed class AppServices
         Analytics = new AnalyticsService(http, DataDir) { CurrentSettings = () => CurrentSettings };
         Analytics.Platform = () => Device.Value.Gpus.FirstOrDefault()?.DriverVersion;
         // #332: Wikimedia asks for a contactable User-Agent; the project's public support page, never anything about the player.
-        Synopses = new GameAtlas.Core.Details.SynopsisService(http, Path.Combine(DataDir, "synopses.json"),
-            $"GameAtlas/{SystemIntegration.Version} (https://github.com/bertology1/mirana/issues)") { Log = m => CrashLog.Note("Synopsis", m) };
+        var agent = $"GameAtlas/{SystemIntegration.Version} (https://github.com/bertology1/mirana/issues)";
+        // #356: the Game Atlas metadata service (IGDB) by its public address only; the IGDB keys stay on the service.
+        var metadata = new GameAtlas.Core.Details.GameMetadataClient(http, BuildSecrets.MetadataServiceUrl, agent);
+        Synopses = new GameAtlas.Core.Details.SynopsisService(http, Path.Combine(DataDir, "synopses.json"), agent, metadata) { Log = m => CrashLog.Note("Synopsis", m) };
         LosslessService.Note = CrashLog.Note;
         LosslessService.Error = CrashLog.Write;
         Lossless = new LosslessService(DataDir);

@@ -107,7 +107,7 @@ public class SynopsisTests : IDisposable
         var game = G("Xenogears");
 
         Assert.True(await service.LookupAsync(game));
-        Assert.Equal(new Synopsis("The game takes place on a world where a church rules the land. Giant robots called Gears are dug up from ancient ruins. Their origin is unknown to most people.", true), service.For(game));
+        Assert.Equal(new Synopsis("The game takes place on a world where a church rules the land. Giant robots called Gears are dug up from ancient ruins. Their origin is unknown to most people.", "From Wikipedia"), service.For(game));
         Assert.Contains("example.org", fake.Agent);
         var calls = fake.Urls.Count;
         Assert.False(await service.LookupAsync(game));
@@ -143,7 +143,7 @@ public class SynopsisTests : IDisposable
         Assert.True(service.Needs(game, DateTimeOffset.UtcNow));
 
         service.SetOwn(game, "  My own words.  ");
-        Assert.Equal(new Synopsis("My own words.", false), service.For(game));
+        Assert.Equal(new Synopsis("My own words.", null), service.For(game));
         service.SetOwn(game, null);
         Assert.Null(service.For(game));
     }

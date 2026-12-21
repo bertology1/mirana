@@ -405,8 +405,8 @@ public sealed partial class ArtPickerView : UserControl, IInputView
     public event Action? SynopsisChanged;
 
     /// <summary>
-    /// #332: Wrong game? › Description: the player's own synopsis replaces Wikipedia's on Home; "Use Wikipedia's" puts
-    /// it back.
+    /// #332: Wrong game? › Description: the player's own synopsis replaces the looked-up one on Home (#356: from Steam,
+    /// IGDB or Wikipedia); "Use the found description" puts it back.
     /// </summary>
     private IEnumerable<OptionRow> DescriptionRows(Game game)
     {
@@ -414,14 +414,14 @@ public sealed partial class ArtPickerView : UserControl, IInputView
         yield return new OptionRow("own-synopsis", own is null ? "Write your own description" : "Your own description")
         {
             Section = "Description",
-            Detail = own ?? "Replaces the short synopsis from Wikipedia on Home",
+            Detail = own ?? "Replaces the short description from Steam, IGDB or Wikipedia on Home",
             Activate = () => _ = EditOwnAsync(game, own),
         };
         if (own is not null)
-            yield return new OptionRow("wiki-synopsis", "Use Wikipedia's")
+            yield return new OptionRow("wiki-synopsis", "Use the found description")
             {
                 Section = "Description",
-                Detail = "Home shows the synopsis from Wikipedia again, when there is one",
+                Detail = "Home shows the description from Steam, IGDB or Wikipedia again, when there is one",
                 Activate = () => { App.Services.Synopses.SetOwn(game, null); SynopsisChanged?.Invoke(); _ = OpenMatchAsync(); },
             };
     }

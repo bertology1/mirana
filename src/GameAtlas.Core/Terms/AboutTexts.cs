@@ -24,7 +24,7 @@ public static class AboutTexts
         "Apps you add on the Apps tab, and your launchers, stay after the device restarts, and the error at start-up after a restart is gone.",
         "Home comes in four layouts, picked in Settings › Appearance: Top Shelf, Footlights (details on top, games along the bottom), Wall of Fame (a poster grid, recently played first) and Stage Left (the game's details on the left, a grid of your games on the right).",
         "Choose how close tiles sit in every grid, from Roomy to Tight (Settings › Appearance › Tile spacing); closer tiles are bigger.",
-        "Home shows a short description of the focused game, from Wikipedia; write your own in Wrong game? › Description.",
+        "Home shows a short description of the focused game: from its Steam store page, else from IGDB, else from Wikipedia, with the source under it; write your own in Wrong game? › Description.",
         "Home's bottom-left shows storage, updates waiting, today's play time, battery time left and release reminders, one at a time; choose them in Settings › Appearance › Home screen.",
         "Add a game that isn't on any store from its program: Library › Installed › Add a game.",
         "Game Bar widget: an AMDNR tab on supported AMD chips (experimental, third-party; Game Atlas downloads nothing).",
@@ -55,7 +55,7 @@ public static class AboutTexts
             "Your own SteamGridDB key, if you add one, is kept encrypted in Windows' Credential Locker."),
         new("What Game Atlas sends",
             "Nothing about you: no account, no analytics, no ads, no tracking. The only requests it makes are for public artwork " +
-            "(Steam's image servers and SteamGridDB, with the game's title or Steam app ID), a short synopsis of each game's story from Wikipedia (with its title), " +
+            "(Steam's image servers and SteamGridDB, with the game's title or Steam app ID), a short description of each game from Steam's store, the Game Atlas metadata service (IGDB data) and Wikipedia (with its title or Steam app ID), " +
             "your public Steam profile picture if you choose it, " +
             "and update checks (the Microsoft Store and Windows Update; test builds also read the public list of test builds on GitHub)."),
         new("Crash reports",

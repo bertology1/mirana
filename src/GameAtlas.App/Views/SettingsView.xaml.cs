@@ -1056,6 +1056,12 @@ public sealed partial class SettingsView : UserControl, IInputView
             Section = "About Game Atlas",
             Detail = "Covers, backgrounds and logos for games without their own",
         };
+        // #356: IGDB's terms ask for attribution wherever its data is shown.
+        yield return new OptionRow("creditIgdb", "Data from IGDB")
+        {
+            Section = "About Game Atlas",
+            Detail = "Game descriptions and genres, through the Game Atlas metadata service (igdb.com)",
+        };
         // #221: every bundled font is OFL; its licence file ships beside it (Assets\Fonts).
         yield return new OptionRow("licences", "Fonts")
         {

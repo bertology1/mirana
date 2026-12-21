@@ -56,7 +56,9 @@ public sealed partial class HomeView
         SynopsisCredit.FontFamily = TypeScale.UiFont;
         SynopsisCredit.FontSize = TypeScale.Scaled(14);
         SynopsisCredit.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0x99, 0xC9, 0xD2, 0xDC));
-        SynopsisCredit.Visibility = synopsis.FromWikipedia ? Visibility.Visible : Visibility.Collapsed;
+        // #356: credit where the text came from (Steam, IGDB or Wikipedia); the player's own words carry none.
+        SynopsisCredit.Text = synopsis.Credit ?? "";
+        SynopsisCredit.Visibility = synopsis.Credit is null ? Visibility.Collapsed : Visibility.Visible;
         var width = SessionsBlock.MaxWidth is > 0 and < double.PositiveInfinity ? SessionsBlock.MaxWidth : 820;
         SynopsisLine.MaxWidth = width;
         // #348: Stage Left's narrow column takes up to three lines, so Play and Options stay put; the others two.

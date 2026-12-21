@@ -206,24 +206,37 @@ public sealed record SynopsisEntry
     public int Rules { get; init; }
     /// <summary>#349: the main genre from Wikidata, shortened for Home ("Action role-playing", "Platform").</summary>
     public string? Genre { get; init; }
+    /// <summary>#356: where Text came from: "Steam", "IGDB" or "Wikipedia" (null in older answers: Wikipedia).</summary>
+    public string? Source { get; init; }
 }
 
-/// <summary>What Home shows: the text, and whether to credit Wikipedia under it.</summary>
-public sealed record Synopsis(string Text, bool FromWikipedia);
+/// <summary>What Home shows: the text, and the credit under it (null for the player's own words).</summary>
+public sealed record Synopsis(string Text, string? Credit)
+{
+    /// <summary>#356: the line under the description, by where it came from.</summary>
+    public static string CreditFor(string? source) => source switch
+    {
+        "Steam" => "From Steam",
+        "IGDB" => "Data from IGDB",
+        _ => "From Wikipedia",
+    };
+}
 
 /// <summary>
 /// #332: looks each game up on Wikipedia once (search, then the article's plain text and its Wikidata item) and
 /// remembers the answer for good, refreshed every half year. Only a certain match is used: the article's title is the
 /// game's, Wikidata says it's a video game, and for Other platforms the article names the platform. Requests carry a
 /// contactable User-Agent, as Wikimedia asks. Nothing is sent but the game's title.
+/// #356: Wikipedia is now the last source: the game's own Steam store description first, then the Game Atlas metadata
+/// service (IGDB), then Wikipedia. The genre comes from IGDB when it has one, else Wikidata.
 /// </summary>
-public sealed class SynopsisService(HttpClient http, string cacheFile, string userAgent)
+public sealed class SynopsisService(HttpClient http, string cacheFile, string userAgent, GameMetadataClient? metadata = null)
 {
     /// <summary>How long a looked-up answer (text or none) is kept before it's checked again.</summary>
     public static readonly TimeSpan Refresh = TimeSpan.FromDays(180);
 
     /// <summary>#342: raised when the lookup finds more than before (2: the lead, redirects; 3: the genre, #349).</summary>
-    public const int CurrentRules = 3;
+    public const int CurrentRules = 4; // #356: Steam and IGDB first
 
     /// <summary>Wikidata classes taken as "a video game": video game, remake, remaster, expansion.</summary>
     private static readonly HashSet<string> VideoGame = ["Q7889", "Q4393107", "Q65963104", "Q209163"];
@@ -238,8 +251,8 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     {
         var cache = _cache ??= Load();
         if (!cache.TryGetValue(game.Id, out var e)) return null;
-        if (!string.IsNullOrWhiteSpace(e.Own)) return new Synopsis(e.Own.Trim(), false);
-        return e.Text is { Length: > 0 } t ? new Synopsis(t, true) : null;
+        if (!string.IsNullOrWhiteSpace(e.Own)) return new Synopsis(e.Own.Trim(), null);
+        return e.Text is { Length: > 0 } t ? new Synopsis(t, Synopsis.CreditFor(e.Source)) : null;
     }
 
     /// <summary>The player's own description, or null to use Wikipedia's again.</summary>
@@ -255,7 +268,7 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     public void Seed(Game game, string text, string? genre = null)
     {
         var cache = _cache ??= Load();
-        cache[game.Id] = new SynopsisEntry { Text = text, Article = game.Title, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules, Genre = genre };
+        cache[game.Id] = new SynopsisEntry { Text = text, Article = game.Title, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules, Genre = genre, Source = "Wikipedia" };
     }
 
     /// <summary>#349: the game's main genre, from the cache only; null when unknown.</summary>
@@ -269,7 +282,7 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
     {
         var cache = _cache ??= Load();
         return !cache.TryGetValue(game.Id, out var e) || e.ForTitle != game.Title || now - e.CheckedAt > Refresh
-            || (e.Text is null && e.Rules < CurrentRules) || (e.Article is not null && e.Rules < 3); // #349: fetch the genre once
+            || e.Rules < CurrentRules; // #342/#349/#356: newer rules find more (the genre; Steam and IGDB), so look again once
     }
 
     /// <summary>Looks the game up if it needs it. True when the answer changed what Home shows.</summary>
@@ -282,13 +295,13 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
             if (!Needs(game, DateTimeOffset.UtcNow)) return false;
             var before = For(game);
             var beforeGenre = Genre(game);
-            var (text, article, certain, genre) = await FindAsync(game, ct);
-            if (!certain && text is null && article is null) return false; // couldn't reach Wikipedia: try again later
+            var (reached, text, source, article, genre) = await FindAllAsync(game, ct);
+            if (!reached) return false; // couldn't reach any source: try again later
             var cache = _cache!;
             cache.TryGetValue(game.Id, out var e);
-            cache[game.Id] = (e ?? new SynopsisEntry()) with { Text = text, Article = article, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules, Genre = genre };
+            cache[game.Id] = (e ?? new SynopsisEntry()) with { Text = text, Article = article, CheckedAt = DateTimeOffset.UtcNow, ForTitle = game.Title, Rules = CurrentRules, Genre = genre, Source = source };
             Save(cache);
-            Log?.Invoke($"{game.Title}: {(text is null ? "no synopsis" : "synopsis")} ({article ?? "no certain article"})");
+            Log?.Invoke($"{game.Title}: {(text is null ? "no synopsis" : "synopsis from " + source)}{(genre is null ? "" : ", genre")}");
             return For(game) != before || genre != beforeGenre;
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or InvalidOperationException)
@@ -297,6 +310,57 @@ public sealed class SynopsisService(HttpClient http, string cacheFile, string us
             return false;
         }
         finally { _gate.Release(); }
+    }
+
+    /// <summary>
+    /// #356: every source in order. Reached is true when at least one answered (found or not), so the answer is kept;
+    /// a source that can't be reached is simply skipped this time.
+    /// </summary>
+    private async Task<(bool Reached, string? Text, string? Source, string? Article, string? Genre)> FindAllAsync(Game game, CancellationToken ct)
+    {
+        bool reached = false;
+        string? text = null, source = null, article = null, genre = null;
+
+        if (GameMetadataClient.SteamAppId(game) is { } app)
+        {
+            try
+            {
+                if (await GetAsync(SteamDescription.Url(app), ct) is { } store)
+                {
+                    reached = true;
+                    if (SteamDescription.Parse(store.GetRawText(), app) is { } t) (text, source) = (t, "Steam");
+                }
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException) { }
+        }
+
+        if (metadata is { Enabled: true })
+        {
+            var (ok, found) = await metadata.GetAsync(game, ct);
+            reached |= ok;
+            if (found is not null)
+            {
+                genre = GameMetadataClient.Genre(found.Genres);
+                if (text is null && SynopsisText.Trim(found.Synopsis) is { } t) (text, source) = (t, "IGDB");
+            }
+        }
+
+        if (text is null || genre is null)
+        {
+            try
+            {
+                var wiki = await FindAsync(game, ct);
+                if (wiki.Certain || wiki.Text is not null || wiki.Article is not null) reached = true;
+                article = wiki.Article;
+                if (text is null && wiki.Text is not null) (text, source) = (wiki.Text, "Wikipedia");
+                genre ??= wiki.Genre;
+            }
+            catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException or KeyNotFoundException)
+            {
+                if (!reached) throw;
+            }
+        }
+        return (reached, text, source, article, genre);
     }
 
     /// <summary>(text, article, certain): certain is true when Wikipedia answered, whether or not there was a synopsis.</summary>

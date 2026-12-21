@@ -1,0 +1,12 @@
+# #356: Game Atlas metadata service on Cloudflare Workers.
+# The project owner creates the KV namespace and sets the secrets; nothing secret is in this file:
+#   npx wrangler kv namespace create GAMES        → put its id below (or set it in the deploy workflow)
+#   npx wrangler secret put IGDB_CLIENT_ID
+#   npx wrangler secret put IGDB_CLIENT_SECRET
+name = "game-atlas-metadata"
+main = "src/worker.js"
+compatibility_date = "2026-12-01"
+
+[[kv_namespaces]]
+binding = "GAMES"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"

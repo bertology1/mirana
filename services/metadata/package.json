@@ -1,0 +1,9 @@
+{
+  "name": "game-atlas-metadata",
+  "private": true,
+  "type": "module",
+  "description": "#356: Game Atlas metadata service (IGDB behind a cache). No runtime dependencies.",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
