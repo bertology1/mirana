@@ -801,35 +801,7 @@ public sealed partial class HomeView : UserControl, IInputView
     }
 
     /// <summary>The controller button that also does this, inside the button (#22).</summary>
-    private static FrameworkElement ButtonGlyph(string button, bool onAccent)
-    {
-        if (ControllerGlyphs.Keyboard) return HintsBar.ButtonGlyph(button); // #293: the keycap (and mouse button)
-        var size = Math.Round(30 * Math.Max(1, TypeScale.Factor * 0.9));
-        var ps = ControllerGlyphs.Kind == ControllerKind.PlayStation;
-        var (fill, ink) = onAccent
-            ? (Color.FromArgb(255, 0x0B, 0x0E, 0x13), Accent.Line)
-            : ps ? (Color.FromArgb(255, 0x1E, 0x23, 0x2C), Color.FromArgb(255, 0xE9, 0x9B, 0xD6))
-            : (Color.FromArgb(255, 0x3A, 0x8D, 0xDE), Color.FromArgb(255, 0x0B, 0x0E, 0x13));
-        return new Border
-        {
-            Width = size,
-            Height = size,
-            CornerRadius = new CornerRadius(size / 2),
-            Background = new SolidColorBrush(fill),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = ControllerGlyphs.Label(button),
-                FontFamily = TypeScale.UiFont,
-                FontSize = Math.Round(size * 0.56),
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(ink),
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 1),
-            },
-        };
-    }
+    private static FrameworkElement ButtonGlyph(string button, bool onAccent) => PadGlyph.Create(button, onAccent); // #362
 
     private static void SetButtonFocus(FrameworkElement holder, bool focused)
     {

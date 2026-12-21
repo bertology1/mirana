@@ -104,25 +104,10 @@ public sealed partial class ViewPills : StackPanel
         return pill;
     }
 
-    private Border Glyph(string button, int direction)
+    /// <summary>#362: the shared glyph (LB/RB, or L1/R1, L/R, Q/E), tappable to step.</summary>
+    private FrameworkElement Glyph(string button, int direction)
     {
-        var glyph = new Border
-        {
-            Height = 30,
-            Padding = new Thickness(9, 0, 9, 0),
-            CornerRadius = new CornerRadius(7),
-            Background = new SolidColorBrush(Color.FromArgb(255, 0xE3, 0xE8, 0xEE)),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = ControllerGlyphs.Label(button),
-                FontFamily = TypeScale.UiFont,
-                FontSize = 14,
-                FontWeight = FontWeights.Bold,
-                Foreground = new SolidColorBrush(ActiveInk),
-                VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
+        var glyph = PadGlyph.Create(button);
         AutomationProperties.SetName(glyph, direction < 0 ? "Previous" : "Next");
         glyph.Tapped += (_, e) => { e.Handled = true; if (Step(direction) is { } next) Requested?.Invoke(next); };
         return glyph;

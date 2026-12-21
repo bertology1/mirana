@@ -319,8 +319,9 @@ public sealed partial class AnalyticsView
         body.Children.Add(list);
         if (Soon.Count > 0)
         {
-            var glyph = ControllerGlyphs.Keyboard || ControllerGlyphs.Kind == ControllerKind.PlayStation ? ControllerGlyphs.Label("X") : "Ⓧ";
-            var foot = OneLine($"{glyph} Remind me on release", 16, FontWeights.Medium, Note);
+            // #362: the button's name in the set in use ("Square: Remind me…"); Xbox keeps its circled X.
+            var foot = OneLine(!ControllerGlyphs.Keyboard && ControllerGlyphs.Kind == GameAtlas.Core.Input.PadFamily.Xbox
+                ? "Ⓧ Remind me on release" : $"{ControllerGlyphs.Label("X")}: Remind me on release", 16, FontWeights.Medium, Note);
             foot.VerticalAlignment = VerticalAlignment.Bottom;
             Grid.SetRow(foot, 1);
             body.Children.Add(foot);

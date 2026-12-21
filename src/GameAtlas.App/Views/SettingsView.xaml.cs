@@ -997,6 +997,14 @@ public sealed partial class SettingsView : UserControl, IInputView
             Section = "Controls", Glyph = "\uE713",
             Detail = "Press Up from the first row on any page, then A. Left and right move between the cog and your picture.",
         };
+        // #361: the controllers Game Atlas sees now; an unknown one says "not supported yet" (its IDs are in the log).
+        var pads = InputRouter.Current?.Connected ?? [];
+        yield return new OptionRow("controllers", "Controllers")
+        {
+            Section = "Controls", Glyph = "\uE7FC",
+            Detail = pads.Count == 0 ? "None connected. Xbox and PlayStation controllers work over USB or Bluetooth."
+                : string.Join(" · ", pads),
+        };
         yield return new OptionRow("buttonsOptions", "Game options: X on a game")
         {
             Section = "Controls", Glyph = "\uE7FC",

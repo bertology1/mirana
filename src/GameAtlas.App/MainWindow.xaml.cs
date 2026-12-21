@@ -62,6 +62,7 @@ public sealed partial class MainWindow : Window
         _input = new InputRouter(_dispatcher);
         InitNowPlaying();
         ControllerGlyphs.Start(_dispatcher, IsDemoStore);
+        _input.ControllersChanged += () => { if (_current == Settings) RefreshSettings(); }; // #361: hot-plug
         _input.ActionRaised += OnAction;
         InitPointer(); // #292, #293
 

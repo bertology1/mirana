@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using GameAtlas.Core.Input;
 using Microsoft.UI.Dispatching;
 using Windows.Gaming.Input;
 using VirtualKey = Windows.System.VirtualKey;
@@ -9,8 +10,11 @@ public enum GameAction { Up, Down, Left, Right, A, B, X, Y, LB, RB, View, LT, RT
 
 /// <summary>
 /// Turns gamepad and keyboard input into <see cref="GameAction"/>s.
-/// Power: the gamepad is only polled while GameAtlas is the foreground window and a controller
+/// Power: controllers are only polled while GameAtlas is the foreground window and a controller
 /// is connected, at 40 Hz. While a game is running the timer is stopped entirely.
+/// #361: Xbox-class pads come from Gamepad; PlayStation (and Switch Pro) controllers, which Windows lists only as raw
+/// game controllers, are read through their <see cref="PadLayout"/>. A raw controller that is also a Gamepad (Steam
+/// Input, DS4Windows, 8BitDo in Xbox mode) is read once, as the Gamepad.
 /// </summary>
 public sealed class InputRouter
 {
@@ -19,14 +23,14 @@ public sealed class InputRouter
     private const int RepeatRateMs = 90;
     private const double Deadzone = 0.55;
 
-    private static readonly (GamepadButtons Button, GameAction Action)[] ButtonMap =
+    private static readonly (GamepadButtons Button, PadControl Control)[] ButtonMap =
     [
-        (GamepadButtons.A, GameAction.A), (GamepadButtons.B, GameAction.B),
-        (GamepadButtons.X, GameAction.X), (GamepadButtons.Y, GameAction.Y),
-        (GamepadButtons.LeftShoulder, GameAction.LB), (GamepadButtons.RightShoulder, GameAction.RB),
-        (GamepadButtons.View, GameAction.View),
-        (GamepadButtons.DPadUp, GameAction.Up), (GamepadButtons.DPadDown, GameAction.Down),
-        (GamepadButtons.DPadLeft, GameAction.Left), (GamepadButtons.DPadRight, GameAction.Right),
+        (GamepadButtons.A, PadControl.A), (GamepadButtons.B, PadControl.B),
+        (GamepadButtons.X, PadControl.X), (GamepadButtons.Y, PadControl.Y),
+        (GamepadButtons.LeftShoulder, PadControl.LB), (GamepadButtons.RightShoulder, PadControl.RB),
+        (GamepadButtons.View, PadControl.View),
+        (GamepadButtons.DPadUp, PadControl.Up), (GamepadButtons.DPadDown, PadControl.Down),
+        (GamepadButtons.DPadLeft, PadControl.Left), (GamepadButtons.DPadRight, PadControl.Right),
     ];
 
     private readonly DispatcherQueue _dispatcher;
@@ -73,8 +77,54 @@ public sealed class InputRouter
         _timer.Interval = TimeSpan.FromMilliseconds(PollMs);
         _timer.Tick += (_, _) => Poll();
         // Subscribing also "wakes up" Gamepad.Gamepads, which can be empty until the first event.
-        Gamepad.GamepadAdded += (_, _) => _dispatcher.TryEnqueue(UpdateTimer);
-        Gamepad.GamepadRemoved += (_, _) => _dispatcher.TryEnqueue(UpdateTimer);
+        Gamepad.GamepadAdded += (_, _) => _dispatcher.TryEnqueue(Refresh);
+        Gamepad.GamepadRemoved += (_, _) => _dispatcher.TryEnqueue(Refresh);
+        RawGameController.RawGameControllerAdded += (_, _) => _dispatcher.TryEnqueue(Refresh);
+        RawGameController.RawGameControllerRemoved += (_, _) => _dispatcher.TryEnqueue(Refresh);
+        Refresh();
+    }
+
+    /// <summary>A connected controller: an Xbox-class Gamepad, or a raw one with the layout it's read through.</summary>
+    private sealed record Pad(Gamepad? Gamepad, RawGameController? Raw, PadLayout? Layout, PadFamily Family, string Name);
+
+    private List<Pad> _pads = [];
+    private readonly HashSet<string> _logged = [];
+
+    /// <summary>#361: the controllers there now, for Settings › Controller ("DualSense Wireless Controller (PlayStation)").</summary>
+    public IReadOnlyList<string> Connected => _pads.Select(p => p.Name).ToList();
+
+    /// <summary>Raised when a controller connects or goes (hot-plug: no restart).</summary>
+    public event Action? ControllersChanged;
+
+    private void Refresh()
+    {
+        var pads = new List<Pad>();
+        try
+        {
+            foreach (var pad in Gamepad.Gamepads)
+            {
+                RawGameController? raw = null;
+                try { raw = RawGameController.FromGameController(pad); } catch (Exception) { }
+                var vendor = raw?.HardwareVendorId ?? 0;
+                var name = PadLayouts.Describe(raw?.DisplayName, vendor, raw?.HardwareProductId ?? 0, supported: true);
+                pads.Add(new Pad(pad, null, null, PadLayouts.FamilyOf(vendor), name));
+            }
+            foreach (var raw in RawGameController.RawGameControllers)
+            {
+                if (Gamepad.FromGameController(raw) is not null) continue; // already read as a Gamepad: never twice
+                var layout = PadLayouts.For(raw.HardwareVendorId, raw.HardwareProductId);
+                var name = PadLayouts.Describe(raw.DisplayName, raw.HardwareVendorId, raw.HardwareProductId, layout is not null);
+                // #361: an unknown pad shows nothing broken; its IDs go to the local log so it can be added.
+                if (_logged.Add($"{raw.HardwareVendorId:X4}:{raw.HardwareProductId}:{layout is not null}"))
+                    CrashLog.Note("Controller", $"{name}; {raw.ButtonCount} buttons, {raw.SwitchCount} switches, {raw.AxisCount} axes");
+                pads.Add(new Pad(null, raw, layout, layout?.Family ?? PadFamily.Xbox, name));
+            }
+        }
+        catch (Exception ex) { CrashLog.Write("Controllers", ex); }
+        _pads = pads;
+        _held.Clear();
+        UpdateTimer();
+        ControllersChanged?.Invoke();
     }
 
     public void SetWindowActive(bool active)
@@ -86,7 +136,7 @@ public sealed class InputRouter
 
     private void UpdateTimer()
     {
-        var shouldRun = _windowActive && Gamepad.Gamepads.Count > 0;
+        var shouldRun = _windowActive && _pads.Count > 0;
         if (shouldRun && !_timer.IsRunning) _timer.Start();
         else if (!shouldRun && _timer.IsRunning) _timer.Stop();
     }
@@ -94,27 +144,28 @@ public sealed class InputRouter
     private void Poll()
     {
         var pressed = new HashSet<GameAction>();
-        foreach (var pad in Gamepad.Gamepads)
+        foreach (var pad in _pads)
         {
-            var r = pad.GetCurrentReading();
-            foreach (var (button, action) in ButtonMap)
-                if ((r.Buttons & button) != 0) pressed.Add(action);
-            if (r.LeftThumbstickX < -Deadzone) pressed.Add(GameAction.Left);
-            if (r.LeftThumbstickX > Deadzone) pressed.Add(GameAction.Right);
-            if (r.LeftThumbstickY > Deadzone) pressed.Add(GameAction.Up);
-            if (r.LeftThumbstickY < -Deadzone) pressed.Add(GameAction.Down);
-            if (r.LeftTrigger > 0.5) pressed.Add(GameAction.LT);
-            if (r.RightTrigger > 0.5) pressed.Add(GameAction.RT);
+            if (Read(pad) is not { } r) continue;
+            foreach (var control in r.Pressed)
+                if (control != PadControl.Menu) pressed.Add(Map(control)); // #294: ☰ (Options, Plus) does nothing
+            if (r.LeftX < -Deadzone) pressed.Add(GameAction.Left);
+            if (r.LeftX > Deadzone) pressed.Add(GameAction.Right);
+            if (r.LeftY > Deadzone) pressed.Add(GameAction.Up);
+            if (r.LeftY < -Deadzone) pressed.Add(GameAction.Down);
+            var moved = Math.Abs(r.LeftX) > Deadzone || Math.Abs(r.LeftY) > Deadzone || Math.Abs(r.RightX) > Deadzone || Math.Abs(r.RightY) > Deadzone;
             // #293: the controller's glyphs on any button or a stick past the dead zone (drift inside it never switches).
-            if (r.Buttons != GamepadButtons.None || r.LeftTrigger > 0.5 || r.RightTrigger > 0.5)
+            if (r.AnyButton)
             {
                 ControllerGlyphs.Tracker.Button();
                 PointerCursor.KeyOrButton();
             }
-            if (Math.Abs(r.RightThumbstickY) > Deadzone) RightStick?.Invoke(r.RightThumbstickY);
+            // #362: the labels follow the controller pressed last.
+            if (r.AnyButton || moved) ControllerGlyphs.Use(pad.Family);
+            if (Math.Abs(r.RightY) > Deadzone) RightStick?.Invoke(r.RightY);
             var stickBefore = ControllerGlyphs.Mode;
-            ControllerGlyphs.Tracker.Stick(r.LeftThumbstickX, r.LeftThumbstickY, Deadzone);
-            ControllerGlyphs.Tracker.Stick(r.RightThumbstickX, r.RightThumbstickY, Deadzone);
+            ControllerGlyphs.Tracker.Stick(r.LeftX, r.LeftY, Deadzone);
+            ControllerGlyphs.Tracker.Stick(r.RightX, r.RightY, Deadzone);
             if (stickBefore != ControllerGlyphs.Mode) PointerCursor.KeyOrButton();
         }
 
@@ -195,6 +246,48 @@ public sealed class InputRouter
         VirtualKey.C => GameAction.RT,
         (VirtualKey)192 => GameAction.View, // `
         _ => null,
+    };
+
+    /// <summary>One controller's reading, as positions on an Xbox pad; null for a pad Game Atlas can't read.</summary>
+    private PadReading? Read(Pad pad)
+    {
+        try
+        {
+            if (pad.Gamepad is { } g)
+            {
+                var r = g.GetCurrentReading();
+                var down = new HashSet<PadControl>();
+                foreach (var (button, control) in ButtonMap)
+                    if ((r.Buttons & button) != 0) down.Add(control);
+                if (r.LeftTrigger > 0.5) down.Add(PadControl.LT);
+                if (r.RightTrigger > 0.5) down.Add(PadControl.RT);
+                return new PadReading(down, r.LeftThumbstickX, r.LeftThumbstickY, r.RightThumbstickX, r.RightThumbstickY);
+            }
+            if (pad.Raw is not { } raw || pad.Layout is not { } layout) return null;
+            var buttons = new bool[raw.ButtonCount];
+            var switches = new GameControllerSwitchPosition[raw.SwitchCount];
+            var axes = new double[raw.AxisCount];
+            raw.GetCurrentReading(buttons, switches, axes);
+            return layout.Read(buttons, switches.Select(s => (int)s).ToArray(), axes);
+        }
+        catch (Exception) { return null; } // unplugged mid-read: gone at the next Refresh
+    }
+
+    private static GameAction Map(PadControl control) => control switch
+    {
+        PadControl.Up => GameAction.Up,
+        PadControl.Down => GameAction.Down,
+        PadControl.Left => GameAction.Left,
+        PadControl.Right => GameAction.Right,
+        PadControl.A => GameAction.A,
+        PadControl.B => GameAction.B,
+        PadControl.X => GameAction.X,
+        PadControl.Y => GameAction.Y,
+        PadControl.LB => GameAction.LB,
+        PadControl.RB => GameAction.RB,
+        PadControl.LT => GameAction.LT,
+        PadControl.RT => GameAction.RT,
+        _ => GameAction.View,
     };
 
     private void Raise(GameAction action) => ActionRaised?.Invoke(action);

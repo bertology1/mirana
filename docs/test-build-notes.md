@@ -659,6 +659,27 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 - **Not visible:** Game Atlas now waits 30 s plus 15 s for every 20 GB (at most 3 min) before it decides Steam
   didn't take the install.
 
+### CL. PlayStation controllers work (#361)
+- Connect a **DualSense** (or DualShock 4) by USB, with nothing else running (no DS4Windows, no Steam Input in front).
+  **Check:** the d-pad, left stick, Cross, Circle, Square, Triangle, L1/R1, L2/R2 and Create all work on Home,
+  Library, a game's Details, Settings and dialogs. Circle always goes back. Options does nothing, like ☰ on Xbox.
+- Unplug it, then pair it over **Bluetooth** and do the same walk. If a button does the wrong thing on one of the two,
+  please send log.txt: it has a "Controller:" line with the controller's buttons, switches and axes.
+- Settings › Controls › **Controllers** lists what's connected, e.g. "DualSense Wireless Controller (PlayStation)".
+  Plug or unplug one with that page open: the line changes without a restart.
+- With the handheld's own controls and the DualSense both on, either one drives Game Atlas.
+- With DS4Windows or Steam Input running: each press counts once.
+- **Not visible:** unknown controllers (8BitDo in its own mode, generic pads) show "not supported yet" and their
+  vendor and product IDs go to log.txt. A Switch Pro Controller is read through a layout not yet checked on a device.
+
+### CM. Button prompts follow the controller (#362)
+- Press a button on the DualSense. **Check:** every prompt (bottom bar, Home's Play and Options, the L1/R1 by the
+  page tabs, dialogs like Uninstall and Install, the About sheet) shows the PlayStation shapes drawn in colour on a
+  dark button with a light ring, and L1, R1, L2, R2, Create instead of LB, RB, LT, RT, View.
+- Press a button on the handheld's own controls. **Check:** the prompts switch back to the Xbox letters straight away.
+- Type a key: keycaps, as before. Press the DualSense again: PlayStation shapes.
+- **Not visible:** a screen reader says "Cross", "Circle", "L1", "Create" while the PlayStation set is shown.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)

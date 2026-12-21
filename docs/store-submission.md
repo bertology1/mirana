@@ -76,6 +76,7 @@ Paste into the submission's *What's new in this version* field:
 • Settings is grouped into seven categories, with an Updates page for Game Atlas, Windows and drivers; LT and RT jump between the sections of a page, and long texts open in a sheet.
 • Home shows each fact once: genre, play time and the store's logo on one line under the logo, and when you last played in Your sessions.
 • Clean up & get ready to play (For You › Your handheld › Y): see how much space leftovers from uninstalled games, old temporary files and caches take, and hold A to remove the ones you tick; check Windows settings that matter for games and open their Settings pages; and Close before games asks to close apps you pick when a game starts.
+• PlayStation controllers (DualSense, DualSense Edge, DualShock 4) work in Game Atlas over USB or Bluetooth, and the button prompts follow the controller you pressed last: PlayStation shapes, L1/R1, Create and Options, or Xbox letters.
 
 ## What's new in 0.26.0
 

@@ -304,12 +304,7 @@ public sealed partial class SteamInstallView : UserControl
         foreach (var (glyph, colour, label) in hints)
         {
             var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-            if (ControllerGlyphs.Keyboard) hint.Children.Add(HintsBar.ButtonGlyph(glyph)); // #293
-            else hint.Children.Add(new Border
-            {
-                Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(colour),
-                Child = Words(ControllerGlyphs.Label(glyph), 15, Dark, FontWeights.Bold, center: true),
-            });
+            hint.Children.Add(PadGlyph.Create(glyph)); // #293, #362: the shared glyph
             hint.Children.Add(Words(label, 18, Text2, FontWeights.Medium));
             row.Children.Add(hint);
         }

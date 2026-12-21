@@ -200,12 +200,7 @@ public sealed partial class UninstallConfirmView : UserControl
     private static FrameworkElement Hint(string glyph, Color colour, string label)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        if (ControllerGlyphs.Keyboard) row.Children.Add(HintsBar.ButtonGlyph(glyph)); // #293
-        else row.Children.Add(new Border
-        {
-            Width = 30, Height = 30, CornerRadius = new CornerRadius(15), Background = new SolidColorBrush(colour),
-            Child = Words(ControllerGlyphs.Label(glyph), 15, Dark, FontWeights.Bold, center: true),
-        });
+        row.Children.Add(PadGlyph.Create(glyph)); // #293, #362: the shared glyph
         row.Children.Add(Words(label, 18, Text2, FontWeights.Medium));
         return row;
     }

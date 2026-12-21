@@ -172,12 +172,7 @@ public sealed partial class ChooseDiscView : UserControl
     private static FrameworkElement Hint(string glyph, Color colour, string label)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        if (ControllerGlyphs.Keyboard) row.Children.Add(HintsBar.ButtonGlyph(glyph)); // #293
-        else row.Children.Add(new Border
-        {
-            Width = 28, Height = 28, CornerRadius = new CornerRadius(14), Background = new SolidColorBrush(colour),
-            Child = Words(ControllerGlyphs.Label(glyph), 14, Dark, FontWeights.Bold, center: true),
-        });
+        row.Children.Add(PadGlyph.Create(glyph)); // #293, #362: the shared glyph
         row.Children.Add(Words(label, 16, Text2, FontWeights.Medium));
         return row;
     }
