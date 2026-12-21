@@ -32,5 +32,7 @@
     <CsWinRTInputs Include="$(PkgMicrosoft_Gaming_XboxGameBar)\lib\uap10.0\Microsoft.Gaming.XboxGameBar.winmd" />
     <!-- The protocol is shared with the broker; it has no other Core dependency. -->
     <Compile Include="..\GameAtlas.Core\FrameGen\WidgetProtocol.cs" Link="WidgetProtocol.cs" />
+    <!-- #365: the controller layouts the app uses (#361), to read PlayStation controllers in the widget. -->
+    <Compile Include="..\GameAtlas.Core\Input\PadLayout.cs" Link="PadLayout.cs" />
   </ItemGroup>
 </Project>

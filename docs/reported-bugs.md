@@ -5,7 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
-| 2026-12-21 | 0.27.800.0 | The DualSense controller doesn't work in the Xbox Game Bar (the Game Atlas widget). | open |
+| 2026-12-21 | 0.27.800.0 | The DualSense controller doesn't work in the Xbox Game Bar (the Game Atlas widget). | #365 |
 | 2026-12-21 | 0.27.777.0 | Huge Steam games do not install, or do not start to install, when Atlas tries to start the install. | fixed in 0.27.798.0 (#363): Game Atlas now waits up to 3 min for Steam to take a huge install (was 30 s, then it removed the manifest) |
 | 2026-12-21 | 0.27.777.0 | Still a visible line just below the top bar (photo, Wall of Fame with square art). It looks like the top edge of the dark gradient over the Home page area. Wants a seamless blend between the top bar and the Home area. Same as #351. | #351 |
 | 2026-12-20 | 0.27.777.0 | Seen again on the device (photo of Wall of Fame with square art): an awkward break between the top bar and the Home page area. Same as the top half of #351. | #351 |

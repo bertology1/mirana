@@ -66,7 +66,7 @@ public sealed partial class WidgetPage : UserControl
     private bool _holding;
     /// <summary>#240: the focusable rows, in order: each a Button around the drawn row (<see cref="Target.Visual"/>).</summary>
     private readonly List<Target> _targets = [];
-    private sealed record Target(string Id, Button Button, FrameworkElement Visual);
+    private sealed record Target(string Id, Button Button, FrameworkElement Visual, Action Press, WidgetRowView? Row);
     /// <summary>The Frame generation row's id (WidgetModel.FrameGenId in Core, which the widget doesn't link).</summary>
     private const string FrameGenId = "framegen";
 
@@ -90,6 +90,7 @@ public sealed partial class WidgetPage : UserControl
         IsTabStop = false;
         KeyDown += OnPageKeyDown;
         Loaded += (_, _) => FocusRow(_focusId);
+        StartPads(); // #365
         // A finger lifted or Game Bar closing mid-hold mustn't leave the hold running.
         Window.Current.CoreWindow.VisibilityChanged += (_, _) => CancelHold();
     }
@@ -468,7 +469,7 @@ public sealed partial class WidgetPage : UserControl
             button.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) => CancelHold()), true);
             button.AddHandler(PointerExitedEvent, new PointerEventHandler((_, _) => CancelHold()), true);
         }
-        _targets.Add(new Target(id, button, visual));
+        _targets.Add(new Target(id, button, visual, press, row));
         if (addToBody) _body.Children.Add(button);
         return button;
     }
@@ -825,6 +826,7 @@ public sealed partial class WidgetPage : UserControl
         {
             if (value && !_gameBarOpen) FocusRow(_focusId);
             _gameBarOpen = value;
+            UpdatePadTimer(); // #365: PlayStation controllers are read only while Game Bar is in front
         }
     }
 
@@ -849,46 +851,56 @@ public sealed partial class WidgetPage : UserControl
     /// </summary>
     private void OnRowKeyDown(string id, WidgetRowView? row, KeyRoutedEventArgs e)
     {
-        var key = e.OriginalKey;
         var first = !e.KeyStatus.WasKeyDown;
-        if (first) WidgetLog.Write($"Key {key} on {id} ({_view?.State ?? "no view"})"); // #203: did the key arrive at all
+        if (first) WidgetLog.Write($"Key {e.OriginalKey} on {id} ({_view?.State ?? "no view"})"); // #203: did the key arrive at all
+        if (RowKey(id, row, e.OriginalKey, first)) e.Handled = true;
+    }
+
+    /// <summary>A row's key, from XAML or (#365) a PlayStation controller. True when the widget handled it.</summary>
+    private bool RowKey(string id, WidgetRowView? row, VirtualKey key, bool first)
+    {
         var index = _targets.FindIndex(t => t.Id == id);
         if (id == TabsId && (IsLeft(key) || IsRight(key)))
         {
             // #304: Left/Right on the tab row switch tabs; focus stays on the tab row.
             if (first) SwitchTab(IsLeft(key) ? -1 : 1, stayOnTabs: true);
-            e.Handled = true;
-            return;
+            return true;
         }
         if (IsUp(key))
         {
-            if (index <= 0) return; // the top row: Game Bar's header is above
+            if (index <= 0) return false; // the top row: Game Bar's header is above
             _targets[index - 1].Button.Focus(FocusState.Keyboard);
-            e.Handled = true;
+            return true;
         }
-        else if (IsDown(key))
+        if (IsDown(key))
         {
             if (index >= 0 && index < _targets.Count - 1) _targets[index + 1].Button.Focus(FocusState.Keyboard);
-            e.Handled = true; // the last row: stay
+            return true; // the last row: stay
         }
-        else if (IsLeft(key) || IsRight(key))
+        if (IsLeft(key) || IsRight(key))
         {
             Adjust(row, IsLeft(key) ? -1 : 1);
-            e.Handled = true;
+            return true;
         }
-        else if (IsA(key) && row is { HoldToTurnOn: true, ReadOnly: false })
+        if (IsA(key) && row is { HoldToTurnOn: true, ReadOnly: false })
         {
             if (first) { _holdKeyed = true; StartHold(); }
-            e.Handled = true; // no Click: the hold acts
+            return true; // no Click: the hold acts
         }
+        return false;
     }
 
     private void OnRowKeyUp(WidgetRowView? row, KeyRoutedEventArgs e)
     {
-        if (!IsA(e.OriginalKey) || row is not { HoldToTurnOn: true }) return;
+        if (RowKeyUp(row, e.OriginalKey)) e.Handled = true;
+    }
+
+    private bool RowKeyUp(WidgetRowView? row, VirtualKey key)
+    {
+        if (!IsA(key) || row is not { HoldToTurnOn: true }) return false;
         CancelHold();
-        e.Handled = true;
         _holdKeyed = false;
+        return true;
     }
 
     /// <summary>A is down on the hold row: its Click (on release) doesn't act.</summary>
@@ -898,31 +910,37 @@ public sealed partial class WidgetPage : UserControl
     private void OnPageKeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (e.KeyStatus.WasKeyDown) return;
-        if (e.OriginalKey is VirtualKey.GamepadLeftTrigger or VirtualKey.GamepadRightTrigger)
+        if (PageKey(e.OriginalKey)) e.Handled = true;
+    }
+
+    /// <summary>X, Y, LT and RT from any row, from XAML or (#365) a PlayStation controller. True when handled.</summary>
+    private bool PageKey(VirtualKey key)
+    {
+        if (key is VirtualKey.GamepadLeftTrigger or VirtualKey.GamepadRightTrigger)
         {
             // #304: LT/RT switch tabs from any row (LB/RB stay with Game Bar).
-            if (_view?.Tabs is { Count: > 1 }) { SwitchTab(e.OriginalKey == VirtualKey.GamepadLeftTrigger ? -1 : 1, stayOnTabs: false); e.Handled = true; }
-            return;
+            if (_view?.Tabs is not { Count: > 1 }) return false;
+            SwitchTab(key == VirtualKey.GamepadLeftTrigger ? -1 : 1, stayOnTabs: false);
+            return true;
         }
         // #304: Save (X) and undo (Y) belong to the Lossless Scaling tab only.
-        if (_view?.Tab is ImageTab or AmdnrTab) return;
-        switch (e.OriginalKey)
+        if (_view?.Tab is ImageTab or AmdnrTab) return false;
+        switch (key)
         {
             case VirtualKey.GamepadX or VirtualKey.X:
                 WidgetLog.Write($"X on {_focusId ?? "nothing"}");
                 if (_view is { Action: { } a, ActionButton: "X" }) RunAction(a);
                 else if (_view is { ShowsControls: true, ReadOnly: false }) _ = _app.SendAsync(WidgetProtocol.Save);
-                else return;
-                break;
+                else return false;
+                return true;
             case VirtualKey.GamepadY or VirtualKey.Y:
                 WidgetLog.Write($"Y on {_focusId ?? "nothing"}");
                 if (_view is { ShowsControls: true, HasChanges: true }) _ = _app.SendAsync(WidgetProtocol.Undo);
-                else return;
-                break;
+                else return false;
+                return true;
             default:
-                return;
+                return false;
         }
-        e.Handled = true;
     }
 
     private void Adjust(WidgetRowView? focused, int direction)

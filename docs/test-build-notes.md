@@ -680,6 +680,15 @@ Experimental. Only on a Z1 Extreme, Z2 Extreme, 780M, 880M or 890M; an Intel or 
 - Type a key: keycaps, as before. Press the DualSense again: PlayStation shapes.
 - **Not visible:** a screen reader says "Cross", "Circle", "L1", "Create" while the PlayStation set is shown.
 
+### CN. DualSense in the Game Bar widget (#365, reported on 0.27.800.0)
+- With a DualSense connected (no DS4Windows or Steam Input), start a game, open Game Bar (the handheld's Xbox button or
+  Win+G) and put focus on the Game Atlas widget. **Check:** on the DualSense, the d-pad and left stick move between
+  rows, Left/Right change a value, Cross presses a row (and held on Frame generation in an anti-cheat game), Square
+  saves, Triangle undoes, and L2/R2 switch between the widget's tabs.
+- **Not visible / limits:** Game Bar's own controls (opening and closing it, B to close, moving between widgets, LB/RB)
+  are Game Bar's and still answer only Xbox-class controllers; Windows gives a widget no way to change them. The
+  widget log (widget.log) says "Controller: DualSense Wireless Controller (PlayStation)" and "Pad … on …" for each press.
+
 ## Earlier in 0.26
 
 ### AE. Game Bar widget tabs: Lossless Scaling and Image (#304)
