@@ -338,8 +338,8 @@ public sealed partial class HomeView
         // #351/#359: the focused tile and its glow stay clear of the 120 px soft edges (they show only while there's more
         // to scroll), unless that can't fit.
         var lastRow = row == (_wallTiles.Count - 1) / WallColumns;
-        var fadeTop = EdgeFade.Grid + EdgeFade.Clearance - _wallPad;
-        var fadeBottom = lastRow ? 0 : EdgeFade.Grid + EdgeFade.Clearance - _wallPad;
+        var fadeTop = EdgeFade.GridFade + EdgeFade.Clearance - _wallPad;
+        var fadeBottom = lastRow ? 0 : EdgeFade.GridFade + EdgeFade.Clearance - _wallPad;
         if (bottom - top + fadeTop + fadeBottom > view) fadeTop = fadeBottom = 0;
         top -= fadeTop;
         bottom += fadeBottom;

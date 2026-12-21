@@ -111,7 +111,7 @@ public sealed partial class HomeView : UserControl, IInputView
         // #351: the wall's tiles fade out under the strip and above the hint bar while there's more to scroll, instead of
         // being cut by a hard line where Home meets the top and bottom bars.
         // #359: 120 px at both edges, the same at the top as at the bottom.
-        EdgeFade.Attach(WallScroller, top: EdgeFade.Grid, bottom: EdgeFade.Grid);
+        EdgeFade.Attach(WallScroller, top: EdgeFade.GridFade, bottom: EdgeFade.GridFade);
     }
 
     /// <summary>How far past each end of the row the fade's copy is captured: the largest tile, scaled for focus, plus
