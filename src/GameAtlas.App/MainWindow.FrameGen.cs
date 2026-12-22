@@ -288,14 +288,13 @@ public sealed partial class MainWindow
     {
         if (IsDemo || !FrameGenOf(game).IsOn || AntiCheatIn(game) is not null || Ls.Status.Install is not { } install) return;
         var wait = LsHotkey.FallbackWait(FrameGenOf(game).AutoScaleDelay);
-        bool IsGame(nint window) => IsPlayingWindow(window);
         try
         {
             // LS may still be starting (the task starts it at Play): try again a little later, three times at most.
             for (var attempt = 0; attempt < 3; attempt++)
             {
                 var press = attempt == 0 ? wait : TimeSpan.FromSeconds(4);
-                var result = await Task.Run(() => LsHotkey.StartScalingAsync(install.SettingsPath, IsGame,
+                var result = await Task.Run(() => LsHotkey.StartScalingAsync(install.SettingsPath, CanScale,
                     press, () => _dispatcher.TryEnqueue(() => ShowFrameGenNotice(press))));
                 if (result is not (LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront)) break;
                 if (!ReferenceEquals(_lastLaunched, game) || !GameStillRunning() && _playingProcess is { Length: > 0 }) break;
@@ -303,6 +302,12 @@ public sealed partial class MainWindow
         }
         catch (Exception ex) { CrashLog.Write("Lossless Scaling hotkey", ex); }
     }
+
+    /// <summary>
+    /// The game is in front and Lossless Scaling can scale it. In exclusive full screen it can't, and trying makes the
+    /// screen flicker, so its hotkey isn't pressed there.
+    /// </summary>
+    private bool CanScale(nint window) => IsPlayingWindow(window) && !InExclusiveFullScreen();
 
     /// <summary>Frame generation was on when the running game launched, so LS's profile for it has frame generation.</summary>
     private bool _launchFrameGenOn;
@@ -321,7 +326,7 @@ public sealed partial class MainWindow
             {
                 // #251: the game is already in front and LS has nothing to wait for: press after the short grace.
                 var press = on ? LsHotkey.FallbackWait(0) : TimeSpan.FromSeconds(1.5);
-                var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, IsPlayingWindow,
+                var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, CanScale,
                     press, on ? () => _dispatcher.TryEnqueue(() => ShowFrameGenNotice(press)) : null));
                 if (result is not LsHotkeyResult.NotInFront) break;
             }

@@ -433,6 +433,7 @@ public sealed partial class MainWindow : Window
     private void SetActive(bool active)
     {
         if (_activeState == active) return;
+        if (active && DrawerKeepsFront()) return; // #367: a game that minimised itself, not the player coming back
         _activeState = active;
         _windowActive = active;
         _input.SetWindowActive(active);

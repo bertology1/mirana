@@ -73,17 +73,59 @@ public sealed partial class MainWindow
             CrashLog.Note("In-game drawer", $"Held ({source}), but the game isn't in front: nothing opened");
             return;
         }
-        CrashLog.Note("In-game drawer", $"Held ({source}) over {game.Title}; {FullScreenState(front)}");
+        CrashLog.Note("In-game drawer", $"Held ({source}) over {game.Title}; {ScreenMode(front)}, screen state {(SHQueryUserNotificationState(out var state) == 0 ? state : -1)}, Lossless Scaling {(LsHotkey.IsScaling() ? "scaling" : "not scaling")}");
         _ = OpenDrawerAsync(game, front);
     }
 
-    /// <summary>For the spike: windowed, borderless, or Direct3D exclusive full screen as Windows reports it.</summary>
-    private static string FullScreenState(nint window)
+    /// <summary>Windowed, borderless, or Direct3D exclusive full screen as Windows reports it.</summary>
+    private static GameScreenMode ScreenMode(nint window)
     {
-        if (SHQueryUserNotificationState(out var state) == 0 && state == QunsRunningD3dFullScreen) return "exclusive full screen";
         var screen = OverGameWindow.ScreenOf(window);
-        return GetWindowRect(window, out var r) && r.Right - r.Left >= screen.Width && r.Bottom - r.Top >= screen.Height ? "borderless" : "windowed";
+        return GetWindowRect(window, out var r)
+            ? GameScreen.Mode(InExclusiveFullScreen(), r.Right - r.Left, r.Bottom - r.Top, screen.Width, screen.Height) : GameScreenMode.Borderless;
     }
+
+    private static bool InExclusiveFullScreen() => SHQueryUserNotificationState(out var state) == 0 && state == QunsRunningD3dFullScreen;
+
+    /// <summary>Games that minimised themselves under the drawer in this run.</summary>
+    private readonly HashSet<string> _minimisesItself = [];
+
+    private bool NeedsCover(Game game, nint window) => GameScreen.NeedsCover(ScreenMode(window), _minimisesItself.Contains(game.Id));
+
+    /// <summary>
+    /// A game in exclusive full screen can minimise itself a moment after it loses the front, also one Windows calls
+    /// borderless: what's behind the drawer is hidden from then on, and next time from the start.
+    /// </summary>
+    private async Task WatchForMinimiseAsync(Game game, nint over, InGameDrawerView view, Windows.Graphics.RectInt32 screen)
+    {
+        for (var i = 0; i < 30 && ReferenceEquals(_drawerView, view); i++)
+        {
+            if (IsIconic(over))
+            {
+                _minimisesItself.Add(game.Id);
+                CrashLog.Note("In-game drawer", "The game minimised itself: covered behind the drawer");
+                _overGame?.Cover(screen);
+                return;
+            }
+            await Task.Delay(50);
+        }
+    }
+
+    /// <summary>
+    /// The front fell to the Game Atlas window while the drawer is open (a game that minimises itself hands it to whatever is
+    /// next). That isn't the player coming back: the drawer takes it again. False when Game Atlas should come forward.
+    /// </summary>
+    private bool DrawerKeepsFront()
+    {
+        if (IsDemo || _drawerLeaving || _drawerClosing || _overGame is not { IsOpen: true } window || _keptFront >= 5) return false;
+        _keptFront++;
+        CrashLog.Note("In-game drawer", $"The front fell to Game Atlas: {(window.TakeFront() ? "taken back" : "couldn't be taken back")}");
+        return true;
+    }
+
+    private int _keptFront;
+    /// <summary>Minimise game: Game Atlas is meant to come forward while the drawer is still there.</summary>
+    private bool _drawerLeaving;
 
     private async Task OpenDrawerAsync(Game game, nint over)
     {
@@ -108,7 +150,10 @@ public sealed partial class MainWindow
             _services.Sounds.SetActive(true);
             _input.SetCapture(view.OnAction);
             var w = (int)Math.Round(width * scale);
-            window.Show(view, new RectInt32(screen.X + screen.Width - w, screen.Y, w, screen.Height), slide: true);
+            var exclusive = InExclusiveFullScreen(); // asked before the front is taken: it ends that
+            _keptFront = 0;
+            window.Show(view, new RectInt32(screen.X + screen.Width - w, screen.Y, w, screen.Height), slide: true, cover: !IsDemo && NeedsCover(game, over) ? screen : null);
+            if (!IsDemo) _ = WatchForMinimiseAsync(game, over, view, screen);
             // Without the front the controller would still be the game's, so the drawer doesn't stay up without it.
             for (var i = 0; i < 4 && !window.HasFront && !IsDemo; i++)
             {
@@ -120,14 +165,14 @@ public sealed partial class MainWindow
             CrashLog.Note("In-game drawer", front ? "Opened with the front" : "Opened, but Windows kept the front with the game: closed again");
             if (!front && !IsDemo)
             {
-                HideDrawer(0);
+                HideDrawer(IsIconic(over) ? over : 0);
                 OverToast("The drawer can't open over this game", ToastKind.Attention);
                 return;
             }
-            if (!IsDemo && !_drawerHintShown && SHQueryUserNotificationState(out var state) == 0 && state == QunsRunningD3dFullScreen)
+            if (!IsDemo && !_drawerHintShown && exclusive)
             {
                 _drawerHintShown = true;
-                OverToast("If you can't see the drawer, set the game to Borderless or Windowed.", ToastKind.Attention);
+                OverToast("Set the game to Borderless to see it behind the drawer.", ToastKind.Attention);
             }
             await LoadDrawerImprovementsAsync(game, view);
         }
@@ -153,6 +198,7 @@ public sealed partial class MainWindow
         if (IsDemo) return;
         await Task.Delay(300); // Lossless Scaling restarting can take the front for a moment
         if (_overGame is not { IsOpen: true } window || window.HasFront || _drawerClosing) return;
+        if (GetForegroundWindow() == _hwnd && DrawerKeepsFront()) return;
         if (GameAtlas.Core.FrameGen.LsHotkey.ProcessName(GetForegroundWindow()) is null or LsLocator.ProcessName && window.TakeFront()) return;
         CrashLog.Note("In-game drawer", "Another window came to the front: closed");
         if (_quitCard is { } card) { card.Dismiss(); return; }
@@ -183,8 +229,9 @@ public sealed partial class MainWindow
         _input.SetCapture(null);
         _drawerView = null;
         _overGame?.Hide(to);
+        _drawerClosing = _drawerLeaving = false;
+        if (!IsDemo && !_windowActive && GetForegroundWindow() == _hwnd) SetActive(true); // it came forward under the drawer
         if (!_windowActive) _services.Sounds.SetActive(false);
-        _drawerClosing = false;
     }
 
     private void OverToast(string message, ToastKind kind)
@@ -201,6 +248,7 @@ public sealed partial class MainWindow
         var (game, over) = (_drawerGame, _drawerOver);
         CrashLog.Note("In-game drawer", $"Minimise {game?.Title}");
         _front.PlayerLeft();
+        _drawerLeaving = true;
         // Game Atlas takes the front while it's still ours to give; the game then goes without taking it back.
         BringToFront();
         if (over != 0 && IsWindow(over) && !IsDemo) ShowWindow(over, 7 /* SW_SHOWMINNOACTIVE */);
@@ -323,7 +371,7 @@ public sealed partial class MainWindow
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 var wait = attempt == 0 ? press : TimeSpan.FromSeconds(on ? 4 : 2);
-                var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, IsPlayingWindow, wait,
+                var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, CanScale, wait,
                     on ? () => _dispatcher.TryEnqueue(() => ShowFrameGenNotice(wait)) : null));
                 if (result is not (LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront) || _overGame?.IsOpen == true) break;
             }

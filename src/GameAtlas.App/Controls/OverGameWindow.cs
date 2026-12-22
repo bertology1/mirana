@@ -80,14 +80,18 @@ public sealed partial class OverGameWindow : IDisposable
     /// <summary>
     /// Puts <paramref name="content"/> on top at <paramref name="rect"/>. <paramref name="slide"/>: in from the right edge
     /// over 180 ms, at once with Reduce motion. <paramref name="dim"/>: darkens the game to half behind it.
+    /// <paramref name="cover"/>: hides everything behind it instead, for a game that isn't borderless.
     /// </summary>
-    public void Show(FrameworkElement content, RectInt32 rect, bool slide, float radius = 0, RectInt32? dim = null)
+    public void Show(FrameworkElement content, RectInt32 rect, bool slide, float radius = 0, RectInt32? dim = null, RectInt32? cover = null)
     {
         StopSlide();
+        RemoveDim();
         _root.Children.Clear();
         _root.Children.Add(content);
-        if (dim is { } d) ShowDim(d);
-        var animate = slide && Motion.Allowed;
+        // Before the front is taken, so the game's screen change happens behind it.
+        if (cover is { } c) ShowDim(c, solid: true);
+        else if (dim is { } d) ShowDim(d, solid: false);
+        var animate = slide && Motion.Allowed && cover is null;
         var right = rect.X + rect.Width;
         _window.AppWindow.MoveAndResize(animate ? new RectInt32(right - 1, rect.Y, rect.Width, rect.Height) : rect);
         // Only the part that has slid in is shown, so nothing appears on a second screen to the right.
@@ -149,27 +153,57 @@ public sealed partial class OverGameWindow : IDisposable
 
     public bool HasFront => GetForegroundWindow() == Hwnd;
 
-    /// <summary>Goes at once. <paramref name="to"/>: the game's window, which gets the front back first (0: whoever has it keeps it).</summary>
+    /// <summary>The game minimised itself after all: everything behind the drawer is hidden from now on.</summary>
+    public void Cover(RectInt32 rect)
+    {
+        if (!IsOpen || _dimSolid && _dim != 0) return;
+        RemoveDim();
+        ShowDim(rect, solid: true, after: Hwnd); // right behind the drawer
+    }
+
+    /// <summary>
+    /// Goes at once. <paramref name="to"/>: the game's window, which gets the front back first, out of the taskbar if it
+    /// minimised itself (0: whoever has the front keeps it). A cover stays until the game is on the screen again.
+    /// </summary>
     public void Hide(nint to)
     {
         if (!IsOpen) return;
         IsOpen = false;
         StopSlide();
-        if (to != 0 && HasFront) SetForegroundWindow(to);
+        var minimised = to != 0 && IsIconic(to);
+        if (minimised) ShowWindowAsync(to, SwRestore); // never waits for a game that's busy
+        if (to != 0 && (minimised || HasFront)) SetForegroundWindow(to);
         _window.AppWindow.Hide();
-        if (_dim != 0) { DestroyWindow(_dim); _dim = 0; }
+        if (to != 0 && _dimSolid && _dim != 0) _ = UncoverAsync(_dim, to);
+        else RemoveDim();
         _root.Children.Clear(); // nothing left to draw while a game runs
     }
 
-    /// <summary>A plain black window at half strength that takes no input.</summary>
-    private void ShowDim(RectInt32 r)
+    private async Task UncoverAsync(nint cover, nint game)
+    {
+        for (var i = 0; i < 20 && _dim == cover && IsWindow(game) && (IsIconic(game) || GetForegroundWindow() != game); i++) await Task.Delay(50);
+        await Task.Delay(150); // its first frame
+        if (_dim == cover) RemoveDim(); // else the drawer opened again and took care of it
+    }
+
+    private bool _dimSolid;
+
+    private void RemoveDim()
     {
         if (_dim != 0) DestroyWindow(_dim);
-        _dim = CreateWindowExW((uint)(WsExTopmost | WsExToolWindow | WsExNoActivate | WsExTransparent | WsExLayered), DimClass.Value, null, WsPopup,
+        _dim = 0;
+    }
+
+    /// <summary>A plain black window that never has the focus: at half strength clicks go through, solid it keeps them.</summary>
+    private void ShowDim(RectInt32 r, bool solid, nint after = -1 /* on top */)
+    {
+        RemoveDim();
+        _dimSolid = solid;
+        _dim = CreateWindowExW((uint)(WsExTopmost | WsExToolWindow | WsExNoActivate | (solid ? 0 : WsExTransparent) | WsExLayered), DimClass.Value, null, WsPopup,
             r.X, r.Y, r.Width, r.Height, 0, 0, 0, 0);
         if (_dim == 0) return;
-        SetLayeredWindowAttributes(_dim, 0, 128, LwaAlpha);
-        SetWindowPos(_dim, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
+        SetLayeredWindowAttributes(_dim, 0, (byte)(solid ? 255 : 128), LwaAlpha);
+        SetWindowPos(_dim, after, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
     }
 
     /// <summary>A window class that's only a black background (a STATIC's "black" is the theme's grey).</summary>
@@ -189,10 +223,12 @@ public sealed partial class OverGameWindow : IDisposable
     public void Dispose()
     {
         Hide(0);
+        RemoveDim();
         try { _window.Close(); }
         catch (Exception ex) { CrashLog.Write("In-game window", ex); }
     }
 
+    private const int SwRestore = 9;
     private const int GwlExStyle = -20, GwlStyle = -16, BlackBrush = 4;
     private const uint WmNcCalcSize = 0x83, WmNcPaint = 0x85, WmNcActivate = 0x86;
     private const long WsCaption = 0xC00000, WsThickFrame = 0x40000;
@@ -227,6 +263,9 @@ public sealed partial class OverGameWindow : IDisposable
     [DllImport("gdi32.dll")] private static extern nint CreateRoundRectRgn(int left, int top, int right, int bottom, int w, int h);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool IsWindow(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint hwnd, int cmd);
     [DllImport("user32.dll")] private static extern bool BringWindowToTop(nint hwnd);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint process);
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach, uint to, bool on);

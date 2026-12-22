@@ -163,13 +163,15 @@ public sealed partial class MainWindow
                 if (height < 120) return; // not laid out with its words yet
                 DispatcherQueue.TryEnqueue(() => { if (ReferenceEquals(_quitCard, card)) window.Place(At(height), (float)(22 * scale)); });
             };
-            window.Show(host, At(330), slide: false, radius: (float)(22 * scale), dim: screen);
+            _keptFront = 0;
+            window.Show(host, At(330), slide: false, radius: (float)(22 * scale), dim: screen, cover: !IsDemo && _drawerGame is { } g && NeedsCover(g, over) ? screen : null);
             CrashLog.Note("Quit game", $"Asked over the game: {message.Title}{(window.HasFront ? "" : " (without the front)")}");
             var answer = await card.Answer;
             if (answer == QuitAnswer.Minimise)
             {
                 // Before the message goes: a program that runs as administrator wouldn't let Game Atlas take the front back.
                 _front.PlayerLeft();
+                _drawerLeaving = true;
                 BringToFront();
                 HideDrawer(0);
             }

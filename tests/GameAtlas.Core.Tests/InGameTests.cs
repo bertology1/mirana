@@ -65,6 +65,20 @@ public class InGameTests
         Assert.Equal("unknown", XboxReport.Id("nothing"));
     }
 
+    [Theory]
+    [InlineData(false, 1920, 1080, GameScreenMode.Borderless, false)]
+    [InlineData(false, 1936, 1096, GameScreenMode.Borderless, false)] // maximised, a little over the edges
+    [InlineData(false, 1280, 720, GameScreenMode.Windowed, true)]
+    [InlineData(false, 1920, 1032, GameScreenMode.Windowed, true)]    // the taskbar is there
+    [InlineData(true, 1920, 1080, GameScreenMode.Exclusive, true)]
+    [InlineData(true, 1280, 720, GameScreenMode.Exclusive, true)]     // its own resolution
+    public void Only_a_borderless_game_stays_visible_behind_the_drawer(bool exclusive, int w, int h, GameScreenMode mode, bool cover)
+    {
+        Assert.Equal(mode, GameScreen.Mode(exclusive, w, h, 1920, 1080));
+        Assert.Equal(cover, GameScreen.NeedsCover(mode, minimisedBefore: false));
+        Assert.True(GameScreen.NeedsCover(mode, minimisedBefore: true));
+    }
+
     [Fact]
     public void Other_reports_say_nothing()
     {

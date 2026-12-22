@@ -5,7 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
-| 2026-12-22 | 0.28.814.0 | The screen glitches with the in-game drawer (#367) when the game (Tales of Graces f, Steam, Ally X) runs in exclusive full screen or windowed. Borderless is fine. Not known yet: what the glitch looks like, and whether it starts with the game or with the drawer. | Noted |
+| 2026-12-22 | 0.28.814.0 | The screen glitches with the in-game drawer (#367) when the game (Tales of Graces f, Steam, Ally X) runs in exclusive full screen or windowed. Borderless is fine. Not known yet: what the glitch looks like, and whether it starts with the game or with the drawer. | fix in the next build (CX), to be confirmed on the device |
 | 2026-12-22 | 0.28.810.0 | The Device drawer (View) is still there; the user considers it discontinued and wants it gone. | removed in the next build (CU) |
 | 2026-12-22 | 0.28.810.0 | The in-game drawer (#367) doesn't show up over Tales of Graces f (Steam), in borderless or in exclusive full screen. Held on the Ally X's built-in controls. The log shows it watching and never seeing the hold: Windows turns XInput off for a program that isn't in front. | fixed in 0.28.814.0 (CW): the user confirmed it opens over a borderless game |
 | 2026-12-21 | 0.27.800.0 | The DualSense controller doesn't work in the Xbox Game Bar (the Game Atlas widget). | #365 |

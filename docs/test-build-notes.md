@@ -22,6 +22,16 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Check at 150 % text or display scale:** press **Down** through the Library to the last row and back up. Every poster
   stays drawn and the focused one is clear of the faded edges. There is no black block above a poster.
 
+### CX. The in-game drawer in exclusive full screen and windowed (#367)
+- Start a game set to **exclusive full screen**, then hold **View + Menu**. **Check:** the screen may go black once while the
+  game lets go of it; then the drawer is there on a plain black screen, without flicker. Game Atlas doesn't come forward.
+- **B**. **Check:** the game is back on the whole screen by itself and reacts to the controller. Open and close it three times.
+- The same with the game **windowed**: the drawer opens at once, on black, and the window is back where it was after **B**.
+- **Borderless** is unchanged: the drawer slides in and the game stays visible.
+- **Quit game** and **Minimise game** from the drawer still work in all three.
+- **Changed:** in exclusive full screen Lossless Scaling's hotkey isn't pressed any more: it can't work there.
+- **If it still glitches:** copy the Activity log (System › About Game Atlas). The "Held" line has the screen mode and whether Lossless Scaling was scaling.
+
 ### CW. The in-game drawer sees the hold on a handheld's own controls (#366)
 - Start a game from Game Atlas and wait until you're playing. Hold **View + Menu** for a full second.
 - **Check:** the drawer slides in on the right. **B** closes it and the game reacts again. Try Borderless first, then exclusive full screen.
