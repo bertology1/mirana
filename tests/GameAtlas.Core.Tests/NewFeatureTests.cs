@@ -237,54 +237,6 @@ public class UpdatesTests
 public class ShellTests
 {
     [Fact]
-    public void DrawersOpenOneAtATimeAndBGoesBackThenCloses()
-    {
-        var d = new GameAtlas.Core.Navigation.DrawerState();
-        var changes = 0;
-        d.Changed += () => changes++;
-        Assert.False(d.Back());
-
-        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Left);
-        d.Push("power");
-        Assert.Equal("power", d.Page);
-        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Right); // opening the other closes this one
-        Assert.Equal(GameAtlas.Core.Navigation.DrawerSide.Right, d.Open);
-        Assert.Equal("root", d.Page);
-
-        d.Push("artwork");
-        Assert.True(d.Back());
-        Assert.Equal("root", d.Page);
-        Assert.True(d.IsOpen);
-        Assert.True(d.Back());
-        Assert.False(d.IsOpen);
-
-        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Left);
-        d.Toggle(GameAtlas.Core.Navigation.DrawerSide.Left); // same button closes
-        Assert.False(d.IsOpen);
-        Assert.Equal(8, changes);
-    }
-
-    [Fact]
-    public void PowerMenuHidesHibernateWhenUnavailableAndWarnsDuringAGame()
-    {
-        var raw = new byte[80];
-        raw[5] = 1; // S3
-        var caps = PowerCapabilities.FromRaw(raw);
-        Assert.True(caps.CanSleep);
-        Assert.False(caps.CanHibernate);
-        Assert.Equal([PowerAction.Restart, PowerAction.Sleep, PowerAction.DesktopMode], PowerMenu.Entries(caps, null).Select(e => e.Action));
-
-        raw[5] = 0; raw[20] = 1; raw[6] = 1; raw[8] = 1; // modern standby + hibernate
-        caps = PowerCapabilities.FromRaw(raw);
-        var entries = PowerMenu.Entries(caps, "Hades");
-        Assert.Equal([PowerAction.Restart, PowerAction.Sleep, PowerAction.Hibernate, PowerAction.DesktopMode], entries.Select(e => e.Action));
-        Assert.True(entries[0].Confirm);
-        Assert.Equal("Hades is running. Unsaved progress may be lost.", entries[0].Warning);
-        Assert.NotNull(entries[2].Warning);
-        Assert.Null(entries[1].Warning);
-    }
-
-    [Fact]
     public void FormatsTheVersion()
     {
         Assert.Equal("v0.4.0", GameAtlas.Core.Navigation.VersionLabel.Format(new Version(0, 4, 0, 0), GameAtlas.Core.Navigation.BuildKind.Store));

@@ -301,7 +301,7 @@ jobs:
 
   # #316: a Native AOT build of the same commit, to compare with the ReadyToRun test build on the device. It never
   # replaces the release package and its failure doesn't fail the run. Its version ends in .1 (the test build's in
-  # .0), so it installs over the test build and the Device drawer tells the two apart.
+  # .0), so it installs over the test build and Settings › System › About Game Atlas tells the two apart.
   # Paused for now (the user asked to drop the AOT build for the meantime): remove the `if: false` line to bring it back.
   aot:
     name: Native AOT trial (x64)

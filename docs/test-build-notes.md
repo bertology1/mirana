@@ -1,6 +1,6 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.28.x.0** (the number in the message with the test link),
+**First check:** open Settings (**Up** from Home to the cog, **A**) › **System** › **About Game Atlas**. **Version** must be **0.28.x.0** (the number in the message with the test link),
 the same as the installer's last lines ("Installed Game Atlas 0.28.x.0"). If it still says 0.27, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
@@ -21,6 +21,14 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Changed:** Left on the first column used to go to the end of the row above.
 - **Check at 150 % text or display scale:** press **Down** through the Library to the last row and back up. Every poster
   stays drawn and the focused one is clear of the faded edges. There is no black block above a poster.
+
+### CU. The Device drawer is gone
+- On Home and in the Library press **View**. **Check:** nothing opens. Swiping in from the left edge opens nothing either.
+- **Where its rows are now:** Settings has Sync library, Updates, Profile, Exit and, new, **Version** under System › About Game Atlas.
+- **No longer in Game Atlas:** brightness, volume, power mode, Wi-Fi, Bluetooth, restart, sleep, hibernate and Desktop
+  Mode. Use the handheld's own quick settings or Windows. Tuning can still set the power mode.
+- Holding **View** while a notification says "Hold View to open" still opens it.
+- **Not visible:** Game Atlas no longer asks Windows for access to Wi-Fi and Bluetooth.
 
 ### CP. Collections (#372)
 - Rail › **+** at the top: **New collection**. Type a name on the on-screen keys (**X** delete, **Y** space, **☰ Menu** create).

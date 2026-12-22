@@ -56,14 +56,6 @@ public sealed partial class MainWindow
                 }
                 Show(Home);
                 await Task.Delay(500);
-                foreach (var (screen, side) in new[] { ("Device drawer", DrawerSide.Left) })
-                {
-                    _drawers.Toggle(side);
-                    await Task.Delay(900);
-                    misses += Check(report, name, screen);
-                    CloseDrawers();
-                    await Task.Delay(400);
-                }
                 if (AllGames.FirstOrDefault() is { } game)
                 {
                     OpenGameOptions(game);

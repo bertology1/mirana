@@ -54,10 +54,6 @@ public sealed partial class ToastHost : Grid
 
     public ToastPosition Position { get; set; } = ToastPosition.BottomCentre;
 
-    /// <summary>The most recent toast with an action, for the Device drawer and Hold View.</summary>
-    public (Toast Toast, Action Open)? LatestAction =>
-        _queue.LatestAction is { } t && _actions.TryGetValue(t, out var a) ? (t, a) : null;
-
     /// <summary>The toast on screen.</summary>
     public Toast? Showing => _queue.Showing;
 

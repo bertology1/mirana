@@ -54,7 +54,6 @@ public sealed partial class MainWindow
         if (!demo && !BetaTerms.NeedsConsent(_settings)) return Task.CompletedTask;
         _termsDemo = demo;
         _termsAgreed = new TaskCompletionSource();
-        CloseDrawers();
         Terms.Visibility = Visibility.Visible;
         Terms.OnShown();
         TypeScale.Sync(Terms, force: true);

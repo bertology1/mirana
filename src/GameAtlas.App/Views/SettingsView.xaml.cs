@@ -78,7 +78,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         }
     }
 
-    /// <summary>#324: opens Settings › Updates with focus on its first row (the Device drawer, the start-up toast).</summary>
+    /// <summary>#324: opens Settings › Updates with focus on its first row (the start-up toast).</summary>
     public void ShowUpdates()
     {
         ShowCategory(IndexOf("Updates"));
@@ -1008,7 +1008,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         yield return new OptionRow("buttonsOptions", "Game options: X on a game")
         {
             Section = "Controls", Glyph = "\uE7FC",
-            Detail = "View opens the Device drawer. Your handheld's own buttons always do what its maker's app says.",
+            Detail = "Your handheld's own buttons always do what its maker's app says.",
         };
 
         if (App.Services.Analytics.Demo is not null)
@@ -1067,6 +1067,11 @@ public sealed partial class SettingsView : UserControl, IInputView
         // #325/#327: System › About Game Atlas: short rows; long texts open in a sheet.
         string perfDetail;
         try { perfDetail = PerformanceDetail?.Invoke() ?? ""; } catch (Exception) { perfDetail = ""; }
+        yield return new OptionRow("version", "Version")
+        {
+            Section = "About Game Atlas",
+            Value = GameAtlas.Core.Navigation.VersionLabel.Format(SystemIntegration.FullVersion, SystemIntegration.BuildKind),
+        };
         yield return new OptionRow("performance", "Performance")
         {
             Section = "About Game Atlas",

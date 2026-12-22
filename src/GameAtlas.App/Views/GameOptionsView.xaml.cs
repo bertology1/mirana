@@ -66,7 +66,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public GameOptionsView()
     {
         InitializeComponent();
-        List.UseCompactLayout(); // plain full-width rows, like the Device drawer (#75)
+        List.UseCompactLayout(); // plain full-width rows (#75)
         Visibility = Visibility.Collapsed;
         Hints.SetHints(MainHints);
         Panel.TranslationTransition = new Vector3Transition { Duration = Motion.Drawer };

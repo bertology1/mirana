@@ -514,7 +514,6 @@ public sealed partial class MainWindow
             _settings = _settings with { FrameGenByGame = all };
             _services.CurrentSettings = _settings;
         }
-        CloseDrawers();
         GameOptions.OpenFrameGen(game);
         Home.SetCovered(true);
         Library.SetCovered(true);

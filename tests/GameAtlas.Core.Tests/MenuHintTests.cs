@@ -21,11 +21,13 @@ public class MenuHintTests
     public void Browse_screens_show_no_Menu_hint(string folder, string file) =>
         Assert.DoesNotContain("\"Menu\")", Src(folder, file));
 
+    /// <summary>The Device drawer is gone: View only opens the toast on screen, held (#110), and nothing opens on Menu.</summary>
     [Fact]
-    public void Menu_opens_no_drawer()
+    public void View_and_Menu_open_no_drawer()
     {
-        var drawers = Src("MainWindow.Drawers.cs");
-        Assert.DoesNotContain("DrawerSide.Right", drawers);
-        Assert.DoesNotContain("GameAction.Menu", drawers);
+        var window = Src("MainWindow.xaml.cs");
+        Assert.DoesNotContain("GameAction.Menu", window);
+        Assert.Single(window.Split('\n'), l => l.Contains("GameAction.View"));
+        Assert.DoesNotContain("DrawerLayer", Src("MainWindow.xaml"));
     }
 }

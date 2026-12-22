@@ -70,10 +70,8 @@ public sealed partial class MainWindow : Window
         _clock.Tick += (_, _) => UpdateClock();
         _input.Held += action =>
         {
-            // Hold View opens the toast on screen when it has an action (#110). The press already opened the Device
-            // drawer, which closes again.
+            // Hold View opens the toast on screen when it has an action (#110). View does nothing else.
             if (action != GameAction.View || Toasts.ShowingAction is not { } open) return;
-            CloseDrawers();
             open();
         };
         Toasts.BigMoment += () => { if (_settings.NotificationChime) _services.Sounds.Play(UiSound.Confirm); };
@@ -239,8 +237,6 @@ public sealed partial class MainWindow : Window
             catch (Exception ex) { StartProblem("Start", ex); }
         };
 
-        VersionText.Text = VersionLabel.Format(SystemIntegration.FullVersion, SystemIntegration.BuildKind);
-        SetupDrawers();
         SetupTopBar();
         UpdateClock();
         SetupBattery();
@@ -450,12 +446,6 @@ public sealed partial class MainWindow : Window
         {
             _holds?.Stop(); // #367: only while the game is in front
             RefreshTicker();
-            if (_restoreFullScreen)
-            {
-                // Back from Desktop Mode: full screen again.
-                _restoreFullScreen = false;
-                try { AppWindow.SetPresenter(AppWindowPresenterKind.FullScreen); } catch (Exception) { }
-            }
             UpdateClock();
             Shell.Focus(FocusState.Programmatic);
             StartActivityPolling(); // #237: catch up on what the stores did meanwhile
@@ -504,16 +494,8 @@ public sealed partial class MainWindow : Window
             if (Collections.IsTyping ? Collections.OnKey(e.Key) : _input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true;
             return;
         }
-        if (e.Key == Windows.System.VirtualKey.Escape && _drawers.IsOpen)
-        {
-            // Esc closes the drawer outright; B (and Backspace) go back a level first.
-            _services.Sounds.Play(UiSound.Back);
-            CloseDrawers();
-            e.Handled = true;
-            return;
-        }
         if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen) { if (_input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true; return; } // #261, #267, #308
-        if (!_drawers.IsOpen && _current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
+        if (_current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
         if (_input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true;
     }
 
@@ -578,7 +560,6 @@ public sealed partial class MainWindow : Window
             return;
         }
         if (HandleTopBarAction(action)) return;
-        if (HandleDrawerAction(action)) return;
         if (HandleSectionAction(action)) return;
         _current.OnAction(action);
     }
@@ -603,8 +584,7 @@ public sealed partial class MainWindow : Window
             RefreshAnalytics();
             _ = _services.Analytics.RefreshAsync(AppsCatalog.Games(AllGames, _settings.KindOverrides), _settings);
         }
-        CloseDrawers();
-        LeftEdge.Visibility = RightEdge.Visibility = DrawersAllowed ? Visibility.Visible : Visibility.Collapsed;
+        RightEdge.Visibility = view is HomeView or LibraryView ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
         UpdateTabs();
         PlaceTopBar();
@@ -667,7 +647,7 @@ public sealed partial class MainWindow : Window
         Show(view);
     }
 
-    /// <summary>#324: Settings › Updates (the Device drawer, the start-up toast, Frame Generation's Check for update).</summary>
+    /// <summary>#324: Settings › Updates (the start-up toast, Frame Generation's Check for update).</summary>
     private void OpenUpdates()
     {
         _notices.MarkSeen(); // #355: opened, so the number on the avatar goes
@@ -743,7 +723,6 @@ public sealed partial class MainWindow : Window
     /// <summary>X on a tile (#62): the drawer slides in over the screen, Play focused; the tile keeps a faint outline.</summary>
     private void OpenGameOptions(Game game)
     {
-        CloseDrawers();
         MeasureInstallSize(game); // #238: "Frees 38.4 GB"
         GameOptions.Open(game);
         Home.SetCovered(true);
@@ -755,9 +734,9 @@ public sealed partial class MainWindow : Window
     {
         GameOptions.Close();
         _ = FlushFrameGenAsync(); // #125: written when you leave the page
-        Home.SetCovered(_drawers.IsOpen);
-        Library.SetCovered(_drawers.IsOpen);
-        HintsBar.SetCovered(_drawers.IsOpen); // #149
+        Home.SetCovered(false);
+        Library.SetCovered(false);
+        HintsBar.SetCovered(false); // #149
     }
 
     private async Task ToggleFavouriteAsync(Game game)
@@ -1235,7 +1214,6 @@ public sealed partial class MainWindow : Window
     private async void Launch(Game game)
     {
         if (_launching) return;
-        CloseDrawers();
         if (!game.IsInstalled)
         {
             Install(game);
@@ -1315,7 +1293,7 @@ public sealed partial class MainWindow : Window
             "For You", HasAction: true), () => { CloseGameOptions(); SwitchSection(Analytics); });
     }
 
-    /// <summary>A toast with an action (#110): "Hold View to open", 6 s, and kept in the Device drawer.</summary>
+    /// <summary>A toast with an action (#110): "Hold View to open", 6 s.</summary>
     private void ShowToast(GameAtlas.Core.Notifications.Toast toast, Action? open = null) => Toasts.Show(toast, open);
 
     /// <summary>Ticks once per minute, aligned to the minute, and only while GameAtlas is focused.</summary>

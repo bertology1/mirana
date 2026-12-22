@@ -31,9 +31,8 @@
             </Rectangle>
 
             <!-- Top bar (#20). Left: the sections, LB Home · Library · Apps · Analytics RB, with an Ultraviolet underline that glides between them.
-                 Right: the settings cog (#164), Wi-Fi, battery, clock and the profile picture. The version is in the Device drawer. -->
+                 Right: the settings cog (#164), Wi-Fi, battery, clock and the profile picture. -->
             <Grid x:Name="TopBar" Padding="64,24,64,0" Canvas.ZIndex="2" Height="72">
-                <TextBlock x:Name="VersionText" Visibility="Collapsed" />
                 <Grid x:Name="Tabs" HorizontalAlignment="Left" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="28">
                         <Border x:Name="LbGlyph" Height="30" Padding="9,0" CornerRadius="8" Background="#FFE3E8EE"
@@ -115,16 +114,9 @@
                 <views:InGameControlsView x:Name="InGameControls" Visibility="Collapsed" />
             </Grid>
 
-            <!-- Touch: swipe in from either edge to open a drawer. -->
-            <Border x:Name="LeftEdge" Grid.Row="1" Width="18" HorizontalAlignment="Left" Background="Transparent"
-                    Canvas.ZIndex="4" ManipulationMode="TranslateX" ManipulationCompleted="Edge_ManipulationCompleted" />
+            <!-- Touch: swipe in from the right edge to open Game options. -->
             <Border x:Name="RightEdge" Grid.Row="1" Width="18" HorizontalAlignment="Right" Background="Transparent"
                     Canvas.ZIndex="4" ManipulationMode="TranslateX" ManipulationCompleted="Edge_ManipulationCompleted" />
-
-            <!-- Drawers (View: device, Menu: game), over a scrim; tapping the scrim closes them. Built in code. -->
-            <Grid x:Name="DrawerLayer" Grid.RowSpan="2" Canvas.ZIndex="5" Visibility="Collapsed">
-                <Rectangle x:Name="DrawerScrim" Fill="#47000000" Opacity="0" Tapped="DrawerScrim_Tapped" />
-            </Grid>
 
             <!-- Game options (#62): a drawer on the right over the whole window, with its own hint bar. -->
             <views:GameOptionsView x:Name="GameOptions" Grid.RowSpan="2" Canvas.ZIndex="7" />
@@ -142,8 +134,8 @@
             <!-- First run (#261): the Beta Terms, full screen over everything but the splash and toasts. Built in code. -->
             <views:TermsView x:Name="Terms" Grid.RowSpan="2" Canvas.ZIndex="9" Visibility="Collapsed" />
 
-            <!-- While a drawer is open its hints replace the screen's whole bar (#19). -->
-            <controls:HintsBar x:Name="DrawerHints" Grid.Row="1" VerticalAlignment="Bottom" Canvas.ZIndex="6"
+            <!-- While the top bar has the focus its hints replace the screen's (#164). -->
+            <controls:HintsBar x:Name="TopBarHints" Grid.Row="1" VerticalAlignment="Bottom" Canvas.ZIndex="6"
                                Visibility="Collapsed" />
 
             <!-- Launch splash (#5, #32). Transparent over the backdrop: on A the selected tile flies into the cover card on

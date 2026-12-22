@@ -45,14 +45,13 @@ public class ToastQueueTests
     }
 
     [Fact]
-    public void ActionsHoldLongerAndAreKept()
+    public void ActionsHoldLonger()
     {
         var q = new ToastQueue();
         var t = new Toast("Update ready", ToastKind.Attention, HasAction: true);
         q.Add(t);
         Assert.Equal(TimeSpan.FromSeconds(6), t.Hold);
         Assert.Equal("Hold View to open", t.SecondLine);
-        Assert.Same(t, q.LatestAction);
         Assert.Equal(TimeSpan.FromSeconds(4), new Toast("x").Hold);
     }
 

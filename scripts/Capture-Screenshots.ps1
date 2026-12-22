@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   CI only: installs the test package, starts Game Atlas with its demo library and saves screenshots of the
-  main screens (home, the Device drawer, Game options) to the given folder.
+  main screens (home, Library, Game options, Settings) to the given folder.
 .DESCRIPTION
   Runs on a GitHub-hosted Windows runner. Input is sent as key presses, the same ones a keyboard user would press.
   Never fails the build: problems are reported as warnings.
@@ -233,20 +233,6 @@ Send '{ESC}' 3000
 Save-Screen '63e-home-top-shelf'
 Show-LayoutLog 'Top Shelf'
 
-Send '`' 3000                    # View: Device drawer (quick settings are read when it opens)
-Save-Screen '03-device-drawer'
-1..10 | ForEach-Object { Send '{DOWN}' 150 }   # to the last row, Power
-Send '{UP}' 400                  # All device settings
-Send '~' 2000
-Save-Screen '04-device-settings'
-Send '{ESC}' 800                 # B from a page closes the drawer
-Send '`' 2500                    # open it again, on the quick settings
-1..10 | ForEach-Object { Send '{DOWN}' 150 }
-Send '~' 2000                    # Power
-Save-Screen '05-power'
-Send '{ESC}' 600
-Send '{ESC}' 800
-
 Send 'f' 2500                    # X (F): Game options (Menu's game drawer is gone)
 Save-Screen '06-game-options-home'
 Send '{UP}' 400                  # Up from Play: the icons on the art (#279)
@@ -319,11 +305,8 @@ Save-Screen '12-search'
 Send '{ESC}' 1000
 Send '{ESC}' 1000
 
-Send '`' 2500                    # Device drawer › All device settings › Game Atlas Settings: Accounts (#31)
-1..10 | ForEach-Object { Send '{DOWN}' 150 }
-Send '{UP}' 400
-Send '~' 1500
-Send '~' 2500                    # Settings opens on the rail, on Accounts & profile (#57)
+Send '^,' 2500                   # Ctrl+,: Settings opens on the rail
+1..12 | ForEach-Object { Send '{UP}' 150 }   # Accounts & profile (#31, #57)
 Send '{RIGHT}' 800               # into the pane: Profile picture
 Send '{DOWN}' 300
 Send '{DOWN}' 300                # past Show my name to the first store card's row
@@ -366,17 +349,12 @@ Start-Sleep -Milliseconds 5300   # the next one: attention (amber)
 Save-Screen '60-toast-attention'
 Start-Sleep -Milliseconds 11800  # the fourth: a big moment with an action ("Hold View to open")
 Save-Screen '61-toast-big'
-Start-Sleep 8                    # the toast has gone; the Device drawer keeps the latest one with an action
+Start-Sleep 8                    # the toast has gone
 Send '{ESC}' 800                 # B: back to the categories
-Send '{ESC}' 1500                # B: leave Settings (the Device drawer opens from Home and the Library)
-Send '`' 2000
-Save-Screen '62-device-latest-toast'
-Send '{ESC}' 1200
-Send '`' 2500                    # back into Settings the same way as before
-1..10 | ForEach-Object { Send '{DOWN}' 150 }
-Send '{UP}' 400
-Send '~' 1500
-Send '~' 2500                    # Settings opens on the rail
+Send '{ESC}' 1500                # B: leave Settings
+Send '`' 1500                    # View on its own opens nothing: the Device drawer is gone
+Save-Screen '62-view-opens-nothing'
+Send '^,' 2500                   # Settings opens on the rail
 1..12 | ForEach-Object { Send '{UP}' 150 }   # Settings reopens on the last category: go to the top first
 1..3 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to Appearance (#121)
 Send '{RIGHT}' 1200              # into the pane: Font style, then Backdrop style
@@ -553,9 +531,6 @@ try {
         Save-Screen '90-real-start'
         Send '{ESC}' 1500        # B: Not now, if the in-game controls card is up
         Save-Screen '91-real-start-not-now'
-        Send '`' 2500           # View: the Device drawer, with the version
-        Save-Screen '92-real-start-device'
-        Send '{ESC}' 1000
         if (-not (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) { Write-Host '::warning::Real start: Game Atlas exited after Not now' }
     }
     else { Write-Host '::warning::Real start: Game Atlas exited within 40 s' }
@@ -711,8 +686,6 @@ if ($process) {
     Send 'e' 3000                    # RB: Apps
     Send 'e' 4000                    # RB: For You
     Save-Screen 'store-07-for-you'
-    Send '`' 3000                    # View: the Device drawer
-    Save-Screen 'store-08-device-drawer'
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 }
 else { Write-Warning 'Game Atlas exited before the store screenshots'; Show-WhyExited }
@@ -779,12 +752,8 @@ try {
         Send '~' 8000
         Save-Screen '34-art-picker-1280'
         Send '{ESC}' 1200
-        Send '`' 3000                    # View: Device drawer
-        Save-Screen '32-device-drawer-1280'
-        1..10 | ForEach-Object { Send '{DOWN}' 150 }
-        Send '{UP}' 400
-        Send '~' 1500
-        Send '~' 2500                    # Game Atlas Settings
+        Send '^,' 2500                   # Game Atlas Settings
+        1..12 | ForEach-Object { Send '{UP}' 150 }
         Send '{RIGHT}' 800
         Send '{DOWN}' 300
         Send '{DOWN}' 300

@@ -40,12 +40,8 @@ public sealed class ToastQueue
     /// <summary>The toast on screen, or null.</summary>
     public Toast? Showing { get; private set; }
 
-    /// <summary>The most recent toast with an action, kept for the Device drawer.</summary>
-    public Toast? LatestAction { get; private set; }
-
     public void Add(Toast toast)
     {
-        if (toast.HasAction) LatestAction = toast;
         var same = _waiting.FindIndex(t => t.Text == toast.Text && t.Kind == toast.Kind && t.Store == toast.Store);
         if (same >= 0)
         {

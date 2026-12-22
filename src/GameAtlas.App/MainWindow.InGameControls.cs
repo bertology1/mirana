@@ -51,7 +51,7 @@ public sealed partial class MainWindow
             return;
         }
         if (TermsOpen || Ls.Status.Install is null || _launching || _launchedSinceActive || !_windowActive) return; // #261: after the terms
-        if (_current is not (HomeView or LibraryView) || GameOptions.IsOpen || _drawers.IsOpen) return;
+        if (_current is not (HomeView or LibraryView) || GameOptions.IsOpen) return;
         _inGameControlsAskedThisRun = true;
         // Shown once, however the card is left (an answer, B, or a game started from behind it): recorded before it opens.
         var marked = OnceMarker.Set(_services.DataDir, OnceMarker.InGameControls, DateTimeOffset.Now);
@@ -190,7 +190,6 @@ public sealed partial class MainWindow
 
         var game = gameId is null ? null : AllGames.FirstOrDefault(g => g.Id == gameId);
         CrashLog.Note("Widget request", $"{page ?? "home"}{(game is null ? "" : " for a game")}");
-        CloseDrawers();
         if (GameOptions.IsOpen) CloseGameOptions();
         switch (page)
         {

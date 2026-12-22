@@ -180,7 +180,7 @@ public sealed partial class MainWindow
 
     private void EnterTopBar()
     {
-        if (!IsSection(_current) || _drawers.IsOpen) { _services.Sounds.Play(UiSound.Bump); return; }
+        if (!IsSection(_current)) { _services.Sounds.Play(UiSound.Bump); return; }
         _services.Sounds.Play(UiSound.Move);
         _topFocus = 0;
         Home.SetCovered(true);
@@ -206,9 +206,9 @@ public sealed partial class MainWindow
         SettingsCog.Background = new SolidColorBrush(_topFocus == 0
             ? Windows.UI.Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF) : Windows.UI.Color.FromArgb(0, 0xFF, 0xFF, 0xFF));
         ProfileButton.BorderThickness = new Thickness(_topFocus == 1 ? 3 : 0);
-        if (_topFocus < 0) { ShowDrawerHints(); return; }
-        DrawerHints.Visibility = Visibility.Visible;
-        DrawerHints.SetHints(("◀▶", "Move"), ("B", "Back"), ("A", _topFocus == 0 ? "Settings" : "Profile"));
+        if (_topFocus < 0) { TopBarHints.Visibility = Visibility.Collapsed; return; }
+        TopBarHints.Visibility = Visibility.Visible;
+        TopBarHints.SetHints(("◀▶", "Move"), ("B", "Back"), ("A", _topFocus == 0 ? "Settings" : "Profile"));
     }
 
     /// <summary>Input while the cog or the picture has focus. True when used.</summary>

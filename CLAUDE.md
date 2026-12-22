@@ -13,7 +13,7 @@
   with the controller. Include fixes as well as new features, and say which changes are not visible.
 - Keep the same list in `docs/test-build-notes.md`; CI copies it into the GameAtlas-test-x64 artifact as
   `WHATS-NEW.md`, so it travels with the build.
-- The first check is always: Device drawer (View button) shows the build's version. If it shows an older one,
+- The first check is always: Settings › System › About Game Atlas shows the build's version. If it shows an older one,
   the install didn't take.
 - Give two links from the same CI run: the test build (GameAtlas-test-x64) and the release package for the
   Microsoft Store (GameAtlas-store-upload, the .msixupload). If the test passes, that same build is the one released.

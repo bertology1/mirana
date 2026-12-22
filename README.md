@@ -15,7 +15,7 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   and **Game options**. Everything is sized from the window, so it reads the same on a 7" handheld and a TV.
 - **Sections in the top bar.** LB / RB switch between **Home** and **Library**, with a teal underline that glides to
   the active one. On the right: Wi-Fi, battery (amber at 20 % or less), the clock and your profile picture. The
-  version is in the Device drawer.
+  version is in Settings › System › About Game Atlas.
 - **One focus at a time.** The focused tile grows slightly and gets a white ring, a dark halo and a glow in the
   art's own colour, so it shows on any artwork; buttons and rows get the same ring. While a drawer is open, only the
   drawer shows focus and the remembered tile keeps a faint outline.
@@ -242,7 +242,7 @@ scripts/                Install-GameAtlas.ps1 for CI test builds, generate-sound
 ```
 
 Keyboard (#292): arrows/WASD to move, Enter or Space = A, Esc or Backspace = B, F = X (Game options), Ctrl+F or / =
-Y (Search), Q/E = LB/RB, Z/C = LT/RT, `` ` `` = View (Device drawer), Ctrl+, = Settings, Page Up/Down scroll. X, Y and
+Y (Search), Q/E = LB/RB, Z/C = LT/RT, `` ` `` = View (held: opens the notification on screen), Ctrl+, = Settings, Page Up/Down scroll. X, Y and
 Tab do nothing. Esc closes an open drawer. Mouse: hovering moves the focus, left click = A, right-click a game = Game
 options, the back button = B, the wheel scrolls. The hints show keycaps while the keyboard or mouse is in use and the
 controller's buttons otherwise (#293).
