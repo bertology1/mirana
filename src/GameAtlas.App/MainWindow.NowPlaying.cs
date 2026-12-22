@@ -46,7 +46,11 @@ public sealed partial class MainWindow
         if (!_launchedSinceActive) return;
         var isGame = IsPlayingWindow(hwnd);
         _front.Foreground(isGame, DateTimeOffset.Now);
-        if (isGame) (_gameFront, _gameLeft) = (hwnd, null);
+        if (isGame)
+        {
+            (_gameFront, _gameLeft) = (hwnd, null);
+            if (!_windowActive && _paused is null) PauseScreen.DrawCurtain(); // around a windowed game, and what's seen first when it goes
+        }
         else _gameLeft ??= DateTimeOffset.Now;
         if (isGame) WatchForDrawer(); // #367
     }

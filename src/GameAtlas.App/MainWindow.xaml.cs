@@ -442,7 +442,8 @@ public sealed partial class MainWindow : Window
         if (!active && _launchedSinceActive) Toasts.GameRunning = true;
         else if (active) Toasts.GameRunning = false;
         AiArtwork.GameRunning = Toasts.GameRunning; // #336: no AI work while a game is in front
-        Backdrop.SetActive(active && !_launching);
+        Backdrop.SetActive(active && !_launching && _paused is null); // hidden behind the pause screen
+        if (active && _paused is null) PauseScreen.LiftCurtain();
         HintsBar.TickerAwake(active); // #334: the ticker stands still while a game is in front
         if (active)
         {

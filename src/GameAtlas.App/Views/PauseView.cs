@@ -31,7 +31,9 @@ public sealed partial class PauseView : UserControl, IShowsImprovements
     private static readonly TimeSpan HoldFor = TimeSpan.FromSeconds(1);
     private const string Resume = "resume", Quit = "quit";
 
-    private readonly Grid _root = new() { Background = new SolidColorBrush(Back) };
+    /// <summary>The page, over a plain background of the same colour (the curtain) that can also stand alone.</summary>
+    private readonly Grid _root = new();
+    private readonly Grid _curtain = new() { Background = new SolidColorBrush(Back) };
     private readonly StackPanel _rows = new();
     private readonly DispatcherTimer _tick = new() { Interval = TimeSpan.FromSeconds(5) };
     private readonly List<string> _keys = [];
@@ -39,6 +41,7 @@ public sealed partial class PauseView : UserControl, IShowsImprovements
     private StackPanel? _hints;
     private Border? _resumeHost, _quitHost;
     private Image? _cover;
+    private ImageSource? _coverArt; // kept, so drawing again doesn't blink
     private ScrollViewer? _scroller;
     private double _k = 1;
     private Windows.Foundation.Size _drawnFor;
@@ -66,10 +69,35 @@ public sealed partial class PauseView : UserControl, IShowsImprovements
 
     public bool IsOpen => _game is not null;
 
+    /// <summary>
+    /// Only the plain background, without the page: what's behind a game, so nothing is seen changing around or after it
+    /// while the game and Game Atlas change places.
+    /// </summary>
+    public void DrawCurtain()
+    {
+        _root.OpacityTransition = null; // at once
+        _root.Opacity = 0;
+        Visibility = Visibility.Visible;
+    }
+
+    /// <summary>The page over the curtain, once the screen has settled.</summary>
+    public void Reveal()
+    {
+        _root.OpacityTransition = Motion.Allowed ? new ScalarTransition { Duration = TimeSpan.FromMilliseconds(120) } : null;
+        _root.Opacity = 1;
+    }
+
+    /// <summary>The curtain goes, unless the page is open.</summary>
+    public void LiftCurtain()
+    {
+        if (!IsOpen) Visibility = Visibility.Collapsed;
+    }
+
     public PauseView()
     {
         Visibility = Visibility.Collapsed;
-        Content = _root;
+        _curtain.Children.Add(_root);
+        Content = _curtain;
         _tick.Tick += (_, _) => ShowTimes();
         SizeChanged += (_, e) => DispatcherQueue.TryEnqueue(() =>
         {
@@ -92,12 +120,15 @@ public sealed partial class PauseView : UserControl, IShowsImprovements
         _tick.Start();
     }
 
-    public void Close()
+    /// <param name="curtain">The game is in front: the plain background stays behind it.</param>
+    public void Close(bool curtain)
     {
         StopHold();
         _tick.Stop();
         _game = null;
-        Visibility = Visibility.Collapsed;
+        _coverArt = null;
+        if (curtain) DrawCurtain();
+        else Visibility = Visibility.Collapsed;
         _root.Children.Clear(); // nothing left to draw while a game runs
         _rows.Children.Clear();
         _cover = null;
@@ -269,7 +300,8 @@ public sealed partial class PauseView : UserControl, IShowsImprovements
         art.Children.Add(title);
         art.Children.Add(_cover);
         left.Children.Add(art);
-        _ = LoadCoverAsync(game, _cover, title);
+        if (_coverArt is { } had) { _cover.Source = had; title.Visibility = Visibility.Collapsed; }
+        else _ = LoadCoverAsync(game, _cover, title);
         if (!_shortcuts) return left;
 
         var heading = Words("While you play, hold", 20, Muted, FontWeights.SemiBold);
@@ -302,7 +334,7 @@ public sealed partial class PauseView : UserControl, IShowsImprovements
         try
         {
             if (await ImageLoader.LoadAsync(game.Art.Cover ?? game.Art.Tile, 448) is not { } image || !ReferenceEquals(into, _cover)) return;
-            into.Source = image;
+            into.Source = _coverArt = image;
             title.Visibility = Visibility.Collapsed;
         }
         catch (Exception ex) { CrashLog.Write("Pause screen cover", ex); }

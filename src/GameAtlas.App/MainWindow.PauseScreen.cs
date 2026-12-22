@@ -15,8 +15,9 @@ namespace GameAtlas.App;
 /// </summary>
 public sealed partial class MainWindow
 {
-    /// <summary>The game the pause screen is open for, its window, how it was shown before, and whether Lossless Scaling was scaling it.</summary>
-    private sealed record PausedGame(Game Game, nint Window, string Before, bool Scaling = false);
+    /// <summary>The game the pause screen is open for, its window, how it was shown before, whether Lossless Scaling was scaling it, and
+    /// whether the change of places is hidden behind the curtain (any game that isn't borderless).</summary>
+    private sealed record PausedGame(Game Game, nint Window, string Before, bool Scaling = false, bool Behind = false);
 
     private PausedGame? _paused;
     /// <summary>On the way to the pause screen or back to the game: another press waits until that's done.</summary>
@@ -75,14 +76,24 @@ public sealed partial class MainWindow
         try
         {
             var since = DateTimeOffset.Now;
-            _paused = new PausedGame(game, window, Shape(window), LsHotkey.IsScaling()); // before the front is taken: that can end exclusive full screen
+            var curtain = NeedsCover(game, window);
+            _paused = new PausedGame(game, window, Shape(window), LsHotkey.IsScaling(), curtain); // before the front is taken: that can end exclusive full screen
             (_drawerGame, _drawerOver, _drawerView, _drawerModel) = (game, window, PauseScreen, null);
             _front.PlayerLeft();
             if (_launching) EndLaunch();
             if (GameOptions.IsOpen) CloseGameOptions();
             PauseScreen.Open(_services.Library.Find(game.Id) ?? game, _services.Analytics.SessionStart(game.Id) ?? _playStarted,
                 _holds?.UsesLibrary == true, _settings.InGameShortcuts);
-            // Game Atlas takes the front while the game still has a window up; then the game goes without taking it back.
+            if (curtain)
+            {
+                // Exclusive full screen or windowed: the game goes first, in one step. Taking the front from it makes it leave
+                // full screen by itself while Game Atlas comes up, which is seen as flicker.
+                PauseScreen.DrawCurtain();
+                ShowWindowAsync(window, 6 /* SW_MINIMIZE */);
+                for (var i = 0; i < 30 && !IsIconic(window) && IsWindow(window); i++) await Task.Delay(33);
+            }
+            else PauseScreen.Reveal();
+            // Borderless: Game Atlas takes the front while the game still has a window up; then the game goes without taking it back.
             BringToFront();
             for (var i = 0; i < 10 && GetForegroundWindow() != _hwnd; i++)
             {
@@ -112,10 +123,13 @@ public sealed partial class MainWindow
             }
             var front = DateTimeOffset.Now - since;
             if (!IsIconic(window)) ShowWindowAsync(window, 7 /* SW_SHOWMINNOACTIVE */);
+            else if (!curtain) _minimisesItself.Add(game.Id); // some games in exclusive full screen look borderless: the curtain next time
             for (var i = 0; i < 20 && !IsIconic(window) && IsWindow(window); i++) await Task.Delay(50);
             if (GetForegroundWindow() != _hwnd) OverGameWindow.ForceFront(_hwnd);
+            if (curtain) await ScreenSettledAsync();
+            PauseScreen.Reveal();
             CrashLog.Note("Pause screen", $"{game.Title} paused from {_paused?.Before}: Game Atlas in front after {front.TotalMilliseconds:0} ms, " +
-                (IsIconic(window) ? $"game minimised after {(DateTimeOffset.Now - since).TotalMilliseconds:0} ms" : "the game didn't minimise"));
+                (IsIconic(window) ? $"page shown {(curtain ? "from the curtain " : "")}after {(DateTimeOffset.Now - since).TotalMilliseconds:0} ms" : "the game didn't minimise"));
         }
         catch (Exception ex)
         {
@@ -124,8 +138,23 @@ public sealed partial class MainWindow
             return;
         }
         finally { _pauseMoving = false; }
+        if (_paused is null) return;
         try { await LoadDrawerImprovementsAsync(game, PauseScreen); }
         catch (Exception ex) { CrashLog.Write("Pause screen", ex); }
+    }
+
+    /// <summary>The display is back from the game's own mode: Game Atlas's window has kept one size for a moment. At most 1.5 s.</summary>
+    private async Task ScreenSettledAsync()
+    {
+        var (last, same) = ((0.0, 0.0, 0), 0);
+        for (var i = 0; i < 30 && same < 4; i++)
+        {
+            await Task.Delay(50);
+            GetWindowRect(_hwnd, out var r);
+            var now = (Shell.ActualWidth, Shell.ActualHeight, r.Right - r.Left);
+            same = now == last ? same + 1 : 0;
+            last = now;
+        }
     }
 
     /// <summary>The game back in front as it was. If it doesn't come, the pause screen stays and says so.</summary>
@@ -148,12 +177,17 @@ public sealed partial class MainWindow
             if (window == 0 && !GameStillRunning()) { PausedGameEnded(); return; }
             if (window != 0)
             {
+                if (paused.Behind) PauseScreen.DrawCurtain(); // nothing changes behind the game once it's back
                 if (IsIconic(window)) ShowWindowAsync(window, 9 /* SW_RESTORE */); // never waits for a game that's busy
-                for (var i = 0; i < 50 && !back; i++)
+                // Restoring gives it the front. Asked for again only if that didn't happen: a game on its way into full
+                // screen would start over.
+                var held = 0;
+                for (var i = 1; i <= 50 && !back; i++)
                 {
-                    if (i % 10 == 0 && !IsIconic(window)) OverGameWindow.ForceFront(window);
                     await Task.Delay(100);
-                    back = !IsIconic(window) && IsPlayingWindow(GetForegroundWindow());
+                    held = !IsIconic(window) && IsPlayingWindow(GetForegroundWindow()) ? held + 1 : 0;
+                    back = held >= (paused.Behind ? 3 : 1); // some games drop out once on the way
+                    if (held == 0 && i % 5 == 0 && !IsIconic(window)) OverGameWindow.ForceFront(window);
                 }
             }
             if (!back)
@@ -161,6 +195,7 @@ public sealed partial class MainWindow
                 CrashLog.Note("Pause screen", $"{how}: {paused.Game.Title} didn't come back ({(window == 0 ? "no window" : IsIconic(window) ? "still minimised" : $"{LsHotkey.ProcessName(GetForegroundWindow()) ?? "nothing"} has the front")})");
                 _takeover.End();
                 BringToFront();
+                PauseScreen.Reveal();
                 PauseScreen.SetProblem($"Couldn't bring {paused.Game.Title} back. Try Resume again, or open it from the taskbar.");
                 return;
             }
@@ -170,7 +205,7 @@ public sealed partial class MainWindow
             CrashLog.Note("Pause screen", $"{how}: {paused.Game.Title} in front after {took.TotalMilliseconds:0} ms, {(after == paused.Before ? $"as before ({after})" : $"was {paused.Before}, now {after}")}");
             EndPause();
         }
-        catch (Exception ex) { CrashLog.Write("Pause screen", ex); return; }
+        catch (Exception ex) { CrashLog.Write("Pause screen", ex); PauseScreen.Reveal(); return; }
         finally { _pauseMoving = _resuming = false; }
         if (back) await FinishPauseAsync(paused, window);
     }
@@ -190,7 +225,8 @@ public sealed partial class MainWindow
         if (_paused is null) return;
         _paused = null;
         _drawerView = null;
-        PauseScreen.Close();
+        PauseScreen.Close(curtain: !_windowActive);
+        if (_windowActive) Backdrop.SetActive(!_launching);
     }
 
     /// <summary>The game closed or crashed while it was paused.</summary>

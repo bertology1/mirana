@@ -494,6 +494,7 @@ public sealed partial class MainWindow
         _paused = new PausedGame(game, _hwnd, "");
         _drawerView = PauseScreen;
         PauseScreen.Open(game, _playStarted, library: false, shortcuts: true);
+        PauseScreen.Reveal();
         await LoadDrawerImprovementsAsync(game, PauseScreen);
         if (Has("--demo-ingame-improvements"))
         {

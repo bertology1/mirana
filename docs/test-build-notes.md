@@ -13,6 +13,16 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 "The button" below is **View + Menu** (Create + Options) held for half a second, on every device. On a ROG Xbox Ally, pressing **Library** does the same.
 The pause screen replaces the in-game drawer: CQ, CR, CT and CX below describe the drawer and no longer apply; where CS and CW say drawer, it's the pause screen.
 
+### DC. Flicker with windowed and exclusive full screen games (reported on 0.28.821.0)
+1. Set a game to **Windowed**, start it from Game Atlas and hold **View + Menu** (or press Library). **Check:** the game goes, the screen is
+   plain dark for a moment, and the pause screen fades in. No flash of Home, no flicker.
+2. **A** on Resume game. **Check:** the page goes dark, then the game is back. What you see around the window stays plain dark.
+3. The same in **exclusive full screen**, also at a lower resolution than the screen's. **Check:** at most **one** black moment each way: that's
+   Windows changing the display mode, which can't be avoided. No repeated flicker, and the page doesn't jump in size.
+4. **Borderless**. **Check:** as good as before: it still opens straight away.
+5. Leave the game with Alt+Tab and pick Game Atlas. **Check:** Game Atlas shows normally, not a dark screen. The same after the game has closed.
+- **If it still flickers:** note whether it's on opening, while open or on Resume, then Settings › **System** › **RT** to About Game Atlas › **Activity log** › **Copy**.
+
 ### DB. The pause screen didn't show up (reported on 0.28.820.0)
 Start a game **from Game Atlas** and wait until you can play. Try each of these, going back with **A** on Resume game in between:
 1. **Hold View + Menu** for half a second. **Check:** the pause screen opens. On a ROG Xbox Ally this did nothing in 0.28.820.0.
