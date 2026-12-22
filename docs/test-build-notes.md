@@ -10,6 +10,16 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 
 ## Fixes in this build (reported on 0.25.674.0)
 
+### AC. The Game Bar widget is gone
+- **Check:** on Home, press **View**: the Device drawer's version must be the build's. Open **Settings**: there is no
+  "Game improvements" group and no "In-game controls" row. Open a game's options: Frame generation and Tuning are still there.
+- **Check in a game:** start a game, press the Xbox button to open Game Bar. Game Atlas is not in the widget list, and
+  Game Bar Settings › Widgets no longer lists it. Other widgets work as before.
+- **Check frame generation:** turn frame generation on for a game in Game options, start it, and confirm Lossless
+  Scaling still scales it. Nothing asks "Turn on in-game controls?" any more.
+- **Not visible:** the widget, the Atlas Broker helper and the Game Bar SDK files are no longer in the package, and the
+  installer no longer adds the C++ runtime for the widget. Settings saved by older builds are still read (the unused fields are ignored).
+
 ### V. Steam installs don't stay on Preparing (#296)
 - **Check:** in the Library, press Install on a Steam game that isn't installed, pick a drive, press **A**. Within about
   a minute the bottom bar shows a percentage and sizes for it. Steam's window never appears.

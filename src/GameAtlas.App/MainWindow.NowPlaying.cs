@@ -47,7 +47,7 @@ public sealed partial class MainWindow
     /// <summary>Not the game: Game Atlas itself, Game Bar, launchers, the shell, Lossless Scaling.</summary>
     private static readonly HashSet<string> NotTheGame = new(StringComparer.OrdinalIgnoreCase)
     {
-        "GameAtlas", "GameAtlas.Broker", "GameAtlas.Widget", GameAtlas.Core.FrameGen.LsLocator.ProcessName, "GameBar", "GameBarFTServer",
+        "GameAtlas", GameAtlas.Core.FrameGen.LsLocator.ProcessName, "GameBar", "GameBarFTServer",
         "XboxGameBarWidgets", "explorer", "ShellExperienceHost", "StartMenuExperienceHost", "SearchHost", "steam", "steamwebhelper",
         "EpicGamesLauncher", "EpicWebHelper", "GalaxyClient", "GOG Galaxy Notifications Renderer", "XboxPcApp", "ApplicationFrameHost",
         "conhost", "powershell", "LockApp", "TextInputHost",

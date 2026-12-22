@@ -223,18 +223,20 @@ public sealed partial class MainWindow
     /// </summary>
     /// <summary>
     /// Lossless Scaling is installed but not set up, and Game Atlas has never shown the setup on its own: show it now,
-    /// once. Never over a game or the in-game controls card (whose Turn on runs the same setup); never again after.
+    /// once. Never over a game; never again after.
     /// </summary>
     private void MaybeOfferLsSetup()
     {
         if (IsDemo || !_settingsLoaded || _lsSetupRunning) return;
         var offered = _settings.LsSetupPromptShown || OnceMarker.Has(_services.DataDir, OnceMarker.LsSetup); // #211: once per install
         if (!LsSetupPrompt.ShouldShow(Ls.Status, offered)) return;
-        if (_launching || _launchedSinceActive || !_windowActive || _current is InGameControlsView) return;
-        if (!_settings.InGameControlsAsked && !OnceMarker.Has(_services.DataDir, OnceMarker.InGameControls)) return; // the card comes first; its answer brings this back
+        if (_launching || _launchedSinceActive || !_windowActive) return;
         CrashLog.Note("Lossless Scaling", "Setup: not set up and never offered; showing it once");
         _ = RunLsSetupAsync();
     }
+
+    /// <summary>Set once StartAsync has read the settings file; before that the defaults are empty.</summary>
+    private bool _settingsLoaded;
 
     private async Task CatchUpFrameGenAsync()
     {
@@ -265,12 +267,11 @@ public sealed partial class MainWindow
     }
 
     /// <summary>
-    /// Before a launch: LS must be running for a game with frame generation on (#123). #241: with in-game controls on, it
-    /// starts hidden for every game, so turning frame gen on from the widget later never has to start it over the game.
+    /// Before a launch: LS must be running for a game with frame generation on (#123).
     /// </summary>
     private async Task PrepareFrameGenAsync(Game game)
     {
-        if (IsDemo || !FrameGenOf(game).IsOn && !_settings.InGameControlsEnabled) return;
+        if (IsDemo || !FrameGenOf(game).IsOn) return;
         if (!_lsBatch.IsEmpty) await FlushFrameGenAsync();
         var start = Ls.EnsureRunningAsync();
         await Task.WhenAny(start, Task.Delay(TimeSpan.FromSeconds(3)));

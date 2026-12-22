@@ -445,9 +445,9 @@ if (Test-Path $crashFile) { Write-Host '--- crash.txt ---'; Get-Content $crashFi
 
 Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 
-# ---- Real start and the widget (#163, #170) -------------------------------------------------------------------------
+# ---- Real start -------------------------------------------------------------------------
 # Everything above runs the demo library. These start Game Atlas for real, with a stand-in Lossless Scaling "install"
-# (a Steam library with LS's manifest and a placeholder exe), then the widget app on its own, and report whether each
+# (a Steam library with LS's manifest and a placeholder exe), and report whether it
 # stays running, with the logs and any Windows crash records. Reported as warnings, never thrown.
 $state = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState"
 function Show-Logs([string[]] $names) {
@@ -506,39 +506,23 @@ try {
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
     Start-Sleep 2
 
-    $widgetPid = 0
-    try {
-        $widgetPid = [GaActivator]::Start("$($pkg.PackageFamilyName)!Widget", '')
-        Write-Host "Started the widget on its own (pid $widgetPid)"
-    }
-    catch { Write-Host "::warning::Widget: Windows couldn't start it: $($_.Exception.Message)" }
-    Start-Sleep 25
-    $widget = if ($widgetPid) { Get-Process -Id $widgetPid -ErrorAction SilentlyContinue } else { Get-Process -Name 'GameAtlas.Widget' -ErrorAction SilentlyContinue | Select-Object -First 1 }
-    if ($widget) {
-        Write-Host 'Widget: still running after 25 s'
-        Save-Screen '93-widget-standalone'
-    }
-    else { Write-Host '::warning::Widget: exited within 25 s' }
-    $broker = Get-Process -Name 'GameAtlas.Broker' -ErrorAction SilentlyContinue
-    Write-Host "Broker: $(if ($broker) { "running (pid $($broker.Id -join ', '))" } else { 'not running' })"
-    Show-Logs 'widget.log', 'broker.log'
     Show-CrashRecords
     # Why Windows didn't start it: the app model's own logs.
     foreach ($logName in 'Microsoft-Windows-AppModel-Runtime/Admin', 'Microsoft-Windows-TWinUI/Operational', 'Microsoft-Windows-Immersive-Shell/Operational') {
         # A log this Windows doesn't have throws ("The parameter is incorrect") even with SilentlyContinue: skip it.
         try {
             Get-WinEvent -FilterHashtable @{ LogName = $logName; StartTime = $smokeStart } -ErrorAction Stop |
-                Where-Object { $_.Message -match 'GameAtlas|Widget' -or $_.LevelDisplayName -in 'Error', 'Warning' } | Select-Object -First 8 |
+                Where-Object { $_.Message -match 'GameAtlas' -or $_.LevelDisplayName -in 'Error', 'Warning' } | Select-Object -First 8 |
                 ForEach-Object { Write-Host "[$logName $($_.Id) $($_.LevelDisplayName)] $(($_.Message -split "`n" | Select-Object -First 6) -join ' ')" }
         }
         catch { }
     }
 }
-catch { Write-Host "::warning::Real start and widget checks: $($_.Exception.Message)" }
+catch { Write-Host "::warning::Real start checks: $($_.Exception.Message)" }
 finally {
     Remove-ItemProperty -Path 'HKCU:\Software\Valve\Steam' -Name SteamPath -ErrorAction SilentlyContinue
     # Nothing from these checks may stay running: the demo screenshots below start Game Atlas again.
-    Get-Process -Name 'GameAtlas', 'GameAtlas.App', 'GameAtlas.Widget', 'GameAtlas.Broker' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-Process -Name 'GameAtlas', 'GameAtlas.App' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep 2
 }
 

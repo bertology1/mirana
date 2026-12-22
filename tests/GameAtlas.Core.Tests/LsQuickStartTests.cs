@@ -168,20 +168,4 @@ public class LsQuickStartTests
         Assert.Contains(steps, s => s.Contains("3x"));
         Assert.Contains(LsManualSetup.Steps("hades.exe", On), s => s.Contains("exe name: hades.exe"));
     }
-
-    [Fact]
-    public void The_widget_card_on_an_untested_version_points_to_the_steps_or_shows_auto()
-    {
-        var facts = new WidgetFacts(false, true, true, LsAvailability.UnsupportedVersion, false, "3.3.0.0", null, true,
-            Manual: LsManualState.NotSetUp, Filter: "hades.exe");
-        var m = WidgetStates.Resolve(facts);
-        Assert.Equal(WidgetState.UnsupportedVersion, m.State);
-        Assert.Contains("hades.exe", m.Text);
-        Assert.Equal(WidgetAction.OpenGameAtlas, m.Action);
-        Assert.True(m.ShowsControls);
-
-        var done = WidgetStates.Resolve(facts with { Manual = LsManualState.Done, ManualProfile = "Hades" });
-        Assert.Equal("Lossless Scaling: Auto ✓", done.Title);
-        Assert.Equal(WidgetAction.None, done.Action);
-    }
 }

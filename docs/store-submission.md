@@ -192,9 +192,6 @@ Game Atlas is a desktop game launcher built with WinUI 3 and the Windows App SDK
 the packaged desktop (Win32) app model, and to read the install records that Steam, Epic Games, GOG and the
 Xbox app keep in the registry and in their own data folders, then launch those games through their store
 clients. Game Atlas reads only game install information, stores everything locally and collects no personal data.
-Since 0.10 the package also contains a Game Bar widget (a UWP app) and its headless helper, Atlas Broker, which
-the widget starts with FullTrustProcessLauncher (windows.fullTrustProcess). The broker needs full trust for the same
-reasons: to find the running game's program and to write the player's own Lossless Scaling settings file.
 
 ## Restricted capability justification (unvirtualizedResources)
 

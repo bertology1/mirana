@@ -3,7 +3,7 @@ using GameAtlas.Core.FrameGen;
 
 namespace GameAtlas.Core.Tests;
 
-/// <summary>#258: Lossless Scaling's upscaling fields in the widget and Game options.</summary>
+/// <summary>#258: Lossless Scaling's upscaling fields in Game options.</summary>
 public class LsScalingTests
 {
     private static XDocument Doc() => XDocument.Parse(LsSettingsReaderTests.FixtureText(), LoadOptions.PreserveWhitespace);
@@ -125,45 +125,5 @@ public class LsScalingTests
         Assert.Equal(1, (On with { Sharpness = 0 }).Normalized().Sharpness);
         Assert.Equal("FSR · sharpness 4", (On with { ScalingType = "FSR", Sharpness = 4 }).ScalingSummary);
         Assert.Equal("Off", On.ScalingSummary);
-    }
-
-    [Fact]
-    public void Widget_shows_only_the_rows_the_type_has()
-    {
-        var off = new WidgetModel("Dota 2", On, false, lsScaling: new LsScalingValues("Off", "BALANCED", 1, 5, "Auto", "AspectRatio"));
-        Assert.Contains("scaling", off.Rows.Select(r => r.Id));
-        Assert.DoesNotContain("sharpness", off.Rows.Select(r => r.Id));
-        Assert.DoesNotContain("scalemode", off.Rows.Select(r => r.Id));
-
-        var m = new WidgetModel("Dota 2", On with { ScalingType = "LS1", Sharpness = 10 }, false);
-        var ids = m.Rows.Select(r => r.Id).ToList();
-        Assert.Equal(["framegen", "mode", "multiplier", "flow", "performance", "scaling", "sharpness", "scaleperf", "scalemode", "scalefit", "save", "tuning"], ids);
-        Assert.Equal("Aspect ratio", m.Rows.Single(r => r.Id == "scalefit").Value);
-        // Only one known spelling: shown, not changeable.
-        Assert.True(m.Rows.Single(r => r.Id == "scalemode").ReadOnly);
-        Assert.False(m.Rows.Single(r => r.Id == "scaling").ReadOnly);
-    }
-
-    [Fact]
-    public void Widget_a_and_d_pad_change_the_scaling_rows()
-    {
-        var m = new WidgetModel("Dota 2", On with { ScalingType = "LS1", Sharpness = 10 }, false);
-        Assert.Equal(WidgetPress.Changed, m.Press(WidgetModel.SharpnessId));
-        Assert.Equal(1, m.Current.Sharpness);
-        Assert.True(m.Adjust(WidgetModel.SharpnessId, +1));
-        Assert.Equal(2, m.Current.Sharpness);
-        Assert.True(m.Adjust(WidgetModel.ScalingId, +1));
-        Assert.Equal("FSR", m.Current.ScalingType);
-        Assert.Equal(WidgetChip.Unsaved, m.Chip);
-        Assert.Equal("FSR", m.Save()!.ScalingType);
-    }
-
-    [Fact]
-    public void Widget_fills_what_ls_has_so_an_untouched_game_has_no_changes()
-    {
-        var m = new WidgetModel("Dota 2", On, false, lsScaling: new LsScalingValues("FSR", "BALANCED", 1, 4, "Auto", "AspectRatio"));
-        Assert.Equal("FSR", m.Current.ScalingType);
-        Assert.Equal(4, m.Current.Sharpness);
-        Assert.Null(m.Save());
     }
 }
