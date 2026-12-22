@@ -12,7 +12,10 @@ public sealed record LibraryFilter(string Key, string Label, StoreId? Store = nu
     /// <summary>#310: games with an update waiting or running. Its pill shows only when there's one.</summary>
     public static readonly LibraryFilter Updates = new("updates", "Updates", UpdatesOnly: true);
 
-    public bool Matches(Game g) => (Store is null || g.Store == Store) && (!InstalledOnly || g.IsInstalled) && (!UpdatesOnly || g.HasUpdate);
+    /// <summary>#371/#372: only these games (Favourites, a collection); null for no such limit.</summary>
+    public IReadOnlySet<string>? Ids { get; init; }
+
+    public bool Matches(Game g) => (Ids is null || Ids.Contains(g.Id)) && (Store is null || g.Store == Store) && (!InstalledOnly || g.IsInstalled) && (!UpdatesOnly || g.HasUpdate);
 }
 
 /// <summary>

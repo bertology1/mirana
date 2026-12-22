@@ -1,0 +1,358 @@
+using GameAtlas.App.Controls;
+using GameAtlas.App.Services;
+using GameAtlas.App.Views;
+using GameAtlas.Core.FrameGen;
+using GameAtlas.Core.InGame;
+using GameAtlas.Core.Models;
+using GameAtlas.Core.Notifications;
+using Windows.Graphics;
+
+namespace GameAtlas.App;
+
+/// <summary>
+/// #366-#370: the in-game drawer. While a game started from Game Atlas runs, holding View + Menu for half a second opens
+/// it over the game; B or the same hold closes it and the game has the front again. The Game Atlas window only comes
+/// forward for Minimise and after the game has closed. What the spike has to answer on a device (which way saw the hold,
+/// whether the drawer got the front, the kind of full screen, whether the game got the front back) goes in the log under
+/// "In-game drawer".
+/// </summary>
+public sealed partial class MainWindow
+{
+    private HoldWatcher? _holds;
+    private OverGameWindow? _overGame;
+    private InGameDrawerView? _drawerView;
+    private QuitMessageCard? _quitCard;
+    private Game? _drawerGame;
+    /// <summary>The window that was in front when the drawer opened: it gets the front back.</summary>
+    private nint _drawerOver;
+    private bool _drawerClosing;
+    private bool _drawerHintShown;
+    private int _looks;
+
+    private void InitInGameDrawer()
+    {
+        _holds = new HoldWatcher(_dispatcher);
+        _holds.Held += OnMenuHold;
+        _holds.Looked += OnHoldLook;
+        QuitAsk.Sound += sound => _services.Sounds.Play(sound);
+        Closed += (_, _) =>
+        {
+            _holds.Dispose();
+            _overGame?.Dispose();
+            _overGame = null;
+        };
+    }
+
+    /// <summary>The game is in front: from now on the hold is looked for. Stopped again once Game Atlas is, or the game has ended.</summary>
+    private void WatchForDrawer()
+    {
+        if (IsDemo || _lastLaunched is null || !_launchedSinceActive || _windowActive) return;
+        _looks = 0;
+        _holds?.Start();
+    }
+
+    private void OnHoldLook()
+    {
+        if (++_looks % 100 != 0) return; // every 10 seconds
+        if (_playingProcess is not { Length: > 0 } || GameStillRunning()) return;
+        _holds?.Stop();
+        if (_overGame?.IsOpen == true && !_quitting) _ = CloseDrawerAsync(toGame: false);
+    }
+
+    private void OnMenuHold(string source)
+    {
+        if (_overGame?.IsOpen == true)
+        {
+            if (_quitCard is { } card) card.Dismiss();
+            else _ = CloseDrawerAsync(toGame: true);
+            return;
+        }
+        var front = GetForegroundWindow();
+        if (_quitting || _windowActive || _lastLaunched is not { } game || !IsPlayingWindow(front) || !GameStillRunning())
+        {
+            CrashLog.Note("In-game drawer", $"Held ({source}), but the game isn't in front: nothing opened");
+            return;
+        }
+        CrashLog.Note("In-game drawer", $"Held ({source}) over {game.Title}; {FullScreenState(front)}");
+        _ = OpenDrawerAsync(game, front);
+    }
+
+    /// <summary>For the spike: windowed, borderless, or Direct3D exclusive full screen as Windows reports it.</summary>
+    private static string FullScreenState(nint window)
+    {
+        if (SHQueryUserNotificationState(out var state) == 0 && state == QunsRunningD3dFullScreen) return "exclusive full screen";
+        var screen = OverGameWindow.ScreenOf(window);
+        return GetWindowRect(window, out var r) && r.Right - r.Left >= screen.Width && r.Bottom - r.Top >= screen.Height ? "borderless" : "windowed";
+    }
+
+    private async Task OpenDrawerAsync(Game game, nint over)
+    {
+        try
+        {
+            _drawerGame = game;
+            _drawerOver = over;
+            _drawerClosing = false;
+            var window = OverWindow();
+            var screen = OverGameWindow.ScreenOf(over);
+            var scale = OverGameWindow.ScaleOf(over);
+            var width = Math.Min(640, screen.Width / scale * 0.42);
+            var view = new InGameDrawerView(_services.Library.Find(game.Id) ?? game, _services.Analytics.SessionStart(game.Id) ?? _playStarted, width, screen.Height / scale);
+            view.ResumeRequested += () => _ = CloseDrawerAsync(toGame: true);
+            view.MinimiseRequested += () => _ = MinimiseGameAsync();
+            view.QuitRequested += () => _ = QuitFromDrawerAsync(game);
+            view.Adjusted += (id, by) => DrawerChange(m => m.Adjust(id, by));
+            view.Pressed += id => DrawerChange(m => m.Press(id) == WidgetPress.Changed);
+            view.HoldConfirmed += () => DrawerChange(m => m.ConfirmHold());
+            view.Sound += sound => _services.Sounds.Play(sound);
+            _drawerView = view;
+            _services.Sounds.SetActive(true);
+            _input.SetCapture(view.OnAction);
+            var w = (int)Math.Round(width * scale);
+            window.Show(view, new RectInt32(screen.X + screen.Width - w, screen.Y, w, screen.Height), slide: true);
+            // Without the front the controller would still be the game's, so the drawer doesn't stay up without it.
+            for (var i = 0; i < 4 && !window.HasFront && !IsDemo; i++)
+            {
+                await Task.Delay(120);
+                if (!ReferenceEquals(_drawerView, view)) return;
+                window.TakeFront();
+            }
+            var front = window.HasFront;
+            CrashLog.Note("In-game drawer", front ? "Opened with the front" : "Opened, but Windows kept the front with the game: closed again");
+            if (!front && !IsDemo)
+            {
+                HideDrawer(0);
+                OverToast("The drawer can't open over this game", ToastKind.Attention);
+                return;
+            }
+            if (!IsDemo && !_drawerHintShown && SHQueryUserNotificationState(out var state) == 0 && state == QunsRunningD3dFullScreen)
+            {
+                _drawerHintShown = true;
+                OverToast("If you can't see the drawer, set the game to Borderless or Windowed.", ToastKind.Attention);
+            }
+            await LoadDrawerImprovementsAsync(game, view);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write("In-game drawer", ex);
+            HideDrawer(over);
+        }
+    }
+
+    private OverGameWindow OverWindow()
+    {
+        if (_overGame is { } had) return had;
+        var window = new OverGameWindow("Game Atlas in game");
+        window.Key += (key, repeat) => _input.HandleKey(key, repeat);
+        window.LostFront += () => _ = OnDrawerLostFrontAsync();
+        return _overGame = window;
+    }
+
+    /// <summary>Alt+Tab, Game Bar or the Task Switcher over the drawer: it goes, and whatever is in front stays there.</summary>
+    private async Task OnDrawerLostFrontAsync()
+    {
+        if (IsDemo) return;
+        await Task.Delay(300); // Lossless Scaling restarting can take the front for a moment
+        if (_overGame is not { IsOpen: true } window || window.HasFront || _drawerClosing) return;
+        if (GameAtlas.Core.FrameGen.LsHotkey.ProcessName(GetForegroundWindow()) is null or LsLocator.ProcessName && window.TakeFront()) return;
+        CrashLog.Note("In-game drawer", "Another window came to the front: closed");
+        if (_quitCard is { } card) { card.Dismiss(); return; }
+        await CloseDrawerAsync(toGame: false);
+    }
+
+    /// <summary>Resume, B or the hold. The press is let go first, so the game doesn't see it as its own.</summary>
+    private async Task CloseDrawerAsync(bool toGame)
+    {
+        if (_drawerClosing || _drawerView is null) return;
+        _drawerClosing = true;
+        for (var i = 0; toGame && i < 20 && (_input.IsDown(GameAction.B) || _input.IsDown(GameAction.A)); i++) await Task.Delay(25);
+        var (game, over) = (_drawerGame, _drawerOver);
+        HideDrawer(toGame ? over : 0);
+        if (game is null || IsDemo) return;
+        if (toGame)
+        {
+            await Task.Delay(200);
+            var back = GetForegroundWindow() == over;
+            if (!back) { SetForegroundWindow(over); await Task.Delay(100); back = GetForegroundWindow() == over; }
+            CrashLog.Note("In-game drawer", back ? "Closed; the game has the front again" : "Closed; the game didn't get the front back");
+        }
+        await FinishDrawerImprovementsAsync(game, over, toGame);
+    }
+
+    private void HideDrawer(nint to)
+    {
+        _input.SetCapture(null);
+        _drawerView = null;
+        _overGame?.Hide(to);
+        if (!_windowActive) _services.Sounds.SetActive(false);
+        _drawerClosing = false;
+    }
+
+    private void OverToast(string message, ToastKind kind)
+    {
+        try { (_overlay ??= new()).Show(message, kind, _settings.NotificationPosition, TimeSpan.FromSeconds(4)); }
+        catch (Exception ex) { CrashLog.Write("Overlay toast", ex); }
+    }
+
+    // ---- Minimise ---------------------------------------------------------------------------------------------------------
+
+    /// <summary>#368: the game keeps running, minimised, and Game Atlas comes forward on Now playing.</summary>
+    private async Task MinimiseGameAsync()
+    {
+        var (game, over) = (_drawerGame, _drawerOver);
+        CrashLog.Note("In-game drawer", $"Minimise {game?.Title}");
+        _front.PlayerLeft();
+        // Game Atlas takes the front while it's still ours to give; the game then goes without taking it back.
+        BringToFront();
+        if (over != 0 && IsWindow(over) && !IsDemo) ShowWindow(over, 7 /* SW_SHOWMINNOACTIVE */);
+        HideDrawer(0);
+        if (game is not null) await FinishDrawerImprovementsAsync(game, over, inFront: false);
+    }
+
+    // ---- Improvements (#370) ------------------------------------------------------------------------------------------------
+
+    private WidgetModel? _drawerModel;
+    /// <summary>What LS's profile for the game holds, as far as known: an On/Off alone then needs no write (#202).</summary>
+    private FrameGenSettings? _drawerLsHas;
+    private bool _drawerWasOn, _drawerWrote, _drawerPending;
+    private int _drawerChange;
+
+    private async Task LoadDrawerImprovementsAsync(Game game, InGameDrawerView view)
+    {
+        _drawerModel = null;
+        _drawerPending = _drawerWrote = false;
+        if (!IsDemo)
+        {
+            await TakeWidgetProfilesAsync(); // the widget may have saved since Play
+            await RefreshLsAsync();
+        }
+        if (!ReferenceEquals(_drawerView, view)) return;
+        var status = LsNow;
+        var saved = _settings.FrameGenByGame.GetValueOrDefault(game.Id);
+        var follows = saved is { State: FrameGenState.FollowLsProfile };
+        var snapshot = status.Read?.Settings;
+        var has = LsScaling.ForGame(snapshot, game.Id);
+        _drawerLsHas = saved is not null && !follows ? LsScaling.Fill(saved, has).Normalized() : null;
+        _drawerModel = new WidgetModel(game.Title, follows ? null : saved, AntiCheat.Uses(saved?.AntiCheat ?? AntiCheatSetting.Auto, AntiCheatIn(game)),
+            status.Availability == LsAvailability.UnsupportedVersion, DisplayInfo.Environment(_drawerOver).RefreshRate is var hz and > 1 ? hz : null,
+            LsScaling.ChoicesFrom(snapshot), has);
+        _drawerWasOn = _drawerModel.Current.IsOn;
+        ShowDrawerImprovements(game);
+    }
+
+    private void ShowDrawerImprovements(Game game)
+    {
+        if (_drawerView is not { } view || _drawerModel is not { } model) return;
+        var status = LsNow;
+        var saved = _settings.FrameGenByGame.GetValueOrDefault(game.Id);
+        var filter = LsFilter.For(game.Id, _settings.GameExes);
+        var theirs = saved is { State: FrameGenState.FollowLsProfile } && status.Read?.Settings is { } snapshot
+            ? LsProfileSync.Followed(snapshot, saved, filter)?.Title ?? saved.LsProfileKey : null;
+        var (manual, manualProfile) = status.Availability == LsAvailability.UnsupportedVersion
+            ? LsManualSetup.Check(status.Read?.Settings, filter) : (LsManualState.NotSetUp, null);
+        var message = WidgetStates.Resolve(new WidgetFacts(BrokerStarting: false, GameRunning: true, ControlsEnabled: true, Availability: status.Availability,
+            SettingsDamaged: status.Corrupt, LsVersion: status.Version, UserProfileName: theirs, ExeKnown: IsDemo || StoredExe(game) is not null, SaveFailed: false,
+            BorderlessHintDue: false, FirstRun: false, Manual: manual, Filter: filter, ManualProfile: manualProfile?.Title));
+        view.SetImprovements(new DrawerImprovementsState(message.ShowsControls ? DrawerImprovements.Rows(model) : [],
+            message.State == WidgetState.Controls ? null : message.Title, message.Text, DrawerImprovements.Footer(game)));
+    }
+
+    /// <summary>◀, ▶, A or a held A on a row: shown and stored at once, and in Lossless Scaling a moment after the last press.</summary>
+    private void DrawerChange(Func<WidgetModel, bool> change)
+    {
+        if (_drawerGame is not { } game || _drawerModel is not { } model) return;
+        if (!change(model)) { _services.Sounds.Play(UiSound.Bump); return; }
+        _services.Sounds.Play(UiSound.Move);
+        _drawerPending = true;
+        _ = StoreDrawerChangeAsync(game, model, ++_drawerChange);
+    }
+
+    private async Task StoreDrawerChangeAsync(Game game, WidgetModel model, int change)
+    {
+        try
+        {
+            var stored = DrawerImprovements.ToStore(model, _settings.FrameGenByGame.GetValueOrDefault(game.Id));
+            model.MarkSaved(stored);
+            ShowDrawerImprovements(game);
+            _lsNotes.Remove(game.Id);
+            await ChangeSettingsAsync(_settings with { FrameGenByGame = new Dictionary<string, FrameGenSettings>(_settings.FrameGenByGame) { [game.Id] = stored } });
+            QueueFrameGen(game); // written after the game too, in case it can't be now
+            await Task.Delay(700); // several presses are one write
+            if (change == _drawerChange && _drawerView is not null) await ApplyDrawerChangeAsync(game, model, _overGame?.Hwnd ?? 0);
+        }
+        catch (Exception ex) { CrashLog.Write("In-game improvements", ex); }
+    }
+
+    /// <summary>The values into the game's LS profile, as the widget's helper does. <paramref name="keepFront"/>: the window LS mustn't take the front from.</summary>
+    private async Task ApplyDrawerChangeAsync(Game game, WidgetModel model, nint keepFront)
+    {
+        if (!_drawerPending || IsDemo || _lsBusy) return;
+        _drawerPending = false;
+        var values = model.Current;
+        if (WidgetModel.OnlyOnOff(_drawerLsHas, values)) return; // #202: the Scale hotkey does it when the game is back
+        if (!Ls.Status.CanWrite || Ls.Writer is not { } writer) return;
+        var target = new FrameGenTarget(game.Id, game.Title, LsFilter.For(game.Id, _settings.GameExes), values, _settings.LsProfileTitles.GetValueOrDefault(game.Id));
+        _lsBusy = true;
+        LsWriteResult result;
+        try { result = await writer.ApplyAsync(doc => { LsProfileSync.Sync(doc, target, out var changed); return changed; }); }
+        catch (Exception ex) { CrashLog.Write("LS settings", ex); result = LsWriteResult.Failed; }
+        finally { _lsBusy = false; }
+        CrashLog.Note("LS settings", $"From the drawer, {game.Title}: {result}");
+        if (result is LsWriteResult.Applied or LsWriteResult.NoChange) _drawerLsHas = values.Normalized();
+        if (result is not LsWriteResult.Applied) return;
+        _drawerWrote = true;
+        if (values.IsOn) await Ls.EnsureRunningAsync(keepFront);
+    }
+
+    /// <summary>The drawer has gone: what's not written yet is, and with the game in front LS scales, or stops, as chosen.</summary>
+    private async Task FinishDrawerImprovementsAsync(Game game, nint over, bool inFront)
+    {
+        if (_drawerModel is not { } model || IsDemo) return;
+        _drawerModel = null;
+        try
+        {
+            for (var i = 0; _lsBusy && i < 40; i++) await Task.Delay(100);
+            await ApplyDrawerChangeAsync(game, model, inFront ? over : 0);
+            var on = model.Current.IsOn;
+            if (!inFront)
+            {
+                if (on != _drawerWasOn) _toggleOnResume = on; // when Resume puts the game back in front
+                return;
+            }
+            if (Ls.Status.Install is not { } install || on && model.AntiCheat || !on && !_drawerWasOn) return;
+            var press = on ? LsHotkey.FallbackWait(model.Current.AutoScaleDelay, _drawerWrote) : TimeSpan.FromSeconds(1.5);
+            for (var attempt = 0; attempt < 2; attempt++)
+            {
+                var wait = attempt == 0 ? press : TimeSpan.FromSeconds(on ? 4 : 2);
+                var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, IsPlayingWindow, wait,
+                    on ? () => _dispatcher.TryEnqueue(() => ShowFrameGenNotice(wait)) : null));
+                if (result is not (LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront) || _overGame?.IsOpen == true) break;
+            }
+        }
+        catch (Exception ex) { CrashLog.Write("In-game improvements", ex); }
+    }
+
+    // ---- Demo (CI screenshots) ----------------------------------------------------------------------------------------------
+
+    /// <summary>--demo-ingame, --demo-ingame-improvements, --demo-ingame-quit: the drawer and a message over the demo's Home, standing in for a game.</summary>
+    private async Task DemoInGameAsync(Game game)
+    {
+        static bool Has(string flag) => Environment.GetCommandLineArgs().Any(a => a.Equals(flag, StringComparison.OrdinalIgnoreCase));
+        await Task.Delay(2500); // Home behind it is drawn
+        _drawerGame = game;
+        _drawerOver = _hwnd;
+        if (Has("--demo-ingame-quit")) { await AskOverGameAsync(QuitMessage.For(QuitResult.StillRunning, game.Title)!, _hwnd); return; }
+        _playStarted = DateTimeOffset.Now - new TimeSpan(1, 12, 9);
+        await OpenDrawerAsync(game, _hwnd);
+        if (Has("--demo-ingame-improvements"))
+        {
+            DrawerChange(m => m.Adjust(WidgetModel.FrameGenId, 1));
+            _drawerView?.ShowImprovements();
+        }
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct WindowRect { public int Left, Top, Right, Bottom; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out WindowRect rect);
+}

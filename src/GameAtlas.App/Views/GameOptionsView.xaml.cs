@@ -33,6 +33,10 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     public event Action<Game>? TuningRequested;
     public event Action<Game>? FavouriteToggled;
     public event Action<Game>? HideRequested;
+    /// <summary>#372: Add to collection: a tick changed; a null id is Favourites.</summary>
+    public event Action<Game, string?>? CollectionToggled;
+    /// <summary>#372: Add to collection › New collection, with this game in it.</summary>
+    public event Action<Game>? NewCollectionRequested;
     /// <summary>Move this to the Apps tab (#73): for a program a store lists as a game.</summary>
     public event Action<Game>? MoveToAppsRequested;
     /// <summary>#343: Launch directly, for a Steam non-Steam shortcut.</summary>
@@ -117,7 +121,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         _iconFocus = null;
         if (_page != Page.Main)
         {
-            var wasFrameGen = _page != Page.Main;
+            var wasFrameGen = _page is not (Page.Main or Page.Collections);
             _page = Page.Main;
             Hints.SetHints(MainHints);
             if (wasFrameGen) FrameGenDone?.Invoke();
@@ -137,7 +141,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     private async void SetGame(Game game)
     {
         var fresh = !ReferenceEquals(game, _game) && game.Id != _game?.Id;
-        if (fresh && _page != Page.Main) { _page = Page.Main; FrameGenDone?.Invoke(); }
+        if (fresh && _page != Page.Main) { var frameGen = _page != Page.Collections; _page = Page.Main; if (frameGen) FrameGenDone?.Invoke(); }
         _game = game;
         ShowHeader(game);
         Rebuild(resetFocus: fresh || !IsOpen);
@@ -228,6 +232,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         if (_page == Page.FrameGen) { List.SetRows(FrameGenPanelRows(game), resetFocus); return; }
         if (_page == Page.ExePick) { List.SetRows(ExePickRows(game), resetFocus); return; }
         if (_page == Page.ManualSetup) { List.SetRows(ManualSetupRows(game), resetFocus); return; }
+        if (_page == Page.Collections) { List.SetRows(CollectionRows(game, settings), resetFocus); return; } // #372
         var nowPlaying = NowPlaying is { } now && now.GameId == game.Id;
         var rows = new List<OptionRow>();
         if (nowPlaying)
@@ -236,7 +241,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             var played = NowPlaying!.Value.Played;
             var playedText = played.TotalHours >= 1 ? $"{(int)played.TotalHours} h {played.Minutes} m" : $"{Math.Max(1, played.Minutes)} m";
             rows.Add(new("resume", "Resume game") { Primary = true, Glyph = "\uE768", Detail = $"Now playing · {playedText}", Activate = () => ResumeRequested?.Invoke(game) });
-            rows.Add(new("closeGame", "Close game") { Glyph = "\uE711", Detail = "Unsaved progress may be lost", Activate = () => CloseGameRequested?.Invoke(game) });
+            rows.Add(new("closeGame", "Quit game") { Glyph = "\uE711", Detail = "Asks the game to close. Also closes its program.", Activate = () => CloseGameRequested?.Invoke(game) });
             rows.AddRange(Improvements(game));
             HideHeaderIcons();
             List.SetRows(rows, resetFocus);
@@ -247,6 +252,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
         {
             // Not installed: Install, then Library (Wrong game?, Move to Apps). Nothing to improve or manage yet.
             rows.Add(new("start", "Install") { Primary = true, Glyph = "\uE896", Detail = "The store installs it", Activate = () => LaunchRequested?.Invoke(game) });
+            rows.Add(AddToCollection(game, settings));
             rows.AddRange([AboutGame(game), WrongGame(game)]);
             rows.Add(MoveToApps(game));
             List.SetRows(rows, resetFocus);
@@ -267,6 +273,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
                 Activate = () => ChooseDiscRequested?.Invoke(game),
             });
         rows.AddRange(Improvements(game));
+        rows.Add(AddToCollection(game, settings)); // #372
         rows.Add(new("hide", "Hide from Home")
         {
             Section = "Library", Glyph = hidden ? "\uE7B3" : "\uED1A", Value = hidden ? "On" : "Off",
@@ -388,6 +395,28 @@ public sealed partial class GameOptionsView : UserControl, IInputView
                 Section = "Game improvements", Glyph = "\uE8A7", Opens = true, Detail = GameAtlas.Core.Ai.AutoSr.Detail,
                 Activate = () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri(GameAtlas.Core.Ai.AutoSr.SettingsUri)),
             };
+    }
+
+    /// <summary>#372: opens the tick list; says which collections the game is in.</summary>
+    private OptionRow AddToCollection(Game game, GameAtlasSettings settings) => new("collections", "Add to collection")
+    {
+        Section = "Library", Glyph = "\uE8F4", Opens = true,
+        Detail = GameAtlas.Core.Library.GameCollections.Names(settings, game.Id) is { } names ? $"In {names}" : "Not in a collection yet",
+        Activate = () => ShowPage(Page.Collections, resetFocus: true),
+    };
+
+    /// <summary>#372: Favourites, the player's collections and New collection. Each tick is saved at once.</summary>
+    private List<OptionRow> CollectionRows(Game game, GameAtlasSettings settings)
+    {
+        OptionRow Tick(string key, string name, bool on, string? id) => new(key, name)
+        {
+            Glyph = on ? "\uE73E" : "\uEA3A", GlyphColor = on ? Accent.Line : null, Value = on ? "Added" : null,
+            Activate = () => { App.Services.Sounds.Play(UiSound.Confirm); CollectionToggled?.Invoke(game, id); },
+        };
+        var rows = new List<OptionRow> { Tick("collection:favourites", "Favourites", settings.Favourites.Contains(game.Id), null) };
+        rows.AddRange(settings.Collections.Select(c => Tick("collection:" + c.Id, c.Name, c.Games.Contains(game.Id), c.Id)));
+        rows.Add(new("newCollection", "New collection") { Glyph = "\uE710", Activate = () => NewCollectionRequested?.Invoke(game) });
+        return rows;
     }
 
     private OptionRow MoveToApps(Game game) => new("toApps", "Move to Apps")

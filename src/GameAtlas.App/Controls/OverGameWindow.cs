@@ -1,0 +1,186 @@
+using System.Runtime.InteropServices;
+using GameAtlas.App.Services;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media;
+using Windows.Graphics;
+
+namespace GameAtlas.App.Controls;
+
+/// <summary>
+/// #367/#369: a window of Game Atlas's own on top of the running game, that takes the controller while it's there and hands
+/// it back to the game when it goes. The Game Atlas window is never brought forward. Hidden, it draws nothing and has no
+/// timer running.
+/// </summary>
+public sealed partial class OverGameWindow : IDisposable
+{
+    private readonly Window _window;
+    private readonly Grid _root = new() { Background = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 0x14, 0x17, 0x1E)) };
+    private readonly UserControl _focus = new() { IsTabStop = true, UseSystemFocusVisuals = false };
+    private EventHandler<object>? _slide;
+    private nint _dim;
+
+    public nint Hwnd { get; }
+    public bool IsOpen { get; private set; }
+
+    /// <summary>Another window came to the front while this was open (Alt+Tab, Game Bar).</summary>
+    public event Action? LostFront;
+    /// <summary>A key pressed while it's in front; true from the handler when it was used.</summary>
+    public event Func<Windows.System.VirtualKey, bool, bool>? Key;
+
+    public OverGameWindow(string title)
+    {
+        _focus.Content = _root;
+        _focus.KeyDown += (_, e) => { if (Key?.Invoke(e.Key, e.KeyStatus.WasKeyDown) == true) e.Handled = true; };
+        _window = new Window { Content = _focus, Title = title };
+        var app = _window.AppWindow;
+        app.IsShownInSwitchers = false;
+        var presenter = OverlappedPresenter.Create();
+        presenter.SetBorderAndTitleBar(false, false);
+        presenter.IsResizable = false;
+        presenter.IsMaximizable = false;
+        presenter.IsMinimizable = false;
+        presenter.IsAlwaysOnTop = true;
+        app.SetPresenter(presenter);
+        Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(_window);
+        SetWindowLongPtr(Hwnd, GwlExStyle, GetWindowLongPtr(Hwnd, GwlExStyle) | WsExToolWindow | WsExTopmost);
+        // Alt+F4 only hides it: the window is used again.
+        app.Closing += (_, e) => { if (IsOpen) { e.Cancel = true; LostFront?.Invoke(); } };
+        _window.Activated += (_, e) => { if (IsOpen && e.WindowActivationState == WindowActivationState.Deactivated) LostFront?.Invoke(); };
+    }
+
+    public double Scale => GetDpiForWindow(Hwnd) / 96.0;
+    public XamlRoot? XamlRoot => _focus.XamlRoot;
+
+    /// <summary>The whole screen the game is on, in physical pixels.</summary>
+    public static RectInt32 ScreenOf(nint game) =>
+        DisplayArea.GetFromWindowId(Microsoft.UI.Win32Interop.GetWindowIdFromWindow(game), DisplayAreaFallback.Primary).OuterBounds;
+
+    public static double ScaleOf(nint window) => GetDpiForWindow(window) is var dpi and > 0 ? dpi / 96.0 : 1;
+
+    /// <summary>
+    /// Puts <paramref name="content"/> on top at <paramref name="rect"/>. <paramref name="slide"/>: in from the right edge
+    /// over 180 ms, at once with Reduce motion. <paramref name="dim"/>: darkens the game to half behind it.
+    /// </summary>
+    public void Show(FrameworkElement content, RectInt32 rect, bool slide, float radius = 0, RectInt32? dim = null)
+    {
+        StopSlide();
+        _root.Children.Clear();
+        _root.Children.Add(content);
+        if (dim is { } d) ShowDim(d);
+        var animate = slide && Motion.Allowed;
+        var right = rect.X + rect.Width;
+        _window.AppWindow.MoveAndResize(animate ? new RectInt32(right - 1, rect.Y, rect.Width, rect.Height) : rect);
+        // Only the part that has slid in is shown, so nothing appears on a second screen to the right.
+        SetWindowRgn(Hwnd, animate ? CreateRectRgn(0, 0, 1, rect.Height)
+            : radius > 0 ? CreateRoundRectRgn(0, 0, rect.Width + 1, rect.Height + 1, (int)(radius * 2), (int)(radius * 2)) : 0, true);
+        IsOpen = true;
+        _window.AppWindow.Show(activateWindow: true);
+        SetWindowPos(Hwnd, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);
+        TakeFront();
+        if (!animate) return;
+        var started = System.Diagnostics.Stopwatch.StartNew();
+        _slide = (_, _) =>
+        {
+            var t = Math.Min(1, started.Elapsed.TotalMilliseconds / SlideMs);
+            var shown = Math.Max(1, (int)Math.Round(rect.Width * (1 - Math.Pow(1 - t, 3)))); // ease-out
+            SetWindowPos(Hwnd, 0, right - shown, rect.Y, 0, 0, SwpNoSize | SwpNoActivate | SwpNoZOrder);
+            SetWindowRgn(Hwnd, t < 1 ? CreateRectRgn(0, 0, shown, rect.Height) : 0, true);
+            if (t >= 1) StopSlide();
+        };
+        CompositionTarget.Rendering += _slide;
+    }
+
+    /// <summary>Another size for what's shown (the message, once its height is known).</summary>
+    public void Place(RectInt32 rect, float radius)
+    {
+        if (!IsOpen) return;
+        _window.AppWindow.MoveAndResize(rect);
+        SetWindowRgn(Hwnd, radius > 0 ? CreateRoundRectRgn(0, 0, rect.Width + 1, rect.Height + 1, (int)(radius * 2), (int)(radius * 2)) : 0, true);
+    }
+
+    private const double SlideMs = 180;
+
+    private void StopSlide()
+    {
+        if (_slide is null) return;
+        CompositionTarget.Rendering -= _slide;
+        _slide = null;
+    }
+
+    /// <summary>
+    /// In front, so Windows gives the controller to Game Atlas and not to the game. Windows only lets the program in front
+    /// hand that over, so its input state is borrowed for the one call when a plain request is refused.
+    /// </summary>
+    public bool TakeFront()
+    {
+        if (GetForegroundWindow() != Hwnd && !SetForegroundWindow(Hwnd))
+        {
+            var theirs = GetWindowThreadProcessId(GetForegroundWindow(), out _);
+            var ours = GetCurrentThreadId();
+            if (theirs != 0 && theirs != ours && AttachThreadInput(ours, theirs, true))
+            {
+                try { BringWindowToTop(Hwnd); SetForegroundWindow(Hwnd); }
+                finally { AttachThreadInput(ours, theirs, false); }
+            }
+        }
+        _focus.Focus(FocusState.Programmatic);
+        return HasFront;
+    }
+
+    public bool HasFront => GetForegroundWindow() == Hwnd;
+
+    /// <summary>Goes at once. <paramref name="to"/>: the game's window, which gets the front back first (0: whoever has it keeps it).</summary>
+    public void Hide(nint to)
+    {
+        if (!IsOpen) return;
+        IsOpen = false;
+        StopSlide();
+        if (to != 0 && HasFront) SetForegroundWindow(to);
+        _window.AppWindow.Hide();
+        if (_dim != 0) { DestroyWindow(_dim); _dim = 0; }
+        _root.Children.Clear(); // nothing left to draw while a game runs
+    }
+
+    /// <summary>A plain black window at half strength that takes no input.</summary>
+    private void ShowDim(RectInt32 r)
+    {
+        if (_dim != 0) DestroyWindow(_dim);
+        _dim = CreateWindowExW((uint)(WsExTopmost | WsExToolWindow | WsExNoActivate | WsExTransparent | WsExLayered), "STATIC", null, WsPopup | SsBlackRect,
+            r.X, r.Y, r.Width, r.Height, 0, 0, 0, 0);
+        if (_dim == 0) return;
+        SetLayeredWindowAttributes(_dim, 0, 128, LwaAlpha);
+        SetWindowPos(_dim, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
+    }
+
+    public void Dispose()
+    {
+        Hide(0);
+        try { _window.Close(); }
+        catch (Exception ex) { CrashLog.Write("In-game window", ex); }
+    }
+
+    private const int GwlExStyle = -20;
+    private const long WsExToolWindow = 0x80, WsExTopmost = 0x8, WsExNoActivate = 0x08000000, WsExTransparent = 0x20, WsExLayered = 0x80000;
+    private const uint WsPopup = 0x80000000, SsBlackRect = 4, LwaAlpha = 2;
+    private const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoZOrder = 0x4, SwpNoActivate = 0x10, SwpShowWindow = 0x40;
+    private static readonly nint HwndTopmost = -1;
+
+    [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint hwnd);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern long GetWindowLongPtr(nint hwnd, int index);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern long SetWindowLongPtr(nint hwnd, int index, long value);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
+    [DllImport("user32.dll")] private static extern int SetWindowRgn(nint hwnd, nint region, bool redraw);
+    [DllImport("gdi32.dll")] private static extern nint CreateRectRgn(int left, int top, int right, int bottom);
+    [DllImport("gdi32.dll")] private static extern nint CreateRoundRectRgn(int left, int top, int right, int bottom, int w, int h);
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool BringWindowToTop(nint hwnd);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint process);
+    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach, uint to, bool on);
+    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] private static extern bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
+    [DllImport("user32.dll")] private static extern bool DestroyWindow(nint hwnd);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint CreateWindowExW(uint exStyle, string cls, string? name, uint style, int x, int y, int w, int h, nint parent, nint menu, nint instance, nint param);
+}

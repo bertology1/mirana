@@ -131,7 +131,11 @@
 
             <!-- Uninstall (#267): hold A to confirm, over Game options. Built in code. -->
             <views:UninstallConfirmView x:Name="UninstallConfirm" Grid.RowSpan="2" Canvas.ZIndex="8" />
+            <!-- #372: the player's collections: name, edit and the tick list -->
+            <views:CollectionsView x:Name="Collections" Grid.RowSpan="2" Canvas.ZIndex="8" />
             <views:ChooseDiscView x:Name="ChooseDisc" Grid.RowSpan="2" Canvas.ZIndex="8" />
+            <!-- #369: a game that didn't close, or can't be closed. Built in code. -->
+            <views:QuitMessageView x:Name="QuitAsk" Grid.RowSpan="2" Canvas.ZIndex="8" />
             <views:TextSheetView x:Name="TextSheet" Grid.RowSpan="2" Canvas.ZIndex="8" />
             <views:SteamInstallView x:Name="SteamInstall" Grid.RowSpan="2" Canvas.ZIndex="8" />
 

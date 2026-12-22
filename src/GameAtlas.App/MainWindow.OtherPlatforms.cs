@@ -190,6 +190,7 @@ public sealed partial class MainWindow
             CrashLog.Note("Other platforms", "Launch: started as administrator through Windows");
             return;
         }
+        _launch?.AddStarted(process.Id); // #369
         _ = WatchOtherAsync(game, process);
     }
 

@@ -151,6 +151,9 @@ public sealed class AnalyticsService
 
     private (string GameId, DateTimeOffset Start, int? Battery, bool OnBattery, string? Profile)? _open;
 
+    /// <summary>#368: when the session being recorded for this game started, for the in-game drawer's clock; null for none.</summary>
+    public DateTimeOffset? SessionStart(string gameId) => _open is { } o && o.GameId == gameId ? o.Start : null;
+
     /// <summary>A game was launched: the session starts now.</summary>
     public void SessionStarted(Game game)
     {

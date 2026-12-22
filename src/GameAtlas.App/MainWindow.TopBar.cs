@@ -41,6 +41,8 @@ public sealed partial class MainWindow
     /// with the window's height; <see cref="PageLayout"/>), so the section tabs sit at the same spot on Home, Library,
     /// Apps and For You, lined up with each page's content margin. The pages start under the bar.
     /// </summary>
+    private Windows.Foundation.Size _dockCheckedAt;
+
     private void PlaceTopBar()
     {
         if (Shell.XamlRoot is null) return;
@@ -48,6 +50,7 @@ public sealed partial class MainWindow
         var size = Shell.XamlRoot.Size;
         if (size.Width <= 0) return;
         PageLayout.Update(size.Height);
+        if (size != _dockCheckedAt) { _dockCheckedAt = size; DockState.Update(_hwnd); } // #371: docking changes the resolution
         var top = PageLayout.TabsTop;
         var side = _current switch
         {

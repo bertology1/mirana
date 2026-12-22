@@ -104,6 +104,7 @@ public sealed partial class MainWindow : Window
         Library.LaunchRequested += Launch;
         Library.OptionsRequested += OpenGameOptions;
         Library.BackRequested += GoBack;
+        InitCollections(); // #372
         Apps.LaunchRequested += LaunchApp;
         Apps.BackRequested += GoBack;
         Apps.SettingsChange += (change, toast) => _ = ChangeAppsAsync(change, toast);
@@ -224,6 +225,7 @@ public sealed partial class MainWindow : Window
         _foreground.ForegroundWindowChanged += OnForegroundForFront; // #194
         InitFrameGen();
         InitInGameControls();
+        InitInGameDrawer(); // #366-#370
         InitTerms(); // #261
         Closed += (_, _) =>
         {
@@ -408,6 +410,8 @@ public sealed partial class MainWindow : Window
         }
         catch (Exception ex) { CrashLog.Write("Demo", ex); }
         RestyleAfterStart();
+        if (Environment.GetCommandLineArgs().Any(a => a.StartsWith("--demo-ingame", StringComparison.OrdinalIgnoreCase)) && games.FirstOrDefault(g => g.IsInstalled) is { } running)
+            _ = DemoInGameAsync(running); // #367-#370: CI screenshots
         if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-sync", StringComparison.OrdinalIgnoreCase)))
         {
             // CI screenshots of the library sync progress (#64): a sync frozen part-way, so the bar can be captured.
@@ -444,6 +448,7 @@ public sealed partial class MainWindow : Window
         HintsBar.TickerAwake(active); // #334: the ticker stands still while a game is in front
         if (active)
         {
+            _holds?.Stop(); // #367: only while the game is in front
             RefreshTicker();
             if (_restoreFullScreen)
             {
@@ -473,7 +478,7 @@ public sealed partial class MainWindow : Window
         else
         {
             _clock.Stop();
-            if (_launchedSinceActive) OnGameInFront();
+            if (_launchedSinceActive) { OnGameInFront(); WatchForDrawer(); }
             if (_launching && !_preparingLaunch) FadeOutSplash(); // the game has focus: fade to black, then stop
 
         }
@@ -493,6 +498,12 @@ public sealed partial class MainWindow : Window
     {
         InputRouter.NoteKey(e.Key); // #293: keycaps in the hints, the cursor hidden
         if (_dialog is not null) return; // let the dialog's text box have the keys
+        if (Collections.IsOpen)
+        {
+            // #372: while a name is typed, letters arrive as characters (Shell.CharacterReceived).
+            if (Collections.IsTyping ? Collections.OnKey(e.Key) : _input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true;
+            return;
+        }
         if (e.Key == Windows.System.VirtualKey.Escape && _drawers.IsOpen)
         {
             // Esc closes the drawer outright; B (and Backspace) go back a level first.
@@ -501,9 +512,9 @@ public sealed partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen || ChooseDisc.IsOpen || TextSheet.IsOpen) { if (_input.HandleKey(e.Key)) e.Handled = true; return; } // #261, #267, #308
+        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen) { if (_input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true; return; } // #261, #267, #308
         if (!_drawers.IsOpen && _current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
-        if (_input.HandleKey(e.Key)) e.Handled = true;
+        if (_input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true;
     }
 
     private void OnAction(GameAction action)
@@ -529,6 +540,16 @@ public sealed partial class MainWindow : Window
         if (UninstallConfirm.IsOpen)
         {
             UninstallConfirm.OnAction(action); // #267: nothing else takes input while it asks
+            return;
+        }
+        if (Collections.IsOpen)
+        {
+            Collections.OnAction(action); // #372: the collection dialogs keep the input until they close
+            return;
+        }
+        if (QuitAsk.IsOpen)
+        {
+            QuitAsk.OnAction(action); // #369: nothing else takes input while it asks
             return;
         }
         if (ChooseDisc.IsOpen)
@@ -803,7 +824,9 @@ public sealed partial class MainWindow : Window
         try
         {
             var games = AppsCatalog.Games(AllGames, _settings.KindOverrides);
-            Analytics.SetData(_services.Analytics.Input(games, _settings), _services.Analytics.Problem);
+            var input = _services.Analytics.Input(games, _settings);
+            Analytics.SetData(input, _services.Analytics.Problem);
+            RefreshLibraryStatuses(input); // #371: the Library's chips
         }
         catch (Exception ex) { CrashLog.Write("Analytics", ex); }
     }
@@ -889,8 +912,10 @@ public sealed partial class MainWindow : Window
     {
         next = KeepSquareChoice(next); // #328
         var profileChanged = next.Profile != _settings.Profile;
+        var categoriesChanged = next.Favourites != _settings.Favourites || next.Collections != _settings.Collections;
         _settings = next;
         _services.CurrentSettings = next;
+        if (categoriesChanged) Library.RefreshCategories(); // #371, #372
         Toasts.Position = next.NotificationPosition;
         ApplyLook(next);
         if (profileChanged) _ = RefreshProfileAsync();
@@ -1257,7 +1282,7 @@ public sealed partial class MainWindow : Window
         {
             await PrepareFrameGenAsync(game); // #123: LS running (hidden) before a frame generation game starts
             if (game.Other is not null && game.Launch is ExeLaunch other) await StartOtherAsync(game, other); // #319
-            else if (game.Shortcut is not null && game.Launch is ExeLaunch direct) await Task.Run(() => GameLauncher.StartDirect(direct)?.Dispose()); // #343
+            else if (game.Shortcut is not null && game.Launch is ExeLaunch direct) await Task.Run(() => { using var started = GameLauncher.StartDirect(direct); if (started is not null) _launch?.AddStarted(started.Id); }); // #343, #369
             else await Task.Run(() => GameLauncher.Launch(game.Launch));
             await _services.Library.MarkPlayedAsync(game.Id);
         }

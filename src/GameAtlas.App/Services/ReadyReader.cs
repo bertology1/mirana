@@ -44,7 +44,7 @@ public static class ReadyReader
         catch (Exception) { return null; }
     }
 
-    private static bool HasBattery()
+    internal static bool HasBattery()
     {
         try { return Windows.System.Power.PowerManager.BatteryStatus != Windows.System.Power.BatteryStatus.NotPresent; }
         catch (Exception) { return true; }

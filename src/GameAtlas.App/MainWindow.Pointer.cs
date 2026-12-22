@@ -20,7 +20,7 @@ public sealed partial class MainWindow
     {
         _input.SettingsRequested += () =>
         {
-            if (TermsOpen || SteamInstall.IsOpen || UninstallConfirm.IsOpen || ChooseDisc.IsOpen || TextSheet.IsOpen || _launching || _dialog is not null || _current == Settings) return;
+            if (TermsOpen || SteamInstall.IsOpen || UninstallConfirm.IsOpen || Collections.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen || _launching || _dialog is not null || _current == Settings) return;
             _services.Sounds.Play(UiSound.Open);
             CloseDrawers();
             LeaveTopBar();

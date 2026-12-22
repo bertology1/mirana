@@ -38,6 +38,13 @@ public sealed class GameFrontTracker
         _inFrontSince = null;
     }
 
+    /// <summary>#368: the player asked to leave the game (Minimise game): coming back counts, however early it is.</summary>
+    public void PlayerLeft()
+    {
+        _settled = true;
+        _inFrontSince = null;
+    }
+
     /// <summary>True once coming back to Game Atlas counts as the player coming back.</summary>
     public bool Settled(DateTimeOffset now) =>
         _settled || _inFrontSince is { } since && now - since >= SettleTime || now - _started >= GiveUpAfter;

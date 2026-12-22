@@ -56,7 +56,11 @@ public sealed partial class MainWindow
     private void OnGameExeResolved(Game game, GameWindowPicker.Seen picked)
     {
         MaybeBorderlessHint(game);
-        if (_lastLaunched?.Id == game.Id) _playingProcess = Path.GetFileNameWithoutExtension(picked.ExeName);
+        if (_lastLaunched?.Id == game.Id) {
+            _playingProcess = Path.GetFileNameWithoutExtension(picked.ExeName);
+            _launch?.AddFront(picked.ProcessId); // #369
+            WatchForDrawer();
+        }
         var stored = StoredExe(game);
         var learned = GameExeLookup.Learn(stored, picked.ExeName, picked.ExePath, picked.Title, DateTimeOffset.Now, File.Exists);
         if (learned == stored) return;

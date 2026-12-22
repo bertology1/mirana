@@ -28,7 +28,7 @@ public sealed class InputRouter
         (GamepadButtons.A, PadControl.A), (GamepadButtons.B, PadControl.B),
         (GamepadButtons.X, PadControl.X), (GamepadButtons.Y, PadControl.Y),
         (GamepadButtons.LeftShoulder, PadControl.LB), (GamepadButtons.RightShoulder, PadControl.RB),
-        (GamepadButtons.View, PadControl.View),
+        (GamepadButtons.View, PadControl.View), (GamepadButtons.Menu, PadControl.Menu),
         (GamepadButtons.DPadUp, PadControl.Up), (GamepadButtons.DPadDown, PadControl.Down),
         (GamepadButtons.DPadLeft, PadControl.Left), (GamepadButtons.DPadRight, PadControl.Right),
     ];
@@ -40,6 +40,35 @@ public sealed class InputRouter
     private bool _windowActive;
 
     public event Action<GameAction>? ActionRaised;
+
+    /// <summary>
+    /// #371: true while <see cref="ActionRaised"/> runs for a direction that's being held (a controller's or a key's
+    /// repeat), so a held press can stop at an edge where a new one goes further.
+    /// </summary>
+    public static bool IsRepeat { get; private set; }
+
+    /// <summary>#372: ☰ (Options, Plus) pressed. Only the collection name keyboard uses it, to create; elsewhere it does nothing (#294).</summary>
+    public event Action? MenuPressed;
+    private bool _menuDown;
+
+    /// <summary>
+    /// #367: while the in-game drawer (or its message) is in front every press goes to it and nothing else, and the
+    /// controllers are polled although the Game Atlas window isn't in front. Null gives input back.
+    /// </summary>
+    public void SetCapture(Action<GameAction>? to)
+    {
+        if (to is null && _capture is null) return;
+        _capture = to;
+        _held.Clear();
+        _pressedAt.Clear();
+        _holdRaised.Clear();
+        // What's still down from the game (View and Menu at least) only counts once it's been let go.
+        _ignoreUntil = _clock.ElapsedMilliseconds + 250;
+        UpdateTimer();
+    }
+
+    private Action<GameAction>? _capture;
+    private long _ignoreUntil;
 
     /// <summary>#292: Ctrl+, opens Settings (the cog in the top bar).</summary>
     public event Action? SettingsRequested;
@@ -136,7 +165,7 @@ public sealed class InputRouter
 
     private void UpdateTimer()
     {
-        var shouldRun = _windowActive && _pads.Count > 0;
+        var shouldRun = (_windowActive || _capture is not null) && _pads.Count > 0;
         if (shouldRun && !_timer.IsRunning) _timer.Start();
         else if (!shouldRun && _timer.IsRunning) _timer.Stop();
     }
@@ -144,11 +173,13 @@ public sealed class InputRouter
     private void Poll()
     {
         var pressed = new HashSet<GameAction>();
+        var menu = false;
         foreach (var pad in _pads)
         {
             if (Read(pad) is not { } r) continue;
             foreach (var control in r.Pressed)
-                if (control != PadControl.Menu) pressed.Add(Map(control)); // #294: ☰ (Options, Plus) does nothing
+                if (control != PadControl.Menu) pressed.Add(Map(control)); // #294: ☰ (Options, Plus) is no GameAction
+                else menu = true;
             if (r.LeftX < -Deadzone) pressed.Add(GameAction.Left);
             if (r.LeftX > Deadzone) pressed.Add(GameAction.Right);
             if (r.LeftY > Deadzone) pressed.Add(GameAction.Up);
@@ -162,18 +193,27 @@ public sealed class InputRouter
             }
             // #362: the labels follow the controller pressed last.
             if (r.AnyButton || moved) ControllerGlyphs.Use(pad.Family);
-            if (Math.Abs(r.RightY) > Deadzone) RightStick?.Invoke(r.RightY);
+            if (Math.Abs(r.RightY) > Deadzone && _capture is null) RightStick?.Invoke(r.RightY);
             var stickBefore = ControllerGlyphs.Mode;
             ControllerGlyphs.Tracker.Stick(r.LeftX, r.LeftY, Deadzone);
             ControllerGlyphs.Tracker.Stick(r.RightX, r.RightY, Deadzone);
             if (stickBefore != ControllerGlyphs.Mode) PointerCursor.KeyOrButton();
         }
 
+        if (menu && !_menuDown && _capture is null) MenuPressed?.Invoke();
+        _menuDown = menu;
+
         var now = _clock.ElapsedMilliseconds;
         foreach (var action in pressed)
         {
             if (!_held.TryGetValue(action, out var next))
             {
+                if (now < _ignoreUntil)
+                {
+                    _held[action] = long.MaxValue;
+                    _holdRaised.Add(action);
+                    continue;
+                }
                 _held[action] = now + RepeatDelayMs;
                 _pressedAt[action] = now;
                 Raise(action);
@@ -181,12 +221,12 @@ public sealed class InputRouter
             else if (!IsDirection(action) && !_holdRaised.Contains(action) && _pressedAt.TryGetValue(action, out var at) && now - at >= HoldMs)
             {
                 _holdRaised.Add(action);
-                Held?.Invoke(action);
+                if (_capture is null) Held?.Invoke(action);
             }
             else if (IsDirection(action) && now >= next)
             {
                 _held[action] = now + RepeatRateMs;
-                Raise(action);
+                Raise(action, repeat: true);
             }
         }
         foreach (var action in _held.Keys.Where(a => !pressed.Contains(a)).ToList())
@@ -202,13 +242,15 @@ public sealed class InputRouter
     /// Ctrl+F or / = Y (Search); Q/E = LB/RB; Z/C = LT/RT; the backquote key = View; Ctrl+, = Settings; Page Up and
     /// Page Down scroll. The X and Y letter keys and Tab do nothing. Returns true when the key was handled.
     /// </summary>
-    public bool HandleKey(VirtualKey key)
+    /// <param name="repeat">The key is being held down and repeats.</param>
+    public bool HandleKey(VirtualKey key, bool repeat = false)
     {
         // XAML may also translate controller buttons into Gamepad* keys; those are already polled.
         if (key is >= VirtualKey.GamepadA and <= VirtualKey.GamepadRightThumbstickLeft) return true;
         NoteKey(key);
         var ctrl = Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
             .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        if (_capture is not null && (ctrl || Action(key) is null)) return false;
         if (ctrl)
         {
             if (key == VirtualKey.F) { Raise(GameAction.Y); return true; }
@@ -217,7 +259,7 @@ public sealed class InputRouter
         }
         if (key is VirtualKey.PageUp or VirtualKey.PageDown) { ScrollRequested?.Invoke(key == VirtualKey.PageUp ? -1 : 1); return true; }
         if (Action(key) is not { } action) return false;
-        Raise(action);
+        Raise(action, repeat);
         return true;
     }
 
@@ -290,7 +332,12 @@ public sealed class InputRouter
         _ => GameAction.View,
     };
 
-    private void Raise(GameAction action) => ActionRaised?.Invoke(action);
+    private void Raise(GameAction action, bool repeat = false)
+    {
+        IsRepeat = repeat;
+        try { if (_capture is { } capture) capture(action); else ActionRaised?.Invoke(action); }
+        finally { IsRepeat = false; }
+    }
 
     private static bool IsDirection(GameAction a) => a is GameAction.Up or GameAction.Down or GameAction.Left or GameAction.Right;
 }

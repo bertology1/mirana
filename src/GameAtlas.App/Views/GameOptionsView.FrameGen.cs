@@ -24,7 +24,7 @@ public sealed record FrameGenInfo(
 /// </summary>
 public sealed partial class GameOptionsView
 {
-    private enum Page { Main, FrameGen, ExePick, ManualSetup }
+    private enum Page { Main, FrameGen, ExePick, ManualSetup, Collections }
 
     public const string AntiCheatWarning = "Lossless Scaling may not work with this game's anti-cheat, and its safety can't be guaranteed.";
     private static readonly TimeSpan HoldFor = TimeSpan.FromSeconds(1);
@@ -67,12 +67,13 @@ public sealed partial class GameOptionsView
         {
             Page.FrameGen => [("A", "Select"), ("◀▶", "Change"), ("Y", "Reset"), ("B", "Back")],
             Page.ExePick => [("A", "Select"), ("B", "Back")],
+            Page.Collections => [("A", "Add or remove"), ("B", "Back")], // #372
             _ => MainHints, // #279
         };
         Hints.SetHints(hints);
         if (_game is { } game) ShowHeader(game);
         Rebuild(resetFocus);
-        if (page == Page.Main && left != Page.Main) List.FocusKey("frameGen");
+        if (page == Page.Main && left != Page.Main) List.FocusKey(left == Page.Collections ? "collections" : "frameGen");
     }
 
     /// <summary>B inside a sub-page goes back one level; true when it did.</summary>
@@ -89,6 +90,7 @@ public sealed partial class GameOptionsView
         Page.FrameGen => "Frame generation",
         Page.ExePick => "Game exe",
         Page.ManualSetup => "Set up auto scale",
+        Page.Collections => "Add to collection",
         _ => "",
     };
 

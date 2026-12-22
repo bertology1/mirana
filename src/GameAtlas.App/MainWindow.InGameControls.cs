@@ -135,19 +135,7 @@ public sealed partial class MainWindow
         if (IsDemo || !_settingsLoaded) return;
         try
         {
-            var disk = await _services.Settings.LoadAsync();
-            // Only what the widget's helper changes. In-game controls is Game Atlas's own: never taken from the file (#214).
-            if (!SameProfiles(disk.FrameGenByGame, _settings.FrameGenByGame) || disk.WidgetTipShown != _settings.WidgetTipShown)
-            {
-                _settings = _settings with
-                {
-                    FrameGenByGame = disk.FrameGenByGame,
-                    WidgetTipShown = disk.WidgetTipShown || _settings.WidgetTipShown,
-                };
-                _services.CurrentSettings = _settings;
-                RefreshSettings();
-                if (GameOptions.IsOpen) GameOptions.Refresh(null);
-            }
+            await TakeWidgetProfilesAsync();
         }
         catch (Exception ex) { CrashLog.Write("Widget settings", ex); }
         try
@@ -156,6 +144,24 @@ public sealed partial class MainWindow
             MaybeAskInGameControls();
         }
         catch (Exception ex) { CrashLog.Write("Back from the widget", ex); }
+    }
+
+    /// <summary>The profiles the widget saved, from the file. Also before the in-game drawer shows them (#370).</summary>
+    private async Task TakeWidgetProfilesAsync()
+    {
+        var disk = await _services.Settings.LoadAsync();
+        // Only what the widget's helper changes. In-game controls is Game Atlas's own: never taken from the file (#214).
+        if (!SameProfiles(disk.FrameGenByGame, _settings.FrameGenByGame) || disk.WidgetTipShown != _settings.WidgetTipShown)
+        {
+            _settings = _settings with
+            {
+                FrameGenByGame = disk.FrameGenByGame,
+                WidgetTipShown = disk.WidgetTipShown || _settings.WidgetTipShown,
+            };
+            _services.CurrentSettings = _settings;
+            RefreshSettings();
+            if (GameOptions.IsOpen) GameOptions.Refresh(null);
+        }
     }
 
     private static bool SameProfiles(IReadOnlyDictionary<string, FrameGenSettings> a, IReadOnlyDictionary<string, FrameGenSettings> b) =>

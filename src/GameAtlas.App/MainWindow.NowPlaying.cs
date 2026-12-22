@@ -7,7 +7,7 @@ using GameAtlas.Core.Navigation;
 namespace GameAtlas.App;
 
 /// <summary>
-/// Coming back to Game Atlas mid-game: Game options opens on Now playing, with Resume and Close game. The running
+/// Coming back to Game Atlas mid-game: Game options opens on Now playing, with Resume and Quit game. The running
 /// game is known by its program name, worked out when it launched.
 /// </summary>
 public sealed partial class MainWindow
@@ -22,7 +22,7 @@ public sealed partial class MainWindow
     private void InitNowPlaying()
     {
         GameOptions.ResumeRequested += _ => ResumeGame();
-        GameOptions.CloseGameRequested += game => _ = CloseRunningGameAsync(game);
+        GameOptions.CloseGameRequested += game => { CloseGameOptions(); _ = QuitGameAsync(game, 0); }; // #369
         Settings.NowPlayingPreviewRequested += PreviewNowPlaying;
     }
 
@@ -35,13 +35,17 @@ public sealed partial class MainWindow
         _toggleOnResume = null;
         _earlyReturn++;
         GameOptions.NowPlaying = null;
+        TrackProcesses(game); // #369
         WatchLaunch(game); // #127: the game's real exe
     }
 
     /// <summary>Follows the front after Play (hooked up with the foreground watcher).</summary>
     private void OnForegroundForFront(nint hwnd)
     {
-        if (_launchedSinceActive) _front.Foreground(IsPlayingWindow(hwnd), DateTimeOffset.Now);
+        if (!_launchedSinceActive) return;
+        var isGame = IsPlayingWindow(hwnd);
+        _front.Foreground(isGame, DateTimeOffset.Now);
+        if (isGame) WatchForDrawer(); // #367
     }
 
     /// <summary>Not the game: Game Atlas itself, Game Bar, launchers, the shell, Lossless Scaling.</summary>
@@ -155,33 +159,6 @@ public sealed partial class MainWindow
         if (w == IntPtr.Zero || !IsWindow(w)) { ShowToast("Couldn't find the game's window"); return; }
         if (IsIconic(w)) ShowWindow(w, 9 /* SW_RESTORE */);
         SetForegroundWindow(w);
-    }
-
-    private async Task CloseRunningGameAsync(Game game)
-    {
-        CloseGameOptions();
-        var name = _playingProcess;
-        await Task.Run(() =>
-        {
-            if (name is not { Length: > 0 }) return;
-            foreach (var p in Process.GetProcessesByName(name))
-            {
-                using (p)
-                {
-                    try
-                    {
-                        if (p.CloseMainWindow() && p.WaitForExit(5000)) continue;
-                        p.Kill();
-                    }
-                    catch (Exception) { }
-                }
-            }
-        });
-        GameOptions.NowPlaying = null;
-        _launchedSinceActive = false;
-        _services.Analytics.SessionEnded();
-        ShowToast($"{game.Title} closed");
-        OnBackFromGame();
     }
 
     /// <summary>Demo only (CI screenshots): Game options as it opens when you come back mid-game.</summary>

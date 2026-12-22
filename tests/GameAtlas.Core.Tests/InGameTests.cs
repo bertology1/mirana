@@ -1,0 +1,192 @@
+using GameAtlas.Core.FrameGen;
+using GameAtlas.Core.InGame;
+using GameAtlas.Core.Models;
+using GameAtlas.Core.Navigation;
+
+namespace GameAtlas.Core.Tests;
+
+/// <summary>#366-#370: the in-game drawer's rules.</summary>
+public class InGameTests
+{
+    private static readonly DateTimeOffset T = new(2026, 12, 22, 15, 0, 0, TimeSpan.Zero);
+    private static DateTimeOffset At(double seconds) => T.AddSeconds(seconds);
+
+    [Fact]
+    public void The_hold_fires_once_after_half_a_second()
+    {
+        var h = new MenuHold();
+        Assert.False(h.Update(true, At(0)));
+        Assert.False(h.Update(true, At(0.4)));
+        Assert.True(h.Update(true, At(0.5)));
+        Assert.False(h.Update(true, At(5)));
+        Assert.False(h.Update(false, At(5.1)));
+        Assert.False(h.Update(true, At(5.2)));
+        Assert.True(h.Update(true, At(5.8)));
+    }
+
+    [Fact]
+    public void A_short_press_never_fires()
+    {
+        var h = new MenuHold();
+        h.Update(true, At(0));
+        h.Update(false, At(0.3));
+        Assert.False(h.Update(true, At(0.6)));
+    }
+
+    [Theory]
+    [InlineData(0x01, 64, true, 9)]   // DualSense, USB
+    [InlineData(0x01, 10, true, 6)]   // DualSense, Bluetooth, short report
+    [InlineData(0x01, 78, true, 6)]   // the same, padded by Windows
+    [InlineData(0x31, 78, true, 10)]  // DualSense, Bluetooth, full report
+    [InlineData(0x01, 64, false, 6)]  // DualShock 4, USB
+    [InlineData(0x11, 78, false, 8)]  // DualShock 4, Bluetooth, full report
+    public void Create_and_Options_are_read_from_each_report(byte id, int length, bool dualSense, int at)
+    {
+        var report = new byte[length];
+        report[0] = id;
+        Assert.False(SonyReport.BothDown(report, dualSense));
+        report[at] = 0x10;
+        Assert.False(SonyReport.BothDown(report, dualSense));
+        report[at] = 0x30;
+        Assert.True(SonyReport.BothDown(report, dualSense));
+    }
+
+    [Fact]
+    public void Other_reports_say_nothing()
+    {
+        Assert.Null(SonyReport.BothDown(new byte[] { 0x05, 0, 0, 0, 0, 0, 0xFF, 0xFF }, true));
+        Assert.Null(SonyReport.BothDown(new byte[] { 0x01, 0 }, true));
+    }
+
+    [Fact]
+    public void The_clock_counts_hours_past_a_day()
+    {
+        Assert.Equal("0:00:07", SessionClock.Text(TimeSpan.FromSeconds(7)));
+        Assert.Equal("1:24:09", SessionClock.Text(new TimeSpan(1, 24, 9)));
+        Assert.Equal("26:00:00", SessionClock.Text(TimeSpan.FromHours(26)));
+        Assert.Equal("0:00:00", SessionClock.Text(TimeSpan.FromSeconds(-3)));
+    }
+
+    // ---- What a launch started ------------------------------------------------------------------------------------------
+
+    private static ProcessEntry P(int id, int parent, string name, double? at = null) => new(id, parent, name, at is { } s ? At(s) : null);
+
+    private static readonly ProcessEntry[] Before = [P(100, 1, "explorer", -900), P(200, 100, "steam", -800), P(300, 100, "chrome", -700)];
+
+    private static int[] Ids(LaunchedProcesses l, ProcessEntry[] now, string? game) => l.Running(now, game).Select(p => p.Id).ToArray();
+
+    [Fact]
+    public void A_store_game_closes_with_its_launcher_and_children_but_never_the_store()
+    {
+        var l = new LaunchedProcesses("g", Before, T);
+        ProcessEntry[] now = [.. Before, P(210, 200, "steamwebhelper", 1), P(400, 200, "GameLauncher", 2), P(401, 400, "Game", 5), P(402, 401, "UnityCrashHandler64", 6)];
+        Assert.Equal([402, 401, 400], Ids(l, now, "Game")); // children first
+    }
+
+    [Fact]
+    public void A_store_started_by_the_launch_is_left_open()
+    {
+        var l = new LaunchedProcesses("g", [Before[0]], T);
+        ProcessEntry[] now = [Before[0], P(200, 100, "steam", 1), P(400, 200, "Game", 5)];
+        Assert.Equal([400], Ids(l, now, "Game"));
+    }
+
+    [Fact]
+    public void Something_already_running_is_never_closed()
+    {
+        ProcessEntry[] before = [.. Before, P(500, 100, "Game", -60)];
+        var l = new LaunchedProcesses("g", before, T);
+        l.AddFront(500);
+        l.AddFront(300);
+        Assert.Empty(l.Running(before, "Game"));
+        Assert.True(l.WasRunning(before, "Game"));
+        // A new process that got the old number is the launch's own.
+        Assert.Equal([500], Ids(l, [.. Before, P(500, 200, "Game", 4)], "Game"));
+    }
+
+    [Fact]
+    public void A_program_that_ended_leaves_its_children_to_close()
+    {
+        var l = new LaunchedProcesses("g", Before, T);
+        l.AddStarted(600);
+        Assert.Equal([601], Ids(l, [.. Before, P(601, 600, "duck", 3)], null));
+    }
+
+    [Fact]
+    public void An_unrelated_program_opened_during_play_stays()
+    {
+        var l = new LaunchedProcesses("g", Before, T);
+        l.AddStarted(600);
+        ProcessEntry[] now = [.. Before, P(600, 100, "duck", 1), P(700, 100, "notepad", 30), P(701, 300, "chrome", 40)];
+        Assert.Equal([600], Ids(l, now, "duck"));
+    }
+
+    [Fact]
+    public void A_reused_parent_number_is_not_a_parent()
+    {
+        var l = new LaunchedProcesses("g", Before, T);
+        ProcessEntry[] now = [.. Before, P(700, 1, "other", 50), P(400, 700, "Game", 5)];
+        Assert.Equal([400], Ids(l, now, "Game"));
+    }
+
+    // ---- Messages -------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Force_quit_needs_the_hold_and_isnt_focused()
+    {
+        var m = QuitMessage.For(QuitResult.StillRunning, "Hades")!;
+        Assert.Equal("Hades didn’t close", m.Title);
+        Assert.Equal(QuitAnswer.Keep, m.Press());
+        Assert.True(m.Move(1));
+        Assert.Null(m.Press());
+        Assert.Null(m.Tick(TimeSpan.FromSeconds(0.5), true));
+        Assert.Null(m.Tick(TimeSpan.FromSeconds(0.6), false));
+        Assert.Null(m.Tick(TimeSpan.FromSeconds(2), true)); // let go: the hold starts over
+        m.Press();
+        Assert.Equal(QuitAnswer.Force, m.Tick(TimeSpan.FromSeconds(1), true));
+    }
+
+    [Fact]
+    public void Only_a_closed_game_is_called_closed()
+    {
+        Assert.Null(QuitMessage.For(QuitResult.Closed, "Hades"));
+        Assert.Equal(QuitAnswer.Keep, QuitMessage.For(QuitResult.Elevated, "Hades")!.Focused.Answer);
+        Assert.DoesNotContain(QuitMessage.For(QuitResult.Elevated, "Hades")!.Buttons, b => b.Answer == QuitAnswer.Force);
+        foreach (var r in Enum.GetValues<QuitResult>())
+            Assert.Equal(r == QuitResult.Closed, QuitMessage.Line(r, "Hades") == "Hades closed");
+    }
+
+    [Fact]
+    public void Leaving_on_purpose_counts_before_the_game_settles()
+    {
+        var f = new GameFrontTracker();
+        f.Start(T);
+        f.Foreground(true, At(1));
+        Assert.False(f.Settled(At(2)));
+        f.PlayerLeft();
+        Assert.True(f.Settled(At(2)));
+    }
+
+    // ---- Improvements ---------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public void Improvements_are_the_widgets_rows_without_save_and_tuning()
+    {
+        var model = new WidgetModel("Hades", null, antiCheat: false);
+        var rows = DrawerImprovements.Rows(model);
+        Assert.Equal(model.Rows.Select(r => r.Id).Where(i => i is not ("save" or "tuning")), rows.Select(r => r.Row.Id));
+        Assert.Equal(DrawerImprovements.FrameGeneration, rows[0].Section);
+        Assert.Contains(rows, r => r.Section == DrawerImprovements.Scaling);
+    }
+
+    [Fact]
+    public void A_change_keeps_the_anti_cheat_answer_and_delay()
+    {
+        var previous = FrameGenSettings.Defaults with { AntiCheat = AntiCheatSetting.No, AutoScaleDelay = 4 };
+        var model = new WidgetModel("Hades", previous, antiCheat: false);
+        model.Press(WidgetModel.FrameGenId);
+        var stored = DrawerImprovements.ToStore(model, previous);
+        Assert.True(stored.IsOn);
+        Assert.Equal((AntiCheatSetting.No, 4), (stored.AntiCheat, stored.AutoScaleDelay));
+    }
+}

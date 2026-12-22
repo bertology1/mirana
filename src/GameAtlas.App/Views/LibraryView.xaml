@@ -8,45 +8,70 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <!-- #152: the view pills (LT/RT) at the shared spot, 24 px under the tabs. No page title: the tab and the pill
-             say where you are; the sort (Y) is in the hint bar. -->
-        <Grid x:Name="PillRow" Margin="64,24,64,0">
-            <controls:ViewPills x:Name="Pills" />
+        <!-- #371: the chips that narrow a category (All, Not played, In progress, Beaten), with the sort at the right.
+             Each has its own column, so they never overlap; the chips scroll sideways when they don't fit. -->
+        <Grid x:Name="ChipRow" ColumnSpacing="24">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ScrollViewer x:Name="ChipScroller" HorizontalScrollMode="Auto" HorizontalScrollBarVisibility="Hidden"
+                          VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+                <StackPanel x:Name="ChipHost" Orientation="Horizontal" Spacing="4" />
+            </ScrollViewer>
+            <TextBlock x:Name="SortText" Grid.Column="1" VerticalAlignment="Center" Tapped="SortText_Tapped" />
         </Grid>
 
-        <!-- #307: on the Other platforms pill, a row of platform chips ("All 169", "PS1 42"…) narrows it further.
-             LT/RT step through them before moving to the next pill; the chips can also be tapped. -->
-        <StackPanel x:Name="PlatformRow" Grid.Row="1" Orientation="Horizontal" Spacing="10" Visibility="Collapsed" />
-        <!-- #310: under the Updates pill: "3 games · 4.8 GB to download". -->
-        <TextBlock x:Name="UpdatesLine" Grid.Row="1" Visibility="Collapsed" />
+        <!-- #371: the category's name (a store's logo) and how many games it has. -->
+        <Grid x:Name="HeadingRow" Grid.Row="1" ColumnSpacing="18" HorizontalAlignment="Left">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <ContentControl x:Name="HeadingLogo" IsTabStop="False" VerticalAlignment="Center" />
+            <TextBlock x:Name="HeadingName" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock x:Name="HeadingCount" Grid.Column="1" VerticalAlignment="Bottom" />
+        </Grid>
 
-        <!-- #117: the grid starts 24 px under the pills, at 164 px from the top (#152), and fades through an opacity mask (EdgeFade): no solid strip
-             over it, so the backdrop shows through the fade. -->
-        <!-- ItemsRepeater virtualizes: only visible tiles exist and decode artwork. -->
-        <!-- The space around the grid is the repeater's margin, not the scroller's padding: the scroller clips at its
-             padding, which cut off the focused tile's ring and glow at the edges. The top and bottom keep at least the
-             grid rule's 16 px focus padding (#61). -->
-        <ScrollViewer x:Name="Scroller" Grid.Row="2"
+        <!-- #307: in Other platforms, its platforms ("All 169", "PS1 42"…), reached with ▲ from the first row. -->
+        <ScrollViewer x:Name="PlatformScroller" Grid.Row="2" Visibility="Collapsed" HorizontalScrollMode="Auto"
+                      HorizontalScrollBarVisibility="Hidden" VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
+            <StackPanel x:Name="PlatformRow" Orientation="Horizontal" Spacing="4" />
+        </ScrollViewer>
+
+        <!-- #117: the grid fades through an opacity mask (EdgeFade): no solid strip over it, so the backdrop shows
+             through the fade. ItemsRepeater virtualizes: only visible tiles exist and decode artwork. The space round
+             the grid is the repeater's margin, not the scroller's padding: the scroller clips at its padding, which cut
+             off the focused tile's ring and glow at the edges (#61). -->
+        <ScrollViewer x:Name="Scroller" Grid.Row="3"
                       VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled">
-            <ItemsRepeater x:Name="Repeater" Margin="64,24,64,32" ElementPrepared="Repeater_ElementPrepared">
+            <ItemsRepeater x:Name="Repeater" Margin="224,24,64,32" ElementPrepared="Repeater_ElementPrepared">
                 <ItemsRepeater.Layout>
-                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="48" MinColumnSpacing="40"
-                                       ItemsStretch="None" MaximumRowsOrColumns="7" />
+                    <UniformGridLayout x:Name="GridLayout" MinRowSpacing="32" MinColumnSpacing="40"
+                                       ItemsStretch="None" MaximumRowsOrColumns="6" />
                 </ItemsRepeater.Layout>
                 <ItemsRepeater.ItemTemplate>
                     <DataTemplate>
-                        <controls:GameTile DecodeWidth="300" />
+                        <controls:LibraryCell />
                     </DataTemplate>
                 </ItemsRepeater.ItemTemplate>
             </ItemsRepeater>
         </ScrollViewer>
-        <TextBlock x:Name="EmptyText" Grid.Row="2" Text="No games here." HorizontalAlignment="Center"
+        <TextBlock x:Name="EmptyText" Grid.Row="3" Text="No games here." HorizontalAlignment="Center"
                    VerticalAlignment="Center" Visibility="Collapsed" />
 
-        <controls:HintsBar x:Name="Hints" Grid.Row="3" HidesWhenCovered="True" />
+        <!-- #372: a collection with nothing in it: one button. -->
+        <StackPanel x:Name="EmptyCollection" Grid.Row="3" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+
+        <!-- The open rail dims everything but itself and the prompts. -->
+        <Border x:Name="Scrim" Grid.RowSpan="4" Background="#8C06080C" Opacity="0" IsHitTestVisible="False" Tapped="Scrim_Tapped" />
+        <controls:LibraryRailView x:Name="Rail" Grid.RowSpan="4" HorizontalAlignment="Left" VerticalAlignment="Stretch" />
+
+        <controls:HintsBar x:Name="Hints" Grid.Row="4" HidesWhenCovered="True" />
     </Grid>
 </UserControl>

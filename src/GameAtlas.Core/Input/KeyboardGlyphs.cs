@@ -24,7 +24,9 @@ public static class KeyboardGlyphs
         "LT" => "Z",
         "RT" => "C",
         "⧉" => "`",
+        "☰" => "Enter", // #372: only the collection name keyboard uses it (Create)
         "◀▶" => "← →",
+        "◀" => "←",
         _ => button,
     };
 

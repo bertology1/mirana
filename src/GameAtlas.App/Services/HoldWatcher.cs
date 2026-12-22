@@ -1,0 +1,214 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using GameAtlas.Core.InGame;
+using Microsoft.UI.Dispatching;
+using Microsoft.Win32.SafeHandles;
+using Windows.Gaming.Input;
+
+namespace GameAtlas.App.Services;
+
+/// <summary>
+/// #366/#367: sees View + Menu (Create + Options) held while a game is in front. Windows.Gaming.Input only reports to the
+/// program in front, so Xbox-class controllers are read with XInput and PlayStation ones from their input reports, both of
+/// which reach a program in the background. Ten looks a second, and only while a game started from Game Atlas is running;
+/// stopped, it holds nothing open. Which way saw the hold goes in the log.
+/// </summary>
+public sealed partial class HoldWatcher : IDisposable
+{
+    private const int PollMs = 100;
+    private readonly DispatcherQueueTimer _timer;
+    private readonly MenuHold _hold = new();
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly bool[] _connected = new bool[4];
+    private readonly List<SonyPad> _sony = [];
+    private long _lookedAt = -10_000;
+    private string? _source;
+
+    /// <summary>Held for half a second. UI thread.</summary>
+    public event Action<string>? Held;
+    /// <summary>Every look, about ten a second, for what else has to be checked while a game runs.</summary>
+    public event Action? Looked;
+
+    public HoldWatcher(DispatcherQueue dispatcher)
+    {
+        _timer = dispatcher.CreateTimer();
+        _timer.Interval = TimeSpan.FromMilliseconds(PollMs);
+        _timer.Tick += (_, _) => Look();
+    }
+
+    public bool Running => _timer.IsRunning;
+
+    public void Start()
+    {
+        if (_timer.IsRunning) return;
+        _lookedAt = -10_000;
+        _timer.Start();
+        CrashLog.Note("In-game drawer", "Watching for View + Menu");
+    }
+
+    public void Stop()
+    {
+        if (!_timer.IsRunning) return;
+        _timer.Stop();
+        CloseSony();
+        CrashLog.Note("In-game drawer", "Stopped watching");
+    }
+
+    private void Look()
+    {
+        try
+        {
+            // An empty XInput slot is slow to ask, and a controller can connect mid-game: those every 3 seconds.
+            var refresh = _clock.ElapsedMilliseconds - _lookedAt >= 3000;
+            if (refresh) { _lookedAt = _clock.ElapsedMilliseconds; FindSony(); }
+            _source = null;
+            for (var i = 0; i < _connected.Length; i++)
+            {
+                if (!_connected[i] && !refresh) continue;
+                _connected[i] = XInputGetState((uint)i, out var state) == 0;
+                if (_connected[i] && (state.Buttons & BackAndStart) == BackAndStart) _source = "XInput";
+            }
+            if (_source is null && _sony.Any(s => s.BothDown)) _source = "PlayStation input report";
+            if (_source is null && Gamepad.Gamepads.Any(g => { try { return (g.GetCurrentReading().Buttons & ViewAndMenu) == ViewAndMenu; } catch (Exception) { return false; } }))
+                _source = "Windows.Gaming.Input";
+            if (_hold.Update(_source is not null, DateTimeOffset.Now)) Held?.Invoke(_source!);
+        }
+        catch (Exception ex) { CrashLog.Write("Hold watcher", ex); }
+        Looked?.Invoke();
+    }
+
+    public void Dispose() => Stop();
+
+    // ---- XInput -----------------------------------------------------------------------------------------------------------
+
+    private const ushort BackAndStart = 0x0030;
+    private const GamepadButtons ViewAndMenu = GamepadButtons.View | GamepadButtons.Menu;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct XInputState { public uint Packet; public ushort Buttons; public byte LeftTrigger, RightTrigger; public short LeftX, LeftY, RightX, RightY; }
+
+    [DllImport("xinput1_4.dll")] private static extern uint XInputGetState(uint user, out XInputState state);
+
+    // ---- PlayStation controllers --------------------------------------------------------------------------------------------
+
+    private void FindSony()
+    {
+        var found = SonyPaths();
+        foreach (var gone in _sony.Where(s => s.Ended || !found.Any(f => f.Path == s.Path)).ToList()) { gone.Dispose(); _sony.Remove(gone); }
+        foreach (var (path, product) in found)
+            if (!_sony.Any(s => s.Path == path) && SonyPad.Open(path, SonyReport.IsDualSense(product)) is { } pad) _sony.Add(pad);
+    }
+
+    private void CloseSony()
+    {
+        foreach (var s in _sony) s.Dispose();
+        _sony.Clear();
+    }
+
+    /// <summary>The game controllers Sony made that Windows lists as raw input devices.</summary>
+    private static List<(string Path, int Product)> SonyPaths()
+    {
+        var result = new List<(string, int)>();
+        var each = (uint)Marshal.SizeOf<RawDevice>();
+        uint count = 0;
+        if (GetRawInputDeviceList(null, ref count, each) != 0 || count == 0) return result;
+        var devices = new RawDevice[count];
+        var got = GetRawInputDeviceList(devices, ref count, each);
+        if (got is 0 or uint.MaxValue) return result;
+        for (var i = 0; i < got; i++)
+        {
+            if (devices[i].Type != RimTypeHid) continue;
+            var info = new byte[32]; // RID_DEVICE_INFO: size, type, then vendor, product, version, usage page and usage
+            BitConverter.GetBytes(info.Length).CopyTo(info, 0);
+            var size = (uint)info.Length;
+            if (GetRawInputDeviceInfoW(devices[i].Handle, RidiDeviceInfo, info, ref size) is 0 or uint.MaxValue) continue;
+            if (BitConverter.ToInt32(info, 8) != SonyReport.Vendor || BitConverter.ToUInt16(info, 20) != 1 || BitConverter.ToUInt16(info, 22) is not (4 or 5)) continue;
+            var name = new byte[1024];
+            size = (uint)name.Length / 2;
+            if (GetRawInputDeviceInfoW(devices[i].Handle, RidiDeviceName, name, ref size) is 0 or uint.MaxValue) continue;
+            result.Add((System.Text.Encoding.Unicode.GetString(name).Split('\0')[0], BitConverter.ToInt32(info, 12)));
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// One controller, read on its own thread: one fresh report every 90 ms, not the hundreds a second it sends, so this
+    /// costs next to nothing while a game runs. The game keeps reading it as before (the device is shared).
+    /// </summary>
+    private sealed class SonyPad : IDisposable
+    {
+        private readonly SafeFileHandle _file;
+        private readonly bool _dualSense;
+        private readonly int _length;
+        private volatile bool _both, _stop, _ended;
+
+        public string Path { get; }
+        public bool BothDown => _both && !_ended;
+        public bool Ended => _ended;
+
+        private SonyPad(string path, SafeFileHandle file, int length, bool dualSense)
+        {
+            (Path, _file, _length, _dualSense) = (path, file, length, dualSense);
+            new Thread(Read) { IsBackground = true, Name = "PlayStation controller", Priority = ThreadPriority.BelowNormal }.Start();
+        }
+
+        public static SonyPad? Open(string path, bool dualSense)
+        {
+            var file = CreateFileW(path, GenericRead, ShareReadWrite, 0, OpenExisting, 0, 0);
+            if (file.IsInvalid)
+            {
+                CrashLog.Note("In-game drawer", $"A PlayStation controller can't be read in the background (error {Marshal.GetLastWin32Error()})");
+                file.Dispose();
+                return null;
+            }
+            var length = 78;
+            if (HidD_GetPreparsedData(file, out var data))
+            {
+                var caps = new byte[64]; // HIDP_CAPS: usage, usage page, then the input report's length
+                if (HidP_GetCaps(data, caps) >= 0) length = BitConverter.ToUInt16(caps, 4);
+                HidD_FreePreparsedData(data);
+            }
+            CrashLog.Note("In-game drawer", $"Reading a {(dualSense ? "DualSense" : "DualShock 4")} in the background ({length}-byte reports)");
+            return new SonyPad(path, file, Math.Clamp(length, 10, 1024), dualSense);
+        }
+
+        private void Read()
+        {
+            var buffer = new byte[_length];
+            try
+            {
+                while (!_stop)
+                {
+                    HidD_FlushQueue(_file);
+                    if (!ReadFile(_file, buffer, buffer.Length, out var read, 0)) break; // unplugged, asleep or stopping
+                    if (SonyReport.BothDown(buffer.AsSpan(0, read), _dualSense) is { } both) _both = both;
+                    Thread.Sleep(90);
+                }
+            }
+            catch (Exception ex) { if (!_stop) CrashLog.Write("PlayStation controller", ex); }
+            finally { _ended = true; _file.Dispose(); }
+        }
+
+        public void Dispose()
+        {
+            _stop = true;
+            try { if (!_file.IsClosed) CancelIoEx(_file, 0); }
+            catch (Exception) { } // closed meanwhile
+        }
+    }
+
+    private const uint RimTypeHid = 2, RidiDeviceName = 0x20000007, RidiDeviceInfo = 0x2000000B;
+    private const uint GenericRead = 0x80000000, ShareReadWrite = 3, OpenExisting = 3;
+
+    [StructLayout(LayoutKind.Sequential)] private struct RawDevice { public nint Handle; public uint Type; }
+
+    [DllImport("user32.dll")] private static extern uint GetRawInputDeviceList([Out] RawDevice[]? list, ref uint count, uint size);
+    [DllImport("user32.dll")] private static extern uint GetRawInputDeviceInfoW(nint device, uint command, byte[] data, ref uint size);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] private static extern SafeFileHandle CreateFileW(string name, uint access, uint share, nint security, uint disposition, uint flags, nint template);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern bool ReadFile(SafeFileHandle file, byte[] buffer, int length, out int read, nint overlapped);
+    [DllImport("kernel32.dll")] private static extern bool CancelIoEx(SafeFileHandle file, nint overlapped);
+    [DllImport("hid.dll")] private static extern bool HidD_FlushQueue(SafeFileHandle file);
+    [DllImport("hid.dll")] private static extern bool HidD_GetPreparsedData(SafeFileHandle file, out nint data);
+    [DllImport("hid.dll")] private static extern bool HidD_FreePreparsedData(nint data);
+    [DllImport("hid.dll")] private static extern int HidP_GetCaps(nint data, byte[] caps);
+}

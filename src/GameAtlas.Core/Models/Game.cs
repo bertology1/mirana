@@ -316,6 +316,8 @@ public sealed record GameAtlasSettings
 
     /// <summary>Games pinned to the start of Home (Game options › Favourite, #62), in the order they were pinned.</summary>
     public List<string> Favourites { get; set; } = [];
+    /// <summary>#372: the player's own collections, in the order they were made (Library rail, Game options › Add to collection).</summary>
+    public List<Library.GameCollection> Collections { get; set; } = [];
     /// <summary>Games left off Home (Game options › Hide from Home, #62). They stay in the Library.</summary>
     public List<string> HiddenFromHome { get; set; } = [];
 
