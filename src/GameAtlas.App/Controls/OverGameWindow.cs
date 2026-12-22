@@ -45,7 +45,8 @@ public sealed partial class OverGameWindow : IDisposable
         app.SetPresenter(presenter);
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(_window);
         SetWindowLongPtr(Hwnd, GwlExStyle, GetWindowLongPtr(Hwnd, GwlExStyle) | WsExToolWindow | WsExTopmost);
-        // No frame at all: without a title bar Windows still draws a light line round the window.
+        // No frame at all: without a title bar Windows still drew its old light frame round the window.
+        unsafe { SetWindowSubclass(Hwnd, &NoFrame, 1, 0); }
         SetWindowLongPtr(Hwnd, GwlStyle, GetWindowLongPtr(Hwnd, GwlStyle) & ~(WsCaption | WsThickFrame));
         SetWindowPos(Hwnd, 0, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
         var none = DwmColorNone;
@@ -56,6 +57,16 @@ public sealed partial class OverGameWindow : IDisposable
         app.Closing += (_, e) => { if (IsOpen) { e.Cancel = true; LostFront?.Invoke(); } };
         _window.Activated += (_, e) => { if (IsOpen && e.WindowActivationState == WindowActivationState.Deactivated) LostFront?.Invoke(); };
     }
+
+    /// <summary>The whole window is content: there is no frame to size or to draw.</summary>
+    [UnmanagedCallersOnly(CallConvs = [typeof(System.Runtime.CompilerServices.CallConvStdcall)])]
+    private static nint NoFrame(nint hwnd, uint message, nint w, nint l, nuint id, nuint data) => message switch
+    {
+        WmNcCalcSize when w != 0 => 0,
+        WmNcPaint => 0,
+        WmNcActivate => DefSubclassProc(hwnd, message, w, -1), // -1: don't draw the frame again
+        _ => DefSubclassProc(hwnd, message, w, l),
+    };
 
     public double Scale => GetDpiForWindow(Hwnd) / 96.0;
     public XamlRoot? XamlRoot => _focus.XamlRoot;
@@ -183,6 +194,7 @@ public sealed partial class OverGameWindow : IDisposable
     }
 
     private const int GwlExStyle = -20, GwlStyle = -16, BlackBrush = 4;
+    private const uint WmNcCalcSize = 0x83, WmNcPaint = 0x85, WmNcActivate = 0x86;
     private const long WsCaption = 0xC00000, WsThickFrame = 0x40000;
     private const uint DwmCornerPreference = 33, DwmBorderColor = 34, DwmCornerSquare = 1, DwmColorNone = 0xFFFFFFFE;
     private const long WsExToolWindow = 0x80, WsExTopmost = 0x8, WsExNoActivate = 0x08000000, WsExTransparent = 0x20, WsExLayered = 0x80000;
@@ -199,6 +211,9 @@ public sealed partial class OverGameWindow : IDisposable
         public nint Instance, Icon, Cursor, Background, MenuName, ClassName;
     }
 
+    [DllImport("comctl32.dll")]
+    private static extern unsafe bool SetWindowSubclass(nint hwnd, delegate* unmanaged[Stdcall]<nint, uint, nint, nint, nuint, nuint, nint> proc, nuint id, nuint data);
+    [DllImport("comctl32.dll")] private static extern nint DefSubclassProc(nint hwnd, uint message, nint w, nint l);
     [DllImport("user32.dll")] private static extern ushort RegisterClassW(ref WndClass c);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandleW(string? name);
     [DllImport("gdi32.dll")] private static extern nint GetStockObject(int index);

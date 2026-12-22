@@ -96,6 +96,15 @@ public sealed partial class GameArtHeader : Grid
         Loaded += (_, _) => AttachTitleShadow();
     }
 
+    /// <summary>A lower header for a short screen: the logo or title shrinks to the room under the overline.</summary>
+    public void SetHeight(double height)
+    {
+        Height = height;
+        var room = Math.Max(40, height - 50 - 56); // above: the overline; below: the store and hours
+        _logo.MaxHeight = Math.Min(110, room);
+        _title.FontSize = _title.LineHeight = Math.Min(58, Math.Floor(room / 2));
+    }
+
     private void ApplyFonts()
     {
         _title.FontFamily = TypeScale.DisplayFont;

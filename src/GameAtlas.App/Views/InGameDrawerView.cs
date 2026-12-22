@@ -59,7 +59,7 @@ public sealed partial class InGameDrawerView : UserControl
     {
         _started = started;
         _k = Math.Clamp(width / 640, 0.68, 1);
-        if (height < 900) _art.Height = height < 760 ? 180 : 220; // the clock and all three choices fit under it
+        if (height < 900) _art.SetHeight(height < 760 ? 180 : 220); // the clock and all three choices fit under it
         _art.SetOverline("In game", submenu: false);
         _art.SetMeta(GameArtHeader.Played(game));
         _art.Show(game);
