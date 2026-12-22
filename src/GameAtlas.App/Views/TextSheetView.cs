@@ -21,6 +21,7 @@ public sealed partial class TextSheetView : UserControl
 
     private readonly DialogChrome _chrome;
     private ScrollViewer? _scroller;
+    private StackPanel? _hintRow;
 
     public event Action<UiSound>? Sound;
 
@@ -33,6 +34,58 @@ public sealed partial class TextSheetView : UserControl
         _chrome.Show();
         Render(title, sections);
         TypeScale.Sync(this, force: true);
+    }
+
+    private string? _copy;
+    private TextBlock? _copyLabel;
+
+    /// <summary>The activity log: a long text with a Copy button (A, or a click or tap); B closes.</summary>
+    public void ShowLog(string title, string note, string text)
+    {
+        _chrome.Show();
+        Render(title, []);
+        _copy = text;
+        var body = (StackPanel)_scroller!.Content;
+        body.Children.Add(Words(note, 16, Overline, FontWeights.Normal));
+        // In parts, so no single text block gets extremely tall.
+        foreach (var part in text.Split('\n').Chunk(40))
+        {
+            var block = Words(string.Join('\n', part), 14, Text2, FontWeights.Normal);
+            block.TextWrapping = TextWrapping.Wrap; // long paths and stack traces break anywhere
+            body.Children.Add(block);
+        }
+        _copyLabel = Words("Copy", 16, Text, FontWeights.SemiBold);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
+        row.Children.Add(PadGlyph.Create("A"));
+        row.Children.Add(_copyLabel);
+        var button = new Border
+        {
+            Child = row, Padding = new Thickness(12, 6, 16, 6), CornerRadius = new CornerRadius(10),
+            Background = new SolidColorBrush(C(0x2A313C)), VerticalAlignment = VerticalAlignment.Center,
+        };
+        button.Tapped += (_, e) => { e.Handled = true; CopyText(); };
+        _hintRow!.Children.Insert(0, button);
+        TypeScale.Sync(this, force: true);
+    }
+
+    private void CopyText()
+    {
+        if (_copy is null || _copyLabel is null) return;
+        try
+        {
+            var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+            package.SetText(_copy);
+            Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+            try { Windows.ApplicationModel.DataTransfer.Clipboard.Flush(); } catch (Exception) { } // so it stays after Game Atlas closes
+            _copyLabel.Text = "Copied";
+            Sound?.Invoke(UiSound.Confirm);
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Note("Activity log", $"Couldn't copy: {ex.GetType().Name}");
+            _copyLabel.Text = "Couldn't copy. Try again";
+            Sound?.Invoke(UiSound.Bump);
+        }
     }
 
     public void Close() => _chrome.Hide();
@@ -56,6 +109,7 @@ public sealed partial class TextSheetView : UserControl
     public void ShowGame(string gameId, string title, GameAtlas.Core.Details.GameDetails details, bool loading)
     {
         _gameFor = gameId;
+        _copy = null;
         _chrome.Show();
         _gameText = Words("", 30, Text, FontWeights.Normal);
         _gameText.LineHeight = TypeScale.Scaled(40);
@@ -136,6 +190,7 @@ public sealed partial class TextSheetView : UserControl
             s.ChangeView(null, target, null, disableAnimation: !Motion.Allowed);
             return;
         }
+        if (action == GameAction.A && _copy is not null) { CopyText(); return; }
         if (action is GameAction.A or GameAction.B)
         {
             Sound?.Invoke(UiSound.Back);
@@ -146,6 +201,7 @@ public sealed partial class TextSheetView : UserControl
     private void Render(string title, IReadOnlyList<TermsSection> sections)
     {
         _gameFor = null;
+        _copy = null;
         var body = new StackPanel { Spacing = 14, Padding = new Thickness(0, 0, 18, 0) };
         foreach (var section in sections)
         {
@@ -161,6 +217,7 @@ public sealed partial class TextSheetView : UserControl
         heading.FontFamily = TypeScale.TitleFont;
         heading.Margin = new Thickness(0, 0, 0, 14);
         var hints = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 24, Margin = new Thickness(0, 16, 0, 0) };
+        _hintRow = hints;
         hints.Children.Add(Hint("B", RedB, "Close"));
         var scroll = Words("Up and down scroll", 14, Overline, FontWeights.Normal);
         hints.Children.Add(scroll);

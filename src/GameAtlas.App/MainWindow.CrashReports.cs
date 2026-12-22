@@ -36,6 +36,18 @@ public sealed partial class MainWindow
             .Append(_profile?.DisplayName);
     }
 
+    /// <summary>Settings › System › Activity log: log.txt and crash.txt in a sheet, with A to copy them for a bug report.</summary>
+    private void ShowActivityLog()
+    {
+        var sensitive = _services.Library.Current.Accounts.Select(a => (string?)a.Name).Concat([_profile?.DisplayName,
+            Environment.UserName, Environment.MachineName, Environment.UserDomainName, ApiKeyVault.SteamGridDb.EffectiveKey()]);
+        var text = ActivityLog.Compose(
+            $"Game Atlas {GameAtlas.Core.Navigation.VersionLabel.Format(SystemIntegration.FullVersion, SystemIntegration.BuildKind)} · Windows {Environment.OSVersion.Version}",
+            CrashLog.Read("log.txt"), CrashLog.Read("crash.txt"), sensitive);
+        _services.Sounds.Play(UiSound.Open);
+        TextSheet.ShowLog("Activity log", "Newest first. Account names, folders and keys are removed; game titles stay in. Nothing is sent.", text);
+    }
+
     private void MaybeOfferCrashReport()
     {
         try

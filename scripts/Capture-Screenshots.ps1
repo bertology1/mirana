@@ -355,6 +355,19 @@ Send '{ESC}' 1500                # B: leave Settings
 Send '`' 1500                    # View on its own opens nothing: the Device drawer is gone
 Save-Screen '62-view-opens-nothing'
 Send '^,' 2500                   # Settings opens on the rail
+1..12 | ForEach-Object { Send '{UP}' 150 }
+1..5 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to System
+Send '{RIGHT}' 1000
+1..4 | ForEach-Object { Send 'c' 400 }       # RT: About Game Atlas, on Version
+Send '{DOWN}' 600                # Activity log
+Save-Screen '117-settings-about'
+Send '~' 1500
+Send '~' 1000                    # A: Copy
+Save-Screen '118-activity-log'
+$copied = Get-Clipboard -Raw
+if ("$copied" -notlike 'Game Atlas v*') { Write-Host '::warning::118-activity-log: Copy put nothing on the clipboard' } else { Write-Host "Activity log copied: $($copied.Length) characters" }
+Send '{ESC}' 800                 # B: close the sheet
+Send '{ESC}' 800                 # B: back to the categories
 1..12 | ForEach-Object { Send '{UP}' 150 }   # Settings reopens on the last category: go to the top first
 1..3 | ForEach-Object { Send '{DOWN}' 250 }  # down the rail to Appearance (#121)
 Send '{RIGHT}' 1200              # into the pane: Font style, then Backdrop style

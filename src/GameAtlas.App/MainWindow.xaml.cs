@@ -132,6 +132,7 @@ public sealed partial class MainWindow : Window
         Settings.UpdatesSource = Updates; // #324: Updates is a Settings category
         Settings.SheetRequested += (title, sections) => { _services.Sounds.Play(UiSound.Open); TextSheet.Show(title, sections); }; // #325
         Settings.FontLicenceRequested += ShowFontLicences;
+        Settings.ActivityLogRequested += ShowActivityLog;
         TextSheet.Sound += sound => _services.Sounds.Play(sound);
         Updates.NotesRequested += () => Settings.ShowWhatsNew();
         Updates.Changed += () => HintsBar.SetActivity("ga-update", Updates.TestActivity); // #324: the download in the bottom bar

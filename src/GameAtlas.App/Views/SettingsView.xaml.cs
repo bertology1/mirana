@@ -56,6 +56,9 @@ public sealed partial class SettingsView : UserControl, IInputView
     public event Action<OnlineService>? ApiKeyRequested;
     /// <summary>#325: a long text for the sheet (title, sections); B closes it.</summary>
     public event Action<string, IReadOnlyList<GameAtlas.Core.Terms.TermsSection>>? SheetRequested;
+
+    /// <summary>System › Activity log: the main window gathers it and shows it in the sheet.</summary>
+    public event Action? ActivityLogRequested;
     /// <summary>#325: Fonts › the licence: MainWindow reads the licence files installed with the fonts.</summary>
     public event Action? FontLicenceRequested;
 
@@ -1059,8 +1062,6 @@ public sealed partial class SettingsView : UserControl, IInputView
             Adjust = d => Change(s with { CrashReports = crashModes[Math.Clamp(Array.IndexOf(crashModes, s.CrashReports) + Math.Sign(d), 0, 2)] }),
             Activate = () => Change(s with { CrashReports = crashModes[(Array.IndexOf(crashModes, s.CrashReports) + 1) % 3] }),
         };
-        yield return new OptionRow("exit", "Exit Game Atlas") { Section = "Exit", Activate = () => ExitRequested?.Invoke() };
-
         if (_updates is { } updates)
             foreach (var row in updates.Rows()) yield return row; // #324: Settings › Updates
 
@@ -1071,6 +1072,13 @@ public sealed partial class SettingsView : UserControl, IInputView
         {
             Section = "About Game Atlas",
             Value = GameAtlas.Core.Navigation.VersionLabel.Format(SystemIntegration.FullVersion, SystemIntegration.BuildKind),
+        };
+        yield return new OptionRow("activityLog", "Activity log")
+        {
+            Section = "About Game Atlas",
+            Detail = "What Game Atlas noted lately. Copy it into a bug report.",
+            Opens = true,
+            Activate = () => ActivityLogRequested?.Invoke(),
         };
         yield return new OptionRow("performance", "Performance")
         {
@@ -1120,6 +1128,8 @@ public sealed partial class SettingsView : UserControl, IInputView
             Opens = true,
             Activate = () => SheetRequested?.Invoke("Beta terms", GameAtlas.Core.Terms.BetaTerms.Sections),
         };
+        // Last, so LT / RT land on About Game Atlas's first row (Version), not here.
+        yield return new OptionRow("exit", "Exit Game Atlas") { Section = "Exit", Activate = () => ExitRequested?.Invoke() };
     }
 
     /// <summary>#325: the release notes in the sheet.</summary>

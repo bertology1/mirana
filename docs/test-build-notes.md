@@ -22,6 +22,15 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Check at 150 % text or display scale:** press **Down** through the Library to the last row and back up. Every poster
   stays drawn and the focused one is clear of the faded edges. There is no black block above a poster.
 
+### CV. Activity log in Settings
+- Settings › **System**, then **RT** until **About Game Atlas** › **Activity log**, **A**. **Check:** a sheet opens with Game Atlas's version and
+  its latest notes, newest first. **Up/Down**, **LB/RB** and the right stick scroll.
+- Press **A** (or tap **Copy**). **Check:** the button says **Copied**. Paste it into a message: the same text is there.
+- **Check:** your account names and Windows user name aren't in it. Game titles are.
+- **To report a problem in a game:** make it happen, leave the game, then copy the log straight away.
+- **Fixed:** RT to About Game Atlas used to land on Exit Game Atlas; it now lands on Version.
+- **Not visible:** a log that gets too long keeps its newest half; it used to be emptied.
+
 ### CU. The Device drawer is gone
 - On Home and in the Library press **View**. **Check:** nothing opens. Swiping in from the left edge opens nothing either.
 - **Where its rows are now:** Settings has Sync library, Updates, Profile, Exit and, new, **Version** under System › About Game Atlas.
@@ -51,7 +60,7 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
   2. Is it Borderless, Windowed or exclusive full screen, and does the drawer show?
   3. Does the controller work in the game again after closing?
   4. With a PlayStation controller: does the hold open it?
-  Then send log.txt. Its "In-game drawer" lines have the same points as Game Atlas saw them.
+  Then send the activity log (CV). Its "In-game drawer" lines have the same points as Game Atlas saw them.
 
 ### CR. The Game tab (#368)
 - **Check:** the clock under THIS SESSION counts up, with "Started <time>" under it.

@@ -58,6 +58,18 @@ public static class CrashLog
         };
     }
 
+    /// <summary>A file in the data folder, read even while it's being written; null when there's none.</summary>
+    public static string? Read(string name)
+    {
+        try
+        {
+            using var stream = new FileStream(Path.Combine(Folder, name), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+        catch (Exception) { return null; }
+    }
+
     /// <summary>A one-line note in log.txt (startup focus, controller count), so reports show what happened (#33).</summary>
     public static void Note(string where, string message)
     {
@@ -65,7 +77,8 @@ public static class CrashLog
         {
             Directory.CreateDirectory(Folder);
             var path = Path.Combine(Folder, "log.txt");
-            if (File.Exists(path) && new FileInfo(path).Length > 256 * 1024) File.Delete(path); // keep it small
+            if (File.Exists(path) && new FileInfo(path).Length > 256 * 1024) // keep it small: the newest half stays
+                File.WriteAllText(path, GameAtlas.Core.Diagnostics.ActivityLog.KeepNewest(File.ReadAllText(path), 128 * 1024));
             File.AppendAllText(path, $"[{DateTimeOffset.Now:u}] {where} · {message}{Environment.NewLine}");
         }
         catch (Exception) { }
