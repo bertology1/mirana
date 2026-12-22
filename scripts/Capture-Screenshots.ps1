@@ -645,9 +645,8 @@ if ($process) {
 }
 else { Write-Warning 'Game Atlas exited before the install screenshot'; Show-WhyExited }
 
-# The in-game drawer (#366-#370) over the demo's Home, which stands in for the game: the Game tab, Improvements and a
-# game that didn't close.
-foreach ($shot in @(@('--demo-ingame', '112-ingame-game'), @('--demo-ingame-improvements', '113-ingame-improvements'), @('--demo-ingame-quit', '114-ingame-didnt-close'))) {
+# The pause screen (#379): as it opens, with a Lossless Scaling row focused, and a game that didn't close.
+foreach ($shot in @(@('--demo-ingame', '112-pause'), @('--demo-ingame-improvements', '113-pause-scaling'), @('--demo-ingame-quit', '114-ingame-didnt-close'))) {
     Start-Sleep 2
     $appPid = [GaActivator]::Start($aumid, "--demo $($shot[0])")
     Start-Sleep 16
@@ -733,8 +732,8 @@ if ($scale -eq 'ok') {
         Stop-Process -Id $appPid -ErrorAction SilentlyContinue
     }
     else { Write-Warning 'Game Atlas exited at 150 % before the screenshots' }
-    # The in-game drawer and its message at a handheld's scale.
-    foreach ($shot in @(@('--demo-ingame', '115-ingame-game-150'), @('--demo-ingame-quit', '116-ingame-didnt-close-150'))) {
+    # The pause screen and its message at a handheld's scale.
+    foreach ($shot in @(@('--demo-ingame', '115-pause-150'), @('--demo-ingame-improvements', '119-pause-scaling-150'), @('--demo-ingame-quit', '116-ingame-didnt-close-150'))) {
         Start-Sleep 2
         $appPid = [GaActivator]::Start($aumid, "--demo $($shot[0])")
         Start-Sleep 16

@@ -8,7 +8,41 @@ one and keeps your settings.
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
 
-## New in 0.28: Library rail, collections and the in-game drawer (#366–#372)
+## New in 0.28: pause screen, in-game shortcuts, Library rail and collections (#366–#372, #379–#381)
+
+"The button" below is **Library** on a ROG Xbox Ally, and **View + Menu** (Create + Options) held for half a second on other devices.
+The pause screen replaces the in-game drawer: CQ, CR, CT and CX below describe the drawer and no longer apply; where CS and CW say drawer, it's the pause screen.
+
+### CZ. Pause screen (#379, and the device test for #380)
+Do this with **at least three games**: one in **exclusive full screen**, one **windowed**, one **borderless**. Start each from Game Atlas.
+1. In the game, press **the button**. **Check:** the game minimises and a full-screen page opens: the cover on the left, **Resume game**
+   focused on the right. Nothing is drawn over the game, and the screen doesn't flicker (one black flash is normal in exclusive full screen).
+2. Press **A** on Resume game. **Check:** the game is back in front at the same size and mode, it reacts to the controller straight away, and
+   no button is stuck or pressed twice. Do it again with **B**, then with **the button**. Ten times in all, some of them fast.
+3. Pause, press **Down** to **Frame generation**, change it with **Left/Right**, then the **Multiplier**. Resume. **Check:** Lossless Scaling
+   restarts and uses the new values after a few seconds (its counter shows them). In exclusive full screen it can't scale: that's expected.
+4. Pause, press **Up** from Resume: **Quit game** is focused. Press **A** briefly: nothing happens. **Hold A**: the game closes and Game Atlas says so.
+   In a game that asks to save first, a message comes up after 8 seconds; **Keep playing** goes back to the game.
+5. **Online game:** pause it for a minute. It is **not** paused: note whether it disconnects or you're still in the match.
+6. Pause, then open the game from the taskbar or Alt+Tab. **Check:** it counts as Resume. Press the button again: the pause screen opens.
+- **Check:** the prompts at the bottom match the controller (Xbox letters or PlayStation shapes), and everything works with the D-pad, A and B alone.
+- **If a game doesn't come back:** the pause screen stays and says so in amber. Try Resume again.
+- **Afterwards:** Settings › **System** › **RT** to About Game Atlas › **Activity log** › **Copy** and send it. The "Pause screen" lines have each
+  game's mode and size before and after, and how long it took. That and your notes answer #380: **go or no-go**.
+- **Changed:** there is no Minimise row: the game is already minimised. To use the rest of Game Atlas during a game, leave the game with Alt+Tab
+  or the Xbox button's task switcher, as before.
+
+### DA. In-game shortcuts (#381)
+- In a **borderless** game with Lossless Scaling set up, hold **View + RB** (Create + R1) for half a second. **Check:** a sound and a small message
+  ("Turning frame generation on"), then frame generation starts. Hold it again: it stops. The game never loses the controller.
+- Hold **View + LB** (Create + L1). **Check:** the sound goes off, with a message; again, and it's back, with a sound.
+- **Exclusive full screen:** the message can't be seen. Frame generation can't start there, so you hear the low "no" sound.
+- **A game with anti-cheat:** View + RB never turns frame generation on.
+- The pause screen lists both shortcuts under the cover.
+- **Settings › System › Controls › In-game shortcuts:** Off. **Check:** neither does anything, and the pause screen no longer lists them.
+- **Please note in each game:** what the game itself does with View + RB and View + LB, because it gets the buttons too.
+
+**Not visible:** the Game Bar widget is still in this build. It goes after the pause screen has passed (#378). The old drawer's code is still there, but nothing opens it.
 
 ### CO. Library rail and chips (#371)
 - Open the **Library** (RB from Home). On the first column press **Left**.
@@ -22,7 +56,8 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Check at 150 % text or display scale:** press **Down** through the Library to the last row and back up. Every poster
   stays drawn and the focused one is clear of the faded edges. There is no black block above a poster.
 
-### CY. ROG Xbox Ally: the Library button opens the in-game drawer (#367)
+### CY. ROG Xbox Ally: the Library button opens the pause screen (#367, #379)
+Where this says drawer, it's now the pause screen.
 - **Before testing:** leave the Library button's own action **on** in Armoury Crate SE (Settings › Shortcuts & Mapping › Button Actions).
 - **In a game, its own action goes away again:** press **Library** to open the drawer and again to close it, three times. **Check:** the Xbox app
   (or Armoury Crate) may flash for a moment, then it's minimised and the drawer, or the game, is in front. Do it once with the Xbox app closed beforehand.

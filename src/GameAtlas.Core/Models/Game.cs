@@ -302,6 +302,8 @@ public sealed record GameAtlasSettings
     public Dictionary<string, Tuning.TuningProfile> Tuning { get; set; } = [];
     /// <summary>Where toasts appear (#110). Always above the hint bar.</summary>
     public Notifications.ToastPosition NotificationPosition { get; set; } = Notifications.ToastPosition.BottomCentre;
+    /// <summary>#381: View + RB and View + LB while a game started from Game Atlas is in front.</summary>
+    public bool InGameShortcuts { get; set; } = true;
     /// <summary>A short chime with big moments (a release you asked to be reminded of) (#110).</summary>
     public bool NotificationChime { get; set; } = true;
     /// <summary>Frame-rate logging while you play (#98). Needs Performance Log Users membership or admin to work.</summary>

@@ -71,7 +71,7 @@ public sealed partial class MainWindow : Window
         _input.Held += action =>
         {
             // Hold View opens the toast on screen when it has an action (#110). View does nothing else.
-            if (action != GameAction.View || Toasts.ShowingAction is not { } open) return;
+            if (_paused is not null || action != GameAction.View || Toasts.ShowingAction is not { } open) return;
             open();
         };
         Toasts.BigMoment += () => { if (_settings.NotificationChime) _services.Sounds.Play(UiSound.Confirm); };
@@ -446,7 +446,7 @@ public sealed partial class MainWindow : Window
         HintsBar.TickerAwake(active); // #334: the ticker stands still while a game is in front
         if (active)
         {
-            _holds?.Stop(); // #367: only while the game is in front
+            if (_paused is null) _holds?.Stop(); // #367: only while the game is in front, or paused (#379: the same hold goes back)
             RefreshTicker();
             UpdateClock();
             Shell.Focus(FocusState.Programmatic);
@@ -471,6 +471,7 @@ public sealed partial class MainWindow : Window
         {
             _clock.Stop();
             if (_launchedSinceActive) { OnGameInFront(); WatchForDrawer(); }
+            if (_paused is not null) OnLeftPauseScreen();
             if (_launching && !_preparingLaunch) FadeOutSplash(); // the game has focus: fade to black, then stop
 
         }
@@ -496,7 +497,7 @@ public sealed partial class MainWindow : Window
             if (Collections.IsTyping ? Collections.OnKey(e.Key) : _input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true;
             return;
         }
-        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen) { if (_input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true; return; } // #261, #267, #308
+        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen || _paused is not null) { if (_input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true; return; } // #261, #267, #308
         if (_current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
         if (_input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true;
     }
@@ -544,6 +545,11 @@ public sealed partial class MainWindow : Window
         if (TextSheet.IsOpen)
         {
             TextSheet.OnAction(action); // #325: the sheet keeps the input until B
+            return;
+        }
+        if (_paused is not null)
+        {
+            PauseScreen.OnAction(action); // #379: until the game is back or has closed
             return;
         }
         if (_launching)

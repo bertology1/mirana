@@ -20,7 +20,7 @@ public sealed partial class MainWindow
     {
         _input.SettingsRequested += () =>
         {
-            if (TermsOpen || SteamInstall.IsOpen || UninstallConfirm.IsOpen || Collections.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen || _launching || _dialog is not null || _current == Settings) return;
+            if (TermsOpen || SteamInstall.IsOpen || UninstallConfirm.IsOpen || Collections.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen || _paused is not null || _launching || _dialog is not null || _current == Settings) return;
             _services.Sounds.Play(UiSound.Open);
             LeaveTopBar();
             Open(Settings);
@@ -69,7 +69,7 @@ public sealed partial class MainWindow
         var props = e.GetCurrentPoint(Shell).Properties;
         if (props.MouseWheelDelta == 0) return;
         var back = props.MouseWheelDelta > 0;
-        var sideways = props.IsHorizontalMouseWheel || _current is HomeView { IsWall: false } ||
+        var sideways = props.IsHorizontalMouseWheel || _paused is null && _current is HomeView { IsWall: false } ||
             Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
         if (props.IsHorizontalMouseWheel) back = !back; // a tilt to the right is positive
         e.Handled = true;
@@ -79,7 +79,7 @@ public sealed partial class MainWindow
     /// <summary>Page Up / Page Down: the page's list by most of a screen; where nothing scrolls, one step.</summary>
     private void ScrollPage(int direction)
     {
-        if (_current is DependencyObject view && Scroller(view) is { } scroller)
+        if (_paused is null && _current is DependencyObject view && Scroller(view) is { } scroller)
         {
             scroller.ChangeView(null, scroller.VerticalOffset + direction * scroller.ViewportHeight * 0.85, null);
             return;

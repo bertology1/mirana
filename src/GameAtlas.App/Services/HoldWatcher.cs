@@ -8,12 +8,12 @@ using Windows.Gaming.Input;
 namespace GameAtlas.App.Services;
 
 /// <summary>
-/// #366/#367: sees View + Menu (Create + Options) held while a game is in front. Windows.Gaming.Input and XInput only
+/// #366/#379/#381: sees View + Menu (Create + Options) held while a game is in front, for the pause screen, and the shortcuts' View + RB and View + LB. Windows.Gaming.Input and XInput only
 /// report to the program in front (on an Ally X neither saw the hold), so Xbox-class controllers are read with raw input
 /// (<see cref="XboxPadListener"/>) and PlayStation ones from their input reports, both of which reach a program in the
 /// background. Ten looks a second, and only while a game started from Game Atlas is running; stopped, it holds nothing
-/// open. On a ROG Xbox Ally one press of the Library button does it instead, and View + Menu, which games use for their
-/// own shortcuts, isn't looked at (only if ASUS's device isn't there). Which way saw the hold, and what each way saw at all, goes in the log.
+/// open. On a ROG Xbox Ally one press of the Library button opens the pause screen instead, and View + Menu, which games use for their
+/// own shortcuts, does nothing (only if ASUS's device isn't there); the controllers are then read for the shortcuts alone. Which way saw the hold, and what each way saw at all, goes in the log.
 /// </summary>
 public sealed partial class HoldWatcher : IDisposable
 {
@@ -24,6 +24,8 @@ public sealed partial class HoldWatcher : IDisposable
     private readonly bool[] _connected = new bool[4];
     private readonly List<SonyPad> _sony = [];
     private long _lookedAt = -10_000;
+    private readonly ShortcutHold _shortcuts = new();
+    private readonly List<PadButtons> _pads = [];
     private string? _source;
     private XboxPadListener? _xbox;
     private string _xboxIds = "";
@@ -33,19 +35,22 @@ public sealed partial class HoldWatcher : IDisposable
 
     /// <summary>Held for half a second, or the Library button pressed. UI thread.</summary>
     public event Action<string>? Held;
+    /// <summary>#381: a shortcut's two buttons held for half a second. UI thread.</summary>
+    public event Action<InGameShortcut>? Shortcut;
     /// <summary>Every look, about ten a second, for what else has to be checked while a game runs.</summary>
     public event Action? Looked;
 
     private readonly DispatcherQueue _dispatcher;
-    private readonly Func<bool> _isXboxAlly;
+    private readonly Func<bool> _isXboxAlly, _shortcutsOn;
     private bool _hasLibrary;
     private LibraryButtonListener? _library;
     private string _libraryAt = "?";
 
     /// <param name="isXboxAlly">Whether this handheld has the Library button; asked when a game runs, not at startup.</param>
-    public HoldWatcher(DispatcherQueue dispatcher, Func<bool> isXboxAlly)
+    /// <param name="shortcutsOn">Whether the shortcuts are wanted: with the Library button, the controllers are only read for them.</param>
+    public HoldWatcher(DispatcherQueue dispatcher, Func<bool> isXboxAlly, Func<bool> shortcutsOn)
     {
-        (_dispatcher, _isXboxAlly) = (dispatcher, isXboxAlly);
+        (_dispatcher, _isXboxAlly, _shortcutsOn) = (dispatcher, isXboxAlly, shortcutsOn);
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(PollMs);
         _timer.Tick += (_, _) => Look();
@@ -53,6 +58,8 @@ public sealed partial class HoldWatcher : IDisposable
 
     public bool Running => _timer.IsRunning;
     public bool UsesLibrary => _library is not null;
+    /// <summary>One of the watched buttons is still down on a controller, as of the last look.</summary>
+    public bool AnyDown => _pads.Any(p => p != PadButtons.None);
 
     public void Start()
     {
@@ -70,12 +77,12 @@ public sealed partial class HoldWatcher : IDisposable
     {
         if (!_timer.IsRunning) return;
         _timer.Stop();
+        _pads.Clear();
         if (_library is { } library)
         {
             _library = null;
             library.Dispose();
             CrashLog.Note("In-game drawer", $"Stopped watching for the Library button (code 147). Codes seen from the handheld's own buttons: {library.Summary}");
-            return;
         }
         CloseSony();
         var raw = _xbox?.Summary ?? "no Xbox-class controller";
@@ -94,21 +101,25 @@ public sealed partial class HoldWatcher : IDisposable
             {
                 _lookedAt = _clock.ElapsedMilliseconds;
                 if (_hasLibrary) FindLibrary();
-                if (_library is null) FindControllers();
+                if (_library is null || _shortcutsOn()) FindControllers();
+                else CloseControllers();
             }
-            if (_library is not null) { Looked?.Invoke(); return; }
+            _pads.Clear();
             _source = null;
             for (var i = 0; i < _connected.Length; i++)
             {
                 if (!_connected[i] && !refresh) continue;
                 _connected[i] = XInputGetState((uint)i, out var state) == 0;
                 if (_connected[i] && state.Packet != _packets[i]) { _packets[i] = state.Packet; _xinputChanges++; }
-                if (_connected[i] && (state.Buttons & BackAndStart) == BackAndStart) _source = "XInput";
+                if (_connected[i]) See(Buttons(state.Buttons), "XInput");
             }
-            if (_xbox?.BothDown == true) _source = "raw input";
-            if (_source is null && _sony.Any(s => s.BothDown)) _source = "PlayStation input report";
-            if (_source is null && Gamepad.Gamepads.Any(g => { try { return (g.GetCurrentReading().Buttons & ViewAndMenu) == ViewAndMenu; } catch (Exception) { return false; } }))
-                _source = "Windows.Gaming.Input";
+            foreach (var down in _xbox?.Down ?? []) See(down, "raw input");
+            foreach (var pad in _sony) See(pad.Down, "PlayStation input report");
+            foreach (var pad in Gamepad.Gamepads)
+            {
+                try { See(Buttons(pad.GetCurrentReading().Buttons), "Windows.Gaming.Input"); }
+                catch (Exception) { } // unplugged meanwhile
+            }
             var now = _clock.ElapsedMilliseconds;
             if (_source is null) _bothSince = -1;
             else
@@ -116,18 +127,29 @@ public sealed partial class HoldWatcher : IDisposable
                 if (_bothSince < 0) _bothSince = now;
                 _longest = Math.Max(_longest, Math.Max(1, now - _bothSince));
             }
-            if (_hold.Update(_source is not null, DateTimeOffset.Now)) Held?.Invoke(_source!);
+            // With the Library button View + Menu is the game's own.
+            if (_hold.Update(_source is not null && _library is null, DateTimeOffset.Now)) Held?.Invoke(_source!);
+            if (_shortcuts.Update(_pads, DateTimeOffset.Now) is { } shortcut && _shortcutsOn()) Shortcut?.Invoke(shortcut);
         }
         catch (Exception ex) { CrashLog.Write("Hold watcher", ex); }
         Looked?.Invoke();
+    }
+
+    private void See(PadButtons down, string source)
+    {
+        _pads.Add(down);
+        if (down.HasFlag(PadButtons.View | PadButtons.Menu)) _source ??= source;
     }
 
     public void Dispose() => Stop();
 
     // ---- XInput -----------------------------------------------------------------------------------------------------------
 
-    private const ushort BackAndStart = 0x0030;
-    private const GamepadButtons ViewAndMenu = GamepadButtons.View | GamepadButtons.Menu;
+    private static PadButtons Buttons(ushort x) => ((x & 0x0020) != 0 ? PadButtons.View : 0) | ((x & 0x0010) != 0 ? PadButtons.Menu : 0)
+        | ((x & 0x0100) != 0 ? PadButtons.LB : 0) | ((x & 0x0200) != 0 ? PadButtons.RB : 0);
+
+    private static PadButtons Buttons(GamepadButtons b) => (b.HasFlag(GamepadButtons.View) ? PadButtons.View : 0) | (b.HasFlag(GamepadButtons.Menu) ? PadButtons.Menu : 0)
+        | (b.HasFlag(GamepadButtons.LeftShoulder) ? PadButtons.LB : 0) | (b.HasFlag(GamepadButtons.RightShoulder) ? PadButtons.RB : 0);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct XInputState { public uint Packet; public ushort Buttons; public byte LeftTrigger, RightTrigger; public short LeftX, LeftY, RightX, RightY; }
@@ -147,9 +169,6 @@ public sealed partial class HoldWatcher : IDisposable
         _library?.Dispose();
         _library = null;
         if (found.Count == 0) return;
-        CloseSony();
-        _xbox?.Dispose();
-        _xbox = null;
         _library = new LibraryButtonListener(found, () => _dispatcher.TryEnqueue(() => { if (_timer.IsRunning) Held?.Invoke("Library button"); }));
     }
 
@@ -169,6 +188,14 @@ public sealed partial class HoldWatcher : IDisposable
         foreach (var gone in _sony.Where(s => s.Ended || !found.Any(f => f.Path == s.Path)).ToList()) { gone.Dispose(); _sony.Remove(gone); }
         foreach (var (_, path, _, product) in found)
             if (!_sony.Any(s => s.Path == path) && SonyPad.Open(path, SonyReport.IsDualSense(product)) is { } pad) _sony.Add(pad);
+    }
+
+    private void CloseControllers()
+    {
+        CloseSony();
+        _xbox?.Dispose();
+        _xbox = null;
+        _xboxIds = "?";
     }
 
     private void CloseSony()
@@ -223,10 +250,11 @@ public sealed partial class HoldWatcher : IDisposable
         private readonly SafeFileHandle _file;
         private readonly bool _dualSense;
         private readonly int _length;
-        private volatile bool _both, _stop, _ended;
+        private volatile bool _stop, _ended;
+        private volatile PadButtons _down;
 
         public string Path { get; }
-        public bool BothDown => _both && !_ended;
+        public PadButtons Down => _ended ? PadButtons.None : _down;
         public bool Ended => _ended;
 
         private SonyPad(string path, SafeFileHandle file, int length, bool dualSense)
@@ -264,7 +292,7 @@ public sealed partial class HoldWatcher : IDisposable
                 {
                     HidD_FlushQueue(_file);
                     if (!ReadFile(_file, buffer, buffer.Length, out var read, 0)) break; // unplugged, asleep or stopping
-                    if (SonyReport.BothDown(buffer.AsSpan(0, read), _dualSense) is { } both) _both = both;
+                    if (SonyReport.Buttons(buffer.AsSpan(0, read), _dualSense) is { } down) _down = down;
                     Thread.Sleep(90);
                 }
             }

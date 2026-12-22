@@ -1014,12 +1014,20 @@ public sealed partial class SettingsView : UserControl, IInputView
             Detail = "Your handheld's own buttons always do what its maker's app says.",
         };
         var library = GameAtlas.Core.Updates.Handhelds.IsXboxAlly(App.Services.Device.Value.HandheldName);
-        yield return new OptionRow("buttonsDrawer", library ? "In-game drawer: the Library button" : "In-game drawer: hold View and Menu")
+        yield return new OptionRow("buttonsDrawer", library ? "Pause screen: the Library button" : "Pause screen: hold View and Menu")
         {
             Section = "Controls", Glyph = "\uE8F1",
             Detail = library
-                ? "Press it while playing, again to close. When you're not in a game started here, it does what Armoury Crate SE says."
-                : "Hold both (Create and Options on PlayStation) for half a second while playing. The same again, or B, closes it.",
+                ? "Press it while playing: the game minimises and Game Atlas shows it. The same again, or B, goes back. When you're not in a game started here, it does what Armoury Crate SE says."
+                : "Hold both (Create and Options on PlayStation) for half a second while playing: the game minimises and Game Atlas shows it. The same again, or B, goes back.",
+        };
+        yield return new OptionRow("inGameShortcuts", "In-game shortcuts")
+        {
+            Section = "Controls", Glyph = "\uE945",
+            Detail = "Hold for half a second while playing: View + RB turns frame generation on or off, View + LB the sound (Create + R1 and L1 on PlayStation). The game gets these buttons too.",
+            Value = OnOff(s.InGameShortcuts),
+            Activate = () => Change(s with { InGameShortcuts = !s.InGameShortcuts }),
+            Adjust = _ => Change(s with { InGameShortcuts = !s.InGameShortcuts }),
         };
 
         if (App.Services.Analytics.Demo is not null)

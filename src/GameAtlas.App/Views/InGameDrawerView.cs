@@ -21,7 +21,7 @@ public sealed record DrawerImprovementsState(IReadOnlyList<(string Section, Widg
 /// (focused first, so a stray A only goes back), Minimise and Quit, which has to be held. Improvements has the widget's
 /// rows. B closes. The clock only ticks while it's open. Built in code.
 /// </summary>
-public sealed partial class InGameDrawerView : UserControl
+public sealed partial class InGameDrawerView : UserControl, IShowsImprovements
 {
     private static readonly Color Back = C(0x14171E), CardFill = C(0x1A1F2A), FocusFill = C(0x1C2330), Text2 = C(0xC4CAD6), Muted = C(0x9AA3B2), Red = C(0xFF9A9A);
     private static readonly TimeSpan HoldFor = TimeSpan.FromSeconds(1);

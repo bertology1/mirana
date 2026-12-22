@@ -52,6 +52,51 @@ public class InGameTests
     }
 
     [Fact]
+    public void The_shortcuts_need_exactly_their_two_buttons()
+    {
+        const PadButtons view = PadButtons.View;
+        static InGameShortcut? Held(params PadButtons[] pads)
+        {
+            var s = new ShortcutHold();
+            Assert.Null(s.Update(pads, At(0)));
+            Assert.Null(s.Update(pads, At(0.4)));
+            var fired = s.Update(pads, At(0.5));
+            Assert.Null(s.Update(pads, At(3))); // once per hold
+            return fired;
+        }
+        Assert.Equal(InGameShortcut.FrameGeneration, Held(view | PadButtons.RB));
+        Assert.Equal(InGameShortcut.Mute, Held(PadButtons.None, view | PadButtons.LB));
+        Assert.Null(Held(view));
+        Assert.Null(Held(PadButtons.LB | PadButtons.RB));
+        Assert.Null(Held(view | PadButtons.LB | PadButtons.RB));
+        Assert.Null(Held(view | PadButtons.Menu | PadButtons.RB)); // the pause screen's hold
+        Assert.Null(Held(view, PadButtons.RB));                    // on two controllers
+    }
+
+    [Fact]
+    public void The_shortcuts_buttons_are_read_from_each_controller()
+    {
+        Assert.Equal(PadButtons.View | PadButtons.RB, XboxReport.Buttons([6, 7]));
+        Assert.Equal(PadButtons.View | PadButtons.LB, XboxReport.Buttons([1, 5, 7]));
+        Assert.Equal(PadButtons.None, XboxReport.Buttons([1, 2, 9]));
+        var report = new byte[64];
+        report[0] = 0x01;
+        report[9] = 0x12;
+        Assert.Equal(PadButtons.View | PadButtons.RB, SonyReport.Buttons(report, dualSense: true));
+        report[9] = 0x11;
+        Assert.Equal(PadButtons.View | PadButtons.LB, SonyReport.Buttons(report, dualSense: true));
+        Assert.Null(SonyReport.Buttons([0x05, 0, 0, 0, 0, 0, 0, 0x12], dualSense: true));
+    }
+
+    [Theory]
+    [InlineData(20, "just started")]
+    [InlineData(12 * 60 + 5, "12 min")]
+    [InlineData(72 * 60, "1 h 12 min")]
+    [InlineData(26 * 3600, "26 h 0 min")]
+    public void The_pause_screen_says_how_long_in_words(int seconds, string words) =>
+        Assert.Equal(words, SessionClock.Words(TimeSpan.FromSeconds(seconds)));
+
+    [Fact]
     public void View_and_Menu_on_an_Xbox_class_controller()
     {
         Assert.True(XboxReport.BothDown([1, 7, 8]));

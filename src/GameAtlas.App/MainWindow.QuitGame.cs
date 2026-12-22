@@ -62,6 +62,7 @@ public sealed partial class MainWindow
                 switch (answer)
                 {
                     case QuitAnswer.Keep:
+                        _quitting = false; // Resume waits for it
                         if (!inGame) ResumeGame();
                         return;
                     case QuitAnswer.Minimise:
@@ -73,6 +74,8 @@ public sealed partial class MainWindow
             }
             if (result is not QuitResult.Closed) { Say(QuitMessage.Line(result, game.Title), _windowActive ? 0 : over, ToastKind.Attention); return; }
             _holds?.Stop();
+            EndPause(); // #379
+            _drawerModel = null; // its changes are stored, and queued for Lossless Scaling
             GameOptions.NowPlaying = null;
             if (GameOptions.IsOpen) GameOptions.Refresh(null);
             _launchedSinceActive = false;

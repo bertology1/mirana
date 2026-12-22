@@ -19,7 +19,7 @@ public sealed unsafe partial class XboxPadListener : IDisposable
     private int _reports;
     private uint _seen; // the buttons seen so far, bit 0 is button 1
 
-    private sealed class Device { public byte[]? Parser; public bool Both; }
+    private sealed class Device { public byte[]? Parser; public PadButtons Down; }
 
     public XboxPadListener()
     {
@@ -27,8 +27,8 @@ public sealed unsafe partial class XboxPadListener : IDisposable
         _worker.Start();
     }
 
-    /// <summary>View and Menu are both down on one controller.</summary>
-    public bool BothDown { get { lock (_gate) return _devices.Values.Any(d => d.Both); } }
+    /// <summary>What's down on each controller.</summary>
+    public IReadOnlyList<PadButtons> Down { get { lock (_gate) return _devices.Values.Select(d => d.Down).ToList(); } }
 
     /// <summary>For the log: what arrived while the game was in front.</summary>
     public string Summary
@@ -101,7 +101,7 @@ public sealed unsafe partial class XboxPadListener : IDisposable
                     fixed (byte* parser = device.Parser)
                         if (HidP_GetUsages(0 /* input */, 9 /* buttons */, 0, usages, ref pressed, parser, p + data + i * each, each) != HidpSuccess) continue;
                     var now = new ReadOnlySpan<ushort>(usages, (int)pressed);
-                    device.Both = XboxReport.BothDown(now);
+                    device.Down = XboxReport.Buttons(now);
                     foreach (var b in now) if (b is >= 1 and <= 32) _seen |= 1u << (b - 1);
                     _reports++;
                 }

@@ -61,8 +61,8 @@ Paste into the submission's *What's new in this version* field:
 
 • The Library has a side rail: All games, Installed, Updates, Favourites, every store, Other platforms and your collections, with their counts. Press Left from the first column to open it; LT and RT still move one category at a time. Chips under the heading narrow a category to Not played, In progress or Beaten.
 • Collections: make your own groups of games. Name one with the controller, tick the games in it, or use Add to collection in Game options. Deleting a collection never removes a game.
-• In-game drawer: while a game you started from Game Atlas is running, press the Library button on a ROG Xbox Ally, or hold View and Menu (Create and Options) for half a second on other devices. It opens over the game with how long you've played, Resume, Minimise and Quit; B goes back to the game.
-• Improvements in the drawer: change frame generation and scaling without leaving the game. It uses the same settings as the Game Bar widget and Game options, through Lossless Scaling (sold separately).
+• Pause screen: while a game you started from Game Atlas is running, press the Library button on a ROG Xbox Ally, or hold View and Menu (Create and Options) for half a second on other devices. The game minimises and Game Atlas shows Resume, its frame generation and scaling settings, and Quit. B, or the same button again, goes back to the game. Online games keep running while minimised.
+• In-game shortcuts: hold View and RB (Create and R1) to turn frame generation on or off, or View and LB (Create and L1) for the sound, without leaving the game. Frame generation uses Lossless Scaling (sold separately). Turn the shortcuts off in Settings › System › Controls.
 • Quit game closes everything the launch started, and says so only once it has closed. A game that stays open asks first; force quit has to be held. Stores and programs you already had open are left alone.
 
 ## What's new in 0.27.0

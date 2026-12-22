@@ -132,6 +132,13 @@ public sealed partial class MainWindow
     /// </summary>
     private bool OnBackFromGame()
     {
+        if (_paused is not null)
+        {
+            if (GameStillRunning()) return true; // #379: the pause screen is what they come back to
+            EndPause();
+            _drawerModel = null;
+            _holds?.Stop();
+        }
         if (_lastLaunched is { } playing && GameStillRunning())
         {
             GameOptions.NowPlaying = (playing.Id, DateTimeOffset.Now - _playStarted);
@@ -154,6 +161,7 @@ public sealed partial class MainWindow
     /// <summary>Resume: puts the game back in front (the player asked for it), restoring it if it was minimised.</summary>
     private void ResumeGame()
     {
+        if (_paused is not null) { _ = ResumeFromPauseAsync("Keep playing"); return; }
         CloseGameOptions();
         var w = PlayingWindow();
         if (w == IntPtr.Zero || !IsWindow(w)) { ShowToast("Couldn't find the game's window"); return; }

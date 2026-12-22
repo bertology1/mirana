@@ -9,7 +9,11 @@ namespace GameAtlas.Core.InGame;
 /// </summary>
 public static partial class XboxReport
 {
-    public const ushort View = 7, Menu = 8;
+    public const ushort LB = 5, RB = 6, View = 7, Menu = 8;
+
+    public static PadButtons Buttons(ReadOnlySpan<ushort> pressed) =>
+        (pressed.Contains(View) ? PadButtons.View : 0) | (pressed.Contains(Menu) ? PadButtons.Menu : 0)
+        | (pressed.Contains(LB) ? PadButtons.LB : 0) | (pressed.Contains(RB) ? PadButtons.RB : 0);
 
     public static bool BothDown(ReadOnlySpan<ushort> pressed) => pressed.Contains(View) && pressed.Contains(Menu);
 
