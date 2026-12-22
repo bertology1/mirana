@@ -15,8 +15,8 @@ namespace GameAtlas.App;
 /// </summary>
 public sealed partial class MainWindow
 {
-    /// <summary>The game the pause screen is open for, its window, and how it was shown before.</summary>
-    private sealed record PausedGame(Game Game, nint Window, string Before);
+    /// <summary>The game the pause screen is open for, its window, how it was shown before, and whether Lossless Scaling was scaling it.</summary>
+    private sealed record PausedGame(Game Game, nint Window, string Before, bool Scaling = false);
 
     private PausedGame? _paused;
     /// <summary>On the way to the pause screen or back to the game: another press waits until that's done.</summary>
@@ -46,7 +46,7 @@ public sealed partial class MainWindow
         try
         {
             var since = DateTimeOffset.Now;
-            _paused = new PausedGame(game, window, Shape(window)); // before the front is taken: that can end exclusive full screen
+            _paused = new PausedGame(game, window, Shape(window), LsHotkey.IsScaling()); // before the front is taken: that can end exclusive full screen
             (_drawerGame, _drawerOver, _drawerView, _drawerModel) = (game, window, PauseScreen, null);
             _front.PlayerLeft();
             if (_launching) EndLaunch();
@@ -130,7 +130,16 @@ public sealed partial class MainWindow
         }
         catch (Exception ex) { CrashLog.Write("Pause screen", ex); return; }
         finally { _pauseMoving = _resuming = false; }
-        if (back) await FinishDrawerImprovementsAsync(paused.Game, window, inFront: true);
+        if (back) await FinishPauseAsync(paused, window);
+    }
+
+    /// <summary>The Lossless Scaling values take effect. Back before they were read: scaling goes on if it was on.</summary>
+    private async Task FinishPauseAsync(PausedGame paused, nint window)
+    {
+        if (_drawerModel is not null) { await FinishDrawerImprovementsAsync(paused.Game, window, inFront: true); return; }
+        if (!paused.Scaling) return;
+        _toggleOnResume = true;
+        await ToggleOnResumeAsync(paused.Game);
     }
 
     /// <summary>The pause screen goes. The Lossless Scaling values stay for whoever finishes them.</summary>
@@ -165,7 +174,7 @@ public sealed partial class MainWindow
             if (_pauseMoving || _windowActive || _paused is not { } paused || !IsPlayingWindow(front)) return;
             CrashLog.Note("Pause screen", $"{paused.Game.Title} came to the front by itself: {Shape(front)}, was {paused.Before}");
             EndPause();
-            await FinishDrawerImprovementsAsync(paused.Game, front, inFront: true);
+            await FinishPauseAsync(paused, front);
         }
         catch (Exception ex) { CrashLog.Write("Pause screen", ex); }
     }
