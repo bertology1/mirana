@@ -10,8 +10,8 @@ using Windows.Graphics;
 namespace GameAtlas.App;
 
 /// <summary>
-/// #366-#370: the in-game drawer. While a game started from Game Atlas runs, holding View + Menu for half a second opens
-/// it over the game; B or the same hold closes it and the game has the front again. The Game Atlas window only comes
+/// #366-#370: the in-game drawer. While a game started from Game Atlas runs, one press of the Library button (ROG Xbox Ally),
+/// or View + Menu held for half a second on other devices, opens it over the game; B or the same again closes it and the game has the front again. The Game Atlas window only comes
 /// forward for Minimise and after the game has closed. What the spike has to answer on a device (which way saw the hold,
 /// whether the drawer got the front, the kind of full screen, whether the game got the front back) goes in the log under
 /// "In-game drawer".
@@ -31,7 +31,7 @@ public sealed partial class MainWindow
 
     private void InitInGameDrawer()
     {
-        _holds = new HoldWatcher(_dispatcher);
+        _holds = new HoldWatcher(_dispatcher, () => GameAtlas.Core.Updates.Handhelds.IsXboxAlly(_services.Device.Value.HandheldName));
         _holds.Held += OnMenuHold;
         _holds.Looked += OnHoldLook;
         QuitAsk.Sound += sound => _services.Sounds.Play(sound);
@@ -42,6 +42,10 @@ public sealed partial class MainWindow
             _overGame = null;
         };
     }
+
+    /// <summary>When the Library button last opened the drawer.</summary>
+    private DateTimeOffset _libraryOpened;
+    private bool _libraryHintShown;
 
     /// <summary>The game is in front: from now on the hold is looked for. Stopped again once Game Atlas is, or the game has ended.</summary>
     private void WatchForDrawer()
@@ -74,6 +78,7 @@ public sealed partial class MainWindow
             return;
         }
         CrashLog.Note("In-game drawer", $"Held ({source}) over {game.Title}; {ScreenMode(front)}, screen state {(SHQueryUserNotificationState(out var state) == 0 ? state : -1)}, Lossless Scaling {(LsHotkey.IsScaling() ? "scaling" : "not scaling")}");
+        if (_holds?.UsesLibrary == true) _libraryOpened = DateTimeOffset.Now;
         _ = OpenDrawerAsync(game, front);
     }
 
@@ -200,7 +205,13 @@ public sealed partial class MainWindow
         if (_overGame is not { IsOpen: true } window || window.HasFront || _drawerClosing) return;
         if (GetForegroundWindow() == _hwnd && DrawerKeepsFront()) return;
         if (GameAtlas.Core.FrameGen.LsHotkey.ProcessName(GetForegroundWindow()) is null or LsLocator.ProcessName && window.TakeFront()) return;
-        CrashLog.Note("In-game drawer", "Another window came to the front: closed");
+        CrashLog.Note("In-game drawer", $"Another window ({LsHotkey.ProcessName(GetForegroundWindow()) ?? "unknown"}) came to the front: closed");
+        if (!_libraryHintShown && DateTimeOffset.Now - _libraryOpened < TimeSpan.FromSeconds(4))
+        {
+            // Armoury Crate SE did its own thing with the same press, the Xbox app as it comes.
+            _libraryHintShown = true;
+            OverToast("In Armoury Crate SE, turn off the Library button's action", ToastKind.Attention);
+        }
         if (_quitCard is { } card) { card.Dismiss(); return; }
         await CloseDrawerAsync(toGame: false);
     }

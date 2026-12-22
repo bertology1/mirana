@@ -65,6 +65,33 @@ public class InGameTests
         Assert.Equal("unknown", XboxReport.Id("nothing"));
     }
 
+    [Fact]
+    public void One_press_of_the_Library_button_counts_once()
+    {
+        var b = new LibraryButton();
+        var t = DateTimeOffset.UnixEpoch;
+        Assert.True(b.Pressed([0x5A, 147, 0, 0], t));
+        Assert.False(b.Pressed([0x5A, 0, 0, 0], t.AddMilliseconds(50)));   // let go
+        Assert.False(b.Pressed([0x5A, 147, 0, 0], t.AddMilliseconds(100))); // the same press again
+        Assert.True(b.Pressed([0x5A, 147, 0, 0], t.AddSeconds(1)));
+    }
+
+    [Theory]
+    [InlineData(0x5A, 56)]  // Armoury Crate
+    [InlineData(0x5A, 166)] // Command Center
+    [InlineData(0x5D, 147)] // another report
+    public void The_handhelds_other_buttons_open_nothing(byte report, byte code) =>
+        Assert.False(new LibraryButton().Pressed([report, code, 0], DateTimeOffset.UnixEpoch));
+
+    [Fact]
+    public void Only_ASUSs_own_collection_is_listened_to()
+    {
+        Assert.True(LibraryButton.IsButtonDevice(0x0B05, 0xFF31));
+        Assert.False(LibraryButton.IsButtonDevice(0x0B05, 1));      // its controller
+        Assert.False(LibraryButton.IsButtonDevice(0x046D, 0xFF31)); // someone else's
+        Assert.Null(LibraryButton.Code([0x5A]));
+    }
+
     [Theory]
     [InlineData(false, 1920, 1080, GameScreenMode.Borderless, false)]
     [InlineData(false, 1936, 1096, GameScreenMode.Borderless, false)] // maximised, a little over the edges

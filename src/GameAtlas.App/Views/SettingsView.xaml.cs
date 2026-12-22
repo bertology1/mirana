@@ -993,8 +993,8 @@ public sealed partial class SettingsView : UserControl, IInputView
             (x, v) => x with { Artwork = x.Artwork with { SharpenCovers = v } });
         foreach (var row in ServiceRows()) yield return row;
 
-        // #164: Game Atlas binds nothing to the device maker's buttons (Armoury Crate, Legion, MSI): they always do
-        // what the maker's app says. Settings is the cog in the top bar; Game options stays on X.
+        // #164: Game Atlas binds nothing to the device maker's buttons (Armoury Crate, Legion, MSI), with one exception:
+        // Library on a ROG Xbox Ally opens the in-game drawer, while a game runs. Armoury Crate SE still acts on it too. Settings is the cog in the top bar; Game options stays on X.
         yield return new OptionRow("buttonsSettings", "Settings: the cog in the top bar")
         {
             Section = "Controls", Glyph = "\uE713",
@@ -1012,6 +1012,14 @@ public sealed partial class SettingsView : UserControl, IInputView
         {
             Section = "Controls", Glyph = "\uE7FC",
             Detail = "Your handheld's own buttons always do what its maker's app says.",
+        };
+        var library = GameAtlas.Core.Updates.Handhelds.IsXboxAlly(App.Services.Device.Value.HandheldName);
+        yield return new OptionRow("buttonsDrawer", library ? "In-game drawer: the Library button" : "In-game drawer: hold View and Menu")
+        {
+            Section = "Controls", Glyph = "\uE8F1",
+            Detail = library
+                ? "Press it while playing, again to close. In Armoury Crate SE › Settings › Shortcuts & Mapping › Button Actions, turn off its own action."
+                : "Hold both (Create and Options on PlayStation) for half a second while playing. The same again, or B, closes it.",
         };
 
         if (App.Services.Analytics.Demo is not null)

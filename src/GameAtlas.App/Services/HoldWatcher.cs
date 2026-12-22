@@ -12,7 +12,8 @@ namespace GameAtlas.App.Services;
 /// report to the program in front (on an Ally X neither saw the hold), so Xbox-class controllers are read with raw input
 /// (<see cref="XboxPadListener"/>) and PlayStation ones from their input reports, both of which reach a program in the
 /// background. Ten looks a second, and only while a game started from Game Atlas is running; stopped, it holds nothing
-/// open. Which way saw the hold, and what each way saw at all, goes in the log.
+/// open. On a ROG Xbox Ally one press of the Library button does it instead, and View + Menu, which games use for their
+/// own shortcuts, isn't looked at (only if ASUS's device isn't there). Which way saw the hold, and what each way saw at all, goes in the log.
 /// </summary>
 public sealed partial class HoldWatcher : IDisposable
 {
@@ -30,33 +31,52 @@ public sealed partial class HoldWatcher : IDisposable
     private int _xinputChanges;
     private long _bothSince = -1, _longest;
 
-    /// <summary>Held for half a second. UI thread.</summary>
+    /// <summary>Held for half a second, or the Library button pressed. UI thread.</summary>
     public event Action<string>? Held;
     /// <summary>Every look, about ten a second, for what else has to be checked while a game runs.</summary>
     public event Action? Looked;
 
-    public HoldWatcher(DispatcherQueue dispatcher)
+    private readonly DispatcherQueue _dispatcher;
+    private readonly Func<bool> _isXboxAlly;
+    private bool _hasLibrary;
+    private LibraryButtonListener? _library;
+    private string _libraryAt = "?";
+
+    /// <param name="isXboxAlly">Whether this handheld has the Library button; asked when a game runs, not at startup.</param>
+    public HoldWatcher(DispatcherQueue dispatcher, Func<bool> isXboxAlly)
     {
+        (_dispatcher, _isXboxAlly) = (dispatcher, isXboxAlly);
         _timer = dispatcher.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(PollMs);
         _timer.Tick += (_, _) => Look();
     }
 
     public bool Running => _timer.IsRunning;
+    public bool UsesLibrary => _library is not null;
 
     public void Start()
     {
         if (_timer.IsRunning) return;
         _lookedAt = -10_000;
         (_xinputChanges, _bothSince, _longest, _xboxIds) = (0, -1, 0, "?"); // "?": the first look always notes what is there
+        _libraryAt = "?";
+        try { _hasLibrary = _isXboxAlly(); }
+        catch (Exception ex) { _hasLibrary = false; CrashLog.Write("Hold watcher", ex); }
         _timer.Start();
-        CrashLog.Note("In-game drawer", "Watching for View + Menu");
+        CrashLog.Note("In-game drawer", _hasLibrary ? "Watching for the Library button" : "Watching for View + Menu");
     }
 
     public void Stop()
     {
         if (!_timer.IsRunning) return;
         _timer.Stop();
+        if (_library is { } library)
+        {
+            _library = null;
+            library.Dispose();
+            CrashLog.Note("In-game drawer", $"Stopped watching for the Library button (code 147). Codes seen from the handheld's own buttons: {library.Summary}");
+            return;
+        }
         CloseSony();
         var raw = _xbox?.Summary ?? "no Xbox-class controller";
         _xbox?.Dispose();
@@ -70,7 +90,13 @@ public sealed partial class HoldWatcher : IDisposable
         {
             // An empty XInput slot is slow to ask, and a controller can connect mid-game: those every 3 seconds.
             var refresh = _clock.ElapsedMilliseconds - _lookedAt >= 3000;
-            if (refresh) { _lookedAt = _clock.ElapsedMilliseconds; FindControllers(); }
+            if (refresh)
+            {
+                _lookedAt = _clock.ElapsedMilliseconds;
+                if (_hasLibrary) FindLibrary();
+                if (_library is null) FindControllers();
+            }
+            if (_library is not null) { Looked?.Invoke(); return; }
             _source = null;
             for (var i = 0; i < _connected.Length; i++)
             {
@@ -108,6 +134,25 @@ public sealed partial class HoldWatcher : IDisposable
 
     [DllImport("xinput1_4.dll")] private static extern uint XInputGetState(uint user, out XInputState state);
 
+    // ---- The Library button -------------------------------------------------------------------------------------------------
+
+    /// <summary>ASUS's device goes and comes back with sleep; listened to for as long as it's there.</summary>
+    private void FindLibrary()
+    {
+        var found = Hid().Where(d => LibraryButton.IsButtonDevice(d.Vendor, d.Page)).Select(d => (d.Page, d.Usage)).Distinct().Order().ToList();
+        var at = string.Join(", ", found.Select(f => $"{f.Page:X4}:{f.Usage:X4}"));
+        if (at == _libraryAt) return;
+        CrashLog.Note("In-game drawer", $"Library button: {(at.Length == 0 ? "ASUS's device isn't there, so View + Menu is used" : $"listening at {at}")}");
+        _libraryAt = at;
+        _library?.Dispose();
+        _library = null;
+        if (found.Count == 0) return;
+        CloseSony();
+        _xbox?.Dispose();
+        _xbox = null;
+        _library = new LibraryButtonListener(found, () => _dispatcher.TryEnqueue(() => { if (_timer.IsRunning) Held?.Invoke("Library button"); }));
+    }
+
     // ---- PlayStation controllers --------------------------------------------------------------------------------------------
 
     private void FindControllers()
@@ -136,6 +181,21 @@ public sealed partial class HoldWatcher : IDisposable
     private static List<(nint Handle, string Path, int Vendor, int Product)> Controllers()
     {
         var result = new List<(nint, string, int, int)>();
+        foreach (var d in Hid())
+        {
+            if (d.Page != 1 || d.Usage is not (4 or 5)) continue;
+            var name = new byte[1024];
+            var size = (uint)name.Length / 2;
+            if (GetRawInputDeviceInfoW(d.Handle, RidiDeviceName, name, ref size) is 0 or uint.MaxValue) continue;
+            result.Add((d.Handle, System.Text.Encoding.Unicode.GetString(name).Split('\0')[0], d.Vendor, d.Product));
+        }
+        return result;
+    }
+
+    /// <summary>Every HID device Windows lists for raw input, keyboards and mice apart.</summary>
+    private static List<(nint Handle, int Vendor, int Product, ushort Page, ushort Usage)> Hid()
+    {
+        var result = new List<(nint, int, int, ushort, ushort)>();
         var each = (uint)Marshal.SizeOf<RawDevice>();
         uint count = 0;
         if (GetRawInputDeviceList(null, ref count, each) != 0 || count == 0) return result;
@@ -149,11 +209,7 @@ public sealed partial class HoldWatcher : IDisposable
             BitConverter.GetBytes(info.Length).CopyTo(info, 0);
             var size = (uint)info.Length;
             if (GetRawInputDeviceInfoW(devices[i].Handle, RidiDeviceInfo, info, ref size) is 0 or uint.MaxValue) continue;
-            if (BitConverter.ToUInt16(info, 20) != 1 || BitConverter.ToUInt16(info, 22) is not (4 or 5)) continue;
-            var name = new byte[1024];
-            size = (uint)name.Length / 2;
-            if (GetRawInputDeviceInfoW(devices[i].Handle, RidiDeviceName, name, ref size) is 0 or uint.MaxValue) continue;
-            result.Add((devices[i].Handle, System.Text.Encoding.Unicode.GetString(name).Split('\0')[0], BitConverter.ToInt32(info, 8), BitConverter.ToInt32(info, 12)));
+            result.Add((devices[i].Handle, BitConverter.ToInt32(info, 8), BitConverter.ToInt32(info, 12), BitConverter.ToUInt16(info, 20), BitConverter.ToUInt16(info, 22)));
         }
         return result;
     }

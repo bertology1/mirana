@@ -77,7 +77,7 @@ public static class DeviceDetector
 /// <summary>Known Windows handhelds, by manufacturer and model (SMBIOS product name).</summary>
 public static class Handhelds
 {
-    /// <summary>The ROG Xbox Allys: their Armoury Crate and Library buttons can open the drawers (#120).</summary>
+    /// <summary>The ROG Xbox Allys: their Library button opens the in-game drawer.</summary>
     public static bool IsXboxAlly(string? name) => name is "ROG Xbox Ally" or "ROG Xbox Ally X";
 
     public static string? Name(string manufacturer, string model)
