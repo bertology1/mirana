@@ -1,3 +1,4 @@
+using GameAtlas.Core.Navigation;
 using GameAtlas.App.Services;
 using GameAtlas.App.Views;
 using GameAtlas.Core.Analytics;

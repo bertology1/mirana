@@ -162,6 +162,8 @@ public sealed partial class QuitMessageView : UserControl
 
     public QuitMessageView() => _chrome = new DialogChrome(this, 22, () => _card?.Dismiss());
 
+    public event Action<UiSound>? Sound;
+
     public bool IsOpen => _chrome.IsOpen;
 
     public void OnAction(GameAction action) => _card?.OnAction(action);
@@ -171,6 +173,7 @@ public sealed partial class QuitMessageView : UserControl
         _card?.Dismiss();
         _card = card;
         card.MaxWidth = 720;
+        card.Sound += sound => Sound?.Invoke(sound);
         _chrome.Show();
         _chrome.SetCard(card);
         try { return await card.Answer; }
