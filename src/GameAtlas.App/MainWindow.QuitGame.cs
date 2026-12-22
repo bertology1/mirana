@@ -172,7 +172,7 @@ public sealed partial class MainWindow
         finally
         {
             _quitCard = null;
-            if (_overGame?.IsOpen == true) HideDrawer(IsWindow(over) ? over : 0);
+            HideDrawer(IsWindow(over) ? over : 0); // does nothing to the front once the window has gone
         }
     }
 }
