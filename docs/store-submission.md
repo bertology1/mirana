@@ -55,9 +55,17 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.27.0)
+## What's new in this version (0.28.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• The Library has a side rail: All games, Installed, Updates, Favourites, every store, Other platforms and your collections, with their counts. Press Left from the first column to open it; LT and RT still move one category at a time. Chips under the heading narrow a category to Not played, In progress or Beaten.
+• Collections: make your own groups of games. Name one with the controller, tick the games in it, or use Add to collection in Game options. Deleting a collection never removes a game.
+• In-game drawer: while a game you started from Game Atlas is running, hold View and Menu (Create and Options) for half a second. It opens over the game with how long you've played, Resume, Minimise and Quit; B goes back to the game.
+• Improvements in the drawer: change frame generation and scaling without leaving the game. It uses the same settings as the Game Bar widget and Game options, through Lossless Scaling (sold separately).
+• Quit game closes everything the launch started, and says so only once it has closed. A game that stays open asks first; force quit has to be held. Stores and programs you already had open are left alone.
+
+## What's new in 0.27.0
 
 • Other platforms: add games that open with a program you've already installed. Settings › Library › Add launcher walks you through it in seven steps (program, platform, program setup, game folder, file types, launch options, then a test before anything is added). Program setup checks that the program is ready to open games and opens it so you can finish its own first-time setup.
 • Your games from Other platforms show in the Library under their own pill, with a platform filter (All, PS1, SNES…) and a platform badge on every tile.

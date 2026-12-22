@@ -283,6 +283,9 @@ Send '{ESC}' 600
 Send 'e' 3000                    # RB: the Library section (#20): store posters on the 224/32 grid (#61, #63)
 Save-Screen '11-library'
 Assert-Chrome '11-library' @('Game options', 'Play')
+Send '{LEFT}' 900                # #371: the rail, from the first column
+Save-Screen '110-library-rail'
+Send '{ESC}' 700                 # B: back to the games
 Send 'f' 2500                    # X (F): Game options, the right drawer (#62)
 Save-Screen '36-game-options'
 Send '{UP}' 600                  # #279: Up from Play: Favourite, Change artwork, Reset artwork on the art
@@ -654,6 +657,19 @@ if ($process) {
 }
 else { Write-Warning 'Game Atlas exited before the install screenshot'; Show-WhyExited }
 
+# The in-game drawer (#366-#370) over the demo's Home, which stands in for the game: the Game tab, Improvements and a
+# game that didn't close.
+foreach ($shot in @(@('--demo-ingame', '112-ingame-game'), @('--demo-ingame-improvements', '113-ingame-improvements'), @('--demo-ingame-quit', '114-ingame-didnt-close'))) {
+    Start-Sleep 2
+    $appPid = [GaActivator]::Start($aumid, "--demo $($shot[0])")
+    Start-Sleep 16
+    if (Get-Process -Id $appPid -ErrorAction SilentlyContinue) {
+        Save-Screen $shot[1]
+        Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+    }
+    else { Write-Warning "Game Atlas exited before $($shot[1])"; Show-WhyExited }
+}
+
 # The library sync progress on the hint bar (#64), frozen part-way with --demo-sync.
 Start-Sleep 2
 $appPid = [GaActivator]::Start($aumid, '--demo --demo-sync')
@@ -717,6 +733,9 @@ if ($scale -eq 'ok') {
         Send 'e' 3000
         Save-Screen '16-library-150'
         Assert-Chrome '16-library-150' @('Game options', 'Play')
+        Send '{LEFT}' 900
+        Save-Screen '111-library-rail-150'
+        Send '{ESC}' 700
         1..12 | ForEach-Object { Send '{DOWN}' 200 }
         Start-Sleep 2
         Save-Screen '17-library-150-not-installed'

@@ -1,14 +1,74 @@
 # What's in this build
 
-**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.27.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed Game Atlas 0.27.x.0"). If it still says 0.26, the install didn't
+**First check:** on Home, press **View** to open the Device drawer. The version at the bottom must be **0.28.x.0** (the number in the message with the test link),
+the same as the installer's last lines ("Installed Game Atlas 0.28.x.0"). If it still says 0.27, the install didn't
 take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
 one and keeps your settings.
 
 **Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
 Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
 
-## New in 0.27: Other platforms (#306, #307, #308)
+## New in 0.28: Library rail, collections and the in-game drawer (#366–#372)
+
+### CO. Library rail and chips (#371)
+- Open the **Library** (RB from Home). On the first column press **Left**.
+- **Check:** a rail opens on the left: All games, Installed, Updates (when there are any), Favourites, the stores by their
+  logo, Other platforms, then your collections, each with a count. **Up/Down** moves, **A** opens a category, **B** goes back to the games.
+- **Check LT and RT:** each press moves exactly one category, with the rail open or closed. Hold Left in the grid: it stops
+  at the first column and doesn't open the rail; a new press does.
+- Press **Up** from the top row: the chips **All, Not played, In progress** and **Beaten**. **A** picks one. Going to another category puts the chip back on All.
+- **Check at 150 % text** (Settings › Appearance › Text size, the largest): names, counts and chips don't overlap.
+- **Changed:** Left on the first column used to go to the end of the row above.
+
+### CP. Collections (#372)
+- Rail › **+** at the top: **New collection**. Type a name on the on-screen keys (**X** delete, **Y** space, **☰ Menu** create).
+- **Check:** the list of your games opens; **A** ticks and unticks, **B** closes it. The collection is in the rail with its count.
+- On a collection in the rail press **X**: Rename, Add or remove games, Delete. Delete has to be **held** for a second.
+- **Check:** after deleting, every game in it is still in the Library.
+- On any game: **X** › **Add to collection**: ticks for Favourites and each collection, and New collection. **B** goes back to
+  the same row in Game options.
+- **Check:** restart Game Atlas and sync the Library: the collections and their games are still there.
+
+### CQ. In-game drawer (#366, #367)
+- Start a game **from Game Atlas** and wait until you're playing. Hold **View + Menu** (Create + Options) for half a second.
+- **Check:** a drawer slides in on the right over the game, with its art, "IN GAME" and the tabs **Game** and
+  **Improvements** (LB/RB). Resume game is highlighted. The Game Atlas window doesn't come forward.
+- **B**, or the same hold again, closes it. **Check:** the game reacts to the controller straight away.
+- With **Reduce motion** on, it appears at once.
+- **Check nothing opens** over a game started outside Game Atlas, or on the desktop.
+- **Please note for three games** (one from a store with an overlay, one other store game, one from Other platforms):
+  1. Does the game move or react behind the drawer when you use the D-pad or A?
+  2. Is it Borderless, Windowed or exclusive full screen, and does the drawer show?
+  3. Does the controller work in the game again after closing?
+  4. With a PlayStation controller: does the hold open it?
+  Then send log.txt. Its "In-game drawer" lines have the same points as Game Atlas saw them.
+
+### CR. The Game tab (#368)
+- **Check:** the clock under THIS SESSION counts up, with "Started <time>" under it.
+- **Resume game**, **A**: back in the game.
+- **Minimise game**, **A**: Game Atlas comes forward on Now playing. **Resume** puts the game back in front.
+- **Quit game**: press **A** once: nothing happens. **Hold A**: the bar fills, the game closes and Game Atlas comes forward.
+- **Check:** Your sessions on Home shows about the time the clock had.
+
+### CS. Quit closes everything it started (#369)
+- Try it with a store game, a game you added and one from Other platforms, from the drawer and from Game options
+  (Game Atlas in front while the game runs) › **Quit game**.
+- **Check:** "<Game> closed" shows only when it has closed. The store itself stays open.
+- With a game that asks to save first: leave its question unanswered. After about 8 seconds "<Game> didn't close" shows, with
+  **Keep playing** highlighted. **Force quit** has to be held.
+- With a program set to run as administrator: "Can't close this program", with **Back to game** and **Minimise**.
+
+### CT. The Improvements tab (#370)
+- Needs Lossless Scaling. In the drawer press **RB**. **Left/Right** changes a value, **A** switches On/Off.
+- **Check:** after closing the drawer the change applies within a few seconds. Lossless Scaling restarts for some
+  changes, so the screen may flicker once.
+- **Check both ways:** a change here shows in the Game Bar widget and in Game options, and theirs show here.
+- **Check:** a game with anti-cheat asks you to hold **A** for frame generation. Without Lossless Scaling the tab says so.
+
+**Not visible:** Game Atlas looks for the hold ten times a second only while a game you started is running, and draws
+nothing while the drawer is closed.
+
+## Earlier in 0.27: Other platforms (#306, #307, #308)
 
 Games that open with a program you've already installed. Game Atlas never downloads or offers programs or game
 files: to test, use a program and games you already have on the device.
