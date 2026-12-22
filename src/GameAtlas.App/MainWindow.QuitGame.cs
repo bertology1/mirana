@@ -64,8 +64,6 @@ public sealed partial class MainWindow
                         if (!inGame) ResumeGame();
                         return;
                     case QuitAnswer.Minimise:
-                        _front.PlayerLeft();
-                        BringToFront();
                         if (PlayingWindow() is var w && w != 0) ShowWindow(w, 7 /* SW_SHOWMINNOACTIVE */);
                         return;
                 }
@@ -161,12 +159,20 @@ public sealed partial class MainWindow
             card.SizeChanged += (_, e) => window.Place(At(e.NewSize.Height), (float)(22 * scale));
             window.Show(card, At(330), slide: false, radius: (float)(22 * scale), dim: screen);
             CrashLog.Note("Quit game", $"Asked over the game: {message.Title}{(window.HasFront ? "" : " (without the front)")}");
-            return await card.Answer;
+            var answer = await card.Answer;
+            if (answer == QuitAnswer.Minimise)
+            {
+                // Before the message goes: a program that runs as administrator wouldn't let Game Atlas take the front back.
+                _front.PlayerLeft();
+                BringToFront();
+                HideDrawer(0);
+            }
+            return answer;
         }
         finally
         {
             _quitCard = null;
-            HideDrawer(IsWindow(over) ? over : 0);
+            if (_overGame?.IsOpen == true) HideDrawer(IsWindow(over) ? over : 0);
         }
     }
 }
