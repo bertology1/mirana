@@ -34,6 +34,7 @@ public sealed partial class MainWindow
         _holds = new HoldWatcher(_dispatcher, () => GameAtlas.Core.Updates.Handhelds.IsXboxAlly(_services.Device.Value.HandheldName));
         _holds.Held += OnMenuHold;
         _holds.Looked += OnHoldLook;
+        _foreground.ForegroundWindowChanged += OnFrontAfterLibrary;
         QuitAsk.Sound += sound => _services.Sounds.Play(sound);
         Closed += (_, _) =>
         {
@@ -43,9 +44,43 @@ public sealed partial class MainWindow
         };
     }
 
-    /// <summary>When the Library button last opened the drawer.</summary>
-    private DateTimeOffset _libraryOpened;
-    private bool _libraryHintShown;
+    private readonly LibraryTakeover _takeover = new();
+
+    /// <summary>
+    /// Another window came to the front right after a Library press the drawer used: the button's own action. It goes
+    /// away again, and the drawer, or the game when the press closed it, has the front.
+    /// </summary>
+    private async void OnFrontAfterLibrary(nint window)
+    {
+        try
+        {
+            if (IsDemo || _drawerLeaving || window == 0 || window == _hwnd || window == _overGame?.Hwnd || window == _drawerOver) return;
+            if (GetForegroundWindow() != window || !IsWindow(_drawerOver)) return; // gone again, or the game has closed
+            var name = LsHotkey.ProcessName(window);
+            if (name is not null && (name.Equals("GameAtlas", StringComparison.OrdinalIgnoreCase) || name.Equals(LsLocator.ProcessName, StringComparison.OrdinalIgnoreCase)
+                || !LibraryTakeover.IsItsApp(name) && IsPlayingWindow(window))) return;
+            var step = _takeover.Front(name, DateTimeOffset.Now);
+            if (step == TakeoverStep.Nothing) return;
+            // The front first: minimising the window that has it would hand it to whatever is next.
+            var back = FrontToDrawerOrGame();
+            if (step == TakeoverStep.SendAway) ShowWindowAsync(window, 7 /* SW_SHOWMINNOACTIVE */);
+            if (!back)
+            {
+                await Task.Delay(100);
+                if (_drawerLeaving || _windowActive) return;
+                back = FrontToDrawerOrGame();
+            }
+            CrashLog.Note("In-game drawer", $"The Library button also opened {name}: {(step == TakeoverStep.SendAway ? "minimised" : "put behind")}{(back ? "" : ", but it kept the front")}");
+        }
+        catch (Exception ex) { CrashLog.Write("Library button", ex); }
+    }
+
+    private bool FrontToDrawerOrGame()
+    {
+        if (_overGame is { IsOpen: true } drawer) return drawer.TakeFront();
+        if (IsIconic(_drawerOver)) ShowWindowAsync(_drawerOver, 9 /* SW_RESTORE */); // exclusive full screen
+        return OverGameWindow.ForceFront(_drawerOver);
+    }
 
     /// <summary>The game is in front: from now on the hold is looked for. Stopped again once Game Atlas is, or the game has ended.</summary>
     private void WatchForDrawer()
@@ -67,6 +102,7 @@ public sealed partial class MainWindow
     {
         if (_overGame?.IsOpen == true)
         {
+            if (_holds?.UsesLibrary == true) _takeover.Pressed(DateTimeOffset.Now);
             if (_quitCard is { } card) card.Dismiss();
             else _ = CloseDrawerAsync(toGame: true);
             return;
@@ -78,7 +114,7 @@ public sealed partial class MainWindow
             return;
         }
         CrashLog.Note("In-game drawer", $"Held ({source}) over {game.Title}; {ScreenMode(front)}, screen state {(SHQueryUserNotificationState(out var state) == 0 ? state : -1)}, Lossless Scaling {(LsHotkey.IsScaling() ? "scaling" : "not scaling")}");
-        if (_holds?.UsesLibrary == true) _libraryOpened = DateTimeOffset.Now;
+        if (_holds?.UsesLibrary == true) _takeover.Pressed(DateTimeOffset.Now);
         _ = OpenDrawerAsync(game, front);
     }
 
@@ -206,12 +242,6 @@ public sealed partial class MainWindow
         if (GetForegroundWindow() == _hwnd && DrawerKeepsFront()) return;
         if (GameAtlas.Core.FrameGen.LsHotkey.ProcessName(GetForegroundWindow()) is null or LsLocator.ProcessName && window.TakeFront()) return;
         CrashLog.Note("In-game drawer", $"Another window ({LsHotkey.ProcessName(GetForegroundWindow()) ?? "unknown"}) came to the front: closed");
-        if (!_libraryHintShown && DateTimeOffset.Now - _libraryOpened < TimeSpan.FromSeconds(4))
-        {
-            // Armoury Crate SE did its own thing with the same press, the Xbox app as it comes.
-            _libraryHintShown = true;
-            OverToast("In Armoury Crate SE, turn off the Library button's action", ToastKind.Attention);
-        }
         if (_quitCard is { } card) { card.Dismiss(); return; }
         await CloseDrawerAsync(toGame: false);
     }
@@ -267,6 +297,7 @@ public sealed partial class MainWindow
         CrashLog.Note("In-game drawer", $"Minimise {game?.Title}");
         _front.PlayerLeft();
         _drawerLeaving = true;
+        _takeover.End();
         // Game Atlas takes the front while it's still ours to give; the game then goes without taking it back.
         BringToFront();
         if (over != 0 && IsWindow(over) && !IsDemo) ShowWindow(over, 7 /* SW_SHOWMINNOACTIVE */);
@@ -420,5 +451,6 @@ public sealed partial class MainWindow
     private struct WindowRect { public int Left, Top, Right, Bottom; }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint hwnd, int cmd);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out WindowRect rect);
 }

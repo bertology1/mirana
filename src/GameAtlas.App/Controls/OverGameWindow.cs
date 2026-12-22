@@ -137,18 +137,25 @@ public sealed partial class OverGameWindow : IDisposable
     /// </summary>
     public bool TakeFront()
     {
-        if (GetForegroundWindow() != Hwnd && !SetForegroundWindow(Hwnd))
+        ForceFront(Hwnd);
+        _focus.Focus(FocusState.Programmatic);
+        return HasFront;
+    }
+
+    /// <summary>The same for any window, the game's too. True when it has the front.</summary>
+    public static bool ForceFront(nint window)
+    {
+        if (GetForegroundWindow() != window && !SetForegroundWindow(window))
         {
             var theirs = GetWindowThreadProcessId(GetForegroundWindow(), out _);
             var ours = GetCurrentThreadId();
             if (theirs != 0 && theirs != ours && AttachThreadInput(ours, theirs, true))
             {
-                try { BringWindowToTop(Hwnd); SetForegroundWindow(Hwnd); }
+                try { BringWindowToTop(window); SetForegroundWindow(window); }
                 finally { AttachThreadInput(ours, theirs, false); }
             }
         }
-        _focus.Focus(FocusState.Programmatic);
-        return HasFront;
+        return GetForegroundWindow() == window;
     }
 
     public bool HasFront => GetForegroundWindow() == Hwnd;

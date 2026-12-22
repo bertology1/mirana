@@ -23,14 +23,16 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
   stays drawn and the focused one is clear of the faded edges. There is no black block above a poster.
 
 ### CY. ROG Xbox Ally: the Library button opens the in-game drawer (#367)
-- **Once, before testing:** open Armoury Crate SE › **Settings** › **Shortcuts & Mapping** › **Button Actions** and turn off the
-  Library button's own action. Otherwise the same press also opens the Xbox app (or whatever is set there).
+- **Before testing:** leave the Library button's own action **on** in Armoury Crate SE (Settings › Shortcuts & Mapping › Button Actions).
+- **In a game, its own action goes away again:** press **Library** to open the drawer and again to close it, three times. **Check:** the Xbox app
+  (or Armoury Crate) may flash for a moment, then it's minimised and the drawer, or the game, is in front. Do it once with the Xbox app closed beforehand.
+- **Not in a game:** close the game, press **Library**. **Check:** it does what it always did. The same with Game Atlas in front while the game runs.
 - Start a game from Game Atlas. Press **Library** once. **Check:** the drawer opens. Press **Library** again, or **B**: it closes and the game has the controller.
 - Hold **View + Menu** in the game. **Check:** the drawer doesn't open any more; the game's own shortcut works.
-- With Game Atlas in front, or without a game started from it, Library does nothing in Game Atlas.
+- With Game Atlas in front, or without a game started from it, Library doesn't open the drawer.
 - Settings › Controls has the row **In-game drawer: the Library button**.
 - Other handhelds still hold View + Menu.
-- **If nothing opens:** turn the Library action back on in Armoury Crate SE and press once more, then copy the Activity log. The line
+- **If nothing opens, or something stays in front:** copy the Activity log. "The Library button also opened …" names the program, and the line
   "Codes seen from the handheld's own buttons" says what the button sends (147 is expected).
 - Below, "hold View + Menu" means the Library button on a ROG Xbox Ally.
 

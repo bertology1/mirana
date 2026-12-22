@@ -46,6 +46,7 @@ public sealed partial class MainWindow
     {
         if (_quitting || IsDemo) return;
         _quitting = true;
+        _takeover.End();
         try
         {
             if (_launch is not { } launch || launch.GameId != game.Id) { Say(QuitMessage.Line(QuitResult.NotOurs, game.Title), over, ToastKind.Attention); return; }

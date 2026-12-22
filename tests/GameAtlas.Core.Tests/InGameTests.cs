@@ -66,6 +66,31 @@ public class InGameTests
     }
 
     [Fact]
+    public void What_the_Library_button_opens_by_itself_goes_away_only_after_the_drawer_used_it()
+    {
+        var t = DateTimeOffset.UnixEpoch;
+        var take = new LibraryTakeover();
+        Assert.Equal(TakeoverStep.Nothing, take.Front("XboxPcApp", t)); // no game: the button is its own
+        take.Pressed(t);
+        Assert.Equal(TakeoverStep.SendAway, take.Front("XboxPcApp", t.AddSeconds(5)));
+        Assert.Equal(TakeoverStep.SendAway, take.Front("ArmouryCrateSE", t.AddSeconds(5)));
+        Assert.Equal(TakeoverStep.TakeFrontBack, take.Front("explorer", t.AddSeconds(1)));
+        Assert.Equal(TakeoverStep.Nothing, take.Front("explorer", t.AddSeconds(3)));
+        Assert.Equal(TakeoverStep.Nothing, take.Front("XboxPcApp", t.AddSeconds(9))); // opened by the player
+        Assert.Equal(TakeoverStep.Nothing, take.Front(null, t));
+        take.End();
+        Assert.Equal(TakeoverStep.Nothing, take.Front("XboxPcApp", t.AddSeconds(1)));
+    }
+
+    [Fact]
+    public void It_never_fights_over_the_front_forever()
+    {
+        var take = new LibraryTakeover();
+        take.Pressed(DateTimeOffset.UnixEpoch);
+        Assert.Equal(6, Enumerable.Range(0, 20).Count(_ => take.Front("XboxPcApp", DateTimeOffset.UnixEpoch) != TakeoverStep.Nothing));
+    }
+
+    [Fact]
     public void One_press_of_the_Library_button_counts_once()
     {
         var b = new LibraryButton();
