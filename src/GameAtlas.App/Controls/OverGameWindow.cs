@@ -45,6 +45,13 @@ public sealed partial class OverGameWindow : IDisposable
         app.SetPresenter(presenter);
         Hwnd = WinRT.Interop.WindowNative.GetWindowHandle(_window);
         SetWindowLongPtr(Hwnd, GwlExStyle, GetWindowLongPtr(Hwnd, GwlExStyle) | WsExToolWindow | WsExTopmost);
+        // No frame at all: without a title bar Windows still draws a light line round the window.
+        SetWindowLongPtr(Hwnd, GwlStyle, GetWindowLongPtr(Hwnd, GwlStyle) & ~(WsCaption | WsThickFrame));
+        SetWindowPos(Hwnd, 0, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoZOrder | SwpNoActivate | SwpFrameChanged);
+        var none = DwmColorNone;
+        DwmSetWindowAttribute(Hwnd, DwmBorderColor, ref none, sizeof(uint)); // Windows 11 only; refused without harm on 10
+        var square = DwmCornerSquare;
+        DwmSetWindowAttribute(Hwnd, DwmCornerPreference, ref square, sizeof(uint));
         // Alt+F4 only hides it: the window is used again.
         app.Closing += (_, e) => { if (IsOpen) { e.Cancel = true; LostFront?.Invoke(); } };
         _window.Activated += (_, e) => { if (IsOpen && e.WindowActivationState == WindowActivationState.Deactivated) LostFront?.Invoke(); };
@@ -147,12 +154,26 @@ public sealed partial class OverGameWindow : IDisposable
     private void ShowDim(RectInt32 r)
     {
         if (_dim != 0) DestroyWindow(_dim);
-        _dim = CreateWindowExW((uint)(WsExTopmost | WsExToolWindow | WsExNoActivate | WsExTransparent | WsExLayered), "STATIC", null, WsPopup | SsBlackRect,
+        _dim = CreateWindowExW((uint)(WsExTopmost | WsExToolWindow | WsExNoActivate | WsExTransparent | WsExLayered), DimClass.Value, null, WsPopup,
             r.X, r.Y, r.Width, r.Height, 0, 0, 0, 0);
         if (_dim == 0) return;
         SetLayeredWindowAttributes(_dim, 0, 128, LwaAlpha);
         SetWindowPos(_dim, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpNoActivate | SwpShowWindow);
     }
+
+    /// <summary>A window class that's only a black background (a STATIC's "black" is the theme's grey).</summary>
+    private static readonly Lazy<string> DimClass = new(() =>
+    {
+        const string name = "GameAtlasDim";
+        var c = new WndClass
+        {
+            Proc = NativeLibrary.GetExport(NativeLibrary.Load("user32.dll"), "DefWindowProcW"),
+            Instance = GetModuleHandleW(null),
+            Background = GetStockObject(BlackBrush),
+            ClassName = Marshal.StringToHGlobalUni(name), // kept for as long as the class is
+        };
+        return RegisterClassW(ref c) != 0 ? name : "STATIC";
+    });
 
     public void Dispose()
     {
@@ -161,12 +182,27 @@ public sealed partial class OverGameWindow : IDisposable
         catch (Exception ex) { CrashLog.Write("In-game window", ex); }
     }
 
-    private const int GwlExStyle = -20;
+    private const int GwlExStyle = -20, GwlStyle = -16, BlackBrush = 4;
+    private const long WsCaption = 0xC00000, WsThickFrame = 0x40000;
+    private const uint DwmCornerPreference = 33, DwmBorderColor = 34, DwmCornerSquare = 1, DwmColorNone = 0xFFFFFFFE;
     private const long WsExToolWindow = 0x80, WsExTopmost = 0x8, WsExNoActivate = 0x08000000, WsExTransparent = 0x20, WsExLayered = 0x80000;
-    private const uint WsPopup = 0x80000000, SsBlackRect = 4, LwaAlpha = 2;
-    private const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoZOrder = 0x4, SwpNoActivate = 0x10, SwpShowWindow = 0x40;
+    private const uint WsPopup = 0x80000000, LwaAlpha = 2;
+    private const uint SwpNoSize = 0x1, SwpNoMove = 0x2, SwpNoZOrder = 0x4, SwpNoActivate = 0x10, SwpFrameChanged = 0x20, SwpShowWindow = 0x40;
     private static readonly nint HwndTopmost = -1;
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WndClass
+    {
+        public uint Style;
+        public nint Proc;
+        public int ClassExtra, WindowExtra;
+        public nint Instance, Icon, Cursor, Background, MenuName, ClassName;
+    }
+
+    [DllImport("user32.dll")] private static extern ushort RegisterClassW(ref WndClass c);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] private static extern nint GetModuleHandleW(string? name);
+    [DllImport("gdi32.dll")] private static extern nint GetStockObject(int index);
+    [DllImport("dwmapi.dll")] private static extern int DwmSetWindowAttribute(nint hwnd, uint attribute, ref uint value, int size);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint hwnd);
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern long GetWindowLongPtr(nint hwnd, int index);
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] private static extern long SetWindowLongPtr(nint hwnd, int index, long value);

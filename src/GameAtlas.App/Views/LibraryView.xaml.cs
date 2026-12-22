@@ -501,13 +501,23 @@ public sealed partial class LibraryView : UserControl, IInputView
         DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
         {
             if (target != _index || target >= _shown.Count || !IsLoaded) return;
-            try
-            {
-                var element = Repeater.GetOrCreateElement(target);
-                element.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.4, AnimationDesired = Motion.Allowed });
-            }
+            try { ScrollToRow(target / Columns, Motion.Allowed); }
             catch (Exception ex) { CrashLog.Write("Library scroll", ex); }
         });
+    }
+
+    /// <summary>
+    /// Every row is the same height, so where a row is follows from its number. Asking the repeater for the tile and
+    /// bringing that into view could leave the grid with only that tile drawn, when a second move came during the scroll.
+    /// </summary>
+    private void ScrollToRow(int row, bool animate)
+    {
+        if (_tileSize <= 0) return;
+        Scroller.UpdateLayout(); // the games may have just changed: the scroll can't go past the old end
+        var height = GridLayout.MinItemHeight;
+        var top = Repeater.Margin.Top + row * (height + GridLayout.MinRowSpacing);
+        var offset = Math.Clamp(top - 0.4 * (Scroller.ViewportHeight - height), 0, Scroller.ScrollableHeight);
+        Scroller.ChangeView(null, offset, null, disableAnimation: !animate);
     }
 
     /// <summary>The prompts for what has the focus. A on a game that isn't installed hands off to its store's installer (#27).</summary>
@@ -707,8 +717,7 @@ public sealed partial class LibraryView : UserControl, IInputView
             if (CellAt(i) is { } cell) cell.Tile.FocusScale = GridFocusScale;
         _tileSize = 0; // size again even if the tile width rounds the same
         PlaceRows();
-        if (Repeater.TryGetElement(_index) is FrameworkElement focused)
-            focused.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5, AnimationDesired = false });
+        if (_shown.Count > 0) ScrollToRow(_index / Columns, animate: false);
     }
 
     /// <summary>

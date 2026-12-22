@@ -154,10 +154,16 @@ public sealed partial class MainWindow
             }
             _services.Sounds.SetActive(true);
             _input.SetCapture(card.OnAction);
-            // As tall as its words: known once it's laid out at this width.
-            card.VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center;
-            card.SizeChanged += (_, e) => window.Place(At(e.NewSize.Height), (float)(22 * scale));
-            window.Show(card, At(330), slide: false, radius: (float)(22 * scale), dim: screen);
+            // As tall as its words. A stack never limits its height, so the card's height doesn't depend on the window's.
+            var host = new Microsoft.UI.Xaml.Controls.StackPanel();
+            host.Children.Add(card);
+            card.SizeChanged += (_, e) =>
+            {
+                var height = e.NewSize.Height;
+                if (height < 120) return; // not laid out with its words yet
+                DispatcherQueue.TryEnqueue(() => { if (ReferenceEquals(_quitCard, card)) window.Place(At(height), (float)(22 * scale)); });
+            };
+            window.Show(host, At(330), slide: false, radius: (float)(22 * scale), dim: screen);
             CrashLog.Note("Quit game", $"Asked over the game: {message.Title}{(window.HasFront ? "" : " (without the front)")}");
             var answer = await card.Answer;
             if (answer == QuitAnswer.Minimise)

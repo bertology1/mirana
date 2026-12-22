@@ -184,7 +184,9 @@ public sealed partial class GameTile : UserControl
             _shadowShape = c.CreateRoundedRectangleGeometry();
             _shadowShape.CornerRadius = new Vector2(14, 14);
             var fill = c.CreateSpriteShape(_shadowShape);
-            fill.FillBrush = c.CreateColorBrush(Colors.Black);
+            // Only its shape counts for the shadow. In the page's own colour, because at 150 % scaling it can be drawn a
+            // little above the card, where black showed as a block.
+            fill.FillBrush = c.CreateColorBrush(Windows.UI.Color.FromArgb(255, 0x0B, 0x0E, 0x13));
             _shadowVisual = c.CreateShapeVisual();
             _shadowVisual.Shapes.Add(fill);
             _shadowLayer = c.CreateLayerVisual();

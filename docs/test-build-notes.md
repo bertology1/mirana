@@ -19,6 +19,8 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - Press **Up** from the top row: the chips **All, Not played, In progress** and **Beaten**. **A** picks one. Going to another category puts the chip back on All.
 - **Check at 150 % text** (Settings › Appearance › Text size, the largest): names, counts and chips don't overlap.
 - **Changed:** Left on the first column used to go to the end of the row above.
+- **Check at 150 % text or display scale:** press **Down** through the Library to the last row and back up. Every poster
+  stays drawn and the focused one is clear of the faded edges. There is no black block above a poster.
 
 ### CP. Collections (#372)
 - Rail › **+** at the top: **New collection**. Type a name on the on-screen keys (**X** delete, **Y** space, **☰ Menu** create).

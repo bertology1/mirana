@@ -42,6 +42,8 @@ public static class EdgeFade
     /// <summary>Opacity at 28 of the top's 88 px (the mockup's rgba(0,0,0,.35) 28px stop).</summary>
     private const double KneeAlpha = 0.35, KneeAt = 28.0 / 88.0;
     private static readonly TimeSpan Fade = TimeSpan.FromMilliseconds(150);
+    /// <summary>The most of a list's own length that one fade takes.</summary>
+    private const double MostOfLength = 0.2;
 
     /// <summary>Adds the fades once the scroller is in the tree. Horizontal: left and right instead of top and bottom.</summary>
     public static void Attach(ScrollViewer scroller, bool horizontal = false, double top = Top, double bottom = Bottom, bool eased = false)
@@ -76,6 +78,7 @@ public static class EdgeFade
         scroller.BringIntoViewRequested += (_, args) =>
         {
             var r = args.TargetRect;
+            if (r.IsEmpty) return; // an element that has no size yet: its negative width can't be made into a new Rect
             args.TargetRect = horizontal
                 ? new Rect(r.X - Side - Clearance, r.Y, r.Width + 2 * (Side + Clearance), r.Height)
                 : new Rect(r.X, r.Y - top - Clearance, r.Width, r.Height + top + bottom + 2 * Clearance);
@@ -231,10 +234,13 @@ public static class EdgeFade
                 gradient.StartPoint = Vector2.Zero;
                 gradient.EndPoint = horizontal ? new Vector2(length, 0) : new Vector2(0, length);
                 float O(double px) => (float)Math.Clamp(px / length, 0, 1);
+                // On a short list (a handheld at 150 %) the fades keep to its edges, so the focused row stays clear.
+                var room = Math.Max(0, length - 2 * lead) * MostOfLength;
+                var (startFade, endFade) = (Math.Min(startPx, room), Math.Min(endPx, room));
                 for (var i = 0; i < curve.Length; i++)
                 {
-                    start[i].Offset = O(lead + startPx * curve[i].At);
-                    end[i].Offset = O(length - lead - endPx * curve[curve.Length - 1 - i].At);
+                    start[i].Offset = O(lead + startFade * curve[i].At);
+                    end[i].Offset = O(length - lead - endFade * curve[curve.Length - 1 - i].At);
                 }
             }
             capture.SizeChanged += (_, _) => Layout();

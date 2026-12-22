@@ -747,6 +747,17 @@ if ($scale -eq 'ok') {
         Stop-Process -Id $appPid -ErrorAction SilentlyContinue
     }
     else { Write-Warning 'Game Atlas exited at 150 % before the screenshots' }
+    # The in-game drawer and its message at a handheld's scale.
+    foreach ($shot in @(@('--demo-ingame', '115-ingame-game-150'), @('--demo-ingame-quit', '116-ingame-didnt-close-150'))) {
+        Start-Sleep 2
+        $appPid = [GaActivator]::Start($aumid, "--demo $($shot[0])")
+        Start-Sleep 16
+        if (Get-Process -Id $appPid -ErrorAction SilentlyContinue) {
+            Save-Screen $shot[1]
+            Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+        }
+        else { Write-Warning "Game Atlas exited before $($shot[1])"; Show-WhyExited }
+    }
     Write-Host "Display scale back to 100 %: $([Dpi]::Set(100))"
 }
 
