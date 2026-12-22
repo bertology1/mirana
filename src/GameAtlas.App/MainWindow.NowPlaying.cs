@@ -31,6 +31,7 @@ public sealed partial class MainWindow
     {
         _playStarted = DateTimeOffset.Now;
         _front.Start(_playStarted);
+        (_gameFront, _gameLeft) = (0, null);
         _launchFrameGenOn = FrameGenOf(game).IsOn;
         _toggleOnResume = null;
         _earlyReturn++;
@@ -45,6 +46,8 @@ public sealed partial class MainWindow
         if (!_launchedSinceActive) return;
         var isGame = IsPlayingWindow(hwnd);
         _front.Foreground(isGame, DateTimeOffset.Now);
+        if (isGame) (_gameFront, _gameLeft) = (hwnd, null);
+        else _gameLeft ??= DateTimeOffset.Now;
         if (isGame) WatchForDrawer(); // #367
     }
 

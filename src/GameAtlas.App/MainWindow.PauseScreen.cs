@@ -39,6 +39,35 @@ public sealed partial class MainWindow
     private static string Shape(nint window) => GetWindowRect(window, out var r)
         ? $"{ScreenMode(window)} {r.Right - r.Left}x{r.Bottom - r.Top} at {r.Left},{r.Top}" : "gone";
 
+    /// <summary>The window that last had the front as the game, and when something else took it (null: it still has it).</summary>
+    private nint _gameFront;
+    private DateTimeOffset? _gameLeft;
+    private static readonly TimeSpan JustLeft = TimeSpan.FromSeconds(3);
+
+    /// <summary>
+    /// The game's window for a press, or 0. Also when its program isn't known yet, or the one stored isn't what runs, and when
+    /// the Library button's own app got to the front before the press got here.
+    /// </summary>
+    private nint GameToPause(string source)
+    {
+        var front = GetForegroundWindow();
+        var running = GameStillRunning();
+        if (running && IsPlayingWindow(front)) return front;
+        if (!running && LooksLikeTheGame(front) && LsHotkey.ProcessName(front) is { } name)
+        {
+            CrashLog.Note("Pause screen", $"The game's program was {(_playingProcess is { Length: > 0 } was ? $"stored as {was}, which isn't running" : "not known")}: using {name}, which is in front");
+            _playingProcess = name;
+            return front;
+        }
+        return running && source == HoldWatcher.LibrarySource && _gameFront != 0 && IsWindow(_gameFront)
+            && (_gameLeft is not { } left || DateTimeOffset.Now - left < JustLeft) ? _gameFront : 0;
+    }
+
+    /// <summary>Not a launcher or Windows itself; when another program was expected, it also has to fill the screen.</summary>
+    private bool LooksLikeTheGame(nint window) => window != 0 && window != _hwnd && LsHotkey.ProcessName(window) is { } name
+        && !NotTheGame.Contains(name) && !LibraryTakeover.IsItsApp(name)
+        && (_playingProcess is not { Length: > 0 } || ScreenMode(window) != GameScreenMode.Windowed);
+
     private async Task PauseGameAsync(Game game, nint window)
     {
         if (_pauseMoving || _paused is not null) return;
@@ -62,6 +91,18 @@ public sealed partial class MainWindow
             }
             if (GetForegroundWindow() != _hwnd)
             {
+                // The game won't let go of the front: minimised, it has to.
+                CrashLog.Note("Pause screen", $"{LsHotkey.ProcessName(GetForegroundWindow()) ?? "Another window"} kept the front: minimising the game first");
+                ShowWindowAsync(window, 6 /* SW_MINIMIZE */);
+                for (var i = 0; i < 20 && GetForegroundWindow() != _hwnd; i++)
+                {
+                    await Task.Delay(100);
+                    OverGameWindow.ForceFront(_hwnd);
+                }
+            }
+            if (GetForegroundWindow() != _hwnd)
+            {
+                _foreground.StopTaking();
                 CrashLog.Note("Pause screen", $"Windows kept the front with {LsHotkey.ProcessName(GetForegroundWindow()) ?? "another window"}: the game stays as it was");
                 EndPause();
                 _drawerModel = null;
@@ -93,6 +134,7 @@ public sealed partial class MainWindow
         if (_paused is not { } paused) return;
         if (_pauseMoving || _quitting || IsDemo) { _services.Sounds.Play(UiSound.Bump); return; }
         _pauseMoving = _resuming = true;
+        _foreground.StopTaking(); // or its next try would take the front from the game again
         _services.Sounds.Play(UiSound.Confirm);
         PauseScreen.SetProblem(null);
         nint window = 0;

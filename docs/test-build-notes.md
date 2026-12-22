@@ -10,8 +10,18 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 
 ## New in 0.28: pause screen, in-game shortcuts, Library rail and collections (#366–#372, #379–#381)
 
-"The button" below is **Library** on a ROG Xbox Ally, and **View + Menu** (Create + Options) held for half a second on other devices.
+"The button" below is **View + Menu** (Create + Options) held for half a second, on every device. On a ROG Xbox Ally, pressing **Library** does the same.
 The pause screen replaces the in-game drawer: CQ, CR, CT and CX below describe the drawer and no longer apply; where CS and CW say drawer, it's the pause screen.
+
+### DB. The pause screen didn't show up (reported on 0.28.820.0)
+Start a game **from Game Atlas** and wait until you can play. Try each of these, going back with **A** on Resume game in between:
+1. **Hold View + Menu** for half a second. **Check:** the pause screen opens. On a ROG Xbox Ally this did nothing in 0.28.820.0.
+2. On a ROG Xbox Ally, press **Library**. **Check:** the pause screen opens, also if the Xbox app or Armoury Crate SE flashes up first.
+3. A game you **haven't started from Game Atlas before**, or one with its own launcher. **Check:** both work there too.
+4. Resume straight after the pause screen opens. **Check:** Game Atlas doesn't come back to the front by itself.
+5. With the **Bitcount** font style, look at the button labels on the pause screen. **Check:** they're solid and readable, not thin dots.
+- **If nothing opens:** Settings › **System** › **RT** to About Game Atlas › **Activity log** › **Copy**. Each press now has a line that says why it opened nothing.
+- **Note:** View + Menu reaches the game too, so a game that uses both buttons may also react.
 
 ### CZ. Pause screen (#379, and the device test for #380)
 Do this with **at least three games**: one in **exclusive full screen**, one **windowed**, one **borderless**. Start each from Game Atlas.

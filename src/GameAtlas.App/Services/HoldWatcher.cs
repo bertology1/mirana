@@ -12,8 +12,7 @@ namespace GameAtlas.App.Services;
 /// report to the program in front (on an Ally X neither saw the hold), so Xbox-class controllers are read with raw input
 /// (<see cref="XboxPadListener"/>) and PlayStation ones from their input reports, both of which reach a program in the
 /// background. Ten looks a second, and only while a game started from Game Atlas is running; stopped, it holds nothing
-/// open. On a ROG Xbox Ally one press of the Library button opens the pause screen instead, and View + Menu, which games use for their
-/// own shortcuts, does nothing (only if ASUS's device isn't there); the controllers are then read for the shortcuts alone. Which way saw the hold, and what each way saw at all, goes in the log.
+/// open. On a ROG Xbox Ally one press of the Library button opens the pause screen too. Which way saw the hold, and what each way saw at all, goes in the log.
 /// </summary>
 public sealed partial class HoldWatcher : IDisposable
 {
@@ -41,13 +40,15 @@ public sealed partial class HoldWatcher : IDisposable
     public event Action? Looked;
 
     private readonly DispatcherQueue _dispatcher;
+    /// <summary>What <see cref="Held"/> gives for the Library button.</summary>
+    public const string LibrarySource = "Library button";
     private readonly Func<bool> _isXboxAlly, _shortcutsOn;
     private bool _hasLibrary;
     private LibraryButtonListener? _library;
     private string _libraryAt = "?";
 
     /// <param name="isXboxAlly">Whether this handheld has the Library button; asked when a game runs, not at startup.</param>
-    /// <param name="shortcutsOn">Whether the shortcuts are wanted: with the Library button, the controllers are only read for them.</param>
+    /// <param name="shortcutsOn">Whether the shortcuts are wanted.</param>
     public HoldWatcher(DispatcherQueue dispatcher, Func<bool> isXboxAlly, Func<bool> shortcutsOn)
     {
         (_dispatcher, _isXboxAlly, _shortcutsOn) = (dispatcher, isXboxAlly, shortcutsOn);
@@ -70,7 +71,7 @@ public sealed partial class HoldWatcher : IDisposable
         try { _hasLibrary = _isXboxAlly(); }
         catch (Exception ex) { _hasLibrary = false; CrashLog.Write("Hold watcher", ex); }
         _timer.Start();
-        CrashLog.Note("In-game drawer", _hasLibrary ? "Watching for the Library button" : "Watching for View + Menu");
+        CrashLog.Note("In-game drawer", _hasLibrary ? "Watching for the Library button and View + Menu" : "Watching for View + Menu");
     }
 
     public void Stop()
@@ -101,8 +102,7 @@ public sealed partial class HoldWatcher : IDisposable
             {
                 _lookedAt = _clock.ElapsedMilliseconds;
                 if (_hasLibrary) FindLibrary();
-                if (_library is null || _shortcutsOn()) FindControllers();
-                else CloseControllers();
+                FindControllers();
             }
             _pads.Clear();
             _source = null;
@@ -127,8 +127,7 @@ public sealed partial class HoldWatcher : IDisposable
                 if (_bothSince < 0) _bothSince = now;
                 _longest = Math.Max(_longest, Math.Max(1, now - _bothSince));
             }
-            // With the Library button View + Menu is the game's own.
-            if (_hold.Update(_source is not null && _library is null, DateTimeOffset.Now)) Held?.Invoke(_source!);
+            if (_hold.Update(_source is not null, DateTimeOffset.Now)) Held?.Invoke(_source!);
             if (_shortcuts.Update(_pads, DateTimeOffset.Now) is { } shortcut && _shortcutsOn()) Shortcut?.Invoke(shortcut);
         }
         catch (Exception ex) { CrashLog.Write("Hold watcher", ex); }
@@ -164,12 +163,12 @@ public sealed partial class HoldWatcher : IDisposable
         var found = Hid().Where(d => LibraryButton.IsButtonDevice(d.Vendor, d.Page)).Select(d => (d.Page, d.Usage)).Distinct().Order().ToList();
         var at = string.Join(", ", found.Select(f => $"{f.Page:X4}:{f.Usage:X4}"));
         if (at == _libraryAt) return;
-        CrashLog.Note("In-game drawer", $"Library button: {(at.Length == 0 ? "ASUS's device isn't there, so View + Menu is used" : $"listening at {at}")}");
+        CrashLog.Note("In-game drawer", $"Library button: {(at.Length == 0 ? "ASUS's device isn't there, so only View + Menu is used" : $"listening at {at}")}");
         _libraryAt = at;
         _library?.Dispose();
         _library = null;
         if (found.Count == 0) return;
-        _library = new LibraryButtonListener(found, () => _dispatcher.TryEnqueue(() => { if (_timer.IsRunning) Held?.Invoke("Library button"); }));
+        _library = new LibraryButtonListener(found, () => _dispatcher.TryEnqueue(() => { if (_timer.IsRunning) Held?.Invoke(LibrarySource); }));
     }
 
     // ---- PlayStation controllers --------------------------------------------------------------------------------------------
@@ -188,14 +187,6 @@ public sealed partial class HoldWatcher : IDisposable
         foreach (var gone in _sony.Where(s => s.Ended || !found.Any(f => f.Path == s.Path)).ToList()) { gone.Dispose(); _sony.Remove(gone); }
         foreach (var (_, path, _, product) in found)
             if (!_sony.Any(s => s.Path == path) && SonyPad.Open(path, SonyReport.IsDualSense(product)) is { } pad) _sony.Add(pad);
-    }
-
-    private void CloseControllers()
-    {
-        CloseSony();
-        _xbox?.Dispose();
-        _xbox = null;
-        _xboxIds = "?";
     }
 
     private void CloseSony()

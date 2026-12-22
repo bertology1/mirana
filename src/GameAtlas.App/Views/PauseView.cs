@@ -358,7 +358,7 @@ public sealed partial class PauseView : UserControl, IShowsImprovements
         if (RowOf(key) is { ReadOnly: false }) hints.Children.Add(Hint([PadGlyph.Create("◀▶")], "Change"));
         hints.Children.Add(Hint([PadGlyph.Create("A")], key == Quit ? "Hold to quit" : RowOf(key)?.HoldToTurnOn == true ? "Hold to turn on" : "Select"));
         hints.Children.Add(Hint([PadGlyph.Create("B")], "Resume"));
-        if (_library) hints.Children.Add(Words("Library button · back to game", 22, Text2, FontWeights.Medium));
+        if (_library) hints.Children.Add(Words("Library, or hold View and Menu · back to game", 22, Text2, FontWeights.Medium));
         else hints.Children.Add(Hint([Glyph("⧉"), Glyph("☰")], "Hold · back to game"));
     }
 
@@ -471,7 +471,7 @@ public sealed partial class PauseView : UserControl, IShowsImprovements
 
     private TextBlock Words(string text, double size, Color color, Windows.UI.Text.FontWeight weight) => new()
     {
-        Text = text, FontSize = TypeScale.Scaled(size * _k), FontWeight = weight, FontFamily = TypeScale.UiFont, Foreground = new SolidColorBrush(color),
+        Text = text, FontSize = TypeScale.Scaled(size * _k), FontWeight = TypeScale.Weight(weight), FontFamily = TypeScale.UiFont, Foreground = new SolidColorBrush(color),
         VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.WrapWholeWords,
     };
 

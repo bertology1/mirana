@@ -83,6 +83,9 @@ public sealed partial class ForegroundWatcher : IDisposable
         _retry.Start();
     }
 
+    /// <summary>Stops asking: the player is going back to a game.</summary>
+    public void StopTaking() => _retry?.Stop();
+
     private void Request()
     {
         try

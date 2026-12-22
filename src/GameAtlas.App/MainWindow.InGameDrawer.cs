@@ -105,7 +105,7 @@ public sealed partial class MainWindow
             if (!_pauseMoving && !_quitting && !GameStillRunning()) PausedGameEnded();
             return;
         }
-        if (_playingProcess is not { Length: > 0 } || GameStillRunning()) return;
+        if (_playingProcess is not { Length: > 0 } || GameStillRunning() || LooksLikeTheGame(GetForegroundWindow())) return;
         _holds?.Stop();
         if (_overGame?.IsOpen == true && !_quitting) _ = CloseDrawerAsync(toGame: false);
     }
@@ -115,7 +115,7 @@ public sealed partial class MainWindow
         if (_paused is not null)
         {
             if (!_windowActive || QuitAsk.IsOpen) return;
-            if (_holds?.UsesLibrary == true) _takeover.Pressed(DateTimeOffset.Now);
+            if (source == HoldWatcher.LibrarySource) _takeover.Pressed(DateTimeOffset.Now);
             _ = ResumeFromPauseAsync(source);
             return;
         }
@@ -127,14 +127,27 @@ public sealed partial class MainWindow
             else _ = CloseDrawerAsync(toGame: true);
             return;
         }
-        var front = GetForegroundWindow();
-        if (_quitting || _windowActive || _lastLaunched is not { } game || !IsPlayingWindow(front) || !GameStillRunning())
+        if (_quitting || GetForegroundWindow() == _hwnd || _lastLaunched is not { } game)
         {
-            CrashLog.Note("In-game drawer", $"Held ({source}), but the game isn't in front: nothing opened");
+            CrashLog.Note("In-game drawer", $"Held ({source}): nothing opened, {(_quitting ? "the game is closing" : _lastLaunched is null ? "no game was started here" : "Game Atlas is in front")}");
+            return;
+        }
+        var front = GameToPause(source);
+        if (front == 0)
+        {
+            var other = LsHotkey.ProcessName(GetForegroundWindow());
+            CrashLog.Note("In-game drawer", $"Held ({source}), but the game isn't in front: nothing opened (in front: {other ?? "unknown"}, game: {_playingProcess ?? "not known yet"}, {(GameStillRunning() ? "running" : "not running")})");
+            // Over another program or the desktop the button is that one's; while the game runs, say why nothing opens.
+            if (GameStillRunning() && other is not null && !NotTheGame.Contains(other) && !LibraryTakeover.IsItsApp(other)) OverToast($"Go back to {game.Title} to pause it", ToastKind.Attention);
             return;
         }
         CrashLog.Note("In-game drawer", $"Held ({source}) over {game.Title}; {ScreenMode(front)}, screen state {(SHQueryUserNotificationState(out var state) == 0 ? state : -1)}, Lossless Scaling {(LsHotkey.IsScaling() ? "scaling" : "not scaling")}");
-        if (_holds?.UsesLibrary == true) _takeover.Pressed(DateTimeOffset.Now);
+        if (source == HoldWatcher.LibrarySource)
+        {
+            _takeover.Pressed(DateTimeOffset.Now);
+            // The button's own app was quicker than the press.
+            if (GetForegroundWindow() is var its && its != front && LsHotkey.ProcessName(its) is { } app && LibraryTakeover.IsItsApp(app)) ShowWindowAsync(its, 7 /* SW_SHOWMINNOACTIVE */);
+        }
         _ = PauseGameAsync(game, front);
     }
 

@@ -209,6 +209,10 @@ public static class TypeScale
     /// <summary>A new TextBlock in a token's style.</summary>
     public static TextBlock Text(string text, TypeToken token) => Style(new TextBlock { Text = text }, token);
 
+    /// <summary>The weight to draw: the pixel fonts have one, and Windows' made-up bold breaks it into thin dots at small sizes.</summary>
+    public static Windows.UI.Text.FontWeight Weight(Windows.UI.Text.FontWeight wanted) =>
+        Current.SingleWeight ? new Windows.UI.Text.FontWeight { Weight = 400 } : wanted;
+
     /// <summary>Digits that don't jump (clock, battery %, play time).</summary>
     public static void Tabular(TextBlock t) => Typography.SetNumeralAlignment(t, FontNumeralAlignment.Tabular);
 

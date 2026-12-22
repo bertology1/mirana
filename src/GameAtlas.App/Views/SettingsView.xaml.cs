@@ -1014,7 +1014,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             Detail = "Your handheld's own buttons always do what its maker's app says.",
         };
         var library = GameAtlas.Core.Updates.Handhelds.IsXboxAlly(App.Services.Device.Value.HandheldName);
-        yield return new OptionRow("buttonsDrawer", library ? "Pause screen: the Library button" : "Pause screen: hold View and Menu")
+        yield return new OptionRow("buttonsDrawer", library ? "Pause screen: Library, or hold View and Menu" : "Pause screen: hold View and Menu")
         {
             Section = "Controls", Glyph = "\uE8F1",
             Detail = library
