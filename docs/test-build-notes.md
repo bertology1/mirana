@@ -29,7 +29,7 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - The same with the game **windowed**: the drawer opens at once, on black, and the window is back where it was after **B**.
 - **Borderless** is unchanged: the drawer slides in and the game stays visible.
 - **Quit game** and **Minimise game** from the drawer still work in all three.
-- **Changed:** in exclusive full screen Lossless Scaling's hotkey isn't pressed any more: it can't work there.
+- **Changed:** in exclusive full screen Lossless Scaling's hotkey isn't pressed any more to start scaling: it needs Borderless or Windowed.
 - **If it still glitches:** copy the Activity log (System › About Game Atlas). The "Held" line has the screen mode and whether Lossless Scaling was scaling.
 
 ### CW. The in-game drawer sees the hold on a handheld's own controls (#366)

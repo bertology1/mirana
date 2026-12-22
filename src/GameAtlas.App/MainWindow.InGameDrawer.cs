@@ -220,6 +220,7 @@ public sealed partial class MainWindow
             var back = GetForegroundWindow() == over;
             if (!back) { SetForegroundWindow(over); await Task.Delay(100); back = GetForegroundWindow() == over; }
             CrashLog.Note("In-game drawer", back ? "Closed; the game has the front again" : "Closed; the game didn't get the front back");
+            if (!back) CameForwardUnderDrawer();
         }
         await FinishDrawerImprovementsAsync(game, over, toGame);
     }
@@ -230,8 +231,14 @@ public sealed partial class MainWindow
         _drawerView = null;
         _overGame?.Hide(to);
         _drawerClosing = _drawerLeaving = false;
-        if (!IsDemo && !_windowActive && GetForegroundWindow() == _hwnd) SetActive(true); // it came forward under the drawer
+        if (to == 0) CameForwardUnderDrawer(); // else once the game has had time to come back
         if (!_windowActive) _services.Sounds.SetActive(false);
+    }
+
+    /// <summary>Game Atlas got the front while the drawer was open and still has it: from now on that counts.</summary>
+    private void CameForwardUnderDrawer()
+    {
+        if (!IsDemo && !_windowActive && GetForegroundWindow() == _hwnd) SetActive(true);
     }
 
     private void OverToast(string message, ToastKind kind)
@@ -371,7 +378,7 @@ public sealed partial class MainWindow
             for (var attempt = 0; attempt < 2; attempt++)
             {
                 var wait = attempt == 0 ? press : TimeSpan.FromSeconds(on ? 4 : 2);
-                var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, CanScale, wait,
+                var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, on ? CanScale : IsPlayingWindow, wait,
                     on ? () => _dispatcher.TryEnqueue(() => ShowFrameGenNotice(wait)) : null));
                 if (result is not (LsHotkeyResult.NotRunning or LsHotkeyResult.NotInFront) || _overGame?.IsOpen == true) break;
             }

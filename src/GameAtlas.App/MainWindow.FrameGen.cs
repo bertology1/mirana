@@ -326,7 +326,7 @@ public sealed partial class MainWindow
             {
                 // #251: the game is already in front and LS has nothing to wait for: press after the short grace.
                 var press = on ? LsHotkey.FallbackWait(0) : TimeSpan.FromSeconds(1.5);
-                var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, CanScale,
+                var result = await Task.Run(() => LsHotkey.SetScalingAsync(on, install.SettingsPath, on ? CanScale : IsPlayingWindow,
                     press, on ? () => _dispatcher.TryEnqueue(() => ShowFrameGenNotice(press)) : null));
                 if (result is not LsHotkeyResult.NotInFront) break;
             }
