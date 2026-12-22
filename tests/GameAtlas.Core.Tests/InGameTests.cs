@@ -52,6 +52,20 @@ public class InGameTests
     }
 
     [Fact]
+    public void View_and_Menu_on_an_Xbox_class_controller()
+    {
+        Assert.True(XboxReport.BothDown([1, 7, 8]));
+        Assert.False(XboxReport.BothDown([7]));
+        Assert.False(XboxReport.BothDown([8, 9]));
+        Assert.False(XboxReport.BothDown([]));
+        const string ally = @"\\?\HID#VID_0B05&PID_1b4c&IG_00#9&1a2b3c&0&0000#{4d1e55b2-f16f-11cf-88cb-001111000030}";
+        Assert.True(XboxReport.IsXbox(ally));
+        Assert.Equal("0B05:1B4C", XboxReport.Id(ally));
+        Assert.False(XboxReport.IsXbox(@"\\?\HID#VID_054C&PID_0CE6&MI_03#8&1&0&0000#{4d1e55b2}"));
+        Assert.Equal("unknown", XboxReport.Id("nothing"));
+    }
+
+    [Fact]
     public void Other_reports_say_nothing()
     {
         Assert.Null(SonyReport.BothDown(new byte[] { 0x05, 0, 0, 0, 0, 0, 0xFF, 0xFF }, true));

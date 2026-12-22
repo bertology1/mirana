@@ -8,10 +8,11 @@ using Windows.Gaming.Input;
 namespace GameAtlas.App.Services;
 
 /// <summary>
-/// #366/#367: sees View + Menu (Create + Options) held while a game is in front. Windows.Gaming.Input only reports to the
-/// program in front, so Xbox-class controllers are read with XInput and PlayStation ones from their input reports, both of
-/// which reach a program in the background. Ten looks a second, and only while a game started from Game Atlas is running;
-/// stopped, it holds nothing open. Which way saw the hold goes in the log.
+/// #366/#367: sees View + Menu (Create + Options) held while a game is in front. Windows.Gaming.Input and XInput only
+/// report to the program in front (on an Ally X neither saw the hold), so Xbox-class controllers are read with raw input
+/// (<see cref="XboxPadListener"/>) and PlayStation ones from their input reports, both of which reach a program in the
+/// background. Ten looks a second, and only while a game started from Game Atlas is running; stopped, it holds nothing
+/// open. Which way saw the hold, and what each way saw at all, goes in the log.
 /// </summary>
 public sealed partial class HoldWatcher : IDisposable
 {
@@ -23,6 +24,11 @@ public sealed partial class HoldWatcher : IDisposable
     private readonly List<SonyPad> _sony = [];
     private long _lookedAt = -10_000;
     private string? _source;
+    private XboxPadListener? _xbox;
+    private string _xboxIds = "";
+    private readonly uint[] _packets = new uint[4];
+    private int _xinputChanges;
+    private long _bothSince = -1, _longest;
 
     /// <summary>Held for half a second. UI thread.</summary>
     public event Action<string>? Held;
@@ -42,6 +48,7 @@ public sealed partial class HoldWatcher : IDisposable
     {
         if (_timer.IsRunning) return;
         _lookedAt = -10_000;
+        (_xinputChanges, _bothSince, _longest, _xboxIds) = (0, -1, 0, "?"); // "?": the first look always notes what is there
         _timer.Start();
         CrashLog.Note("In-game drawer", "Watching for View + Menu");
     }
@@ -51,7 +58,10 @@ public sealed partial class HoldWatcher : IDisposable
         if (!_timer.IsRunning) return;
         _timer.Stop();
         CloseSony();
-        CrashLog.Note("In-game drawer", "Stopped watching");
+        var raw = _xbox?.Summary ?? "no Xbox-class controller";
+        _xbox?.Dispose();
+        _xbox = null;
+        CrashLog.Note("In-game drawer", $"Stopped watching. Raw input: {raw}. XInput: {_connected.Count(c => c)} connected, {_xinputChanges} changes. View + Menu together: {(_longest == 0 ? "never" : $"{_longest} ms at most")}");
     }
 
     private void Look()
@@ -60,17 +70,26 @@ public sealed partial class HoldWatcher : IDisposable
         {
             // An empty XInput slot is slow to ask, and a controller can connect mid-game: those every 3 seconds.
             var refresh = _clock.ElapsedMilliseconds - _lookedAt >= 3000;
-            if (refresh) { _lookedAt = _clock.ElapsedMilliseconds; FindSony(); }
+            if (refresh) { _lookedAt = _clock.ElapsedMilliseconds; FindControllers(); }
             _source = null;
             for (var i = 0; i < _connected.Length; i++)
             {
                 if (!_connected[i] && !refresh) continue;
                 _connected[i] = XInputGetState((uint)i, out var state) == 0;
+                if (_connected[i] && state.Packet != _packets[i]) { _packets[i] = state.Packet; _xinputChanges++; }
                 if (_connected[i] && (state.Buttons & BackAndStart) == BackAndStart) _source = "XInput";
             }
+            if (_xbox?.BothDown == true) _source = "raw input";
             if (_source is null && _sony.Any(s => s.BothDown)) _source = "PlayStation input report";
             if (_source is null && Gamepad.Gamepads.Any(g => { try { return (g.GetCurrentReading().Buttons & ViewAndMenu) == ViewAndMenu; } catch (Exception) { return false; } }))
                 _source = "Windows.Gaming.Input";
+            var now = _clock.ElapsedMilliseconds;
+            if (_source is null) _bothSince = -1;
+            else
+            {
+                if (_bothSince < 0) _bothSince = now;
+                _longest = Math.Max(_longest, Math.Max(1, now - _bothSince));
+            }
             if (_hold.Update(_source is not null, DateTimeOffset.Now)) Held?.Invoke(_source!);
         }
         catch (Exception ex) { CrashLog.Write("Hold watcher", ex); }
@@ -91,11 +110,19 @@ public sealed partial class HoldWatcher : IDisposable
 
     // ---- PlayStation controllers --------------------------------------------------------------------------------------------
 
-    private void FindSony()
+    private void FindControllers()
     {
-        var found = SonyPaths();
+        var all = Controllers();
+        var xbox = all.Where(d => XboxReport.IsXbox(d.Path)).ToList();
+        var ids = string.Join(", ", xbox.Select(d => XboxReport.Id(d.Path)));
+        if (ids != _xboxIds) CrashLog.Note("In-game drawer", $"Raw input, Xbox-class controllers: {(ids.Length == 0 ? "none" : ids)}");
+        _xboxIds = ids;
+        if (xbox.Count > 0) (_xbox ??= new XboxPadListener()).SetDevices(xbox.Select(d => d.Handle).ToList());
+        else { _xbox?.Dispose(); _xbox = null; }
+
+        var found = all.Where(d => d.Vendor == SonyReport.Vendor && !XboxReport.IsXbox(d.Path)).ToList();
         foreach (var gone in _sony.Where(s => s.Ended || !found.Any(f => f.Path == s.Path)).ToList()) { gone.Dispose(); _sony.Remove(gone); }
-        foreach (var (path, product) in found)
+        foreach (var (_, path, _, product) in found)
             if (!_sony.Any(s => s.Path == path) && SonyPad.Open(path, SonyReport.IsDualSense(product)) is { } pad) _sony.Add(pad);
     }
 
@@ -105,10 +132,10 @@ public sealed partial class HoldWatcher : IDisposable
         _sony.Clear();
     }
 
-    /// <summary>The game controllers Sony made that Windows lists as raw input devices.</summary>
-    private static List<(string Path, int Product)> SonyPaths()
+    /// <summary>The game controllers Windows lists as raw input devices.</summary>
+    private static List<(nint Handle, string Path, int Vendor, int Product)> Controllers()
     {
-        var result = new List<(string, int)>();
+        var result = new List<(nint, string, int, int)>();
         var each = (uint)Marshal.SizeOf<RawDevice>();
         uint count = 0;
         if (GetRawInputDeviceList(null, ref count, each) != 0 || count == 0) return result;
@@ -122,11 +149,11 @@ public sealed partial class HoldWatcher : IDisposable
             BitConverter.GetBytes(info.Length).CopyTo(info, 0);
             var size = (uint)info.Length;
             if (GetRawInputDeviceInfoW(devices[i].Handle, RidiDeviceInfo, info, ref size) is 0 or uint.MaxValue) continue;
-            if (BitConverter.ToInt32(info, 8) != SonyReport.Vendor || BitConverter.ToUInt16(info, 20) != 1 || BitConverter.ToUInt16(info, 22) is not (4 or 5)) continue;
+            if (BitConverter.ToUInt16(info, 20) != 1 || BitConverter.ToUInt16(info, 22) is not (4 or 5)) continue;
             var name = new byte[1024];
             size = (uint)name.Length / 2;
             if (GetRawInputDeviceInfoW(devices[i].Handle, RidiDeviceName, name, ref size) is 0 or uint.MaxValue) continue;
-            result.Add((System.Text.Encoding.Unicode.GetString(name).Split('\0')[0], BitConverter.ToInt32(info, 12)));
+            result.Add((devices[i].Handle, System.Text.Encoding.Unicode.GetString(name).Split('\0')[0], BitConverter.ToInt32(info, 8), BitConverter.ToInt32(info, 12)));
         }
         return result;
     }

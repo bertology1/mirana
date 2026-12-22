@@ -93,9 +93,13 @@ public sealed partial class MainWindow
 
     private void StartResumeClock()
     {
+        // Windows can report one wake-up several times: the clock starts again, with one frame handler in all.
+        var waiting = _resumeClock is not null;
         _resumeClock = Stopwatch.StartNew();
+        if (waiting) return;
         void Frame(object? s, object e)
         {
+            if (_resumeClock is null) { CompositionTarget.Rendering -= Frame; return; }
             if (!_windowActive && _resumeClock.Elapsed < TimeSpan.FromSeconds(30)) return; // wait until Game Atlas is in front
             CompositionTarget.Rendering -= Frame;
             if (_windowActive) RecordPerf(Performance.Resume, Math.Round(_resumeClock.Elapsed.TotalSeconds, 2));

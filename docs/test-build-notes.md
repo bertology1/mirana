@@ -22,6 +22,13 @@ Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A o
 - **Check at 150 % text or display scale:** press **Down** through the Library to the last row and back up. Every poster
   stays drawn and the focused one is clear of the faded edges. There is no black block above a poster.
 
+### CW. The in-game drawer sees the hold on a handheld's own controls (#366)
+- Start a game from Game Atlas and wait until you're playing. Hold **View + Menu** for a full second.
+- **Check:** the drawer slides in on the right. **B** closes it and the game reacts again. Try Borderless first, then exclusive full screen.
+- **If nothing opens:** hold it twice more, leave the game, then Settings › System › About Game Atlas › **Activity log** › **Copy**.
+  The "Stopped watching" line now says which buttons reached Game Atlas, so it shows where it stops.
+- **Not visible, fixed:** an error noted when the handheld wakes from sleep ("StartResumeClock").
+
 ### CV. Activity log in Settings
 - Settings › **System**, then **RT** until **About Game Atlas** › **Activity log**, **A**. **Check:** a sheet opens with Game Atlas's version and
   its latest notes, newest first. **Up/Down**, **LB/RB** and the right stick scroll.
