@@ -1,6 +1,6 @@
 import { Focusable } from '@decky/ui';
-import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { buttons, Live, openForYou, openHome, openLibrary, openProfile, openSettings } from './steam';
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { buttons, Live, loadPhoto, openForYou, openHome, openLibrary, openProfile, openSettings, photo } from './steam';
 
 export type PageId = 'home' | 'library' | 'foryou';
 // GamepadButton
@@ -27,11 +27,18 @@ const PAGES: { id: PageId; name: string; open(): void }[] = [
   { id: 'foryou', name: 'For You', open: openForYou },
 ];
 
-function Item({ icon, name, now, onFocused, onPress }: {
-  icon: keyof typeof ICONS; name: string; now?: boolean; onFocused(): void; onPress(from: EventTarget | null): void;
+/** The player's photo; the drawn figure until there's one, or when none loads. */
+function Photo({ urls, otherwise }: { urls: readonly string[]; otherwise: ReactNode }) {
+  const [at, setAt] = useState(0);
+  return at < urls.length ? <img className="ga-photo" src={urls[at]} alt="" onError={() => setAt(at + 1)} /> : otherwise;
+}
+
+function Item({ icon, name, urls, now, onFocused, onPress }: {
+  icon: keyof typeof ICONS; name: string; urls?: readonly string[]; now?: boolean; onFocused(): void; onPress(from: EventTarget | null): void;
 }) {
   const [on, setOn] = useState(false);
   const focus = () => { setOn(true); onFocused(); };
+  const drawn = <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[icon]} /></svg>;
   return (
     <Focusable
       className={['ga-item', now && 'ga-now', on && 'ga-on'].filter(Boolean).join(' ')}
@@ -46,7 +53,7 @@ function Item({ icon, name, now, onFocused, onPress }: {
       onActivate={(e) => onPress(e?.currentTarget ?? null)}
       onOKActionDescription="Open"
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONS[icon]} /></svg>
+      {urls ? <Photo key={urls.join()} urls={urls} otherwise={drawn} /> : drawn}
       <span>{name}</span>
     </Focusable>
   );
@@ -59,6 +66,8 @@ function Item({ icon, name, now, onFocused, onPress }: {
 export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: EventTarget | null): void; children: ReactNode }) {
   const ours = useSyncExternalStore(ourPages.subscribe, ourPages.get);
   const names = useSyncExternalStore(buttons.subscribe, buttons.get);
+  const face = useSyncExternalStore(photo.subscribe, photo.get);
+  useEffect(() => { loadPhoto(); }, []);
   const [open, setOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   /** Where the focus was on the page. */
@@ -108,7 +117,7 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
         <b className="ga-key">{names.r1}</b>
         <div className="ga-space" />
         <Item icon="settings" name="Settings" onFocused={inside} onPress={openSettings} />
-        <Item icon="profile" name="Profile" onFocused={inside} onPress={openProfile} />
+        <Item icon="profile" name="Profile" urls={face} onFocused={inside} onPress={openProfile} />
       </Focusable>
       <Focusable className="ga-content" preferredFocus>
         <div ref={content} style={{ display: 'contents' }} onFocus={(e) => { was.current = e.target as HTMLElement; moved.current = performance.now(); setOpen(false); }}>{children}</div>

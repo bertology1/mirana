@@ -36,7 +36,7 @@ function Suggestions({ all, onPicked }: { all: Suggestion[]; onPicked(g: SteamGa
       <Focusable className="ga-row ga-six" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD} onBlur={() => setInRow(false)}>
         {all.map((s, i) => (
           <Tile key={s.game.appid} game={s.game} on={inRow && s === now} preferred={s === now} grab={i === start} aLabel="Play"
-            onFocusGame={focus} onA={play} onX={openGamePage} onMenu={hide} menuLabel="Not for me" />
+            onFocusGame={focus} onA={play} onX={openGamePage} onY={hide} yLabel="Not for me" />
         ))}
       </Focusable>
       <div className="ga-why">
@@ -61,13 +61,13 @@ function Cards({ played, grab }: { played: Played; grab: boolean }) {
   const top = most[0]?.minutes_playtime_last_two_weeks ?? 1;
   const cards = [
     again && (
-      <Press key="again" className="ga-card" label="Play" grab={grab} onPress={() => play(again)} onX={() => openGamePage(again)}>
+      <Press key="again" game={again} className="ga-card" label="Play" grab={grab} onPress={() => play(again)} onX={() => openGamePage(again)}>
         <h2>Pick up again</h2><div className="ga-title">{again.display_name}</div>
         <p>{hours(again.minutes_playtime_forever ?? 0)} played, last {when(again.rt_last_time_played! * 1000)}</p>
       </Press>
     ),
     most.length > 0 && (
-      <Press key="most" className="ga-card" label="Game page" grab={grab && !again} onPress={() => openGamePage(most[0])}>
+      <Press key="most" game={most[0]} className="ga-card" label="Game page" grab={grab && !again} onPress={() => openGamePage(most[0])}>
         <h2>Most played, last 2 weeks</h2>
         {most.map((g) => (
           <div key={g.appid} className="ga-bar">
@@ -78,7 +78,7 @@ function Cards({ played, grab }: { played: Played; grab: boolean }) {
       </Press>
     ),
     earned && (
-      <Press key="earned" className="ga-card" label="Game page" grab={grab && !again && !most.length} onPress={() => openGamePage(earned.game)}>
+      <Press key="earned" game={earned.game} className="ga-card" label="Game page" grab={grab && !again && !most.length} onPress={() => openGamePage(earned.game)}>
         <h2>Latest achievement</h2><div className="ga-title">{earned.name}</div>
         <p>{earned.game.display_name}, {when(earned.at)}</p>
       </Press>

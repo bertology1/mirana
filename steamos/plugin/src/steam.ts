@@ -245,6 +245,26 @@ export function openSettings(): void {
 /** The player's Steam profile. Steam knows who "my" is. */
 export const openProfile = (): void => Navigation.NavigateToSteamWeb?.('https://steamcommunity.com/my/profile');
 
+/** Steam's whole entry for a game. */
+export const overview = (g: SteamGame): unknown => tryIt(() => steam().appStore.GetAppOverviewByAppID(g.appid), g);
+export const isFavourite = (g: SteamGame): boolean => tryIt(() => steam().collectionStore.GetCollection('favorite').visibleApps.some((x: SteamGame) => x.appid === g.appid), false);
+export const setFavourite = (g: SteamGame, on: boolean): void => { tryIt(() => steam().collectionStore.SetAppsAsFavorite([g.appid], on), undefined); };
+export const openProperties = (g: SteamGame): void => { tryIt(() => steam().SteamClient.Apps.OpenAppSettingsDialog(g.appid, 'general'), undefined); };
+/** Steam's own question comes first. */
+export const uninstall = (g: SteamGame): void => { tryIt(() => steam().SteamClient.Installs.OpenUninstallWizard([g.appid], false), undefined); };
+
+/** Addresses of the player's photo to try in order. Empty when Steam has none yet. */
+export const photo = new Live<readonly string[]>([]);
+export async function loadPhoto(): Promise<void> {
+  const persona = tryIt(() => { const s = steam().friendStore; return s.GetFriendState(s.currentUserSteamID).persona; }, null as any);
+  const large = tryIt(() => persona.BHasAvatarSet(), false) ? addresses([() => persona.avatar_url_full, () => persona.avatar_url_medium]) : [];
+  let small: unknown;
+  try { small = await steam().SteamClient.WebChat.GetLocalAvatarBase64(); } catch { /* without it */ }
+  const kept = typeof small === 'string' && small ? [small.startsWith('data:') ? small : `data:image/png;base64,${small}`] : [];
+  const all = [...large, ...kept];
+  if (all.length && all.join() !== photo.get().join()) photo.set(all);
+}
+
 /** Steam's own menu with these choices. False when this version of Steam doesn't offer it. */
 export function menu(label: string, choices: { name: string; now?: boolean; pick(): void }[], from?: EventTarget | null): boolean {
   if (!showContextMenu || !Menu || !MenuItem) return false;

@@ -2,6 +2,7 @@ import { ButtonItem, PanelSection, PanelSectionRow, ToggleField } from '@decky/u
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
 import { copy } from './clipboard';
+import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { barFound, failsLeft, makeFail, useSettings } from './parts';
 import { LAYOUTS, settings } from './settings';
@@ -135,7 +136,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         </PanelSection>
       )}
       <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}
-        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}`}</>}
+        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}`}</>}
       </div></PanelSectionRow></PanelSection>
     </div>
   );

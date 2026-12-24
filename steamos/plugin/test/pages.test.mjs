@@ -206,7 +206,7 @@ test('a beaten game gives the reason; favourites count without 2 hours', async (
 test('Not for me hides a game, focuses its neighbour, and Quick Access brings it back', async () => {
   await forYou(library());
   assert.equal(button('hidden'), undefined);
-  await act(() => tiles()[0].menu({ currentTarget: null }));
+  await act(() => tiles()[0].y({ currentTarget: null }));
   assert.deepEqual(steam.menu.map((m) => m.name), ['Not for me']);
   await act(() => steam.menu[0].pick());
   assert.equal(names().includes('Glass'), false);
@@ -400,4 +400,86 @@ test("Steam's bottom bar is see-through while our page is up, and Steam's own ag
     assert.equal($('.ga-root.ga-clear'), null);
     assert.equal($('.ga-root').style.getPropertyValue('--bar'), 'rgb(0, 0, 0)');
   } finally { window.Element.prototype.getBoundingClientRect = real; footer.remove(); }
+});
+
+// ---- ☰ on a game ----
+const showMenu = async () => { // what Steam does with it
+  const { createRoot } = await import('react-dom/client');
+  const root = createRoot(document.body.appendChild(document.createElement('div')), { onCaughtError() {} });
+  await act(async () => root.render(steam.shown));
+  return () => act(async () => root.unmount());
+};
+const steamsMenu = (draw) => {
+  class Inside { render() { return 'e().LibraryContextMenu'; } }
+  const jsx = globalThis.SP_REACT.createElement;
+  return [{ a: () => 'unrelated' }, { x: Inside, y: () => 'other', z: (e) => jsx(draw, { ...e, navigator: 'nav' }), w: 5 }];
+};
+
+test("☰ opens Steam's own menu for the game in focus, on tiles and on Home's buttons", async () => {
+  const seen = [];
+  steam.modules = steamsMenu((p) => { seen.push(p); return globalThis.SP_REACT.createElement('i', { id: 'theirs' }); });
+  resetSteam(many(3));
+  const whole = { appid: 2, whole: true };
+  window.appStore.GetAppOverviewByAppID = (id) => (id === 2 ? whole : undefined);
+  plugin = await start();
+  await openHome();
+  await act(() => tiles()[1].menu({ currentTarget: null }));
+  let close = await showMenu();
+  assert.ok($('#theirs'));
+  assert.equal(seen.at(-1).overview, whole);
+  await close();
+  await act(() => [...document.querySelectorAll('.ga-button')].find((b) => b.textContent === 'Game page').menu({ currentTarget: null }));
+  close = await showMenu();
+  assert.equal(seen.at(-1).overview, whole);
+  await close();
+  delete steam.modules;
+});
+
+test('☰ when Steam\'s menu breaks or is gone: a short one of ours', async () => {
+  const ours = ['Play', 'Game page', 'Add to favourites', 'Properties', 'Uninstall'];
+  steam.modules = steamsMenu(() => { throw new Error('changed'); });
+  resetSteam(many(3));
+  const asked = [];
+  window.collectionStore.SetAppsAsFavorite = (...a) => asked.push(['favourite', ...a]);
+  window.SteamClient.Installs = { OpenUninstallWizard: (...a) => asked.push(['uninstall', ...a]) };
+  window.SteamClient.Apps.OpenAppSettingsDialog = (...a) => asked.push(['properties', ...a]);
+  plugin = await start();
+  await openHome();
+  await act(() => tiles()[0].menu({ currentTarget: null }));
+  const close = await showMenu();
+  assert.deepEqual([...document.querySelectorAll('menu button')].map((b) => b.textContent), ours);
+  await close();
+  await act(() => tiles()[0].menu({ currentTarget: null })); // from now on ours at once
+  assert.deepEqual(steam.menu.map((m) => m.name), ours);
+  steam.menu.slice(2).forEach((m) => m.pick());
+  assert.deepEqual(asked, [['favourite', [1], true], ['properties', 1, 'general'], ['uninstall', [1], false]]);
+  await stop(plugin);
+  steam.modules = [{ ...steamsMenu(() => null)[1], v: (e) => globalThis.SP_REACT.createElement('b', { navigator: e }) }]; // two that fit: neither
+  plugin = await start();
+  await openHome();
+  await act(() => tiles()[0].menu({ currentTarget: null }));
+  assert.deepEqual(steam.menu.map((m) => m.name), ours);
+  delete steam.modules;
+});
+
+test("the sidebar shows the player's photo; the drawn figure without one", async () => {
+  const profile = () => $('.ga-item[aria-label="Profile"]');
+  resetSteam(many(3));
+  delete window.friendStore;
+  plugin = await start();
+  await openHome();
+  await wait(5);
+  assert.ok(profile().querySelector('svg'));
+  await leaveHome();
+  window.friendStore = { currentUserSteamID: 7, GetFriendState: () => ({ persona: { BHasAvatarSet: () => true, avatar_url_full: 'https://a.example/full.jpg', avatar_url_medium: '' } }) };
+  window.SteamClient.WebChat = { GetLocalAvatarBase64: async () => 'QUJD' };
+  await openHome();
+  await wait(5);
+  const src = () => profile().querySelector('img')?.src;
+  assert.equal(src(), 'https://a.example/full.jpg');
+  await act(async () => { profile().querySelector('img').dispatchEvent(new window.Event('error')); });
+  assert.equal(src(), 'data:image/png;base64,QUJD');
+  await act(async () => { profile().querySelector('img').dispatchEvent(new window.Event('error')); });
+  assert.ok(profile().querySelector('svg'));
+  delete window.friendStore;
 });

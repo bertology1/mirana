@@ -19,6 +19,8 @@ export const css = `
 .ga-item { flex: none; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 24); width: 100%; height: calc(var(--u) * 96); box-sizing: border-box;
   border-radius: calc(var(--u) * 18); outline: none; color: #aeb8c4; font-size: calc(var(--u) * 32 * var(--t)); font-weight: 600; }
 .ga-item svg { flex: none; width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
+.ga-item img { flex: none; width: calc(var(--u) * 72); height: calc(var(--u) * 72); margin: 0 calc(var(--u) * -16); border-radius: calc(var(--u) * 16); object-fit: cover; }
+.ga-open .ga-item img { width: calc(var(--u) * 60); height: calc(var(--u) * 60); margin: 0 calc(var(--u) * -10); border-radius: calc(var(--u) * 14); }
 .ga-item span { display: none; white-space: nowrap; }
 .ga-open .ga-item { justify-content: flex-start; padding: 0 calc(var(--u) * 28); color: #f4f7fa; }
 .ga-open .ga-item span { display: inline; }

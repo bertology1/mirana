@@ -1,6 +1,6 @@
 # Game Atlas for SteamOS: what's in this build
 
-New: Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
+New: ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
 or 1.5m. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
@@ -24,6 +24,16 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
    install didn't take.
 
 New in this build, please try first:
+
+- **Start (☰) opens Steam's game menu.** On Home, the Library and For You, put the focus on a game and press ☰: Steam's own menu for that
+  game opens. It also works on Home's Play and Game page buttons and on For You's cards. Try Properties and Add to favourites; B closes the
+  menu and the focus is back on the game. If you get a menu with only Play, Game page, favourites, Properties and Uninstall, that's our
+  spare one: send us the line "For a bug report" at the bottom of the panel, right after opening it.
+- **Not for me is on Y.** On a For You suggestion press Y, as ☰ is Steam's menu now.
+- **Your photo in the sidebar.** The Profile button shows your Steam photo as a rounded square, narrow and opened out. A still picture, also
+  when yours moves. Without a photo the drawn figure stays.
+
+New in 0.3.12:
 
 - **See-through bottom bar.** On Home and For You the backdrop and the smoke run to the bottom edge of the screen, behind Steam's button
   names. In Wall of Fame, Stage Left and the Library the tiles fade out just above them. Check that you can read the names over a bright
@@ -100,7 +110,7 @@ New since 0.2:
 7. **For You.** Up to six installed games you haven't played, with the reason under the row. A plays, X opens the game's page.
    With fewer than 3 games played for 2 hours or more, beaten or marked as favourites, it says so instead. With nothing left to
    suggest, only the cards show.
-8. **Not for me.** On a suggestion press ☰ and choose **Not for me**: it goes, and the one next to it is focused. In the panel,
+8. **Not for me.** On a suggestion press Y and choose **Not for me**: it goes, and the one next to it is focused. In the panel,
    **Hidden suggestions** brings it back; that row only shows while something is hidden.
 9. **For You's cards.** Down from the posters. A on Pick up again plays; on Most played and Latest achievement it opens the game's
    page. A card without anything to show is left out. Please check the hours and the achievement against Steam's.

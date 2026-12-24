@@ -3,6 +3,7 @@ import {
   Component, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode,
 } from 'react';
 import { timePlayed, type SteamGame } from './games';
+import { openGameMenu } from './gameMenu';
 import type { Health } from './health';
 import { settings } from './settings';
 import { Rail, type PageId } from './Rail';
@@ -143,9 +144,9 @@ export interface TileProps {
   onFocusGame(g: SteamGame, tile: HTMLElement | null): void;
   onA(g: SteamGame): void;
   onX(g: SteamGame): void;
-  /** ☰, and what it's called in Steam's bar. */
-  onMenu?(g: SteamGame, from: EventTarget | null): void;
-  menuLabel?: string;
+  /** Y, and what it's called in Steam's bar. */
+  onY?(g: SteamGame, from: EventTarget | null): void;
+  yLabel?: string;
 }
 
 /** One game: its poster, or its name when it has none. */
@@ -169,8 +170,10 @@ export const Tile = memo(function Tile(p: TileProps) {
       onOKActionDescription={p.aLabel}
       onSecondaryButton={() => { focus(); p.onX(g); }}
       onSecondaryActionDescription="Game page"
-      onMenuButton={p.onMenu && ((e) => { focus(); p.onMenu!(g, e?.currentTarget ?? null); })}
-      onMenuActionDescription={p.onMenu && p.menuLabel}
+      onOptionsButton={p.onY && ((e) => { focus(); p.onY!(g, (e?.currentTarget as EventTarget) ?? null); })}
+      onOptionsActionDescription={p.onY && p.yLabel}
+      onMenuButton={(e) => { focus(); openGameMenu(g, (e?.currentTarget as EventTarget) ?? null); }}
+      onMenuActionDescription="Menu"
     >
       <Picture key={g.appid} urls={urls} onShape={(w, h) => setSquare(sawShape(g.appid, w, h))} otherwise={<div className="ga-made"><div className="ga-title">{g.display_name}</div></div>} />
       {p.away && <div className="ga-away-note">SD card not in</div>}
@@ -179,7 +182,9 @@ export const Tile = memo(function Tile(p: TileProps) {
 });
 
 /** A button that shows its own focus, drawn like the mockup's. */
-export function Press({ className, label, preferred, grab, onPress, onX, onFocused, children }: {
+export function Press({ className, label, preferred, grab, game, onPress, onX, onFocused, children }: {
+  /** The game it's about: ☰ opens its menu. */
+  game?: SteamGame;
   className: string; label?: string; preferred?: boolean; grab?: boolean; onPress(): void; onX?(): void; onFocused?(): void; children: ReactNode;
 }) {
   const [on, setOn] = useState(false);
@@ -198,6 +203,8 @@ export function Press({ className, label, preferred, grab, onPress, onX, onFocus
       onOKActionDescription={label}
       onSecondaryButton={onX}
       onSecondaryActionDescription={onX && 'Game page'}
+      onMenuButton={game && ((e) => openGameMenu(game, (e?.currentTarget as EventTarget) ?? null))}
+      onMenuActionDescription={game && 'Menu'}
     >
       {children}
     </Focusable>

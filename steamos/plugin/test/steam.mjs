@@ -25,16 +25,17 @@ const hook = (name, now) => (f) => { hooks[name] = f; now?.(f); return { unregis
 export const say = (name, value) => act(async () => { hooks[name]?.(value); });
 export const steam = { folders: [], cpu: 'AMD Custom APU 0405' };
 const Focusable = ({ children, onActivate, onSecondaryButton, preferredFocus, autoFocus, onGamepadFocus, onOKActionDescription,
-  onSecondaryActionDescription, onGamepadBlur, onButtonDown, onCancelButton, onCancelActionDescription, onGamepadDirection, onMenuButton, onMenuActionDescription, noFocusRing, navEntryPreferPosition, 'flow-children': flow, ...rest }) =>
-  h('div', { ...rest, 'data-a': onOKActionDescription, ref: (el) => { if (!el) return; el.press = onButtonDown; el.back = onCancelButton; el.menu = onMenuButton; if (onGamepadDirection) steam.deaf = true; if (autoFocus && !el.done) { el.done = true; el.focus(); } },
+  onSecondaryActionDescription, onGamepadBlur, onButtonDown, onCancelButton, onCancelActionDescription, onGamepadDirection, onMenuButton, onMenuActionDescription, onOptionsButton, onOptionsActionDescription, noFocusRing, navEntryPreferPosition, 'flow-children': flow, ...rest }) =>
+  h('div', { ...rest, 'data-a': onOKActionDescription, ref: (el) => { if (!el) return; el.press = onButtonDown; el.back = onCancelButton; el.menu = onMenuButton; el.y = onOptionsButton; if (onGamepadDirection) steam.deaf = true; if (autoFocus && !el.done) { el.done = true; el.focus(); } },
     tabIndex: onActivate ? 0 : undefined, onClick: onActivate, onContextMenu: onSecondaryButton,
     'data-preferred': preferredFocus ? '' : undefined }, children);
 const box = ({ title, children }) => h('section', null, title, children);
 globalThis.DFL = {
   Focusable, PanelSection: box, PanelSectionRow: box,
   Navigation: { Navigate: (p) => calls.push(['page', p]), OpenQuickAccessMenu: (t) => calls.push(['quick', t]), NavigateToSteamWeb: (u) => calls.push(['web', u]) },
-  Menu: () => null, MenuItem: () => null,
-  showContextMenu: (m) => { steam.menu = [m.props.children].flat().map((i) => ({ name: i.props.children, now: i.props.selected, pick: i.props.onSelected })); },
+  Menu: ({ children }) => h('menu', null, children), MenuItem: ({ children, onSelected }) => h('button', { onClick: onSelected }, children),
+  findModuleByExport: (fits) => steam.modules?.find((m) => Object.values(m).some((e) => fits(e))),
+  showContextMenu: (m) => { steam.shown = m; steam.menu = [m.props.children].flat().map((i) => ({ name: i.props.children, now: i.props.selected, pick: i.props.onSelected })); },
   ToggleField: ({ label, checked, onChange }) => h('input', { type: 'checkbox', 'aria-label': label, checked, onChange: () => onChange(!checked) }),
   ButtonItem: ({ label, description, children, onClick, disabled }) => h('div', null, label, h('button', { onClick, disabled }, children), description),
 };

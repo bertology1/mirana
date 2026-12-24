@@ -51,8 +51,8 @@ function About({ game }: { game: SteamGame }) {
 function Actions({ game, onFocused }: { game: SteamGame; onFocused(): void }) {
   return (
     <Focusable className="ga-actions" flow-children="row">
-      <Press className="ga-button ga-main" label="Play" onPress={() => play(game)} onFocused={onFocused}>Play</Press>
-      <Press className="ga-button" label="Open" onPress={() => openGamePage(game)} onFocused={onFocused}>Game page</Press>
+      <Press game={game} className="ga-button ga-main" label="Play" onPress={() => play(game)} onFocused={onFocused}>Play</Press>
+      <Press game={game} className="ga-button" label="Open" onPress={() => openGamePage(game)} onFocused={onFocused}>Game page</Press>
     </Focusable>
   );
 }
