@@ -7,7 +7,8 @@ import type { Health } from './health';
 import { settings } from './settings';
 import { Rail, type PageId } from './Rail';
 import { logos, posters, type Live } from './steam';
-import { addStyle } from './style';
+import { isSquare, sawShape } from './shapes';
+import { addStyle, barColour } from './style';
 
 export const PREFERRED_CHILD = 4; // NavEntryPositionPreferences
 export const MAINTAIN_X = 2;
@@ -21,6 +22,9 @@ const failKey = (screen: string) => `game-atlas.fail.${screen}`;
 export const failsLeft = (screen: string): number => Number(localStorage.getItem(failKey(screen))) || 0;
 export const makeFail = (screen: string, times: number): void => localStorage.setItem(failKey(screen), String(times));
 
+/** Steam's bottom bar, as last seen. */
+let lastBar = '#0e141b';
+
 /** The outside of our screens: styles, text size and font, the sidebar, and the word to Health that it's up. */
 export function Root({ health, page, behind, onSame, children }: {
   health: Health; page: PageId; behind?: ReactNode; onSame?(from: EventTarget | null): void; children: ReactNode;
@@ -28,7 +32,15 @@ export function Root({ health, page, behind, onSame, children }: {
   const { text, font } = useSettings();
   const el = useRef<HTMLDivElement>(null);
   if (failsLeft(health.screen) > 0) throw new Error(`Test: the Game Atlas ${health.screen} was asked to fail.`);
+  const [bar, setBar] = useState(lastBar);
   useLayoutEffect(() => { if (el.current) addStyle(el.current.ownerDocument); }, []);
+  // Steam's bottom bar may not be drawn yet when we are.
+  useEffect(() => {
+    const look = () => { const c = el.current && barColour(el.current); if (c) setBar(lastBar = c); };
+    look();
+    const timer = setTimeout(look, 600);
+    return () => clearTimeout(timer);
+  }, []);
   useEffect(() => {
     health.begin();
     const timer = setTimeout(() => health.settled(), SETTLED_MS);
@@ -36,7 +48,8 @@ export function Root({ health, page, behind, onSame, children }: {
   }, []);
   const names = ['ga-root', font === 'bitcount' && 'ga-bitcount', text > 100 && 'ga-big'].filter(Boolean).join(' ');
   return (
-    <div ref={el} className={names} style={{ '--t': text / 100 } as object}>
+    <div ref={el} className={names} style={{ '--t': text / 100, '--bar': bar } as object}>
+      <div className="ga-foot" />
       {behind}
       <Rail page={page} onSame={onSame}>{children}</Rail>
     </div>
@@ -57,10 +70,31 @@ export class Guard extends Component<{ steamScreen: ReactNode; health: Health; c
   render() { return this.state.failed ? this.props.steamScreen : this.props.children; }
 }
 
+/** What index.tsx hears about a screen of ours that stands in Steam's place. */
+export interface Watch { called(): void; up(untouched: boolean): void }
+export interface ScreenProps { steamScreen: ReactNode; health: Health; watch: Watch }
+
+/**
+ * Another plugin made to change Steam's own screen can wrap ours instead, and then breaks looking for Steam's parts in it. `self` is
+ * then called by that plugin rather than drawn by React, which shows here.
+ */
+export class Own extends Component<{ self: unknown; watch: Watch; children: ReactNode }> {
+  componentDidMount() { this.look(); }
+  componentDidUpdate() { this.look(); }
+  private look() {
+    const parent = (this as any)._reactInternals?.return?.type;
+    this.props.watch.up(!parent || parent === this.props.self);
+  }
+  render() { return this.props.children; }
+}
+
 /** The first picture that loads, or `otherwise` when none does. */
-export function Picture({ urls, alt = '', otherwise }: { urls: string[]; alt?: string; otherwise: ReactNode }) {
+export function Picture({ urls, alt = '', otherwise, onShape }: {
+  urls: string[]; alt?: string; otherwise: ReactNode; onShape?(width: number, height: number): void;
+}) {
   const [at, setAt] = useState(0);
-  return at < urls.length ? <img src={urls[at]} alt={alt} draggable={false} decoding="async" onError={() => setAt(at + 1)} /> : <>{otherwise}</>;
+  return at < urls.length ? <img src={urls[at]} alt={alt} draggable={false} decoding="async" onError={() => setAt(at + 1)}
+    onLoad={onShape && ((e) => onShape(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight))} /> : <>{otherwise}</>;
 }
 
 /** The focused game's name: its logo, or the name in text when it has none. */
@@ -86,6 +120,8 @@ export interface TileProps {
   left?: number;
   width?: number;
   height?: number;
+  /** The shape of a grid's cells; in a row each tile has its picture's. */
+  cell?: 'square' | 'poster';
   onFocusGame(g: SteamGame, tile: HTMLElement | null): void;
   onA(g: SteamGame): void;
   onX(g: SteamGame): void;
@@ -98,10 +134,12 @@ export interface TileProps {
 export const Tile = memo(function Tile(p: TileProps) {
   const { game: g } = p;
   const urls = useMemo(() => posters(g), [g.appid]);
+  const [square, setSquare] = useState(() => isSquare(g.appid));
+  const shape = p.cell ? (p.cell === 'square') !== square && 'ga-odd' : square && 'ga-square';
   const focus = useCallback((e?: { currentTarget?: EventTarget | null }) => p.onFocusGame(g, (e?.currentTarget as HTMLElement) ?? null), [g, p.onFocusGame]);
   return (
     <Focusable
-      className={['ga-tile', p.on && 'ga-on', p.away && 'ga-away'].filter(Boolean).join(' ')}
+      className={['ga-tile', p.on && 'ga-on', p.away && 'ga-away', shape].filter(Boolean).join(' ')}
       style={p.width ? { left: p.left, width: p.width, height: p.height } : undefined}
       noFocusRing
       preferredFocus={p.preferred}
@@ -116,7 +154,7 @@ export const Tile = memo(function Tile(p: TileProps) {
       onMenuButton={p.onMenu && ((e) => { focus(); p.onMenu!(g, e?.currentTarget ?? null); })}
       onMenuActionDescription={p.onMenu && p.menuLabel}
     >
-      <Picture key={g.appid} urls={urls} otherwise={<div className="ga-made"><div className="ga-title">{g.display_name}</div></div>} />
+      <Picture key={g.appid} urls={urls} onShape={(w, h) => setSquare(sawShape(g.appid, w, h))} otherwise={<div className="ga-made"><div className="ga-title">{g.display_name}</div></div>} />
       {p.away && <div className="ga-away-note">SD card not in</div>}
     </Focusable>
   );

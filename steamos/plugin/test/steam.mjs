@@ -87,7 +87,10 @@ window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIIn
   }),
 };
 
-export const act = (f) => React.act(f);
+/** Another plugin changing one of Steam's pages after us. */
+export const otherPlugin = (path, patch) => act(async () => { patches.get(path).add(patch); draw(); return () => patches.get(path).delete(patch); });
+
+export function act(f) { return React.act(f); }
 export const $ = (q) => document.querySelector(q);
 export const tiles = () => [...document.querySelectorAll('.ga-tile')];
 export const wait = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));

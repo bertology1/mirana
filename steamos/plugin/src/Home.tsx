@@ -1,12 +1,13 @@
 import { Focusable } from '@decky/ui';
 import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Backdrop } from './Backdrop';
 import { focusIndex, playedParts, type SteamGame } from './games';
 import { FOUR, Grid, SIX, type GridShape } from './Grid';
 import type { Health } from './health';
 import type { Layout } from './settings';
-import { Guard, Name, Picture, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
+import { Guard, Name, Own, PREFERRED_CHILD, Press, Root, Tile, useSettings, type ScreenProps } from './parts';
 import {
-  description, gameRunning, genre, heroes, libraryLoaded, loadGames, missingParts, onGameClosed, openGamePage, openLibrary, play, pluggedIn,
+  description, genre, libraryLoaded, loadGames, missingParts, onGameClosed, openGamePage, openLibrary, play,
 } from './steam';
 
 const LOAD_TRIES = 40; // 20 s
@@ -26,19 +27,6 @@ export function useRested<T>(value: T): T {
     return () => clearTimeout(timer);
   }, [value]);
   return rested;
-}
-
-/** The game's wide picture, drifting slowly when plugged in, never while a game runs. */
-export function Backdrop({ game }: { game: SteamGame }) {
-  const { motion } = useSettings();
-  const plugged = useLive(pluggedIn);
-  const running = useLive(gameRunning);
-  const urls = useMemo(() => heroes(game), [game.appid]);
-  return (
-    <div className={motion && plugged && !running ? 'ga-back ga-moving' : 'ga-back'} aria-hidden="true">
-      <Picture key={game.appid} urls={urls} otherwise={null} />
-    </div>
-  );
 }
 
 function About({ game }: { game: SteamGame }) {
@@ -192,7 +180,9 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
 }
 const Screen = memo(Gate);
 
-/** Other plugins that change Home wrap this function and then look inside what it draws, where they expect a memo component. */
-export function Home(props: { steamScreen: ReactNode; health: Health }) {
-  return <Screen {...props} />;
+
+/** A plain function around it all: other plugins that change Home may wrap this one, and Own notices. */
+export function Home(props: ScreenProps) {
+  props.watch.called();
+  return <Own self={Home} watch={props.watch}><Screen steamScreen={props.steamScreen} health={props.health} /></Own>;
 }

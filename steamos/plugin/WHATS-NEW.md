@@ -1,7 +1,7 @@
 # Game Atlas for SteamOS: what's in this build
 
-New: the focused game's logo stands in place of its name, on Home and in For You. Fixed in 0.3.4: the directional buttons stopped
-working on the first poster and in the sidebar until you touched the screen. Steam games only.
+Fixed: Home has the Windows app's backdrop again, runs into Steam's bottom bar through drifting smoke, and keeps working with square
+artwork from SteamGridDB. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
 
@@ -23,7 +23,17 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build. **Logos:** on Home, move along the row: each game shows its logo where its name was, and the details under it stay
+Fixed in this build, please try first:
+
+- **Backdrop.** Open Home and rest on a game: its picture fills the background in two of the game's own colours, slightly soft and with fine
+  film grain, as on Windows. Move on: the next picture fades in over it. A game without a wide picture shows its poster, blurred.
+- **Bottom bar.** Look at the bottom of Home, For You and the Library: the page runs into Steam's bar without a line. On Home and For You
+  there's a faint band of smoke above it. Plugged in, the smoke drifts slowly to the left; unplug and it stands still.
+- **Square artwork.** Turn on square artwork in SteamGridDB and open Home, then the Library. In Top Shelf and Footlights each game takes
+  its picture's shape. Wall of Fame, Stage Left and the Library turn square once most of your artwork is; the rest is shown whole, not cut
+  off. The first time, Home may be empty for a second or two before it comes back. If it still breaks, please send a photo.
+
+New in 0.3.5. **Logos:** on Home, move along the row: each game shows its logo where its name was, and the details under it stay
 in place. A game without a logo shows its name in text. A logo you set yourself in Steam is the one you see. Look at all four Home
 layouts and at For You, and tell us of any logo that's hard to read.
 

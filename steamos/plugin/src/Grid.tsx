@@ -1,7 +1,8 @@
 import { Focusable } from '@decky/ui';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
 import { rowsToDraw, type SteamGame } from './games';
-import { MAINTAIN_X, PREFERRED_CHILD, Tile, type TileProps } from './parts';
+import { MAINTAIN_X, PREFERRED_CHILD, Tile, useLive, type TileProps } from './parts';
+import { mostlySquare } from './shapes';
 
 export interface GridShape { columns: number; left: number; gapX: number; gapY: number; ratio: number; pad: number }
 /** Numbers of the 1920 × 1200 mockup, as are those in the styles. */
@@ -10,11 +11,12 @@ export const FOUR: GridShape = { columns: 4, left: 827, gapX: 41, gapY: 48, rati
 const RIGHT = 66;
 
 /** Tile sizes on a page this large: the width left beside the sidebar is always filled. */
-export function measure(shape: GridShape, width: number, height: number) {
+export function measure(shape: GridShape, width: number, height: number, square = false) {
+  const ratio = square ? 1 : shape.ratio;
   const u = Math.min(width / 1920, height / 1200);
   const [left, gapX] = [shape.left * u, shape.gapX * u];
   const w = Math.max(1, (width - left - RIGHT * u - gapX * (shape.columns - 1)) / shape.columns);
-  return { left, width: w, height: w * shape.ratio, stepX: w + gapX, stepY: w * shape.ratio + shape.gapY * u, pad: shape.pad * u };
+  return { left, width: w, height: w * ratio, stepX: w + gapX, stepY: w * ratio + shape.gapY * u, pad: shape.pad * u };
 }
 
 /** A grid of posters that draws only the rows near the screen, for libraries of any size. */
@@ -27,7 +29,8 @@ export function Grid({ games, shape, start, grab, isAway, empty, onFocusGame, la
   const [picked, setPicked] = useState(games[start]?.appid ?? null);
   const [inGrid, setInGrid] = useState(grab);
   const [top, setTop] = useState(0);
-  const m = useMemo(() => measure(shape, size.width, size.page), [shape, size]);
+  const square = useLive(mostlySquare);
+  const m = useMemo(() => measure(shape, size.width, size.page, square), [shape, size, square]);
   const { columns } = shape;
   const rows = Math.ceil(games.length / columns);
   const at = Math.max(0, games.findIndex((g) => g.appid === picked));
@@ -55,7 +58,7 @@ export function Grid({ games, shape, start, grab, isAway, empty, onFocusGame, la
     if (!box.current || !size.width) return;
     box.current.scrollTop = goal(row);
     setTop(goal(row));
-  }, [size]);
+  }, [size, square]);
 
   const focus = useCallback((g: SteamGame) => {
     onFocusGame(g);
@@ -86,7 +89,7 @@ export function Grid({ games, shape, start, grab, isAway, empty, onFocusGame, la
           <Focusable key={r} className="ga-line" flow-children="row" navEntryPreferPosition={MAINTAIN_X} preferredFocus={r === row}
             style={{ top: m.pad + r * m.stepY, height: m.height }}>
             {games.slice(r * columns, (r + 1) * columns).map((g, c) => (
-              <Tile key={g.appid} game={g} left={m.left + c * m.stepX} width={m.width} height={m.height}
+              <Tile key={g.appid} game={g} left={m.left + c * m.stepX} width={m.width} height={m.height} cell={square ? 'square' : 'poster'}
                 on={inGrid && g.appid === picked} preferred={g.appid === picked} grab={grab && r * columns + c === start} away={isAway?.(g)}
                 aLabel={label(g)} onFocusGame={focus} onA={onA} onX={onX} />
             ))}

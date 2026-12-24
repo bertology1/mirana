@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore, 
 import { CHIPS, isInstalled, matches, type Chip, type SteamGame } from './games';
 import { Grid, SIX } from './Grid';
 import type { Health } from './health';
-import { Guard, PREFERRED_CHILD, Press, Root, useLive } from './parts';
+import { Guard, Own, PREFERRED_CHILD, Press, Root, useLive, type ScreenProps } from './parts';
 import { buttons, loadLibrary, menu, missingParts, onGameClosed, onLibraryPage, openGamePage, openHome, play, removedGames, type Library as Loaded } from './steam';
 
 const TRIGGER_LEFT = 7; // GamepadButton
@@ -94,6 +94,7 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
 }
 const Screen = memo(Gate);
 
-export function Library(props: { steamScreen: ReactNode; health: Health }) {
-  return <Screen {...props} />;
+export function Library(props: ScreenProps) {
+  props.watch.called();
+  return <Own self={Library} watch={props.watch}><Screen steamScreen={props.steamScreen} health={props.health} /></Own>;
 }

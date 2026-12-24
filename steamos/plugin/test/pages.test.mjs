@@ -1,7 +1,7 @@
 // The sidebar, Home's layouts and For You of the built plugin, in a stand-in for Steam.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, calls, leaveHome, openForYou, openHome, openLibrary, resetSteam, start, steam, stop, tiles, wait } from './steam.mjs';
+import { $, act, app, calls, leaveHome, openForYou, openHome, openLibrary, otherPlugin, resetSteam, start, steam, stop, tiles, wait } from './steam.mjs';
 
 let plugin = null;
 const onError = console.error;
@@ -277,4 +277,69 @@ test('the game name is its logo, and text when no logo loads', async () => {
   assert.equal($('.ga-home h1').textContent, 'Game 1');
   await act(() => tiles()[1].focus());
   assert.match(logo().src, /custom\/2\.png$/);
+});
+
+// ---- Other plugins and square artwork
+/** What Decky's afterPatch does to a page: call it, then let the plugin look in what it drew. */
+const wrapping = (look) => (route) => {
+  const { type } = route.children;
+  return { ...route, children: { ...route.children, type: (...args) => look(type(...args)) } };
+};
+test('another plugin that wraps our Home and finds nothing it knows: ours comes back', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  let last = null;
+  await otherPlugin('/library/home', wrapping((ret) => { last = ret; return ret.props?.watch ? null : ret; }));
+  assert.equal($('.ga-home'), null); // what a tester would see for a moment
+  await wait(1700);
+  assert.ok($('.ga-shelf'));
+  assert.equal(tiles().length, 3);
+  assert.ok(last);
+});
+
+test('another plugin that wraps our Home and lets it through is also moved behind ours', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  let calls = 0;
+  await otherPlugin('/library/home', wrapping((ret) => { calls++; return ret; }));
+  await wait(50);
+  const then = calls;
+  await toggle('Game Atlas Library'); // draws nothing on Home again
+  await act(() => tiles()[1].focus());
+  assert.equal(calls, then);
+  assert.ok($('.ga-shelf'));
+});
+
+const artwork = (img, width, height) => act(() => {
+  Object.defineProperties(img, { naturalWidth: { value: width, configurable: true }, naturalHeight: { value: height, configurable: true } });
+  img.dispatchEvent(new window.Event('load'));
+});
+const all = async (w, h) => { for (const img of document.querySelectorAll('.ga-tile img')) await artwork(img, w, h); };
+
+test('square artwork: a tile in the row takes its picture\'s shape', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  await artwork(document.querySelectorAll('.ga-tile img')[1], 512, 512);
+  assert.deepEqual(tiles().map((t) => t.classList.contains('ga-square')), [false, true, false]);
+});
+
+test('square artwork: a grid turns square when most pictures are, whole pictures only, and remembers it', async () => {
+  localStorage.setItem('game-atlas.settings', '{"layout":"wall"}');
+  resetSteam(many(12));
+  plugin = await start();
+  await openHome();
+  const shape = () => { const s = tiles()[0].style; return Math.round((parseFloat(s.height) / parseFloat(s.width)) * 10) / 10; };
+  await all(600, 900);
+  assert.equal(shape(), 1.5);
+  assert.equal($('.ga-odd'), null);
+  await artwork(document.querySelector('.ga-tile img'), 512, 512);
+  assert.equal(shape(), 1.5);
+  assert.ok(tiles()[0].classList.contains('ga-odd'));
+  await all(512, 512);
+  assert.equal(shape(), 1);
+  assert.equal($('.ga-odd'), null);
+  assert.equal(localStorage.getItem('game-atlas.square'), 'true');
 });

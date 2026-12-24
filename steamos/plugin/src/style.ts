@@ -4,7 +4,7 @@ import { bitcount, inter } from './fonts';
 export const css = `
 @font-face { font-family: 'GA Bitcount'; src: url(data:font/woff2;base64,${bitcount}) format('woff2'); }
 @font-face { font-family: 'GA Inter'; font-weight: 100 900; src: url(data:font/woff2;base64,${inter}) format('woff2'); }
-.ga-root { --u: min(100vw / 1920, 100vh / 1200); position: absolute; top: 0; left: 0; width: 100%; height: 100vh; box-sizing: border-box;
+.ga-root { --u: min(100vw / 1920, 100vh / 1200); --foot: var(--gamepadui-current-footer-height, 40px); position: absolute; top: 0; left: 0; width: 100%; height: 100vh; box-sizing: border-box;
   overflow: hidden; background: #10131c; color: #f4f7fa; font: 500 calc(var(--u) * 30 * var(--t)) / 1.4 'GA Inter', 'Motiva Sans', sans-serif; }
 .ga-bitcount, .ga-panel.ga-bitcount * { font-family: 'GA Bitcount', 'GA Inter', 'Motiva Sans', sans-serif; }
 .ga-title { font: inherit; font-weight: 700; line-height: 1; margin: 0; }
@@ -30,6 +30,7 @@ export const css = `
 
 .ga-tile { flex: none; border-radius: calc(var(--u) * 14); background: #1c2330; position: relative; outline: none; transition: transform .16s ease-out; }
 .ga-tile img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
+.ga-tile.ga-odd img { object-fit: contain; }
 .ga-tile.ga-on { transform: scale(1.04); z-index: 1; box-shadow: 0 0 0 max(2px, var(--u) * 3) #fff, 0 0 calc(var(--u) * 28) calc(var(--u) * 5) rgba(127,190,230,.75); }
 .ga-tile.ga-away img, .ga-tile.ga-away .ga-made { opacity: .35; }
 .ga-made { position: absolute; inset: 0; border-radius: inherit; display: flex; align-items: flex-end; overflow: hidden; padding: calc(var(--u) * 16);
@@ -42,21 +43,38 @@ export const css = `
 .ga-button.ga-main { background: #f4f7fa; color: #0b0f14; font-weight: 700; padding: calc(var(--u) * 10) calc(var(--u) * 44); }
 .ga-button.ga-on, .ga-chip.ga-on { box-shadow: 0 0 0 2px #10131c, 0 0 0 max(4px, var(--u) * 7) #fff; }
 
-.ga-back { position: absolute; inset: 0; overflow: hidden; }
-.ga-back img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 20%; animation: ga-in .45s ease-out; }
-.ga-back.ga-moving img { animation: ga-in .45s ease-out, ga-drift 36s ease-in-out infinite alternate; }
-.ga-back::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(8,11,16,.94), rgba(8,11,16,.55) 48%, rgba(8,11,16,.08) 78%),
-  linear-gradient(180deg, rgba(8,11,16,.78), rgba(8,11,16,.1) 52%, rgba(8,11,16,.85)); }
+.ga-foot { position: absolute; left: 0; right: 0; bottom: 0; height: var(--foot); background: var(--bar); }
+.ga-back { position: absolute; inset: 0 0 var(--foot); overflow: hidden; }
+.ga-art, .ga-picture, .ga-grain, .ga-shade { position: absolute; inset: 0; }
+.ga-art { transform: scale(1.02); will-change: transform; animation: ga-drift 36s ease-in-out infinite alternate paused; }
+.ga-picture { --blur: calc(var(--u) * 3.3); animation: ga-in .45s ease-out; }
+.ga-picture.ga-soft { --blur: calc(var(--u) * 46); }
+.ga-picture svg { position: absolute; }
+.ga-picture img { width: 100%; height: 100%; object-fit: cover; object-position: 60% 20%; display: block; }
+.ga-grain { background-size: calc(var(--u) * 570); image-rendering: pixelated; }
+.ga-shade { background: radial-gradient(62% 80% at 70% 46%, transparent 40%, rgba(0,0,0,.6)),
+  linear-gradient(180deg, rgba(4,5,7,.6), rgba(4,5,7,.55) 12%, rgba(4,5,7,.47) 27%, rgba(4,5,7,.36) 37%, rgba(4,5,7,.22) 45%, rgba(4,5,7,.09) 53%, rgba(4,5,7,0) 60%),
+  linear-gradient(90deg, rgba(11,15,20,.98), rgba(11,15,20,.96) 33%, rgba(11,15,20,.7) 44%, rgba(11,15,20,.2) 58%, rgba(11,15,20,0) 70%); }
+.ga-fade { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 250); }
+.ga-fade, .ga-wall::after, .ga-stage::after, .ga-lib::after { background: var(--bar); -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0.000) 0%, rgba(0,0,0,0.009) 10%, rgba(0,0,0,0.058) 20%, rgba(0,0,0,0.163) 30%, rgba(0,0,0,0.317) 40%, rgba(0,0,0,0.500) 50%, rgba(0,0,0,0.683) 60%, rgba(0,0,0,0.837) 70%, rgba(0,0,0,0.942) 80%, rgba(0,0,0,0.991) 90%, rgba(0,0,0,1.000) 100%); mask-image: linear-gradient(180deg, rgba(0,0,0,0.000) 0%, rgba(0,0,0,0.009) 10%, rgba(0,0,0,0.058) 20%, rgba(0,0,0,0.163) 30%, rgba(0,0,0,0.317) 40%, rgba(0,0,0,0.500) 50%, rgba(0,0,0,0.683) 60%, rgba(0,0,0,0.837) 70%, rgba(0,0,0,0.942) 80%, rgba(0,0,0,0.991) 90%, rgba(0,0,0,1.000) 100%); }
+.ga-wall::after, .ga-stage::after, .ga-lib::after { content: ''; position: absolute; left: 0; right: 0; bottom: var(--foot); height: calc(var(--u) * 90); z-index: 1; pointer-events: none; }
+.ga-smoke { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 283); overflow: hidden; }
+.ga-smoke i { --tile: calc(var(--u) * 2717); position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + var(--tile)); background: var(--bar); will-change: transform;
+  -webkit-mask-size: var(--tile) 100%; mask-size: var(--tile) 100%; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; animation: ga-smoke 40s linear infinite paused; }
+.ga-moving .ga-art, .ga-moving .ga-smoke i { animation-play-state: running; }
+@keyframes ga-smoke { to { transform: translateX(calc(var(--tile) * -1)); } }
 @keyframes ga-in { from { opacity: 0; } }
 @keyframes ga-drift { from { transform: scale(1.02); } to { transform: scale(1.09) translate(-1.2%, -1%); } }
 
 .ga-home, .ga-foryou { position: absolute; inset: 0; }
-.ga-wall { background: rgba(8,11,16,.72); }
-.ga-stage { background: rgba(8,11,16,.55); }
+.ga-root:has(.ga-wall) .ga-shade { opacity: .75; }
+.ga-wall { background: rgba(8,11,16,.3); }
+.ga-stage { background: rgba(8,11,16,.15); }
 .ga-row { position: absolute; left: 0; right: 0; display: flex; gap: calc(var(--u) * 40); padding: calc(var(--u) * 40) calc(var(--u) * 64) calc(var(--u) * 40) calc(var(--u) * 224);
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding: 0 calc(var(--u) * 80) 0 calc(var(--u) * 224); }
 .ga-row::-webkit-scrollbar { display: none; }
 .ga-row .ga-tile { width: calc(var(--u) * 224); height: calc(var(--u) * 336); }
+.ga-row .ga-tile.ga-square { width: calc(var(--u) * 336); }
 .ga-shelf .ga-row { top: calc(var(--u) * 124); }
 .ga-footlights .ga-row { top: calc(var(--u) * 724); }
 .ga-about { position: absolute; left: calc(var(--u) * 224); width: calc(var(--u) * 900 * (.6 + .4 * var(--t))); display: flex; flex-direction: column; gap: calc(var(--u) * 24); }
@@ -95,7 +113,7 @@ export const css = `
 .ga-chips { display: flex; gap: calc(var(--u) * 14); padding: calc(var(--u) * 22) calc(var(--u) * 64) calc(var(--u) * 6) calc(var(--u) * 224); overflow-x: auto; scrollbar-width: none; flex: none; }
 .ga-chip { flex: none; padding: calc(var(--u) * 8) calc(var(--u) * 26); border-radius: 999px; background: #1c2330; color: #e3e8ee; outline: none; font-size: calc(var(--u) * 28 * var(--t)); }
 .ga-chip.ga-picked { background: #f4f7fa; color: #0b0f14; }
-.ga-grid { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; margin-bottom: var(--gamepadui-current-footer-height, 40px); }
+.ga-grid { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; margin-bottom: var(--foot); }
 .ga-grid::-webkit-scrollbar { display: none; }
 .ga-line { position: absolute; left: 0; right: 0; }
 .ga-line .ga-tile { position: absolute; top: 0; }
@@ -124,7 +142,7 @@ export const css = `
 .ga-bar > i { grid-column: 1 / 3; }
 .ga-bar i { display: block; height: calc(var(--u) * 8); border-radius: 99px; background: #2a3342; }
 .ga-bar i i { background: #7fbee6; }
-@media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-back img, .ga-back.ga-moving img { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-art, .ga-picture, .ga-smoke i { animation: none; } }
 `;
 
 const ID = 'game-atlas-style';
@@ -138,6 +156,19 @@ export function addStyle(page: Document): void {
   el.textContent = css;
   page.head.appendChild(el);
   pages.add(page);
+}
+/** The colour of Steam's bottom bar, for our page to run into. Null when it can't be seen. */
+export function barColour(root: HTMLElement): string | null {
+  try {
+    const page = root.ownerDocument;
+    const win = page.defaultView!;
+    for (const el of page.elementsFromPoint(win.innerWidth / 2, win.innerHeight - 4)) {
+      if (el === root || el.contains(root) || root.contains(el)) continue;
+      const c = win.getComputedStyle(el).backgroundColor;
+      if (/^rgb\(/.test(c)) return c;
+    }
+  } catch { /* its usual colour */ }
+  return null;
 }
 export function removeStyle(): void {
   pages.forEach((p) => p.getElementById(ID)?.remove());

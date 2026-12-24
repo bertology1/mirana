@@ -1,8 +1,9 @@
 import { Focusable } from '@decky/ui';
 import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Backdrop } from './Backdrop';
 import { hours, when, type SteamGame } from './games';
 import type { Health } from './health';
-import { Backdrop, useRested } from './Home';
+import { useRested } from './Home';
 import { Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
 import { ourPages } from './Rail';
 import { mostPlayed, MIN_QUALIFYING, pickUpAgain, qualifying, suggest, type Played, type Suggestion } from './recommend';

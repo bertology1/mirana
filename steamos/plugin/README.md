@@ -6,6 +6,8 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
 - `src/index.tsx` replaces the `/library/home` and `/library` pages; `src/Home.tsx` (four layouts, #397) and
   `src/Library.tsx` are ours, and `src/ForYou.tsx` is a page of its own. They're built from `src/Rail.tsx` (the sidebar, #396),
   `src/Grid.tsx`, `src/parts.tsx` and `src/style.ts`; `src/Panel.tsx` is the Quick Access panel.
+- `src/Backdrop.tsx` and `src/duotone.ts` are the Windows app's backdrop. `src/shapes.ts` follows square artwork. When another plugin wraps
+  our screen, `src/index.tsx` moves our patch behind it.
 - `src/health.ts` decides when to stand aside for Steam's own screen (#386). `src/steam.ts` is the only file that reads Steam.
 - `src/games.ts` holds the rules: order, categories, what counts as beaten. `src/recommend.ts` holds
   For You's (#390); nothing about play leaves the device. `src/fonts.ts` is generated: Latin subsets of the

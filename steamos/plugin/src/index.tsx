@@ -1,10 +1,11 @@
 import { definePlugin, routerHook } from '@decky/api';
-import { isValidElement, type ComponentType, type ReactNode } from 'react';
+import { isValidElement, type ComponentType } from 'react';
 import pkg from '../package.json';
 import { ForYou } from './ForYou';
 import { Health } from './health';
 import { Home, status as homeStatus } from './Home';
 import { Library, status as libraryStatus } from './Library';
+import type { ScreenProps, Watch } from './parts';
 import { Panel, type ScreenSwitch } from './Panel';
 import { ourPages, type PageId } from './Rail';
 import { settings, storage } from './settings';
@@ -16,20 +17,32 @@ const Icon = () => (
   <svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor"><path d="M3 5h5v14H3zM10 5h5v14h-5zM17 7h4v10h-4z" /></svg>
 );
 
+const MOST_MOVES = 10;
+
 /** Puts one of our screens in place of Steam's. While it's off the route is left exactly as Steam made it. */
-function replace(path: string, name: string, Ours: ComponentType<{ steamScreen: ReactNode; health: Health }>, status: ScreenSwitch['status']) {
+function replace(path: string, name: string, Ours: ComponentType<ScreenProps>, status: ScreenSwitch['status']) {
   const health = new Health(storage(`game-atlas.${name.toLowerCase()}`), name);
   const draw = (route: any) => {
     const steamScreen = route?.children;
     if (!health.active) return route;
     if (!isValidElement(steamScreen)) { status.waiting = `This version of Steam builds its ${name} in another way.`; return route; }
     if (steamScreen.type === (Ours as unknown)) return route;
-    return { ...route, children: <Ours steamScreen={steamScreen} health={health} /> };
+    return { ...route, children: <Ours steamScreen={steamScreen} health={health} watch={watch} /> };
   };
   let patch: any = null;
   const add = () => { if (!patch && !missingParts().includes('page routes')) patch = routerHook.addPatch(path, draw); };
   const remove = () => { if (patch) routerHook.removePatch(path, patch); patch = null; };
   if (health.active) add();
+
+  // Patches are applied in the order they were added, and the last one decides. When another plugin has got hold of our screen, or it was
+  // called and never came up because of that, ours goes to the end: the other plugin then only changes Steam's screen.
+  let waiting: any;
+  let moves = 0;
+  const last = () => { if (patch && health.active && moves++ < MOST_MOVES) { remove(); add(); } };
+  const watch: Watch = {
+    called() { clearTimeout(waiting); waiting = setTimeout(last, 1500); },
+    up(untouched) { clearTimeout(waiting); if (!untouched) waiting = setTimeout(last); },
+  };
   return {
     health, status,
     change(on: boolean) {
@@ -37,7 +50,7 @@ function replace(path: string, name: string, Ours: ComponentType<{ steamScreen: 
       remove();
       if (on) add();
     },
-    unload() { health.unload(); remove(); },
+    unload() { clearTimeout(waiting); health.unload(); remove(); },
   };
 }
 
