@@ -1,9 +1,10 @@
 import { Focusable } from '@decky/ui';
-import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { CHIPS, isInstalled, matches, type Chip, type SteamGame } from './games';
 import { Grid, SIX } from './Grid';
 import type { Health } from './health';
-import { Guard, Own, PREFERRED_CHILD, Press, Root, useLive, type ScreenProps } from './parts';
+import { Guard, PREFERRED_CHILD, Press, Root, useLive } from './parts';
+import { standIn } from './standIn';
 import { buttons, loadLibrary, menu, missingParts, onGameClosed, onLibraryPage, openGamePage, openHome, play, removedGames, type Library as Loaded } from './steam';
 
 const TRIGGER_LEFT = 7; // GamepadButton
@@ -92,9 +93,4 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
   if (!active || !library || !onLibraryPage()) return <>{steamScreen}</>;
   return <Guard steamScreen={steamScreen} health={health}><Page library={library} removed={removed} health={health} /></Guard>;
 }
-const Screen = memo(Gate);
-
-export function Library(props: ScreenProps) {
-  props.watch.called();
-  return <Own self={Library} watch={props.watch}><Screen steamScreen={props.steamScreen} health={props.health} /></Own>;
-}
+export const Library = standIn(Gate);

@@ -28,7 +28,8 @@ export const css = `
 .ga-key { flex: none; padding: 0 calc(var(--u) * 10); min-width: calc(var(--u) * 36); box-sizing: border-box; border-radius: calc(var(--u) * 8); background: #e3e8ee; color: #0b0e13;
   font-size: max(12px, var(--u) * 22 * (.5 + .5 * var(--t))); font-weight: 700; line-height: 1.6; text-align: center; }
 
-.ga-tile { flex: none; border-radius: calc(var(--u) * 14); background: #1c2330; position: relative; outline: none; transition: transform .16s ease-out; }
+.ga-tile { flex: none; border-radius: calc(var(--u) * 14); background: #1c2330; position: relative; outline: none; transition: transform .16s ease-out;
+  box-shadow: 0 calc(var(--u) * 8) calc(var(--u) * 24) rgba(0,0,0,.5); }
 .ga-tile img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; display: block; }
 .ga-tile.ga-odd img { object-fit: contain; }
 .ga-tile.ga-on { transform: scale(1.04); z-index: 1; box-shadow: 0 0 0 max(2px, var(--u) * 3) #fff, 0 0 calc(var(--u) * 28) calc(var(--u) * 5) rgba(127,190,230,.75); }
@@ -43,7 +44,7 @@ export const css = `
 .ga-button.ga-main { background: #f4f7fa; color: #0b0f14; font-weight: 700; padding: calc(var(--u) * 10) calc(var(--u) * 44); }
 .ga-button.ga-on, .ga-chip.ga-on { box-shadow: 0 0 0 2px #10131c, 0 0 0 max(4px, var(--u) * 7) #fff; }
 
-.ga-foot { position: absolute; left: 0; right: 0; bottom: 0; height: var(--foot); background: var(--bar); }
+.ga-foot { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--foot) + 2px); background: var(--bar); }
 .ga-back { position: absolute; inset: 0 0 var(--foot); overflow: hidden; }
 .ga-art, .ga-picture, .ga-grain, .ga-shade { position: absolute; inset: 0; }
 .ga-art { transform: scale(1.02); will-change: transform; animation: ga-drift 36s ease-in-out infinite alternate paused; }
@@ -160,18 +161,33 @@ export function addStyle(page: Document): void {
   page.head.appendChild(el);
   pages.add(page);
 }
-/** The colour of Steam's bottom bar, for our page to run into. Null when it can't be seen. */
-export function barColour(root: HTMLElement): string | null {
+export interface Bar { colour: string; /** How much of our page it covers; null: not known. */ height: number | null }
+
+/** Steam's bottom bar as it's drawn: something wide and low at the bottom of the window with a colour of its own. Null when there's none. */
+export function findBar(root: HTMLElement): Bar | null {
   try {
     const page = root.ownerDocument;
     const win = page.defaultView!;
-    for (const el of page.elementsFromPoint(win.innerWidth / 2, win.innerHeight - 4)) {
-      if (el === root || el.contains(root) || root.contains(el)) continue;
-      const c = win.getComputedStyle(el).backgroundColor;
-      if (/^rgb\(/.test(c)) return c;
+    const { innerWidth: width, innerHeight: height } = win;
+    const colourOf = (el: Element, part?: string): string | null => {
+      const s = win.getComputedStyle(el, part);
+      if (s.visibility === 'hidden' || (part && s.content === 'none')) return null;
+      // A see-through bar lies over our page, so in its own colour, solid, ours looks the same. Of a gradient the lowest colour counts.
+      const seen = [...`${s.backgroundImage} ${s.backgroundColor}`.matchAll(/rgba?\(([^)]*)\)/g)].map((m) => m[1].split(/[\s,/]+/).map(Number))
+        .filter(([, , , alpha = 1]) => alpha > 0.05);
+      const c = seen[seen.length - 1];
+      return c ? `rgb(${c.slice(0, 3).join(', ')})` : null;
+    };
+    let bar: Bar | null = null; // the last one found is on top
+    for (const el of page.body.getElementsByTagName('*')) {
+      if (root.contains(el)) continue;
+      const at = el.getBoundingClientRect();
+      if (at.height < 8 || at.bottom < height - 2 || at.top < height * 0.85 || at.top > height || at.width < width * 0.85) continue;
+      const colour = colourOf(el, '::after') ?? colourOf(el, '::before') ?? colourOf(el);
+      if (colour) bar = { colour, height: Math.max(0, root.getBoundingClientRect().bottom - at.top) };
     }
-  } catch { /* its usual colour */ }
-  return null;
+    return bar;
+  } catch { return null; }
 }
 export function removeStyle(): void {
   pages.forEach((p) => p.getElementById(ID)?.remove());

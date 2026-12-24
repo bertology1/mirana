@@ -1,12 +1,13 @@
 import { Focusable } from '@decky/ui';
-import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Backdrop } from './Backdrop';
 import { description, keptDescription } from './details';
 import { focusIndex, type SteamGame } from './games';
 import { FOUR, Grid, SIX, type GridShape } from './Grid';
 import type { Health } from './health';
 import type { Layout } from './settings';
-import { Facts, Guard, Name, Own, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings, type ScreenProps } from './parts';
+import { standIn } from './standIn';
+import { Facts, Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
 import {
   installedApps, libraryLoaded, loadGames, missingParts, onGameClosed, openGamePage, openLibrary, play,
 } from './steam';
@@ -179,11 +180,4 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
     </Guard>
   );
 }
-const Screen = memo(Gate);
-
-
-/** A plain function around it all: other plugins that change Home may wrap this one, and Own notices. */
-export function Home(props: ScreenProps) {
-  props.watch.called();
-  return <Own self={Home} watch={props.watch}><Screen steamScreen={props.steamScreen} health={props.health} /></Own>;
-}
+export const Home = standIn(Gate);

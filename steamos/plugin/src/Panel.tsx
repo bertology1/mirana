@@ -2,7 +2,7 @@ import { ButtonItem, PanelSection, PanelSectionRow, ToggleField } from '@decky/u
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
 import type { Health } from './health';
-import { failsLeft, makeFail, useSettings } from './parts';
+import { barFound, failsLeft, makeFail, useSettings } from './parts';
 import { LAYOUTS, settings } from './settings';
 import { missingParts, panelReady } from './steam';
 import { addStyle } from './style';
@@ -10,7 +10,8 @@ import type { Updates } from './updates';
 
 export interface ScreenSwitch {
   health: Health;
-  status: { seen: boolean; waiting: string };
+  /** `others`: times another plugin got hold of it. */
+  status: { seen: boolean; waiting: string; others?: number };
   change(on: boolean): void;
 }
 
@@ -108,7 +109,9 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
           </PanelSectionRow>
         </PanelSection>
       )}
-      <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}</div></PanelSectionRow></PanelSection>
+      <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}
+        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}`}</>}
+      </div></PanelSectionRow></PanelSection>
     </div>
   );
 }

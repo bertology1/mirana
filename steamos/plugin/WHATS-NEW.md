@@ -1,7 +1,7 @@
 # Game Atlas for SteamOS: what's in this build
 
-Home shows installed games only, keeps their descriptions and logos on the device, and has icons for hours played, last played and genre.
-Steam games only.
+Fixed: square artwork from SteamGridDB no longer takes Home or the Library down, the smoke runs into the bottom bar in the bar's own
+colour, and the artwork has its drop shadows back. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
 
@@ -23,7 +23,15 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build, please try first:
+Fixed in this build, please try first:
+
+- **Square artwork.** Turn on square artwork in SteamGridDB, then open Home, the Library, a game's page and Home again. Restart Steam and
+  open Home once more. Each time our page shows, with square tiles. If not, send a photo of the screen.
+- **Bottom bar.** At the bottom of Home, For You and the Library the picture and smoke fade into the bar without a line or a change of
+  colour. If you still see one, send a photo and the line "For a bug report", at the bottom of the Game Atlas panel.
+- **Drop shadows.** Posters have a soft shadow below them, as on Windows. Easiest to see over a bright backdrop.
+
+New in 0.3.7:
 
 - **Installed games only.** Look through Home in all four layouts: no game that isn't installed. Uninstall a small game, open Home again:
   it's gone. In the Library, "Installed" shows the same games, and All games still has everything.

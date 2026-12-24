@@ -65,6 +65,7 @@ function SteamScreen() {
 const routes = new Map();
 const patches = new Map([['/library/home', new Set()], ['/library', new Set()]]);
 export const patchCount = () => [...patches.values()].reduce((n, s) => n + s.size, 0);
+const wrappers = new Map();
 let page = null;
 let panel = null;
 let draw = () => {};
@@ -73,7 +74,14 @@ function Page({ path }) {
   draw = tick;
   if (routes.has(path)) return h(routes.get(path));
   let route = { path, children: h(SteamScreen) };
-  for (const p of patches.get(path) ?? []) route = p(route);
+  for (const p of patches.get(path) ?? []) {
+    if (steam.deckyWraps) { // each patch gets the page behind a plain function of Decky's own
+      const Type = route.children.type;
+      if (!wrappers.has(Type)) wrappers.set(Type, (props) => h(Type, props));
+      route = { ...route, children: { ...React.cloneElement(route.children), type: wrappers.get(Type) } };
+    }
+    route = p(route);
+  }
   return route.children;
 }
 window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit = {

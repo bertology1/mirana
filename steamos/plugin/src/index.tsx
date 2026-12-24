@@ -6,7 +6,7 @@ import { ForYou } from './ForYou';
 import { Health } from './health';
 import { Home, status as homeStatus } from './Home';
 import { Library, status as libraryStatus } from './Library';
-import type { ScreenProps, Watch } from './parts';
+import { locked, type ScreenProps, type Watch } from './standIn';
 import { Panel, type ScreenSwitch } from './Panel';
 import { ourPages, type PageId } from './Rail';
 import { settings, storage } from './settings';
@@ -28,7 +28,7 @@ function replace(path: string, name: string, Ours: ComponentType<ScreenProps>, s
     if (!health.active) return route;
     if (!isValidElement(steamScreen)) { status.waiting = `This version of Steam builds its ${name} in another way.`; return route; }
     if (steamScreen.type === (Ours as unknown)) return route;
-    return { ...route, children: <Ours steamScreen={steamScreen} health={health} watch={watch} /> };
+    return { ...route, children: locked(<Ours steamScreen={steamScreen} health={health} watch={watch} />) };
   };
   let patch: any = null;
   const add = () => { if (!patch && !missingParts().includes('page routes')) patch = routerHook.addPatch(path, draw); };
@@ -39,7 +39,7 @@ function replace(path: string, name: string, Ours: ComponentType<ScreenProps>, s
   // called and never came up because of that, ours goes to the end: the other plugin then only changes Steam's screen.
   let waiting: any;
   let moves = 0;
-  const last = () => { if (patch && health.active && moves++ < MOST_MOVES) { remove(); add(); } };
+  const last = () => { status.others = (status.others ?? 0) + 1; if (patch && health.active && moves++ < MOST_MOVES) { remove(); add(); } };
   const watch: Watch = {
     called() { clearTimeout(waiting); waiting = setTimeout(last, 1500); },
     up(untouched) { clearTimeout(waiting); if (!untouched) waiting = setTimeout(last); },

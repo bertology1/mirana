@@ -9,7 +9,7 @@ import { Rail, type PageId } from './Rail';
 import { logoAddresses, refreshLogo } from './details';
 import { genre, posters, type Live } from './steam';
 import { isSquare, sawShape } from './shapes';
-import { addStyle, barColour } from './style';
+import { addStyle, findBar, type Bar } from './style';
 
 export const PREFERRED_CHILD = 4; // NavEntryPositionPreferences
 export const MAINTAIN_X = 2;
@@ -24,7 +24,9 @@ export const failsLeft = (screen: string): number => Number(localStorage.getItem
 export const makeFail = (screen: string, times: number): void => localStorage.setItem(failKey(screen), String(times));
 
 /** Steam's bottom bar, as last seen. */
-let lastBar = '#0e141b';
+let lastBar: Bar = { colour: '#000', height: null };
+/** For a bug report: what we found of it. */
+export const barFound = (): string => (lastBar.height === null ? 'not found' : `${lastBar.colour} ${Math.round(lastBar.height)} px`);
 
 /** The outside of our screens: styles, text size and font, the sidebar, and the word to Health that it's up. */
 export function Root({ health, page, behind, onSame, children }: {
@@ -37,10 +39,10 @@ export function Root({ health, page, behind, onSame, children }: {
   useLayoutEffect(() => { if (el.current) addStyle(el.current.ownerDocument); }, []);
   // Steam's bottom bar may not be drawn yet when we are.
   useEffect(() => {
-    const look = () => { const c = el.current && barColour(el.current); if (c) setBar(lastBar = c); };
+    const look = () => { const b = el.current && findBar(el.current); if (b) setBar(lastBar = b); };
     look();
-    const timer = setTimeout(look, 600);
-    return () => clearTimeout(timer);
+    const timers = [600, 2500].map((ms) => setTimeout(look, ms));
+    return () => timers.forEach(clearTimeout);
   }, []);
   useEffect(() => {
     health.begin();
@@ -49,7 +51,7 @@ export function Root({ health, page, behind, onSame, children }: {
   }, []);
   const names = ['ga-root', font === 'bitcount' && 'ga-bitcount', text > 100 && 'ga-big'].filter(Boolean).join(' ');
   return (
-    <div ref={el} className={names} style={{ '--t': text / 100, '--bar': bar } as object}>
+    <div ref={el} className={names} style={{ '--t': text / 100, '--bar': bar.colour, ...(bar.height !== null && { '--foot': `${bar.height}px` }) } as object}>
       <div className="ga-foot" />
       {behind}
       <Rail page={page} onSame={onSame}>{children}</Rail>
@@ -69,24 +71,6 @@ export class Guard extends Component<{ steamScreen: ReactNode; health: Health; c
     health.fail(`The Game Atlas ${health.screen} had an error: ${error?.message ?? error}`);
   }
   render() { return this.state.failed ? this.props.steamScreen : this.props.children; }
-}
-
-/** What index.tsx hears about a screen of ours that stands in Steam's place. */
-export interface Watch { called(): void; up(untouched: boolean): void }
-export interface ScreenProps { steamScreen: ReactNode; health: Health; watch: Watch }
-
-/**
- * Another plugin made to change Steam's own screen can wrap ours instead, and then breaks looking for Steam's parts in it. `self` is
- * then called by that plugin rather than drawn by React, which shows here.
- */
-export class Own extends Component<{ self: unknown; watch: Watch; children: ReactNode }> {
-  componentDidMount() { this.look(); }
-  componentDidUpdate() { this.look(); }
-  private look() {
-    const parent = (this as any)._reactInternals?.return?.type;
-    this.props.watch.up(!parent || parent === this.props.self);
-  }
-  render() { return this.props.children; }
 }
 
 /** The first picture that loads, or `otherwise` when none does. */
