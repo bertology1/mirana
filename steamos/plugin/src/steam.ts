@@ -1,7 +1,7 @@
 import { routerHook } from '@decky/api';
 import { ButtonItem, Focusable, Menu, MenuItem, Navigation, PanelSection, PanelSectionRow, showContextMenu, ToggleField } from '@decky/ui';
 import { createElement } from 'react';
-import { beatenGames, categories, gameId, genreTag, isInstalled, plain, recentGames, wallGames, type Collection, type SteamGame } from './games';
+import { beatenGames, categories, gameId, genreTag, goByFolders, isGame, isInstalled, plain, recentGames, wallGames, type Collection, type SteamGame } from './games';
 
 /** Steam's own objects. Read when needed: they can be missing, or change with a Steam update. */
 const steam = () => window as any;
@@ -39,6 +39,8 @@ export const gameRunning = new Live(false);
 export const pluggedIn = new Live(false);
 /** Games on a library folder that isn't there now, such as a removed SD card. */
 export const removedGames = new Live<ReadonlySet<number>>(new Set());
+/** Every game in the library folders. Changes when one is installed or uninstalled. */
+export const installedApps = new Live<ReadonlySet<number>>(new Set());
 /** Button names as printed on this device. */
 export const buttons = new Live({ l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT' });
 
@@ -56,7 +58,12 @@ export function followSteam(): () => void {
   follow(() => c?.System?.RegisterForBatteryStateChanges?.((b: any) => pluggedIn.set(b?.bHasBattery === false || b?.eACState === 2 || b?.eACState === 3)));
   const folders = () => {
     c?.InstallFolder?.GetInstallFolders?.()?.then((all: any[]) => {
-      removedGames.set(new Set((all ?? []).filter((f) => f?.bIsMounted === false).flatMap((f) => (f.vecApps ?? []).map((a: any) => a.nAppID))));
+      const apps = (list: any[]) => new Set<number>(list.flatMap((f) => (f?.vecApps ?? []).map((a: any) => a.nAppID)));
+      const set = (live: Live<ReadonlySet<number>>, now: Set<number>) => { // told often during a download: only a change counts
+        if (now.size !== live.get().size || [...now].some((id) => !live.get().has(id))) live.set(now);
+      };
+      set(removedGames, apps((all ?? []).filter((f) => f?.bIsMounted === false)));
+      set(installedApps, apps(all ?? []));
     })?.catch?.(() => {});
   };
   follow(() => c?.InstallFolder?.RegisterForInstallFolderChanges?.(folders));
@@ -72,9 +79,14 @@ export function followSteam(): () => void {
 function visibleGames(): SteamGame[] {
   const w = steam();
   const visible = w.collectionStore?.allGamesCollection?.visibleApps;
-  return visible?.length ? [...visible]
+  const games = visible?.length ? [...visible]
     : (w.appStore?.allApps ?? []).filter((g: SteamGame) => !w.collectionStore?.BIsHidden?.(g.appid));
+  goByFolders(games, installedApps.get());
+  return games;
 }
+
+/** For keeping their details; empty while Steam is still loading its library. */
+export const installedGames = (): SteamGame[] => tryIt(() => visibleGames().filter((g) => isGame(g) && isInstalled(g)), []);
 
 /** The games on Home; empty while Steam is still loading its library, or with no games. */
 export function loadGames(all: boolean): SteamGame[] {
@@ -172,8 +184,8 @@ export function genre(g: SteamGame): string {
   return tag ? tagName(tag) : '';
 }
 
-/** Steam's short description, asking Steam for it when it isn't there yet. */
-export async function description(appid: number): Promise<string> {
+/** Steam's own short description, asking Steam for it when it isn't there yet. */
+export async function askDescription(appid: number): Promise<string> {
   const s = steam().appDetailsStore;
   const now = () => tryIt(() => plain(s.GetDescriptions(appid)?.strSnippet), '');
   if (now()) return now();

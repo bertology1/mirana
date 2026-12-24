@@ -2,11 +2,12 @@ import { Focusable } from '@decky/ui';
 import {
   Component, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode,
 } from 'react';
-import type { SteamGame } from './games';
+import { playedParts, type Fact, type SteamGame } from './games';
 import type { Health } from './health';
 import { settings } from './settings';
 import { Rail, type PageId } from './Rail';
-import { logos, posters, type Live } from './steam';
+import { logoAddresses, refreshLogo } from './details';
+import { genre, posters, type Live } from './steam';
 import { isSquare, sawShape } from './shapes';
 import { addStyle, barColour } from './style';
 
@@ -99,11 +100,41 @@ export function Picture({ urls, alt = '', otherwise, onShape }: {
 
 /** The focused game's name: its logo, or the name in text when it has none. */
 export function Name({ game }: { game: SteamGame }) {
-  const urls = useMemo(() => logos(game), [game.appid]);
+  const [again, look] = useState(0);
+  const urls = useMemo(() => logoAddresses(game), [game.appid, again]);
+  // The kept logo shows at once; a moment later we look whether the player has chosen another.
+  useEffect(() => {
+    let here = true;
+    const timer = setTimeout(() => refreshLogo(game).then((other) => { if (here && other) look((n) => n + 1); }), 1200);
+    return () => { here = false; clearTimeout(timer); };
+  }, [game.appid]);
   return (
     <h1 className="ga-name" aria-label={game.display_name}>
-      <Picture key={game.appid} urls={urls} alt={game.display_name} otherwise={<span className="ga-title">{game.display_name}</span>} />
+      <Picture key={`${game.appid}.${again}`} urls={urls} alt={game.display_name} otherwise={<span className="ga-title">{game.display_name}</span>} />
     </h1>
+  );
+}
+
+const FACTS: Record<Fact['icon'], string> = {
+  clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 7v5l3.5 2',
+  calendar: 'M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM4 10h16M8 3v4M16 3v4',
+  tag: 'M20.6 13.4l-7.2 7.2a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01',
+};
+/** Hours played, last played and genre, each with its icon. */
+export function Facts({ game }: { game: SteamGame }) {
+  const facts = useMemo(() => {
+    const kind = genre(game);
+    return kind ? [...playedParts(game), { icon: 'tag' as const, text: kind }] : playedParts(game);
+  }, [game, game.minutes_playtime_forever, game.rt_last_time_played]);
+  return (
+    <div className="ga-facts">
+      {facts.map((f) => (
+        <span key={f.icon}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={FACTS[f.icon]} /></svg>
+          {f.text}
+        </span>
+      ))}
+    </div>
   );
 }
 

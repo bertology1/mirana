@@ -21,7 +21,14 @@ const GAME = 1; // EAppType.Game: no demos, tools, soundtracks or non-Steam shor
 export const ROW = 20;
 
 export const isGame = (g: SteamGame | null | undefined): g is SteamGame => !!g && g.app_type === GAME && !!g.display_name;
-export const isInstalled = (g: SteamGame): boolean => (g.local_per_client_data?.installed ?? g.installed) !== false;
+/** Steam leaves `installed` out for a game that isn't, so only true counts. This device's own record goes before the general one. */
+const marked = (g: SteamGame): boolean => (g.local_per_client_data ? g.local_per_client_data.installed : g.installed) === true;
+let onDisk: ReadonlySet<number> | null = null;
+/** Goes by the library folders when no game at all has the mark: Steam then keeps it somewhere else. */
+export function goByFolders(all: Iterable<SteamGame>, folders: ReadonlySet<number>): void {
+  onDisk = folders.size && ![...all].some(marked) ? folders : null;
+}
+export const isInstalled = (g: SteamGame): boolean => (onDisk ? onDisk.has(g.appid) : marked(g));
 const recent = (g: SteamGame): number => g.rt_last_time_played_or_installed || g.rt_last_time_played || 0;
 
 /** Installed Steam games, the last played or installed first. */
@@ -42,14 +49,16 @@ export function focusIndex(games: SteamGame[], appid: number | null): number {
 export const hours = (minutes: number): string =>
   (minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(minutes < 600 ? 1 : 0).replace(/\.0$/, '')} h`);
 
+export interface Fact { icon: 'clock' | 'calendar' | 'tag'; text: string }
+
 /** "41 h played", "Last played yesterday"; or that it hasn't been played. */
-export function playedParts(g: SteamGame, now = Date.now()): string[] {
+export function playedParts(g: SteamGame, now = Date.now()): Fact[] {
   const at = (g.rt_last_time_played ?? 0) * 1000;
   const minutes = g.minutes_playtime_forever ?? 0;
-  if (!at && !minutes) return ['Not played yet'];
-  const parts = minutes ? [`${hours(minutes)} played`] : [];
+  if (!at && !minutes) return [{ icon: 'clock', text: 'Not played yet' }];
+  const parts: Fact[] = minutes ? [{ icon: 'clock', text: `${hours(minutes)} played` }] : [];
   if (!at) return parts;
-  return [...parts, `Last played ${when(at, now)}`];
+  return [...parts, { icon: 'calendar', text: `Last played ${when(at, now)}` }];
 }
 
 /** "today", "yesterday", "12 days ago", "in October", "in October 2024". */

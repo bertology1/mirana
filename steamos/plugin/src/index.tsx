@@ -1,6 +1,7 @@
 import { definePlugin, routerHook } from '@decky/api';
 import { isValidElement, type ComponentType } from 'react';
 import pkg from '../package.json';
+import { keepDetails } from './details';
 import { ForYou } from './ForYou';
 import { Health } from './health';
 import { Home, status as homeStatus } from './Home';
@@ -68,6 +69,7 @@ export default definePlugin(() => {
   pages();
   const unwatch = [forYou, ...screens.map((s) => s.health)].map((h) => h.subscribe(pages));
   const updates = new Updates(pkg.version, storage('game-atlas.update-check'), gameRunning.get);
+  const letGo = keepDetails(() => screens.some((s) => s.health.active));
   const first = setTimeout(() => void updates.daily(settings.get().beta), 60_000); // Steam has enough to do as it starts
 
   return {
@@ -76,6 +78,7 @@ export default definePlugin(() => {
     content: <Panel screens={screens} forYou={forYou} updates={updates} />,
     onDismount() {
       clearTimeout(first);
+      letGo();
       unfollow();
       forYou.unload();
       screens.forEach((s) => s.unload());

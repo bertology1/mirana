@@ -77,7 +77,7 @@ export const css = `
 .ga-row .ga-tile.ga-square { width: calc(var(--u) * 336); }
 .ga-shelf .ga-row { top: calc(var(--u) * 124); }
 .ga-footlights .ga-row { top: calc(var(--u) * 724); }
-.ga-about { position: absolute; left: calc(var(--u) * 224); width: calc(var(--u) * 900 * (.6 + .4 * var(--t))); display: flex; flex-direction: column; gap: calc(var(--u) * 24); }
+.ga-about { position: absolute; left: calc(var(--u) * 224); width: calc(var(--u) * 900 * (.6 + .4 * var(--t))); display: flex; flex-direction: column; gap: calc(var(--u) * 24 * (1.6 - .6 * var(--t))); }
 .ga-shelf .ga-about { top: calc(var(--u) * 564); }
 .ga-footlights .ga-about { top: calc(var(--u) * 170); }
 .ga-stage .ga-about { left: calc(var(--u) * 248); top: calc(var(--u) * 164); width: calc(var(--u) * 515); }
@@ -91,6 +91,9 @@ export const css = `
 .ga-strip .ga-name { --h: calc(var(--u) * 92); margin-bottom: calc(var(--u) * 10); }
 .ga-why .ga-name { --h: calc(var(--u) * 100); }
 .ga-facts { display: flex; flex-wrap: wrap; gap: 0 calc(var(--u) * 32); color: #e3e8ee; }
+.ga-facts span { display: inline-flex; align-items: center; gap: .4em; }
+.ga-strip .ga-facts { flex-wrap: nowrap; }
+.ga-facts svg { width: 1.1em; height: 1.1em; flex: none; color: #aeb9c6; }
 .ga-text { margin: 0; color: #e3e8ee; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 2.8em; }
 .ga-big .ga-text { -webkit-line-clamp: 2; }
 .ga-stage .ga-text { -webkit-line-clamp: 7; }

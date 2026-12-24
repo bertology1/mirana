@@ -1,13 +1,14 @@
 import { Focusable } from '@decky/ui';
 import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Backdrop } from './Backdrop';
-import { focusIndex, playedParts, type SteamGame } from './games';
+import { description, keptDescription } from './details';
+import { focusIndex, type SteamGame } from './games';
 import { FOUR, Grid, SIX, type GridShape } from './Grid';
 import type { Health } from './health';
 import type { Layout } from './settings';
-import { Guard, Name, Own, PREFERRED_CHILD, Press, Root, Tile, useSettings, type ScreenProps } from './parts';
+import { Facts, Guard, Name, Own, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings, type ScreenProps } from './parts';
 import {
-  description, genre, libraryLoaded, loadGames, missingParts, onGameClosed, openGamePage, openLibrary, play,
+  installedApps, libraryLoaded, loadGames, missingParts, onGameClosed, openGamePage, openLibrary, play,
 } from './steam';
 
 const LOAD_TRIES = 40; // 20 s
@@ -34,15 +35,14 @@ function About({ game }: { game: SteamGame }) {
   const [text, setText] = useState({ appid: 0, text: '' });
   useEffect(() => {
     let here = true;
-    description(rested.appid).then((t) => { if (here) setText({ appid: rested.appid, text: t }); });
+    description(rested).then((t) => { if (here) setText({ appid: rested.appid, text: t }); });
     return () => { here = false; };
   }, [rested.appid]);
-  const facts = useMemo(() => [...playedParts(game), genre(game)].filter(Boolean), [game]);
   return (
     <>
       <Name game={game} />
-      <div className="ga-facts">{facts.map((f) => <span key={f}>{f}</span>)}</div>
-      <p className="ga-text">{text.appid === game.appid ? text.text : ''}</p>
+      <Facts game={game} />
+      <p className="ga-text">{text.appid === game.appid ? text.text : keptDescription(game.appid)}</p>
     </>
   );
 }
@@ -101,7 +101,7 @@ function Games({ games, layout, health }: { games: SteamGame[]; layout: Layout; 
     footlights: () => <Focusable className="ga-page" flow-children="column">{about}{row}</Focusable>,
     wall: () => (
       <div className="ga-page">
-        <div className="ga-strip"><Name game={game} /><div>{playedParts(game).reverse().join(' · ')}</div></div>
+        <div className="ga-strip"><Name game={game} /><Facts game={game} /></div>
         {grid(SIX)}
       </div>
     ),
@@ -150,8 +150,9 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
   const active = useSyncExternalStore(health.subscribe, () => health.active);
   const { layout } = useSettings();
   const [again, look] = useState(0);
+  const apps = useLive(installedApps); // a game was installed or uninstalled
   // Read together with the layout, so a layout is never drawn with another one's games.
-  const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again]);
+  const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again, apps]);
   const [none, setNone] = useState(false);
   status.seen = true;
 

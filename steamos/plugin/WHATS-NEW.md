@@ -1,7 +1,7 @@
 # Game Atlas for SteamOS: what's in this build
 
-Fixed: Home has the Windows app's backdrop again, runs into Steam's bottom bar through drifting smoke, and keeps working with square
-artwork from SteamGridDB. Steam games only.
+Home shows installed games only, keeps their descriptions and logos on the device, and has icons for hours played, last played and genre.
+Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
 
@@ -23,7 +23,17 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-Fixed in this build, please try first:
+New in this build, please try first:
+
+- **Installed games only.** Look through Home in all four layouts: no game that isn't installed. Uninstall a small game, open Home again:
+  it's gone. In the Library, "Installed" shows the same games, and All games still has everything.
+- **Kept details.** After installing this build, leave Steam on for a few minutes without a game running. Then move along the row: logo
+  and description are there at once. Restart Steam, also in flight mode: still there. Choose another logo for a game in Steam, go back to
+  Home and rest on it for two seconds: the new logo shows.
+- **Icons.** Under the logo: a clock with the hours played, a calendar with when you last played, a tag with the genre. The same line is
+  at the top of Wall of Fame. Look at 150 % text too.
+
+Fixed in 0.3.6:
 
 - **Backdrop.** Open Home and rest on a game: its picture fills the background in two of the game's own colours, slightly soft and with fine
   film grain, as on Windows. Move on: the next picture fades in over it. A game without a wide picture shows its poster, blurred.
@@ -83,5 +93,6 @@ From the last build, if you haven't tested it yet:
 
 Please note the device, and the SteamOS, Steam and Decky versions (STEAM › Settings › System; Decky's settings › General).
 
-Not visible: suggestions are worked out on the device and nothing about your play is sent anywhere. For You is only worked out when
+Not visible: descriptions and logos are gathered one game at a time, never while a game runs. A description is asked again after a week.
+They go when the game is uninstalled. Suggestions are worked out on the device and nothing about your play is sent anywhere. For You is only worked out when
 you open it, so it doesn't slow Home. While a game runs nothing of Game Atlas moves or checks for updates.
