@@ -5,7 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
-| 2026-12-24 | SteamOS plugin 0.3.7 (to confirm) | The app says it couldn't reach GitHub. Not known yet: whether this is Check for updates in the Game Atlas panel or Decky's own installer, whether it keeps happening, and whether the device is online otherwise. | open |
+| 2026-12-24 | SteamOS plugin 0.3.7 (to confirm) | The app says it couldn't reach GitHub. Not known yet: whether this is Check for updates in the Game Atlas panel or Decky's own installer, whether it keeps happening, and whether the device is online otherwise. | cause not confirmed; likely GitHub's request limit. Changed in the next beta (0.3.11), to confirm on the device |
 | 2026-12-24 | SteamOS plugin 0.3.7 (to confirm) | The artwork has no drop shadows, which it has in the Windows app. Not known yet: whether it's missing on every page (Home, Library, For You) and in every Home layout. | fixed in the next beta (0.3.8), to confirm on the device |
 | 2026-12-24 | SteamOS plugin 0.3.7 (to confirm) | Square artwork still crashes; the 0.3.6 fix didn't solve it. Not known yet: what the crash looks like (Steam's own Home, an empty page, an error, or Steam restarting), the reason the Game Atlas panel gives, the Home layout, and whether the square art is set with the SteamGridDB plugin for Decky. | fixed in the next beta (0.3.8), to confirm on the device |
 | 2026-12-24 | SteamOS plugin 0.3.7 (to confirm) | The smoke ("the cloud") doesn't run seamlessly into the bottom bar, which is black on the device; the 0.3.6 fix didn't solve it. Not known yet: the Home layout, and whether there's a hard line or a difference in colour. | fixed in the next beta (0.3.8), to confirm on the device |
