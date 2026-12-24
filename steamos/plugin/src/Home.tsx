@@ -62,7 +62,7 @@ function About({ game }: { game: SteamGame }) {
 function Actions({ game, onFocused }: { game: SteamGame; onFocused(): void }) {
   return (
     <Focusable className="ga-actions" flow-children="row">
-      <Press className="ga-button ga-main" label="Play" first onPress={() => play(game)} onFocused={onFocused}>Play</Press>
+      <Press className="ga-button ga-main" label="Play" onPress={() => play(game)} onFocused={onFocused}>Play</Press>
       <Press className="ga-button" label="Open" onPress={() => openGamePage(game)} onFocused={onFocused}>Game page</Press>
     </Focusable>
   );
@@ -80,7 +80,7 @@ function Row({ games, start, now, on, onFocus }: { games: SteamGame[]; start: nu
   return (
     <Focusable className="ga-row" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>
       {games.map((g, i) => (
-        <Tile key={g.appid} game={g} on={on && g === now} preferred={g === now} grab={i === start} first={i === 0} aLabel="Play"
+        <Tile key={g.appid} game={g} on={on && g === now} preferred={g === now} grab={i === start} aLabel="Play"
           onFocusGame={focus} onA={play} onX={openGamePage} />
       ))}
     </Focusable>
@@ -132,7 +132,7 @@ function None() {
     <Focusable className="ga-none">
       <h1 className="ga-title">No games installed</h1>
       <div>Install a game from your library and it shows here.</div>
-      <Press className="ga-button ga-main" label="Open" grab first onPress={openLibrary}>Open Library</Press>
+      <Press className="ga-button ga-main" label="Open" grab onPress={openLibrary}>Open Library</Press>
     </Focusable>
   );
 }

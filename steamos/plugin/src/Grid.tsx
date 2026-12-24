@@ -86,7 +86,7 @@ export function Grid({ games, shape, start, grab, isAway, empty, onFocusGame, la
           <Focusable key={r} className="ga-line" flow-children="row" navEntryPreferPosition={MAINTAIN_X} preferredFocus={r === row}
             style={{ top: m.pad + r * m.stepY, height: m.height }}>
             {games.slice(r * columns, (r + 1) * columns).map((g, c) => (
-              <Tile key={g.appid} game={g} left={m.left + c * m.stepX} width={m.width} height={m.height} first={c === 0}
+              <Tile key={g.appid} game={g} left={m.left + c * m.stepX} width={m.width} height={m.height}
                 on={inGrid && g.appid === picked} preferred={g.appid === picked} grab={grab && r * columns + c === start} away={isAway?.(g)}
                 aLabel={label(g)} onFocusGame={focus} onA={onA} onX={onX} />
             ))}

@@ -6,8 +6,9 @@ export type PageId = 'home' | 'library' | 'foryou';
 // GamepadButton
 const BUMPER_LEFT = 5;
 const BUMPER_RIGHT = 6;
-export const DIR_LEFT = 11;
-const DIR_RIGHT = 12;
+const DIR_LEFT = 11;
+/** Reaching the sidebar this soon after the last move means Left is being held. */
+const HELD_MS = 250;
 const PREFERRED_CHILD = 4;
 
 /** The pages that are ours now: L1 and R1 go to these only, as Steam's own screens can't bring you back. */
@@ -62,6 +63,8 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
   const content = useRef<HTMLDivElement>(null);
   /** Where the focus was on the page. */
   const was = useRef<HTMLElement | null>(null);
+  const moved = useRef(0);
+  const left = useRef({ at: -1e9, held: false });
 
   const back = () => {
     const el = was.current?.isConnected ? was.current : content.current?.querySelector<HTMLElement>('.ga-tile, .ga-button, .ga-chip');
@@ -75,21 +78,26 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
   };
   const onButton = (e: any) => {
     const b = e?.detail?.button;
+    if (b === DIR_LEFT) left.current = { at: performance.now(), held: !!e.detail.is_repeat };
     if ((b !== BUMPER_LEFT && b !== BUMPER_RIGHT) || e.detail.is_repeat) return;
     e.stopPropagation?.();
     const list = PAGES.filter((p) => p.id === page || ours.has(p.id));
     list[list.findIndex((p) => p.id === page) + (b === BUMPER_LEFT ? -1 : 1)]?.open();
   };
-  // Right goes back to the exact place, as B does; Steam's own choice would be the game last focused.
-  const onDirection = (e: any) => { if (e?.detail?.button === DIR_RIGHT) { e.stopPropagation?.(); e.preventDefault?.(); back(); } };
-  const inside = () => setOpen(true);
+  // Holding Left stops at the first column; only a new press comes in here. This goes by where the focus was, and never by
+  // onGamepadDirection: with that on an element, Steam leaves every direction to it and the D-pad stops working there.
+  const inside = () => {
+    const now = performance.now();
+    const held = now - left.current.at < 50 ? left.current.held : now - moved.current < HELD_MS;
+    if (!open && held && was.current?.isConnected) setTimeout(back); // once Steam has finished its own move
+    else setOpen(true);
+  };
   return (
     <Focusable className="ga-frame" flow-children="row" onButtonDown={onButton} navEntryPreferPosition={PREFERRED_CHILD}>
       <Focusable
         className={open ? 'ga-rail ga-open' : 'ga-rail'}
         flow-children="column"
         navEntryPreferPosition={PREFERRED_CHILD}
-        onGamepadDirection={onDirection}
         onCancelButton={open ? back : undefined}
         onCancelActionDescription={open ? 'Close' : undefined}
       >
@@ -103,7 +111,7 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
         <Item icon="profile" name="Profile" onFocused={inside} onPress={openProfile} />
       </Focusable>
       <Focusable className="ga-content" preferredFocus>
-        <div ref={content} style={{ display: 'contents' }} onFocus={(e) => { was.current = e.target as HTMLElement; setOpen(false); }}>{children}</div>
+        <div ref={content} style={{ display: 'contents' }} onFocus={(e) => { was.current = e.target as HTMLElement; moved.current = performance.now(); setOpen(false); }}>{children}</div>
       </Focusable>
       {open && <div className="ga-dim" onClick={back} />}
     </Focusable>

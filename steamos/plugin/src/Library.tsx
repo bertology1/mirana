@@ -52,8 +52,8 @@ function Page({ library, removed, health }: { library: Loaded; removed: Readonly
         <b className="ga-key">{names.l2}</b><h1 className="ga-title">{now.name}</h1><span>{many(games.length)}</span><b className="ga-key">{names.r2}</b>
       </div>
       <Focusable className="ga-chips" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>
-        {CHIPS.map(([id, name], i) => (
-          <Press key={id} first={i === 0} className={id === chip ? 'ga-chip ga-picked' : 'ga-chip'} label="Show" preferred={id === chip}
+        {CHIPS.map(([id, name]) => (
+          <Press key={id} className={id === chip ? 'ga-chip ga-picked' : 'ga-chip'} label="Show" preferred={id === chip}
             grab={id === chip && !games.length && grabs > 0} onPress={() => pick(id)}>{name}</Press>
         ))}
       </Focusable>

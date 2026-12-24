@@ -31,6 +31,7 @@ test('the sidebar marks the page and opens with names while the focus is in it; 
   assert.ok(item('Home').classList.contains('ga-now'));
   assert.equal($('.ga-open'), null);
   await act(() => tiles()[3].focus());
+  await wait(260);
   await act(() => item('Home').focus());
   assert.ok($('.ga-open'));
   await act(() => $('.ga-rail').back());
@@ -38,8 +39,9 @@ test('the sidebar marks the page and opens with names while the focus is in it; 
   assert.equal(focused(), 'Game 4');
   const page = [...document.querySelectorAll('.ga-button')][1];
   await act(() => page.focus());
+  await wait(260);
   await act(() => item('Profile').focus());
-  await act(() => $('.ga-rail').direction({ detail: { button: 12 } }));
+  await act(() => $('.ga-rail').back());
   assert.equal(focused(), 'Game page');
 });
 
@@ -77,18 +79,41 @@ test('A on Library while in the Library offers its categories', async () => {
   await act(() => steam.menu[0].pick());
 });
 
-test('holding Left stops at the first column', async () => {
-  // Steam moves the focus itself; what can be shown here is that a held press is stopped, on the first tile only.
+test('holding Left stops at the first column; a new press opens the sidebar', async () => {
   resetSteam(many(3));
   plugin = await start();
   await openHome();
-  let stopped = 0;
-  const left = (more) => ({ detail: { button: 11, ...more }, stopPropagation() { stopped++; }, preventDefault() {} });
-  tiles()[0].direction(left());
-  assert.equal(stopped, 0);
-  tiles()[0].direction(left({ is_repeat: true }));
-  assert.equal(stopped, 1);
-  assert.equal(tiles()[1].direction, undefined);
+  const left = (held) => act(async () => {
+    $('.ga-frame').press({ detail: { button: 11, is_repeat: held } });
+    item('Home').focus();
+    await wait(10);
+  });
+  await act(() => tiles()[0].focus());
+  await left(true);
+  assert.equal($('.ga-open'), null);
+  assert.equal(focused(), 'Game 1');
+  await left(false);
+  assert.ok($('.ga-open'));
+  // The same when Steam doesn't report the press: right after a move it's a held one.
+  await act(() => $('.ga-rail').back());
+  await wait(60);
+  await act(async () => { item('Home').focus(); await wait(10); });
+  assert.equal(focused(), 'Game 1');
+  await wait(260);
+  await act(async () => { item('Home').focus(); await wait(10); });
+  assert.ok($('.ga-open'));
+});
+
+test('no element takes the directions away from Steam (0.3.3: the D-pad was dead on them)', async () => {
+  steam.deaf = false;
+  resetSteam(library());
+  plugin = await start();
+  await openHome();
+  for (let i = 0; i < 4; i++) await act(() => [...document.querySelectorAll('#panel button')].find((b) => /Top Shelf|Footlights|Wall of|Stage/.test(b.textContent)).click());
+  await openLibrary();
+  await openForYou();
+  await wait(10);
+  assert.equal(steam.deaf, false);
 });
 
 test('a screen that is off leaves no sidebar behind', async () => {

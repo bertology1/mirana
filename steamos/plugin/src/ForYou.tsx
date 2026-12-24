@@ -34,7 +34,7 @@ function Suggestions({ all, onPicked }: { all: Suggestion[]; onPicked(g: SteamGa
       <div className="ga-might"><h1 className="ga-title">You might like</h1><span>Installed games you haven't played</span></div>
       <Focusable className="ga-row ga-six" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD} onBlur={() => setInRow(false)}>
         {all.map((s, i) => (
-          <Tile key={s.game.appid} game={s.game} on={inRow && s === now} preferred={s === now} grab={i === start} first={i === 0} aLabel="Play"
+          <Tile key={s.game.appid} game={s.game} on={inRow && s === now} preferred={s === now} grab={i === start} aLabel="Play"
             onFocusGame={focus} onA={play} onX={openGamePage} onMenu={hide} menuLabel="Not for me" />
         ))}
       </Focusable>
@@ -84,7 +84,7 @@ function Cards({ played, grab }: { played: Played; grab: boolean }) {
     ),
   ].filter(Boolean);
   // Nothing at all to show: there's still something to focus, and a way on.
-  if (!cards.length && grab && earned === null) return <div className="ga-cards"><Press className="ga-button" label="Open" grab first onPress={openLibrary}>Open Library</Press></div>;
+  if (!cards.length && grab && earned === null) return <div className="ga-cards"><Press className="ga-button" label="Open" grab onPress={openLibrary}>Open Library</Press></div>;
   if (!cards.length) return null;
   return <Focusable className="ga-cards" flow-children="row">{cards}</Focusable>;
 }

@@ -26,7 +26,7 @@ export const say = (name, value) => act(async () => { hooks[name]?.(value); });
 export const steam = { folders: [], cpu: 'AMD Custom APU 0405' };
 const Focusable = ({ children, onActivate, onSecondaryButton, preferredFocus, autoFocus, onGamepadFocus, onOKActionDescription,
   onSecondaryActionDescription, onGamepadBlur, onButtonDown, onCancelButton, onCancelActionDescription, onGamepadDirection, onMenuButton, onMenuActionDescription, noFocusRing, navEntryPreferPosition, 'flow-children': flow, ...rest }) =>
-  h('div', { ...rest, 'data-a': onOKActionDescription, ref: (el) => { if (!el) return; el.press = onButtonDown; el.back = onCancelButton; el.menu = onMenuButton; el.direction = onGamepadDirection; if (autoFocus && !el.done) { el.done = true; el.focus(); } },
+  h('div', { ...rest, 'data-a': onOKActionDescription, ref: (el) => { if (!el) return; el.press = onButtonDown; el.back = onCancelButton; el.menu = onMenuButton; if (onGamepadDirection) steam.deaf = true; if (autoFocus && !el.done) { el.done = true; el.focus(); } },
     tabIndex: onActivate ? 0 : undefined, onClick: onActivate, onContextMenu: onSecondaryButton,
     'data-preferred': preferredFocus ? '' : undefined }, children);
 const box = ({ title, children }) => h('section', null, title, children);

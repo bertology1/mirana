@@ -5,7 +5,7 @@ import {
 import type { SteamGame } from './games';
 import type { Health } from './health';
 import { settings } from './settings';
-import { DIR_LEFT, Rail, type PageId } from './Rail';
+import { Rail, type PageId } from './Rail';
 import { posters, type Live } from './steam';
 import { addStyle } from './style';
 
@@ -72,8 +72,6 @@ export interface TileProps {
   /** Takes the focus when it appears. */
   grab: boolean;
   away?: boolean;
-  /** In the first column: Left opens the sidebar from here. */
-  first?: boolean;
   aLabel: string;
   left?: number;
   width?: number;
@@ -85,11 +83,6 @@ export interface TileProps {
   onMenu?(g: SteamGame, from: EventTarget | null): void;
   menuLabel?: string;
 }
-
-/** Holding Left stops at the first column: only a new press goes on to the sidebar (#396). */
-export const stopHeldLeft = (e: any): void => {
-  if (e?.detail?.button === DIR_LEFT && e.detail.is_repeat) { e.stopPropagation?.(); e.preventDefault?.(); }
-};
 
 /** One game: its poster, or its name when it has none. */
 export const Tile = memo(function Tile(p: TileProps) {
@@ -112,7 +105,6 @@ export const Tile = memo(function Tile(p: TileProps) {
       onSecondaryActionDescription="Game page"
       onMenuButton={p.onMenu && ((e) => { focus(); p.onMenu!(g, e?.currentTarget ?? null); })}
       onMenuActionDescription={p.onMenu && p.menuLabel}
-      onGamepadDirection={p.first ? stopHeldLeft : undefined}
     >
       <Picture key={g.appid} urls={urls} otherwise={<div className="ga-made"><div className="ga-title">{g.display_name}</div></div>} />
       {p.away && <div className="ga-away-note">SD card not in</div>}
@@ -121,8 +113,8 @@ export const Tile = memo(function Tile(p: TileProps) {
 });
 
 /** A button that shows its own focus, drawn like the mockup's. */
-export function Press({ className, label, preferred, grab, first, onPress, onX, onFocused, children }: {
-  className: string; label?: string; preferred?: boolean; grab?: boolean; first?: boolean; onPress(): void; onX?(): void; onFocused?(): void; children: ReactNode;
+export function Press({ className, label, preferred, grab, onPress, onX, onFocused, children }: {
+  className: string; label?: string; preferred?: boolean; grab?: boolean; onPress(): void; onX?(): void; onFocused?(): void; children: ReactNode;
 }) {
   const [on, setOn] = useState(false);
   const focus = () => { setOn(true); onFocused?.(); };
@@ -140,7 +132,6 @@ export function Press({ className, label, preferred, grab, first, onPress, onX, 
       onOKActionDescription={label}
       onSecondaryButton={onX}
       onSecondaryActionDescription={onX && 'Game page'}
-      onGamepadDirection={first ? stopHeldLeft : undefined}
     >
       {children}
     </Focusable>

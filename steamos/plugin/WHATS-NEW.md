@@ -1,7 +1,7 @@
 # Game Atlas for SteamOS: what's in this build
 
-New: a sidebar, four Home layouts, For You, and Bitcount for all of Game Atlas's text. Fixed: in the Library, the focused row could
-end up half out of view. Steam games only.
+Fixed: the directional buttons stopped working on the first poster and in the sidebar until you touched the screen. The rest is as in
+0.3.3: a sidebar, four Home layouts, For You, and Bitcount for all of Game Atlas's text. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
 
@@ -23,7 +23,11 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build:
+Fixed in this build, please try first: restart Steam and don't touch the screen. On Home, move with the directional buttons: Right and Down
+work from the first poster at once. Press Left into the sidebar, then Up, Down and Right: all respond. The same in the Library and For You,
+and with the stick.
+
+New since 0.2:
 
 2. **Sidebar.** STEAM button › Home. Hold Left to the first poster: the focus stops there. Press Left again: the sidebar opens with
    names. Move Up and Down through Home, Library, For You, Settings and Profile. B, or Right, closes it and the same poster is focused.
