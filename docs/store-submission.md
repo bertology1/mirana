@@ -55,9 +55,18 @@ No account, ads or tracking
 
 **Search terms:** game launcher, handheld, ROG Ally, Legion Go, Steam Deck, Big Picture, Game Pass
 
-## What's new in this version (0.28.0)
+## What's new in this version (0.29.0)
 
 Paste into the submission's *What's new in this version* field:
+
+• A sidebar on every page: Home, Library, Apps, For You, Settings and your profile picture. Press Left from the first column to open it with names, or LB and RB (L1 and R1) to change page from anywhere, Settings included.
+• The Library has more room: the categories open when you need them. LT and RT (L2 and R2) step through them, with the previous and next shown beside the heading; choose Library in the sidebar again, or tap the heading, for the whole list with your collections.
+• Pause screen: while a game you started from Game Atlas is running, hold View and Menu (Create and Options) for half a second, or press the Library button on a ROG Xbox Ally. The game minimises and Game Atlas shows Resume, its frame generation and scaling settings, and Quit. Online games keep running while minimised.
+• In-game shortcuts: hold View and RB (Create and R1) to turn frame generation on or off, or View and LB (Create and L1) for the sound, without leaving the game. Frame generation uses Lossless Scaling (sold separately).
+• Collections: make your own groups of games. Name one with the controller, tick the games in it, or use Add to collection in Game options.
+• Xbox games are uninstalled in Windows Settings: Game Atlas opens the game's page there and you confirm. Add app lists every app in Windows' own app list.
+
+## What's new in 0.28.0
 
 • The Library has a side rail: All games, Installed, Updates, Favourites, every store, Other platforms and your collections, with their counts. Press Left from the first column to open it; LT and RT still move one category at a time. Chips under the heading narrow a category to Not played, In progress or Beaten.
 • Collections: make your own groups of games. Name one with the controller, tick the games in it, or use Add to collection in Game options. Deleting a collection never removes a game.
@@ -210,16 +219,14 @@ Paste into the submission's *What's new in this version* field:
 
 ## Restricted capabilities: text for Submission options
 
-Partner Center cuts off long justifications. Paste this into the box as it is: 410 characters in all, each line
-under 150, so it stays under the limit even with all four capabilities.
+runFullTrust is the only one the package asks for (#377; a test checks the manifest). Paste this into its box, and clear the
+boxes for unvirtualizedResources, packageQuery and packageManagement if Partner Center still shows them:
 
 ```
 runFullTrust: desktop game launcher; reads Steam, Epic, GOG and Xbox install records and launches games. No personal data collected.
-unvirtualizedResources: edits only %LocalAppData%\Lossless Scaling\Settings.xml (backed up first) to set up that app per game.
-packageQuery, packageManagement: uninstalls the Xbox game the player picks, for this user only, after a hold-to-confirm. No other package is touched.
 ```
 
-Longer explanations, for certification questions:
+Longer explanation, for certification questions:
 
 ## Restricted capability justification (runFullTrust)
 
@@ -227,36 +234,30 @@ Game Atlas is a desktop game launcher built with WinUI 3 and the Windows App SDK
 the packaged desktop (Win32) app model, and to read the install records that Steam, Epic Games, GOG and the
 Xbox app keep in the registry and in their own data folders, then launch those games through their store
 clients. Game Atlas reads only game install information, stores everything locally and collects no personal data.
-Since 0.10 the package also contains a Game Bar widget (a UWP app) and its headless helper, Atlas Broker, which
+The package also contains a Game Bar widget (a UWP app) and its headless helper, Atlas Broker, which
 the widget starts with FullTrustProcessLauncher (windows.fullTrustProcess). The broker needs full trust for the same
-reasons: to find the running game's program and to write the player's own Lossless Scaling settings file.
+reasons: to find the running game's program and to change the player's own Lossless Scaling settings, when they ask.
 
-## Restricted capability justification (unvirtualizedResources)
+## Before resubmitting (0.29)
 
-Game Atlas can set up Lossless Scaling (a separate app the user installs from Steam) for each game. Lossless
-Scaling keeps its per-game profiles in %LocalAppData%\Lossless Scaling\Settings.xml, so Game Atlas must write that
-file in place rather than to the package's virtualized copy of AppData. The manifest excludes only that one folder
-from file system write virtualization. Game Atlas backs the file up before its first change and only edits profiles
-it created. Nothing else is written outside the package's own data folder.
-
-## Restricted capability justification (packageQuery, packageManagement)
-
-Game Atlas is a controller-first launcher for handheld PCs. Since 0.20 the player can uninstall an installed Xbox /
-Microsoft Store game from the game's options (Manage › Uninstall), without the touch screen. packageQuery lets
-Game Atlas find the game's own package (by its package family name, or the package installed in the game's folder),
-and packageManagement lets it call PackageManager.RemovePackageAsync for that one package, for the current user only.
-It runs only after the player opens Uninstall on that game and holds A on a confirm dialog (a single press does
-nothing). Game Atlas never removes its own package, a framework or any package that isn't the chosen game, and it
-never installs, moves or changes packages.
+1. Publish a support page that isn't on GitHub, with a contact email, and set it as the support contact (#376). Not done yet:
+   the support, privacy and terms links in this file and in the app still point to GitHub and change once the page has an address.
+2. Clear the three justifications named above.
+3. Add the sentence about the support contact to the notes below only once it's true:
+   "The support contact has been updated to a non-GitHub page."
 
 ## Notes for certification
+
+We removed the packageQuery, packageManagement and unvirtualizedResources capabilities that were denied in the previous
+submission. Xbox games are now uninstalled by the player in Windows Settings.
 
 Game Atlas is a launcher for games the user already has installed. To see a populated library, install any free
 game from Steam, Epic Games, GOG or the Xbox app before testing; with no stores installed the app shows an empty
 library with a short explanation, which is expected.
 
-Controls: D-pad / left stick or arrow keys to move, A / Enter to select, B / Escape to go back, Y for a game's
-options, Menu / Tab for settings.
+Controls: D-pad / left stick or arrow keys to move, A / Enter to select, B / Escape to go back, X / F for a game's
+options, Y / slash to search. LB and RB / Q and E change page. Left from the first column opens the sidebar with every page,
+Settings included (Ctrl+comma on a keyboard).
 
 The package declares the custom capability Microsoft.appCategory.gamingHome_8wekyb3d8bbwe with the
 windows.gamingApp app extension so that Windows 11 lists Game Atlas under Settings › Gaming › Full screen

@@ -88,9 +88,10 @@ public static class EdgeFade
     /// <summary>
     /// A row that slides on its own (no scroller): left and right fades that the owner switches with the returned
     /// action (more before, more after). <paramref name="overflow"/> keeps room above and below for focus glows; the
-    /// sides get <paramref name="sides"/>, at least the shadows' reach (#154).
+    /// sides get <paramref name="sides"/>, at least the shadows' reach (#154). <paramref name="lead"/>: how far in from the
+    /// element's left edge the fade starts, with nothing drawn before it (#384: tiles never pass behind the sidebar).
     /// </summary>
-    public static Action<bool, bool> AttachRow(FrameworkElement row, double overflow, double sides = GameTile.ShadowReach)
+    public static Action<bool, bool> AttachRow(FrameworkElement row, double overflow, double sides = GameTile.ShadowReach, Func<double>? lead = null)
     {
         Mask? mask = null;
         (bool, bool) wanted = (false, false);
@@ -101,7 +102,7 @@ public static class EdgeFade
             attached = true;
             try
             {
-                mask = Mask.Create(row, horizontal: true, Side, Side, overflowX: Math.Max(sides, GameTile.ShadowReach), overflowY: overflow);
+                mask = Mask.Create(row, horizontal: true, Side, Side, overflowX: Math.Max(sides, GameTile.ShadowReach), overflowY: overflow, startLead: lead);
                 mask?.Show(wanted.Item1, wanted.Item2);
             }
             catch (Exception ex) { CrashLog.Write("EdgeFade (row)", ex); }
@@ -131,7 +132,7 @@ public static class EdgeFade
         }
 
         public static Mask? Create(FrameworkElement source, bool horizontal, double startPx, double endPx, double overflowX, double overflowY,
-            (double At, double Alpha)[]? curve = null)
+            (double At, double Alpha)[]? curve = null, Func<double>? startLead = null)
         {
             curve ??= Knee;
             // The element gets a grid of its own (so hiding it hides nothing else) and a sibling above it for the copy.
@@ -208,7 +209,7 @@ public static class EdgeFade
             ElementCompositionPreview.SetElementChildVisual(copyHost, sprite);
 
             var innerVisual = ElementCompositionPreview.GetElementVisual(inner);
-            var placed = (W: -1f, H: -1f, X: float.NaN, Y: float.NaN);
+            var placed = (W: -1f, H: -1f, X: float.NaN, Y: float.NaN, Lead: float.NaN);
             void Layout()
             {
                 // XAML can write the element visual's opacity back (re-parenting, a re-render): keep the original hidden.
@@ -221,7 +222,7 @@ public static class EdgeFade
                 if (w <= 0 || h <= 0) return;
                 // Where the element sits in the wrapper (its margin and alignment), so the copy lands exactly on it.
                 var p = capture.TransformToVisual(copyHost).TransformPoint(new Point(0, 0));
-                var now = (W: w, H: h, X: (float)p.X, Y: (float)p.Y);
+                var now = (W: w, H: h, X: (float)p.X, Y: (float)p.Y, Lead: (float)(startLead?.Invoke() ?? 0));
                 if (now == placed) return;
                 placed = now;
                 surface.SourceSize = new Vector2(w, h);
@@ -239,7 +240,7 @@ public static class EdgeFade
                 var (startFade, endFade) = (Math.Min(startPx, room), Math.Min(endPx, room));
                 for (var i = 0; i < curve.Length; i++)
                 {
-                    start[i].Offset = O(lead + startFade * curve[i].At);
+                    start[i].Offset = O(lead + now.Lead + startFade * curve[i].At);
                     end[i].Offset = O(length - lead - endFade * curve[curve.Length - 1 - i].At);
                 }
             }

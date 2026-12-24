@@ -24,7 +24,7 @@ public sealed partial class LibraryRailView : UserControl
     /// <summary>The + above the categories.</summary>
     public const int Plus = -1;
     public static readonly TimeSpan OpenTime = TimeSpan.FromMilliseconds(240);
-    private static readonly Color RestFill = C(0x12161F), OpenFill = C(0x151A25), FocusFill = C(0x222836), CountColor = C(0x9AA3B2);
+    private static readonly Color OpenFill = C(0x151A25), FocusFill = C(0x222836), CountColor = C(0x9AA3B2);
 
     private readonly Border _panel = new() { HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Grid _body = new();
@@ -42,8 +42,6 @@ public sealed partial class LibraryRailView : UserControl
     public event Action? CreateRequested;
     /// <summary>Right-click (or a long press) on one of the player's collections.</summary>
     public event Action<int>? EditRequested;
-    /// <summary>The library icon at the top was tapped: open the rail, or close it.</summary>
-    public event Action? ToggleRequested;
 
     public bool IsOpen { get; private set; }
     /// <summary>The focused category while the rail is open, or <see cref="Plus"/>.</summary>
@@ -60,7 +58,8 @@ public sealed partial class LibraryRailView : UserControl
         _panel.Child = _body;
         Content = _panel;
         EdgeFade.Attach(_scroller, top: 40, bottom: 96, eased: true);
-        TypeScale.Changed += Build;
+        TypeScale.Changed += () => { if (IsOpen) Build(); };
+        Visibility = Visibility.Collapsed;
     }
 
     public void SetItems(IReadOnlyList<RailItem> items, string current, double scale)
@@ -71,8 +70,9 @@ public sealed partial class LibraryRailView : UserControl
         var moved = _current != current;
         _current = current;
         if (Index >= items.Count) Index = items.Count - 1;
+        if (!IsOpen) return; // built as it opens
         if (!same) Build();
-        else if (moved) { if (IsOpen) Paint(); else Build(); }
+        else if (moved) Paint();
     }
 
     /// <summary>The same row on screen: name, count and posters (the filters' id sets are never compared).</summary>
@@ -84,8 +84,10 @@ public sealed partial class LibraryRailView : UserControl
         if (open) Index = Math.Clamp(index, Plus, _items.Count - 1);
         if (IsOpen == open) { Paint(); return; }
         IsOpen = open;
+        Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (!open) return;
         Build();
-        if (open) Reveal();
+        Reveal();
     }
 
     /// <summary>▲▼: false at either end.</summary>
@@ -112,28 +114,16 @@ public sealed partial class LibraryRailView : UserControl
         _frames.Clear();
         _plus = null;
         while (_body.Children.Count > 1) _body.Children.RemoveAt(1);
-        _panel.Width = K(IsOpen ? LibraryLayout.RailOpenWidth(TypeScale.Factor) : LibraryLayout.RailWidth);
+        _panel.Width = K(LibraryLayout.RailOpenWidth(TypeScale.Factor));
         _panel.CornerRadius = new CornerRadius(K(18));
-        _panel.Background = new SolidColorBrush(IsOpen ? OpenFill : RestFill);
-        _panel.Padding = IsOpen ? new Thickness(K(14), K(18), K(14), 0) : new Thickness(0, K(14), 0, 0);
-        _rows.Spacing = IsOpen ? K(4) : K(LibraryLayout.RailGap);
+        _panel.Background = new SolidColorBrush(OpenFill);
+        _panel.Padding = new Thickness(K(14), K(18), K(14), 0);
+        _rows.Spacing = K(4);
         _rows.Padding = new Thickness(0, K(14), 0, K(24));
-        _body.Children.Add(IsOpen ? OpenHeader() : RestHeader());
-        for (var i = 0; i < _items.Count; i++) _rows.Children.Add(IsOpen ? OpenRow(_items[i], i) : RestRow(_items[i], i));
+        _body.Children.Add(OpenHeader());
+        for (var i = 0; i < _items.Count; i++) _rows.Children.Add(OpenRow(_items[i], i));
         Paint();
-        BringIntoView(IsOpen ? Index : LibraryRail.IndexOf(_items, _current), animate: false);
-    }
-
-    private FrameworkElement RestHeader()
-    {
-        var head = new StackPanel { Spacing = K(10), HorizontalAlignment = HorizontalAlignment.Center };
-        var icon = Box(K(44), "\uE8F1", K(26), Colors.Transparent, C(0xC4CAD6));
-        AutomationProperties.SetName(icon, "Categories");
-        ToolTipService.SetToolTip(icon, "Categories");
-        icon.Tapped += (_, e) => { e.Handled = true; ToggleRequested?.Invoke(); };
-        head.Children.Add(icon);
-        head.Children.Add(PlusButton());
-        return head;
+        BringIntoView(Index, animate: false);
     }
 
     private FrameworkElement OpenHeader()
@@ -163,22 +153,6 @@ public sealed partial class LibraryRailView : UserControl
         ToolTipService.SetToolTip(framed.Glow, "New collection");
         framed.Glow.Tapped += (_, e) => { e.Handled = true; CreateRequested?.Invoke(); };
         return framed.Glow;
-    }
-
-    private FrameworkElement RestRow(RailItem item, int index)
-    {
-        var row = new Grid { Height = K(LibraryLayout.RailTile), Background = new SolidColorBrush(Colors.Transparent) };
-        var tile = Tile(item, K(LibraryLayout.RailTile));
-        row.Children.Add(tile);
-        if (item.Key == _current)
-            row.Children.Add(new Border
-            {
-                Width = K(5), CornerRadius = new CornerRadius(K(2.5)), Background = new SolidColorBrush(Accent.Line),
-                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(K(4), K(14), 0, K(14)),
-            });
-        Hook(row, item, index);
-        ToolTipService.SetToolTip(row, item.Kind == RailKind.Store ? item.CountText : $"{item.Name} · {item.CountText}");
-        return row;
     }
 
     private FrameworkElement OpenRow(RailItem item, int index)

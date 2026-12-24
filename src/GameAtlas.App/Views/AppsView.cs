@@ -24,7 +24,7 @@ namespace GameAtlas.App.Views;
 /// </summary>
 public sealed partial class AppsView : UserControl, IInputView, ITextInputView
 {
-    private const int Columns = 7;
+    private const int Columns = 6; // #384: 7 until the sidebar; the tiles keep their size
     private static readonly Color Panel = Color.FromArgb(255, 0x10, 0x15, 0x1C);
     private static readonly Color FocusFill = Color.FromArgb(255, 0x1B, 0x26, 0x33);
 
@@ -79,7 +79,7 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         EdgeFade.Attach(_scroller); // soft edges instead of hard cuts (#108)
         // Room inside the scroller for the focus ring, scale and shadow (#61, #72).
         // #152: no page title and no pill row; the first row starts where every page's content starts (164 px at 1080p).
-        _grid.Margin = new Thickness(PageLayout.Margin, PageLayout.ContentY, PageLayout.Margin, 40);
+        _grid.Margin = new Thickness(PageLayout.Left, PageLayout.ContentY, PageLayout.Margin, 40);
         _grid.HorizontalAlignment = HorizontalAlignment.Left;
 
         var page = new Grid();
@@ -98,6 +98,8 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         root.Children.Add(_add);
         Content = root;
         SizeChanged += (_, _) => Layout();
+        PageLayout.Changed += () => DispatcherQueue.TryEnqueue(Layout); // docking moves the left edge
+        SidebarFocus.CoverWith(this, _options, _add);
         ShowHints();
     }
 
@@ -120,8 +122,8 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
     private void Layout()
     {
         if (ActualWidth <= 0 || XamlRoot is null) return;
-        _grid.Margin = new Thickness(PageLayout.Margin, PageLayout.ContentY, PageLayout.Margin, 40);
-        var width = Math.Max(400, ActualWidth - 2 * PageLayout.Margin);
+        _grid.Margin = new Thickness(PageLayout.Left, PageLayout.ContentY, PageLayout.Margin, 40);
+        var width = Math.Max(400, ActualWidth - PageLayout.Left - PageLayout.Margin);
         (_cell, _gap) = TileGrid.Fit(width, Columns, XamlRoot.RasterizationScale);
         Build();
         Select(_index);
@@ -376,9 +378,10 @@ public sealed partial class AppsView : UserControl, IInputView, ITextInputView
         var count = _tiles.Count;
         switch (action)
         {
-            case GameAction.Left: Move(_index % Columns == 0 ? 0 : -1); break;
+            case GameAction.Left when _index % Columns == 0: SidebarFocus.Request(); break; // #382
+            case GameAction.Left: Move(-1); break;
             case GameAction.Right: Move(_index % Columns == Columns - 1 || _index + 1 >= count ? 0 : 1); break;
-            case GameAction.Up when _index < Columns: TopBarFocus.Request(); break; // #164
+            case GameAction.Up when _index < Columns: Move(0); break;
             case GameAction.Up: Move(-Columns); break;
             case GameAction.Down: Move(_index + Columns < count ? Columns : _index / Columns < (count - 1) / Columns ? count - 1 - _index : 0); break;
             case GameAction.A: App.Services.Sounds.Play(UiSound.Confirm); Activate(); break;

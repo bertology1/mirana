@@ -6,25 +6,17 @@
   xmlns:uap4="http://schemas.microsoft.com/appx/manifest/uap/windows10/4"
   xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-  xmlns:virtualization="http://schemas.microsoft.com/appx/manifest/virtualization/windows10"
   xmlns:systemai="http://schemas.microsoft.com/appx/manifest/systemai/windows10"
-  IgnorableNamespaces="uap uap3 uap4 desktop rescap virtualization systemai">
+  IgnorableNamespaces="uap uap3 uap4 desktop rescap systemai">
 
   <!-- From Partner Center (Product identity). The Store signs with this Publisher; CI test builds
        sign with a throwaway certificate whose subject is read from here. -->
-  <Identity Name="mshroom.GameAtlas" Publisher="CN=22D0AF92-BAA7-42DA-B545-D39B1E2FEDA5" Version="0.28.0.0" />
+  <Identity Name="mshroom.GameAtlas" Publisher="CN=22D0AF92-BAA7-42DA-B545-D39B1E2FEDA5" Version="0.29.0.0" />
 
   <Properties>
     <DisplayName>Game Atlas</DisplayName>
     <PublisherDisplayName>mshroom</PublisherDisplayName>
     <Logo>Assets\StoreLogo.png</Logo>
-    <!-- Lossless Scaling integration: GameAtlas edits LS's own Settings.xml, so writes to that one
-         folder must reach the real file instead of the package's private copy of AppData. -->
-    <virtualization:FileSystemWriteVirtualization>
-      <virtualization:ExcludedDirectories>
-        <virtualization:ExcludedDirectory>$(KnownFolder:LocalAppData)\Lossless Scaling</virtualization:ExcludedDirectory>
-      </virtualization:ExcludedDirectories>
-    </virtualization:FileSystemWriteVirtualization>
   </Properties>
 
   <Dependencies>
@@ -185,10 +177,6 @@
 
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
-    <rescap:Capability Name="unvirtualizedResources" />
-    <!-- #264: uninstall Xbox / Microsoft Store games inside Game Atlas (find the game's package, then remove it for this user). -->
-    <rescap:Capability Name="packageQuery" />
-    <rescap:Capability Name="packageManagement" />
     <!-- #336: Windows' on-device AI imaging (super resolution, foreground extraction), only where Windows offers it. -->
     <systemai:Capability Name="systemAIModels" />
     <uap4:CustomCapability Name="Microsoft.appCategory.gamingHome_8wekyb3d8bbwe" />

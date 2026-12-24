@@ -9,16 +9,17 @@ namespace GameAtlas.Core.Terms;
 public static class AboutTexts
 {
     /// <summary>The version these notes are for (the minor in Package.appxmanifest).</summary>
-    public const string WhatsNewVersion = "0.28";
+    public const string WhatsNewVersion = "0.29";
 
     /// <summary>The same lines as "What's new in this version" in docs/store-submission.md (a test keeps them equal).</summary>
     public static IReadOnlyList<string> WhatsNew { get; } =
     [
-        "The Library has a side rail: All games, Installed, Updates, Favourites, every store, Other platforms and your collections, with their counts. Press Left from the first column to open it; LT and RT still move one category at a time. Chips under the heading narrow a category to Not played, In progress or Beaten.",
-        "Collections: make your own groups of games. Name one with the controller, tick the games in it, or use Add to collection in Game options. Deleting a collection never removes a game.",
-        "Pause screen: while a game you started from Game Atlas is running, hold View and Menu (Create and Options) for half a second, or press the Library button on a ROG Xbox Ally. The game minimises and Game Atlas shows Resume, its frame generation and scaling settings, and Quit. B, or the same button again, goes back to the game. Online games keep running while minimised.",
-        "In-game shortcuts: hold View and RB (Create and R1) to turn frame generation on or off, or View and LB (Create and L1) for the sound, without leaving the game. Frame generation uses Lossless Scaling (sold separately). Turn the shortcuts off in Settings › System › Controls.",
-        "Quit game closes everything the launch started, and says so only once it has closed. A game that stays open asks first; force quit has to be held. Stores and programs you already had open are left alone.",
+        "A sidebar on every page: Home, Library, Apps, For You, Settings and your profile picture. Press Left from the first column to open it with names, or LB and RB (L1 and R1) to change page from anywhere, Settings included.",
+        "The Library has more room: the categories open when you need them. LT and RT (L2 and R2) step through them, with the previous and next shown beside the heading; choose Library in the sidebar again, or tap the heading, for the whole list with your collections.",
+        "Pause screen: while a game you started from Game Atlas is running, hold View and Menu (Create and Options) for half a second, or press the Library button on a ROG Xbox Ally. The game minimises and Game Atlas shows Resume, its frame generation and scaling settings, and Quit. Online games keep running while minimised.",
+        "In-game shortcuts: hold View and RB (Create and R1) to turn frame generation on or off, or View and LB (Create and L1) for the sound, without leaving the game. Frame generation uses Lossless Scaling (sold separately).",
+        "Collections: make your own groups of games. Name one with the controller, tick the games in it, or use Add to collection in Game options.",
+        "Xbox games are uninstalled in Windows Settings: Game Atlas opens the game's page there and you confirm. Add app lists every app in Windows' own app list.",
     ];
 
     public const string TrademarksSummary = "Store names and logos belong to their owners";

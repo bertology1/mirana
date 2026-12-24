@@ -47,8 +47,8 @@ public sealed partial class AnalyticsView
     private int SoonShown => Math.Min(3, Soon.Count);
 
     /// <summary>
-    /// #153: For You's page grid, the same on every view: four equal columns with 32 px gutters inside the page's
-    /// 64 px margins (424 px columns at 1080p; <see cref="PageLayout"/>), rows 32 px apart, so every card edge lines up
+    /// #153: For You's page grid, the same on every view: four equal columns with 32 px gutters beside the
+    /// sidebar (384 px columns at 1080p, #384; <see cref="PageLayout"/>), rows 32 px apart, so every card edge lines up
     /// with the card above or below it.
     /// </summary>
     internal static Grid PageGrid(params double[] rows)
@@ -503,8 +503,8 @@ public sealed partial class AnalyticsView
             _ => false,
         };
         if (moved) return;
-        if (action == GameAction.Up) { TopBarFocus.Request(); return; } // #164: nothing above, so the top bar
-        if (action is GameAction.Left or GameAction.Right or GameAction.Up or GameAction.Down) { App.Services.Sounds.Play(UiSound.Bump); return; }
+        if (action == GameAction.Left) { SidebarFocus.Request(); return; } // #382: nothing to the left, so the sidebar
+        if (action is GameAction.Right or GameAction.Up or GameAction.Down) { App.Services.Sounds.Play(UiSound.Bump); return; }
 
         if (_zone == Zone.Shelf && _shelfIndex < shelf)
         {

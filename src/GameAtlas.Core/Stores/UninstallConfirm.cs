@@ -37,10 +37,15 @@ public sealed class UninstallConfirmModel
         Buttons = buttons;
     }
 
-    /// <param name="inApp">Game Atlas removes it itself (#264-#266); false hands it to the store (Epic, or a fallback).</param>
+    /// <param name="inApp">Game Atlas removes it itself (#265, #266); false hands it to the store (Epic, or a fallback).</param>
     /// <param name="storeRunning">Steam is open: its own dialog is offered beside Uninstall (#265); it stays open (#298).</param>
     public static UninstallConfirmModel For(Game game, long? bytes, bool inApp, bool storeRunning = false)
     {
+        // #373: Windows Settings removes an Xbox game and asks there, so nothing here is held.
+        if (game.Store == StoreId.Xbox && !inApp)
+            return new($"Uninstall {game.Title}?", GameManage.FreesLine(bytes),
+                GameManage.SavesNote + " Windows Settings opens: choose Uninstall there and confirm. You may need the touch screen.", game.Store,
+                [new(UninstallChoice.Cancel, "Cancel", false), new(UninstallChoice.Uninstall, "Open Windows Settings", false)]);
         var body = GameManage.SavesNote + (inApp ? "" : " The store finishes the uninstall.");
         List<UninstallButton> buttons = [new(UninstallChoice.Cancel, "Cancel", false), new(UninstallChoice.Uninstall, "Uninstall", true)];
         if (storeRunning) buttons.Add(new(UninstallChoice.UseStoreDialog, "Use the store's dialog", false));

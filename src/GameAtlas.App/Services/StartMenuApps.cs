@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using GameAtlas.Core.Models;
-using Windows.Management.Deployment;
+using GameAtlas.Core.Navigation;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
 using Windows.Storage.Streams;
@@ -12,8 +12,8 @@ namespace GameAtlas.App.Services;
 public sealed record StartApp(string Name, LaunchTarget Launch, string Kind, Func<Task<IRandomAccessStream?>> Icon);
 
 /// <summary>
-/// The apps in the Start menu (#74): Store and other packaged apps from the user's packages, and desktop programs
-/// from the Start menu's shortcuts, each with its own icon from Windows. Icons are saved as PNGs in Game Atlas's
+/// The apps in the Start menu (#74): Store and desktop apps from Windows' own app list (#375, shell:AppsFolder), and
+/// any other program with a Start menu shortcut, each with its own icon from Windows. Icons are saved as PNGs in Game Atlas's
 /// data folder when an app is added, so Apps shows them offline.
 /// </summary>
 public static class StartMenuApps
@@ -21,42 +21,41 @@ public static class StartMenuApps
     public static async Task<IReadOnlyList<StartApp>> ListAsync()
     {
         var apps = new Dictionary<string, StartApp>(StringComparer.OrdinalIgnoreCase);
+        var links = await Task.Run(Links);
         try
         {
-            foreach (var package in new PackageManager().FindPackagesForUser(string.Empty))
+            var items = await Task.Run(AppsFolder.List);
+            foreach (var item in items)
             {
-                if (package.IsFramework || package.IsResourcePackage) continue;
-                IReadOnlyList<Windows.ApplicationModel.Core.AppListEntry> entries;
-                try { entries = await package.GetAppListEntriesAsync(); }
-                catch (Exception) { continue; }
-                foreach (var entry in entries)
-                {
-                    var name = entry.DisplayInfo.DisplayName;
-                    if (string.IsNullOrWhiteSpace(name) || entry.AppUserModelId.StartsWith("mshroom.GameAtlas", StringComparison.OrdinalIgnoreCase)) continue;
-                    var info = entry.DisplayInfo;
-                    apps.TryAdd(name, new StartApp(name, new AppxLaunch(entry.AppUserModelId), "Store app", async () =>
-                    {
-                        try { return await info.GetLogo(new Windows.Foundation.Size(96, 96)).OpenReadAsync(); }
-                        catch (Exception) { return null; }
-                    }));
-                }
+                if (StartMenuItems.IsNoise(item) || item.Id.StartsWith("mshroom.GameAtlas", StringComparison.OrdinalIgnoreCase)) continue;
+                // A desktop program with a Start menu shortcut is added by it, as before, so one already in Apps is recognised.
+                var link = item.IsPackaged ? null : links.GetValueOrDefault(item.Name);
+                apps.TryAdd(item.Name, link is not null ? FromLink(item.Name, link)
+                    : new StartApp(item.Name, new AppxLaunch(item.Id), item.IsPackaged ? "Store app" : "Program", () => AppsFolder.IconAsync(item.Id)));
             }
         }
-        catch (Exception ex) { CrashLog.Write("Add app: packages", ex); }
+        catch (Exception ex) { CrashLog.Write("Add app: Windows' app list", ex); }
 
+        foreach (var (name, link) in links) apps.TryAdd(name, FromLink(name, link));
+        return apps.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
+    private static StartApp FromLink(string name, string link) => new(name, new ExeLaunch(link, [], null), "Program", () => ThumbnailAsync(link));
+
+    /// <summary>The programs' shortcuts in the Start menu, by name.</summary>
+    private static Dictionary<string, string> Links()
+    {
+        var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var folder in StartMenuFolders())
         {
-            IEnumerable<string> links;
-            try { links = Directory.EnumerateFiles(folder, "*.lnk", SearchOption.AllDirectories); }
-            catch (Exception) { continue; }
-            foreach (var link in links)
+            try
             {
-                var name = Path.GetFileNameWithoutExtension(link);
-                if (IsNoise(name)) continue;
-                apps.TryAdd(name, new StartApp(name, new ExeLaunch(link, [], null), "Program", () => ThumbnailAsync(link)));
+                foreach (var link in Directory.EnumerateFiles(folder, "*.lnk", SearchOption.AllDirectories))
+                    if (Path.GetFileNameWithoutExtension(link) is { } name && !StartMenuItems.IsNoise(name)) found.TryAdd(name, link);
             }
+            catch (Exception) { } // a folder that can't be read: Windows' list still has its programs
         }
-        return apps.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        return found;
     }
 
     /// <summary>The icon Windows shows for a program file (.exe or .lnk), at the jumbo size (256) so Apps tiles stay sharp (#96).</summary>
@@ -100,9 +99,4 @@ public static class StartMenuApps
         yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), @"Microsoft\Windows\Start Menu\Programs");
         yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), @"Microsoft\Windows\Start Menu\Programs");
     }
-
-    /// <summary>Uninstallers, help files and readmes that sit next to programs in the Start menu.</summary>
-    private static bool IsNoise(string name) =>
-        name.Contains("uninstall", StringComparison.OrdinalIgnoreCase) || name.Contains("readme", StringComparison.OrdinalIgnoreCase)
-        || name.Contains("help", StringComparison.OrdinalIgnoreCase) || name.Contains("documentation", StringComparison.OrdinalIgnoreCase);
 }

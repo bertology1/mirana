@@ -15,7 +15,7 @@ using Colors = Microsoft.UI.Colors;
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// For You (#76–#81, was Analytics): the fourth section, LB Home · Library · Apps · For You RB. LT/RT switch between
+/// For You (#76–#81, was Analytics): the fourth page in the sidebar (#382). LT/RT switch between
 /// Highlights, Your games, Your handheld and Expedition. Built in code from <see cref="AnalyticsInput"/>; the numbers come from
 /// <see cref="AnalyticsCalculator"/> so they're unit-tested.
 /// </summary>
@@ -74,6 +74,7 @@ public sealed partial class AnalyticsView : UserControl, IInputView
         root.Children.Add(_recap);
         root.Children.Add(_share);
         Content = root;
+        SidebarFocus.CoverWith(this, _why, _recap, _share);
         _share.Closed += () => ShowHints();
         _share.Toast += t => Toast?.Invoke(t);
         TypeScale.Changed += Render;
@@ -117,11 +118,11 @@ public sealed partial class AnalyticsView : UserControl, IInputView
     private void RenderPills() =>
         _pills.SetItems([new("Highlights"), new("Your games"), new("Your handheld"), new(ExpeditionName)], (int)_sub);
 
-    /// <summary>#152: pills at 96 px and content at 164 px from the window's top (1080p), inside the shared 64 px margins.</summary>
+    /// <summary>#152: pills at 96 px and content at 164 px from the window's top (1080p), beside the sidebar (#384).</summary>
     private void PlaceRows()
     {
-        _pills.Margin = new Thickness(PageLayout.Margin, PageLayout.PillsY, PageLayout.Margin, 0);
-        _content.Margin = new Thickness(PageLayout.Margin, PageLayout.Gap, PageLayout.Margin, 16);
+        _pills.Margin = new Thickness(PageLayout.Left, PageLayout.PillsY, PageLayout.Margin, 0);
+        _content.Margin = new Thickness(PageLayout.Left, PageLayout.Gap, PageLayout.Margin, 16);
     }
 
     private void SwitchTo(Sub sub)
@@ -175,7 +176,8 @@ public sealed partial class AnalyticsView : UserControl, IInputView
             case Sub.Health: HealthAction(action); break;
             default:
                 if (action == GameAction.A) OpenRecap();
-                else if (action == GameAction.Up) TopBarFocus.Request(); // #164
+                else if (action == GameAction.Left) SidebarFocus.Request(); // #382
+                else App.Services.Sounds.Play(UiSound.Bump);
                 break;
         }
     }

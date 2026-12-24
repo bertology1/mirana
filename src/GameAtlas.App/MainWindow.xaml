@@ -30,36 +30,10 @@
                 </Rectangle.Fill>
             </Rectangle>
 
-            <!-- Top bar (#20). Left: the sections, LB Home · Library · Apps · Analytics RB, with an Ultraviolet underline that glides between them.
-                 Right: the settings cog (#164), Wi-Fi, battery, clock and the profile picture. -->
+            <!-- Top bar (#20): Wi-Fi, battery and clock on the right. The sections, Settings and the profile picture are in
+                 the sidebar (#382). -->
             <Grid x:Name="TopBar" Padding="64,24,64,0" Canvas.ZIndex="2" Height="72">
-                <Grid x:Name="Tabs" HorizontalAlignment="Left" VerticalAlignment="Center">
-                    <StackPanel Orientation="Horizontal" Spacing="28">
-                        <Border x:Name="LbGlyph" Height="30" Padding="9,0" CornerRadius="8" Background="#FFE3E8EE"
-                                VerticalAlignment="Center" Tapped="SectionGlyph_Tapped" Tag="-1">
-                            <TextBlock Text="LB" FontSize="14" FontWeight="Bold" Foreground="#FF0B0E13" VerticalAlignment="Center" />
-                        </Border>
-                        <TextBlock x:Name="HomeTab" Text="Home" Tapped="HomeTab_Tapped" VerticalAlignment="Center" />
-                        <TextBlock x:Name="LibraryTab" Text="Library" Tapped="LibraryTab_Tapped" VerticalAlignment="Center" />
-                        <TextBlock x:Name="AppsTab" Text="Apps" Tapped="AppsTab_Tapped" VerticalAlignment="Center" />
-                        <TextBlock x:Name="AnalyticsTab" Text="For You" Tapped="AnalyticsTab_Tapped" VerticalAlignment="Center" />
-                        <Border x:Name="RbGlyph" Height="30" Padding="9,0" CornerRadius="8" Background="#FFE3E8EE"
-                                VerticalAlignment="Center" Tapped="SectionGlyph_Tapped" Tag="1">
-                            <TextBlock Text="RB" FontSize="14" FontWeight="Bold" Foreground="#FF0B0E13" VerticalAlignment="Center" />
-                        </Border>
-                    </StackPanel>
-                    <Canvas VerticalAlignment="Bottom" Height="3" Margin="0,0,0,-10" IsHitTestVisible="False">
-                        <Rectangle x:Name="TabUnderline" Height="3" RadiusX="1.5" RadiusY="1.5" Fill="{StaticResource AccentLineBrush}" />
-                    </Canvas>
-                </Grid>
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="26">
-                    <!-- Settings (#164): the cog before the status icons. Up from a page's first row, then A. #355: a bare white
-                         icon like the others; the round fill and ring show only while it has focus. -->
-                    <Border x:Name="SettingsCog" Width="44" Height="44" CornerRadius="22" Background="Transparent"
-                            BorderBrush="White" BorderThickness="0" Tapped="SettingsCog_Tapped"
-                            AutomationProperties.Name="Settings" ToolTipService.ToolTip="Settings">
-                        <FontIcon Glyph="&#xE713;" FontSize="22" Foreground="White" />
-                    </Border>
                     <FontIcon x:Name="NetworkIcon" FontSize="22" Foreground="#FFF4F7FA" Visibility="Collapsed" />
                     <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
                         <FontIcon x:Name="BatteryIcon" FontSize="22" Foreground="#FFF4F7FA" />
@@ -72,26 +46,6 @@
                     <Grid VerticalAlignment="Center">
                         <Canvas x:Name="ClockShadow" IsHitTestVisible="False" />
                         <TextBlock x:Name="ClockText" FontSize="22" FontWeight="SemiBold" Foreground="White" VerticalAlignment="Center" />
-                    </Grid>
-                    <!-- The profile picture only (#84): no name. The name is the picture's accessible name and tooltip. -->
-                    <Grid>
-                    <Border x:Name="ProfileButton" CornerRadius="23" Padding="3" BorderBrush="White" BorderThickness="0"
-                            Tapped="ProfileButton_Tapped">
-                        <Border x:Name="AvatarCircle" Width="40" Height="40" CornerRadius="20">
-                            <Grid>
-                                <ContentControl x:Name="AvatarBlank" IsTabStop="False" />
-                                <Image x:Name="AvatarImage" Stretch="UniformToFill" />
-                            </Grid>
-                        </Border>
-                    </Border>
-                    <!-- #355: unread notifications (updates waiting, a restart) as a number on the avatar, in place of the
-                         old lone dot: accent fill, a dark ring, top-right. None at zero. -->
-                    <Border x:Name="NoticeBadge" MinWidth="22" Height="22" Padding="5,0" CornerRadius="11" BorderThickness="2"
-                            BorderBrush="#FF0B0F14" Background="{StaticResource AccentFillBrush}" HorizontalAlignment="Right"
-                            VerticalAlignment="Top" Margin="0,-6,-8,0" IsHitTestVisible="False" Visibility="Collapsed">
-                        <TextBlock x:Name="NoticeBadgeText" FontSize="12" FontWeight="Bold" Foreground="White"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
                     </Grid>
                 </StackPanel>
             </Grid>
@@ -113,6 +67,12 @@
                 <views:TuningView x:Name="TuningPage" Visibility="Collapsed" />
                 <views:InGameControlsView x:Name="InGameControls" Visibility="Collapsed" />
             </Grid>
+
+            <!-- #382: the sidebar, over the page and beside its content; the page and the top bar dim while it's open. -->
+            <Border x:Name="SidebarScrim" Grid.RowSpan="2" Background="#8006080C" Opacity="0" IsHitTestVisible="False"
+                    Canvas.ZIndex="3" Tapped="SidebarScrim_Tapped" />
+            <controls:SidebarView x:Name="Sidebar" Grid.RowSpan="2" Canvas.ZIndex="4" HorizontalAlignment="Left"
+                                  VerticalAlignment="Stretch" Visibility="Collapsed" />
 
             <!-- Touch: swipe in from the right edge to open Game options. -->
             <Border x:Name="RightEdge" Grid.Row="1" Width="18" HorizontalAlignment="Right" Background="Transparent"
@@ -137,8 +97,8 @@
             <!-- First run (#261): the Beta Terms, full screen over everything but the splash and toasts. Built in code. -->
             <views:TermsView x:Name="Terms" Grid.RowSpan="2" Canvas.ZIndex="9" Visibility="Collapsed" />
 
-            <!-- While the top bar has the focus its hints replace the screen's (#164). -->
-            <controls:HintsBar x:Name="TopBarHints" Grid.Row="1" VerticalAlignment="Bottom" Canvas.ZIndex="6"
+            <!-- While the sidebar is open its hints replace the page's (#382). -->
+            <controls:HintsBar x:Name="SidebarHints" Grid.Row="1" VerticalAlignment="Bottom" Canvas.ZIndex="6"
                                Visibility="Collapsed" />
 
             <!-- Launch splash (#5, #32). Transparent over the backdrop: on A the selected tile flies into the cover card on

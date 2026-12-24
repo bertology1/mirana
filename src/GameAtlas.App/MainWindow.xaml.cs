@@ -94,7 +94,6 @@ public sealed partial class MainWindow : Window
         StartTicker(); // #334
         Home.SelectionChanged += game => { if (ReferenceEquals(_current, Home)) Backdrop.Show(game); };
         Home.ArtworkRequested += game => { ArtPicker.SetGame(game); OpenForGame(game, ArtPicker); };
-        TopBarFocus.Requested += EnterTopBar;
         Home.SearchRequested += OpenSearch;
         Search.LaunchRequested += Launch;
         Search.OptionsRequested += OpenGameOptions;
@@ -238,6 +237,7 @@ public sealed partial class MainWindow : Window
             catch (Exception ex) { StartProblem("Start", ex); }
         };
 
+        InitSidebar(); // #382
         SetupTopBar();
         UpdateClock();
         SetupBattery();
@@ -568,7 +568,7 @@ public sealed partial class MainWindow : Window
             GameOptions.OnAction(action); // nothing else takes input while it's open (#62)
             return;
         }
-        if (HandleTopBarAction(action)) return;
+        if (HandleSidebarAction(action)) return; // #382
         if (HandleSectionAction(action)) return;
         _current.OnAction(action);
     }
@@ -580,7 +580,7 @@ public sealed partial class MainWindow : Window
 
     private void Show(IInputView view)
     {
-        LeaveTopBar(); // #164: a new page starts with its own focus
+        CloseSidebar(); // #382: a new page starts with its own focus
         // #171: the in-game controls card sits over the page the player was on (dimmed), so that page stays visible.
         var under = ReferenceEquals(view, InGameControls) ? _current : null;
         foreach (var v in AllViews)
@@ -595,7 +595,7 @@ public sealed partial class MainWindow : Window
         }
         RightEdge.Visibility = view is HomeView or LibraryView ? Visibility.Visible : Visibility.Collapsed;
         if (ReferenceEquals(view, Settings)) RefreshSettings();
-        UpdateTabs();
+        UpdateSidebar();
         PlaceTopBar();
         // Artwork behind the home screen and a game's own pages (darkened there, so text stays readable);
         // plain background elsewhere.
@@ -644,7 +644,7 @@ public sealed partial class MainWindow : Window
     private void Open(IInputView view)
     {
         if (view is not ArtPickerView) _gamePageFor = null;
-        _history.Push(_current);
+        if (!ReferenceEquals(view, _current)) _history.Push(_current); // #382: the profile picture opens Settings from Settings too
         Show(view);
     }
 
@@ -685,16 +685,9 @@ public sealed partial class MainWindow : Window
         Settings.FocusRow("profile");
     }
 
-    private void ProfileButton_Tapped(object sender, TappedRoutedEventArgs e)
-    {
-        _services.Sounds.Play(UiSound.Open);
-        OpenAvatar();
-    }
-
-    /// <summary>#355: updates or a restart waiting, unread; replaces the top bar's lone dot.</summary>
+    /// <summary>#355: updates or a restart waiting, unread; a number on the sidebar's picture.</summary>
     private readonly GameAtlas.Core.Notifications.NoticeBadge _notices = new();
     private bool _updatesWaiting;
-    private string _profileName = "Profile";
 
     /// <summary>#355: the avatar opens what its number is about (Settings › Updates) while there is one, else the profile.</summary>
     /// <summary>
@@ -716,10 +709,7 @@ public sealed partial class MainWindow : Window
     private void RenderNoticeBadge()
     {
         var unread = _notices.Unread;
-        NoticeBadge.Visibility = unread > 0 ? Visibility.Visible : Visibility.Collapsed;
-        NoticeBadgeText.Text = GameAtlas.Core.Notifications.NoticeBadge.Text(unread);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ProfileButton,
-            unread > 0 ? $"{_profileName}, {GameAtlas.Core.Notifications.NoticeBadge.Spoken(unread)}" : _profileName);
+        Sidebar.SetUnread(unread);
     }
 
     private void GoBack() => Show(_history.Count > 0 ? _history.Pop() : Home);
@@ -1076,24 +1066,23 @@ public sealed partial class MainWindow : Window
     private void ShowProfile(ProfileInfo info)
     {
         _profile = info;
-        AvatarBlank.Content ??= GameAtlas.App.Controls.BlankUser.Create(40);
-        AvatarImage.Source = null;
+        Sidebar.SetProfile(info.DisplayName, null);
         if (info.ImagePath is { } path)
         {
-            ImageLoader.Forget(path, 96);
+            ImageLoader.Forget(path, AvatarPixels);
             _ = LoadAvatarAsync(path);
         }
-        _profileName = info.DisplayName;
-        RenderNoticeBadge(); // #355: the name, with the unread count when there is one
-        ToolTipService.SetToolTip(ProfileButton, info.DisplayName);
-        ProfileButton.Padding = new Thickness(3);
+        RenderNoticeBadge(); // #355: the unread count when there is one
         RefreshSettings();
     }
 
+    /// <summary>#382: the picture is 64 px in the sidebar, sharp up to 200 % display scale.</summary>
+    private const int AvatarPixels = 128;
+
     private async Task LoadAvatarAsync(string path)
     {
-        var image = await ImageLoader.LoadAsync(path, 96);
-        if (_profile?.ImagePath == path) AvatarImage.Source = image;
+        var image = await ImageLoader.LoadAsync(path, AvatarPixels);
+        if (_profile?.ImagePath == path) Sidebar.SetProfile(_profile.DisplayName, image);
     }
 
     private async Task RefreshProfileAsync()

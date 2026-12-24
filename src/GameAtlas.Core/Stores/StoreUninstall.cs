@@ -87,39 +87,11 @@ public static partial class GogUninstall
     private static partial Regex UninstallerName();
 }
 
-/// <summary>An installed package as Windows lists it (#264), without the WinRT types so it can be tested.</summary>
-public sealed record PackageInfo(string FamilyName, string FullName, string? InstalledPath, bool IsFramework = false,
-    bool IsResource = false, bool IsBundle = false);
-
-/// <summary>#263, #264: which installed package is the Xbox game, and the Settings link for it.</summary>
+/// <summary>#263, #373: an Xbox game's page in Windows Settings, from its package family name.</summary>
 public static partial class XboxUninstall
 {
     /// <summary>A package family name: Name_PublisherId (13 lower-case base-32 characters).</summary>
     public static bool IsFamilyName(string? pfn) => pfn is not null && FamilyPattern().IsMatch(pfn);
-
-    /// <summary>
-    /// The game's package: never Game Atlas's own, a framework or a resource package. The family must be the game's
-    /// (its computed family name) or the package must be installed in the game's folder; null when neither holds.
-    /// </summary>
-    public static PackageInfo? Pick(IEnumerable<PackageInfo> packages, Game game, string ownFamily)
-    {
-        var candidates = packages.Where(p => !p.IsFramework && !p.IsResource &&
-            !string.Equals(p.FamilyName, ownFamily, StringComparison.OrdinalIgnoreCase) && IsFamilyName(p.FamilyName)).ToList();
-        var byFamily = candidates.Where(p => string.Equals(p.FamilyName, game.StoreGameId, StringComparison.OrdinalIgnoreCase)).ToList();
-        var byFolder = candidates.Where(p => SameFolder(p.InstalledPath, game.InstallDir)).ToList();
-        return byFamily.FirstOrDefault(p => byFolder.Contains(p)) ?? byFolder.FirstOrDefault() ?? byFamily.FirstOrDefault();
-    }
-
-    /// <summary>The package is installed in the game's folder (the folder itself, or the game's Content inside it).</summary>
-    public static bool SameFolder(string? installed, string? gameDir)
-    {
-        if (string.IsNullOrWhiteSpace(installed) || string.IsNullOrWhiteSpace(gameDir)) return false;
-        var a = Path.TrimEndingDirectorySeparator(installed);
-        var b = Path.TrimEndingDirectorySeparator(gameDir);
-        return string.Equals(a, b, StringComparison.OrdinalIgnoreCase) || UninstallSafety.IsInside(b, a) && Depth(b) - Depth(a) <= 1;
-    }
-
-    private static int Depth(string p) => p.Count(c => c is '\\' or '/');
 
     /// <summary>
     /// Windows' page for one app. Only with a real, verified family name that isn't Game Atlas's own: without one, Windows

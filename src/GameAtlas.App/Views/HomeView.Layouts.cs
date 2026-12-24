@@ -47,7 +47,7 @@ public sealed partial class HomeView
     private bool IsStage => _layout == HomeLayout.StageLeft;
 
     /// <summary>#348: where Stage Left's grid starts: the left 1/3 of the screen (at least 600 px) holds the details.</summary>
-    private static double StageSplit(double vw) => GameAtlas.Core.Navigation.WallGrid.StageSplit(vw);
+    private static double StageSplit(double vw) => GameAtlas.Core.Navigation.WallGrid.StageSplit(vw, PageLayout.Left);
 
     /// <summary>Switch layout, keeping the focused game. <paramref name="animate"/>: cross-fade unless Reduce motion.</summary>
     public void SetLayout(HomeLayout layout, bool animate)
@@ -261,7 +261,7 @@ public sealed partial class HomeView
         // #348 Stage Left: the grid fills the right 2/3, from just past the split (room for the focus glow) to the page margin.
         var split = IsStage ? StageSplit(vw) : 0;
         var x0 = IsStage ? _wallPad : _left;
-        var inner = IsStage ? Math.Max(200, vw - split - _wallPad - _left - 2) : Math.Max(200, vw - 2 * _left - 2);
+        var inner = IsStage ? Math.Max(200, vw - split - _wallPad - _right - 2) : Math.Max(200, vw - _left - _right - 2);
         // #347: the height the wall scrolls in: the scroller's, else the page under the strip down to the hint bar.
         var height = WallScroller.ActualHeight > 0 ? WallScroller.ActualHeight
             : XamlRoot is { } root ? root.Size.Height - PageLayout.ContentY - Math.Round(160 * _scale) : 0;
@@ -300,7 +300,7 @@ public sealed partial class HomeView
         WallCanvas.Width = vw - split;
         WallCanvas.Height = _wallTop + 2 * _wallPad + rows * h + Math.Max(0, rows - 1) * _wallRowGap + Math.Round(32 * _scale);
         // The strip sits on the content line; the grid starts just under it.
-        WallStrip.Margin = new Thickness(_left, PageLayout.ContentY, _left, 0);
+        WallStrip.Margin = new Thickness(_left, PageLayout.ContentY, _right, 0);
         // #348: Stage Left's grid starts on the content line (less the glow's room), right of the split.
         // #360: its scroll area reaches up to the top bar, so tiles are fully faded before they meet it; at rest the first
         // row still sits on the content line.
@@ -354,7 +354,7 @@ public sealed partial class HomeView
         if (to is { } y) WallScroller.ChangeView(null, Math.Max(0, y), null, !(animate && Motion.Allowed));
     }
 
-    /// <summary>The grid's D-pad: Up from the top row goes to the top bar, B back to the first game.</summary>
+    /// <summary>The grid's D-pad: Left from the first column opens the sidebar (#382), B goes back to the first game.</summary>
     private void WallAction(GameAction action)
     {
         var sounds = App.Services.Sounds;
@@ -363,9 +363,10 @@ public sealed partial class HomeView
         {
             case GameAction.Left when _wallIndex % WallColumns > 0: WallMove(_wallIndex - 1); break;
             case GameAction.Right when _wallIndex % WallColumns < WallColumns - 1 && _wallIndex < last: WallMove(_wallIndex + 1); break;
-            case GameAction.Left or GameAction.Right: sounds.Play(UiSound.Bump); break;
+            case GameAction.Left: SidebarFocus.Request(); break;
+            case GameAction.Right: sounds.Play(UiSound.Bump); break;
             case GameAction.Up when _wallIndex >= WallColumns: WallMove(_wallIndex - WallColumns); break;
-            case GameAction.Up: TopBarFocus.Request(); break;
+            case GameAction.Up: sounds.Play(UiSound.Bump); break;
             case GameAction.Down when _wallIndex < last && (_wallIndex / WallColumns) < (last / WallColumns): WallMove(Math.Min(last, _wallIndex + WallColumns)); break;
             case GameAction.Down: sounds.Play(UiSound.Bump); break;
             case GameAction.A when Selected is { } game: Motion.PressFeedback(_wallTiles[_wallIndex]); LaunchRequested?.Invoke(game); break;

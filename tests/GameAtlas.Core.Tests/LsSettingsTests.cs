@@ -215,7 +215,7 @@ public class LsSettingsWriterTests
                 try { await w.ApplyAsync(SetTray); } catch (OperationCanceledException) { }
                 Assert.True(File.Exists(path), $"missing after {step}");
                 Assert.Equal(LsWriteGate.Writable, LsSettingsReader.Read(path, LsSettingsReaderTests.Tested).Gate);
-                Assert.False(File.Exists(path + ".gameatlas.tmp") && step < LsWriteStep.Write, $"temp file left before {step}");
+                Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path)!)); // #374: never another file beside it
             }
         }
     }
@@ -280,6 +280,46 @@ public class LsSettingsWriterTests
             Assert.Equal(LsWriteGate.Writable, LsSettingsReader.Read(path, LsSettingsReaderTests.Tested).Gate);
             Assert.Null(w.RestoreCandidate(DateTime.MaxValue)); // nothing newer than LS's last update
         }
+    }
+
+    [Fact]
+    public async Task The_file_is_overwritten_in_place_and_never_created()
+    {
+        var (t, path, w, _) = Setup();
+        using (t)
+        {
+            var backup = Path.Combine(t.Path, "copy.xml");
+            File.Copy(path, backup);
+            // Another handle on the same file sees the change: it wasn't swapped for a new one.
+            using var open = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            Assert.Equal(LsWriteResult.Applied, await w.ApplyAsync(SetTray));
+            Assert.Contains("<CloseToTray>true</CloseToTray>", new StreamReader(open).ReadToEnd());
+            File.Delete(path);
+            Assert.Equal(LsWriteResult.Failed, await w.RestoreAsync(backup));
+            Assert.False(File.Exists(path));
+        }
+    }
+
+    [Fact]
+    public async Task A_private_copy_is_noticed_and_set_aside()
+    {
+        using var t = new TempDir();
+        var state = Path.Combine(t.Path, "Packages", "mshroom.GameAtlas_x", "LocalState");
+        var copy = LsSettingsWriter.PrivateCopyFor(state)!;
+        Assert.EndsWith(Path.Combine("LocalCache", "Local", "Lossless Scaling", "Settings.xml"), copy);
+        Assert.Null(LsSettingsWriter.PrivateCopyFor(t.Path));
+        var real = Path.Combine(t.Path, "Lossless Scaling", "Settings.xml");
+        foreach (var f in new[] { real, copy })
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+            File.WriteAllText(f, LsSettingsReaderTests.FixtureText());
+        }
+        var logs = new List<string>();
+        var w = new LsSettingsWriter(real, Path.Combine(state, "ls-backups"), () => LsSettingsReaderTests.Tested, new FakeLs()) { PrivateCopy = copy, Log = logs.Add };
+        Assert.Equal(LsWriteResult.PrivateCopy, await w.ApplyAsync(SetTray));
+        Assert.False(File.Exists(copy));
+        Assert.Contains(logs, l => l.Contains("private copy"));
+        Assert.Equal(LsWriteResult.Applied, await w.ApplyAsync(d => { d.Root!.Element("WindowHeight")!.Value = "7"; return true; }));
     }
 
     [Fact]

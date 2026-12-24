@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:GameAtlas.App.Controls">
     <!-- Settings (#57): a category rail on the left, the chosen category on the right. The page reaches up into the
-         top bar's row (MainWindow sets a negative top margin), so "Settings" sits where Home and Library sit. -->
+         top bar's row (MainWindow sets a negative top margin), so "Settings" sits in it, beside the app's sidebar (#382). -->
     <Grid x:Name="Root" Background="#FF0B0F14">
         <Grid.RowDefinitions>
             <RowDefinition x:Name="HeaderRow" Height="84" />
@@ -23,20 +23,11 @@
             </Grid.ColumnDefinitions>
 
             <!-- #236: the categories scroll, so the last ones stay reachable at 150 % text size or on a short window.
-                 The chosen one is always brought into view; the LB/RB hint follows the list. -->
+                 The chosen one is always brought into view. -->
             <ScrollViewer x:Name="RailScroller" VerticalScrollBarVisibility="Hidden" HorizontalScrollMode="Disabled"
                           VerticalScrollMode="Enabled" IsTabStop="False">
                 <StackPanel Padding="0,4,0,24">
                     <StackPanel x:Name="Rail" Spacing="4" />
-                    <StackPanel x:Name="RailHint" Orientation="Horizontal" Spacing="10" Margin="18,14,0,0">
-                        <Border Height="24" Padding="6,0" CornerRadius="5" Background="#FFC9D2DC">
-                            <TextBlock Text="LB" FontSize="12" FontWeight="Bold" Foreground="#FF0B0F14" VerticalAlignment="Center" />
-                        </Border>
-                        <Border Height="24" Padding="6,0" CornerRadius="5" Background="#FFC9D2DC">
-                            <TextBlock Text="RB" FontSize="12" FontWeight="Bold" Foreground="#FF0B0F14" VerticalAlignment="Center" />
-                        </Border>
-                        <TextBlock x:Name="RailHintText" Text="Switch category" FontSize="15" Foreground="#FF9AA6B5" VerticalAlignment="Center" />
-                    </StackPanel>
                 </StackPanel>
             </ScrollViewer>
 
@@ -75,6 +66,6 @@
             </Grid>
         </Grid>
 
-        <controls:HintsBar x:Name="Hints" Grid.Row="2" />
+        <controls:HintsBar x:Name="Hints" Grid.Row="2" HidesWhenCovered="True" />
     </Grid>
 </UserControl>

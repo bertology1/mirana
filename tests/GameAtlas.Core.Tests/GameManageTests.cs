@@ -49,10 +49,23 @@ public class GameManageTests
     [InlineData("Halo Infinite")]
     [InlineData("Microsoft.Halo")]
     [InlineData(Own)]
-    public void Xbox_without_a_real_family_name_opens_nothing(string? pfn)
+    public void Xbox_without_a_real_family_name_opens_the_installed_apps(string? pfn)
     {
         Assert.Null(XboxUninstall.SettingsLink(pfn, Own));
-        Assert.Null(GameManage.Uninstall(G(StoreId.Xbox, pfn ?? ""), Own));
+        var plan = GameManage.Uninstall(G(StoreId.Xbox, pfn ?? ""), Own);
+        Assert.Equal("ms-settings:appsfeatures", plan.Uri);
+        Assert.Contains("Dota 2", plan.Toast);
+    }
+
+    [Fact]
+    public void Xbox_says_before_that_windows_settings_finishes_it()
+    {
+        var m = UninstallConfirmModel.For(G(StoreId.Xbox, "Microsoft.Halo_8wekyb3d8bbwe"), null, inApp: false);
+        Assert.Contains("Windows Settings opens", m.Body);
+        Assert.Contains("touch", m.Body);
+        Assert.Equal(UninstallChoice.Cancel, m.PressA());
+        Assert.True(m.Move(1));
+        Assert.Equal(UninstallChoice.Uninstall, m.PressA()); // no hold: nothing is removed here
     }
 
     [Fact]
@@ -66,23 +79,6 @@ public class GameManageTests
             .Where(f => File.ReadAllText(f).Contains("appsfeatures-app\""))
             .ToList();
         Assert.Empty(bare);
-    }
-
-    [Fact]
-    public void The_xbox_package_is_the_games_never_game_atlas()
-    {
-        var game = G(StoreId.Xbox, "Microsoft.Halo_8wekyb3d8bbwe", @"C:\XboxGames\Halo\Content");
-        var halo = new PackageInfo("Microsoft.Halo_8wekyb3d8bbwe", "Microsoft.Halo_1.0.0.0_x64__8wekyb3d8bbwe", @"C:\XboxGames\Halo\Content");
-        var own = new PackageInfo(Own, "GameAtlas_0.20.0.0_x64__abcdefghjkmnp", @"C:\Program Files\WindowsApps\GameAtlas");
-        var framework = new PackageInfo("Microsoft.VCLibs_8wekyb3d8bbwe", "Microsoft.VCLibs_14_x64__8wekyb3d8bbwe", @"C:\XboxGames\Halo\Content", IsFramework: true);
-        Assert.Equal(halo, XboxUninstall.Pick([own, framework, halo], game, Own));
-        Assert.Null(XboxUninstall.Pick([own, framework], game, Own));
-        // The game's record names Game Atlas (a wrong computed name): still refused.
-        Assert.Null(XboxUninstall.Pick([own], G(StoreId.Xbox, Own, @"C:\Program Files\WindowsApps\GameAtlas"), Own));
-        // Found by its folder when the computed family name is wrong.
-        Assert.Equal(halo, XboxUninstall.Pick([own, halo], G(StoreId.Xbox, "Microsoft.Halo_0000000000000", @"C:\XboxGames\Halo\Content"), Own));
-        // Neither the family nor the folder: nothing.
-        Assert.Null(XboxUninstall.Pick([new PackageInfo("Other.Game_8wekyb3d8bbwe", "x", @"D:\XboxGames\Other\Content")], game, Own));
     }
 
     [Fact]

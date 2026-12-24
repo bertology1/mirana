@@ -250,7 +250,7 @@ public sealed partial class HintsBar : UserControl
     /// <summary>The prompts, in order. A hint with no button ("") is shown as words alone (#307).</summary>
     public void SetHints(params (string Button, string Label)[] hints)
     {
-        _hints = hints.DistinctBy(h => h.Label).ToArray();
+        _hints = hints.Where(h => h.Label.Length > 0).DistinctBy(h => h.Label).ToArray();
         Render();
     }
 

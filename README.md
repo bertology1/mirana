@@ -13,8 +13,8 @@ in the spirit of Steam Big Picture and Winhanced. Built with C#, .NET 10 and Win
   same store art as the Library; about 216 × 324 px at 1080p); the row stops when the last tile reaches the right edge. Below it: the game's logo (or its title), a line
   of play facts (play time, last played, store, critic score), genre and year, a three-line description, and **Play**
   and **Game options**. Everything is sized from the window, so it reads the same on a 7" handheld and a TV.
-- **Sections in the top bar.** LB / RB switch between **Home** and **Library**, with a teal underline that glides to
-  the active one. On the right: Wi-Fi, battery (amber at 20 % or less), the clock and your profile picture. The
+- **A sidebar on every page.** Home, Library, Apps, For You, Settings and your profile picture. LB / RB change page from
+  anywhere; Left from the first column opens it with names. At the top right: Wi-Fi, battery (amber at 20 % or less) and the clock. The
   version is in Settings › System › About Game Atlas.
 - **One focus at a time.** The focused tile grows slightly and gets a white ring, a dark halo and a glow in the
   art's own colour, so it shows on any artwork; buttons and rows get the same ring. While a drawer is open, only the

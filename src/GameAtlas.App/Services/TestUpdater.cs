@@ -97,6 +97,7 @@ public static class TestUpdater
             var result = await new PackageManager().AddPackageAsync(new Uri(file), null, DeploymentOptions.ForceApplicationShutdown);
             if (result.ExtendedErrorCode is { HResult: not 0 } error)
             {
+                if (error.HResult == AccessDenied && OpenInstaller(file)) return InstallerOpen;
                 CrashLog.Note("Test updates", $"Install failed: 0x{unchecked((uint)error.HResult):X8} {result.ErrorText}");
                 return TestBuilds.InstallError(error.HResult, result.ErrorText);
             }
@@ -105,12 +106,31 @@ public static class TestUpdater
         catch (Exception ex)
         {
             CrashLog.Write("Test update install", ex);
+            if (ex.HResult == AccessDenied && OpenInstaller(file)) return InstallerOpen;
             return TestBuilds.InstallError(ex.HResult, ex.Message);
         }
         finally
         {
             _ = UnregisterApplicationRestart(); // still running: the update didn't take, so a later crash doesn't reopen it
         }
+    }
+
+    private const int AccessDenied = unchecked((int)0x80070005);
+    private const string InstallerOpen = "Windows' installer is open: choose Update there. Game Atlas closes while it installs.";
+
+    /// <summary>
+    /// #377: without the packageManagement capability Windows may refuse an install the app asks for itself. Its own
+    /// installer then opens the package, and the player confirms there.
+    /// </summary>
+    private static bool OpenInstaller(string file)
+    {
+        try
+        {
+            CrashLog.Note("Test updates", "Windows didn't allow the install from here: opening its installer");
+            using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(file) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception ex) { CrashLog.Write("Test update installer", ex); return false; }
     }
 
     [DllImport("kernel32.dll")] private static extern int RegisterApplicationRestart(IntPtr commandLine, int flags);

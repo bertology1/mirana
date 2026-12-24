@@ -20,25 +20,16 @@ public sealed partial class MainWindow
     {
         _input.SettingsRequested += () =>
         {
-            if (TermsOpen || SteamInstall.IsOpen || UninstallConfirm.IsOpen || Collections.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen || _paused is not null || _launching || _dialog is not null || _current == Settings) return;
+            if (TermsOpen || SteamInstall.IsOpen || UninstallConfirm.IsOpen || Collections.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen || _paused is not null || _launching || _dialog is not null || _current == Settings) return; // Game options closes itself
             _services.Sounds.Play(UiSound.Open);
-            LeaveTopBar();
+            CloseSidebar();
             Open(Settings);
         };
         _input.ScrollRequested += ScrollPage;
         _input.RightStick += y => { if (TextSheet.IsOpen) TextSheet.ScrollBy(-y * 28); }; // #358: the right stick scrolls a sheet
-        ControllerGlyphs.Changed += SectionGlyphs;
-        SectionGlyphs();
         Shell.AddHandler(UIElement.PointerMovedEvent, new PointerEventHandler(OnPointerMoved), true);
         Shell.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler(OnPointerPressed), true);
         Shell.AddHandler(UIElement.PointerWheelChangedEvent, new PointerEventHandler(OnPointerWheel), true);
-    }
-
-    /// <summary>#293: LB/RB beside the sections read Q/E with keyboard and mouse.</summary>
-    private void SectionGlyphs()
-    {
-        if (LbGlyph.Child is TextBlock lb) lb.Text = ControllerGlyphs.Label("LB");
-        if (RbGlyph.Child is TextBlock rb) rb.Text = ControllerGlyphs.Label("RB");
     }
 
     private void OnPointerMoved(object sender, PointerRoutedEventArgs e)
@@ -73,7 +64,9 @@ public sealed partial class MainWindow
             Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(Windows.System.VirtualKey.Shift).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
         if (props.IsHorizontalMouseWheel) back = !back; // a tilt to the right is positive
         e.Handled = true;
-        OnAction(sideways ? back ? GameAction.Left : GameAction.Right : back ? GameAction.Up : GameAction.Down);
+        SidebarFocus.FromWheel = true; // #382: scrolling back to the start stops there
+        try { OnAction(sideways ? back ? GameAction.Left : GameAction.Right : back ? GameAction.Up : GameAction.Down); }
+        finally { SidebarFocus.FromWheel = false; }
     }
 
     /// <summary>Page Up / Page Down: the page's list by most of a screen; where nothing scrolls, one step.</summary>

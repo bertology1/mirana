@@ -278,6 +278,7 @@ public sealed partial class AnalyticsView
         {
             switch (action)
             {
+                case GameAction.Left when _chip == 0: SidebarFocus.Request(); break; // #382
                 case GameAction.Left or GameAction.Right:
                     var next = Math.Clamp(_chip + (action == GameAction.Right ? 1 : -1), 0, Filters.Length - 1);
                     sounds.Play(next == _chip ? UiSound.Bump : UiSound.Move);
@@ -290,7 +291,7 @@ public sealed partial class AnalyticsView
                     _inChips = false;
                     Render();
                     break;
-                case GameAction.Up: TopBarFocus.Request(); break; // #164
+                case GameAction.Up: sounds.Play(UiSound.Bump); break;
             }
             return;
         }
@@ -316,7 +317,8 @@ public sealed partial class AnalyticsView
             case GameAction.X when FocusedProgress() is { } p:
                 SetStatus(p);
                 break;
-            case GameAction.Left or GameAction.Right: sounds.Play(UiSound.Bump); break;
+            case GameAction.Left: SidebarFocus.Request(); break; // #382
+            case GameAction.Right: sounds.Play(UiSound.Bump); break;
         }
     }
 

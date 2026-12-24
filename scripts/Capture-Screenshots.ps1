@@ -176,13 +176,17 @@ if (Test-Path $artCheck) {
 
 Save-Screen '01-home'
 Assert-Chrome '01-home' @('Search', 'Play')
+Send '{LEFT}' 1200               # #382: the sidebar, from the first game
+Save-Screen '120-sidebar-home'
+Send '{DOWN}' 500
+Save-Screen '120b-sidebar-home-library'
+Send '{RIGHT}' 800               # back to the same game
 Send '{RIGHT}' 4000
 Save-Screen '02-home-next-game'
 
 # #331 / #333 / #338: Home layouts, switched from Settings › Appearance › Home screen › Home layout, as on the device.
 function Open-HomeLayout {
-    Send '{UP}' 1200                 # Up from Home: the settings cog in the top bar (#164)
-    Send '~' 2500                    # A: Settings, on the rail
+    Send '^,' 2500                   # Settings, on the rail
     1..12 | ForEach-Object { Send '{UP}' 150 }
     1..2 | ForEach-Object { Send '{DOWN}' 250 }   # Accounts & profile, Library, Appearance
     Send '{RIGHT}' 1200              # into the pane
@@ -269,7 +273,12 @@ Send '{ESC}' 600
 Send 'e' 3000                    # RB: the Library section (#20): store posters on the 224/32 grid (#61, #63)
 Save-Screen '11-library'
 Assert-Chrome '11-library' @('Game options', 'Play')
-Send '{LEFT}' 900                # #371: the rail, from the first column
+Send 'c' 1500                    # RT: the next category (#383)
+Save-Screen '121-library-installed'
+Send 'z' 1500                    # LT: back to All games
+Send '{LEFT}' 900                # the sidebar, from the first column
+Save-Screen '122-sidebar-library'
+Send '~' 1200                    # A on Library: the categories
 Save-Screen '110-library-rail'
 Send '{ESC}' 700                 # B: back to the games
 Send 'f' 2500                    # X (F): Game options, the right drawer (#62)
@@ -289,10 +298,9 @@ Send '/' 1500                    # Y (/): the guide (where to set the power limi
 Save-Screen '57-tuning-guide'
 Send '{ESC}' 800                 # B: closes the guide
 Send '{ESC}' 1200                # B: back to the Library, same tile
-Send '{UP}' 1200                 # Up from the top row: the settings cog in the top bar (#164)
-Save-Screen '38-library-settings-cog'
-Send '{RIGHT}' 800               # Right: the profile picture
-Save-Screen '38b-library-profile-focus'
+Send '{LEFT}' 1200               # the sidebar, down to the profile picture (#382)
+1..4 | ForEach-Object { Send '{DOWN}' 250 }
+Save-Screen '38b-sidebar-profile-focus'
 Send '{ESC}' 800                 # B: back to the same tile
 Send 'q' 1500                    # LB: back to Home
 Send 'f' 2500                    # X (F) on Home: the same drawer
@@ -313,14 +321,15 @@ Send '{DOWN}' 300                # past Show my name to the first store card's r
 Start-Sleep 1
 Save-Screen '13-settings-accounts'
 Assert-Chrome '13-settings-accounts' @('Categories', 'Select')
-Send 'e' 1500                    # RB: the next category, Library
+Send '{ESC}' 800                 # B: the categories
+Send '{LEFT}' 1200               # the sidebar beside Settings (#382)
+Save-Screen '123-sidebar-settings'
+Send '{ESC}' 800
+Send '{DOWN}' 1200               # Library
 Save-Screen '27-settings-library'
-Send 'e' 1500                    # RB: Home screen
-Send 'e' 1500                    # RB: Appearance, down to Font style (#82)
-1..12 | ForEach-Object { Send '{DOWN}' 150 }
-Send '{UP}' 300
-Send '{UP}' 300
-Send '{UP}' 300                  # past Backdrop style (#121)
+Send '{DOWN}' 500                # Appearance, then its sections with RT to Font style (#82)
+Send '{RIGHT}' 800
+1..2 | ForEach-Object { Send 'c' 600 }
 Send '~' 2000                    # A: the Font style page, Atlas in use
 Save-Screen '43-font-style'
 Assert-Chrome '43-font-style' @('Apply', 'Back')
@@ -335,11 +344,12 @@ Send '{LEFT}' 400
 Send '{LEFT}' 400
 Send '~' 2500
 Send '{ESC}' 1500
-Send 'e' 1500                    # RB: For You settings: content rating, Not for me, reminders, data sources (#76, #78)
+Send '{ESC}' 800                 # B: the categories
+Send '{DOWN}' 1200               # For You settings: content rating, Not for me, reminders, data sources (#76, #78)
 Save-Screen '52-settings-for-you'
-Send 'e' 1200                    # RB: Artwork
-Send 'e' 1200                    # RB: Sounds
-Send 'e' 1500                    # RB: Notifications (#110): Position, Chime, Show test notifications
+1..2 | ForEach-Object { Send '{DOWN}' 300 }    # Game improvements, System
+Send '{RIGHT}' 800
+1..2 | ForEach-Object { Send 'c' 800 }         # RT: Sounds, Notifications (#110): Position, Chime, Show test notifications
 Save-Screen '58-settings-notifications'
 Send '{DOWN}' 300
 Send '{DOWN}' 300
@@ -718,7 +728,9 @@ if ($scale -eq 'ok') {
         Send 'e' 3000
         Save-Screen '16-library-150'
         Assert-Chrome '16-library-150' @('Game options', 'Play')
-        Send '{LEFT}' 900
+        Send '{LEFT}' 1200
+        Save-Screen '124-sidebar-library-150'
+        Send '~' 1200
         Save-Screen '111-library-rail-150'
         Send '{ESC}' 700
         1..12 | ForEach-Object { Send '{DOWN}' 200 }
@@ -771,6 +783,9 @@ try {
         Send '{DOWN}' 300
         Start-Sleep 1
         Save-Screen '33-settings-accounts-1280'
+        Send '{ESC}' 800
+        Send '{LEFT}' 1200
+        Save-Screen '125-sidebar-settings-1280'
         Send '{ESC}' 800
         Send '{ESC}' 1000
         Send 'e' 3000

@@ -106,7 +106,7 @@ public static class LibraryRail
 /// <summary>#371: the Library's sizes at 1080p; everything scales with the window's height except the text.</summary>
 public sealed record LibraryLayout(double Margin, double Bottom, int Columns)
 {
-    public const double RailWidth = 128, RailInset = 8, RailTile = 96, RailGap = 14, OpenWidth = 480, OpenWidthLarge = 560;
+    public const double RailWidth = 128, RailInset = 8, OpenWidth = 480, OpenWidthLarge = 560;
     /// <summary>From text size 1.4 up the open rail is wider, names take two lines and counts a line of their own.</summary>
     public const double LargeText = 1.4;
 
@@ -115,7 +115,7 @@ public sealed record LibraryLayout(double Margin, double Bottom, int Columns)
     /// <summary>A handheld on a TV or monitor: 96 × 54 px margins, five bigger columns.</summary>
     public static readonly LibraryLayout Docked = new(96, 54, 5);
 
-    /// <summary>The rail's left edge: 8 px outside the page margin, so its tiles line up with it better (56 px).</summary>
+    /// <summary>The sidebar's left edge (#382), and the category panel's: 8 px outside the page margin, so its tiles line up with it better (56 px).</summary>
     public double RailLeft => Columns == 5 ? Margin : Margin - RailInset;
     /// <summary>Where the heading and the grid start: 224 px, 264 docked.</summary>
     public double Left => RailLeft + RailWidth + 40;

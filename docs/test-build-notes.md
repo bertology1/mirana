@@ -1,12 +1,60 @@
 # What's in this build
 
-**First check:** open Settings (**Up** from Home to the cog, **A**) › **System** › **About Game Atlas**. **Version** must be **0.28.x.0** (the number in the message with the test link),
-the same as the installer's last lines ("Installed Game Atlas 0.28.x.0"). If it still says 0.27, the install didn't
-take: run `Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last
-one and keeps your settings.
+**First check:** open **Settings**: on Home press **Left** from the first game, go **Down** to Settings, **A**. Then **System**, into the page, and **RT** to
+**About Game Atlas**. **Version** must be **0.29.x.0** (the number in the message with the test link), the same as the
+installer's last lines ("Installed Game Atlas 0.29.x.0"). If it still says 0.28, the install didn't take: run
+`Install-GameAtlas.ps1` again from this folder and read its last lines. This build installs over the last one and keeps your settings.
 
-**Windows asks for a new permission** while installing or on first start: Game Atlas can now find and remove
-Microsoft Store / Game Pass games (#264). Nothing is removed unless you hold A on Uninstall.
+## New in 0.29: the sidebar and the Store changes (#373–#377, #382–#384)
+
+Where older steps below say "the cog", "the top bar" or "Up from Home", use the sidebar.
+
+### DD. Sidebar (#382)
+1. On **Home**, on the first game, press **Left**. **Check:** the sidebar opens with names (Home, Library, Apps, For You; Settings and your
+   profile at the bottom), the page behind it dims, and the focus is on Home.
+2. **Up/Down** moves, **A** opens a page. **B** or **Right** goes back to the same game.
+3. **Hold Left** from the middle of the row. **Check:** it stops at the first game; only a new press opens the sidebar.
+4. Do 1 and 2 in the **Library, Apps, For You** and **Settings**. **Check:** it opens from the first column of each, and you're never stuck.
+5. **LB / RB** on every page. **Check:** Home, Library, Apps, For You, Settings, in that order. In Settings, **LB/RB now change page**; go through the
+   categories with **Up/Down**.
+6. **Touch:** tap an icon, then the dimmed page while the sidebar is open. **Check:** the page opens; the second tap closes the sidebar.
+7. A on your **profile picture**. **Check:** the picture chooser opens, and the number of unread notifications is on the picture.
+8. Start a game and pause it. **Check:** no sidebar on the launch splash or the pause screen.
+9. Settings › **Appearance** › **Reduce motion** on. **Check:** the sidebar opens at once, without sliding.
+
+### DE. Library categories (#383)
+1. **Library:** press **RT** and **LT**. **Check:** one category a press, and the heading shows the one you're in between the two buttons.
+2. **Left** from the first column, then **A** on Library. **Check:** the list of categories opens with counts and your collections. **A** picks one; **B** goes back to the games.
+3. **Tap the heading.** **Check:** the same list.
+4. **Check:** six covers in a row, chips, sort and collections as before.
+
+### DF. Pages beside the sidebar (#384)
+- **Home** in all four layouts (Settings › Appearance › Home layout) and each **Tile spacing**. **Check:** nothing is under the sidebar, the focused
+  game's glow isn't cut off, and the art still fills the whole screen.
+- **Apps, For You, Settings:** the same left edge. Repeat with the **largest text** and, if you can, on a TV or monitor.
+
+### DG. Uninstall an Xbox game in Windows Settings (#373)
+1. Game options › **Manage** › **Uninstall** on an Xbox game. **Check:** it says Windows Settings opens and that you may need the touch screen.
+2. **Open Windows Settings.** **Check:** Windows shows **that game's** page, never Game Atlas's. If Windows can't tell, the list of installed apps
+   opens and a message names the game.
+3. Uninstall it there and come back. **Check:** the game leaves the library within a few seconds. Try once without uninstalling: nothing changes.
+
+### DH. Lossless Scaling settings (#374)
+1. Turn **Frame generation** on for a game, then open **Lossless Scaling** itself. **Check:** the game's profile is there with the same values.
+- **If the message says "Windows kept the change away from Lossless Scaling":** copy the Activity log (Settings › System › About Game Atlas) and send it. This
+  is the one thing only a real device can tell: whether Windows lets Game Atlas write that file now that the capability is gone.
+
+### DI. Add app and the maker's app (#375)
+1. **Apps › Add app.** **Check:** Store and desktop apps are listed with names and icons. Add one of each and open them.
+2. Apps you added before still open.
+3. **For You › Your handheld**, the power or battery row. **Check:** Armoury Crate, Legion Space or MSI Center M opens; without one, Windows' battery settings.
+
+### DJ. In-app updates of test builds (#377)
+- When the next test build is out: Settings › **Updates**. Without the old permission Windows may not let Game Atlas install it by itself; its own
+  installer then opens, and you choose **Update** there. **Please note** which of the two happens.
+
+**Not visible:** the app no longer asks Windows for the three permissions the Microsoft Store denied. Still in the build: the Game Bar widget (#378) and the old
+drawer's code (#379); both go after you've passed the pause screen (CZ).
 
 ## New in 0.28: pause screen, in-game shortcuts, Library rail and collections (#366–#372, #379–#381)
 

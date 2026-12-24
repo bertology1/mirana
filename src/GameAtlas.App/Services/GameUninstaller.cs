@@ -3,7 +3,6 @@ using GameAtlas.Core.Models;
 using GameAtlas.Core.Platform;
 using GameAtlas.Core.Stores;
 using Windows.ApplicationModel;
-using Windows.Management.Deployment;
 
 namespace GameAtlas.App.Services;
 
@@ -11,7 +10,7 @@ namespace GameAtlas.App.Services;
 public sealed record UninstallOutcome(bool Done, string Message, bool OfferStore = false);
 
 /// <summary>
-/// #264-#267: uninstalls Xbox, Steam and GOG games inside Game Atlas. Every path goes through
+/// #265-#267: uninstalls Steam and GOG games inside Game Atlas; Xbox games in Windows Settings (#373). Every path goes through
 /// <see cref="UninstallSafety"/> first, and everything removed is written to the crash log (no telemetry).
 /// </summary>
 public static class GameUninstaller
@@ -24,7 +23,7 @@ public static class GameUninstaller
         try { return Package.Current.Id.FamilyName; } catch (Exception) { return ""; }
     }
 
-    public static bool CanDoInApp(Game game) => game.Store is StoreId.Xbox or StoreId.Steam or StoreId.Gog;
+    public static bool CanDoInApp(Game game) => game.Store is StoreId.Steam or StoreId.Gog;
 
     private static IReadOnlyList<string> Protected() => UninstallSafety.ProtectedFolders(
     [
@@ -37,74 +36,6 @@ public static class GameUninstaller
     {
         try { return Package.Current.InstalledLocation.Path; } catch (Exception) { return null; }
     }
-
-    // ---------------------------------------------------------------- Xbox (#263, #264)
-
-    /// <summary>The game's installed package, verified (#263): its family or its folder, never Game Atlas's own.</summary>
-    public static Task<PackageInfo?> FindXboxPackageAsync(Game game) => Task.Run(() =>
-    {
-        try
-        {
-            var pm = new PackageManager();
-            IEnumerable<Package> found = XboxUninstall.IsFamilyName(game.StoreGameId)
-                ? pm.FindPackagesForUser("", game.StoreGameId)
-                : [];
-            var list = found.Select(Info).Where(p => p is not null).Select(p => p!).ToList();
-            if (XboxUninstall.Pick(list, game, OwnFamily) is { } byFamily) return byFamily;
-            // The computed family name was wrong: look for the package installed in the game's folder.
-            return XboxUninstall.Pick(pm.FindPackagesForUser("").Select(Info).Where(p => p is not null).Select(p => p!), game, OwnFamily);
-        }
-        catch (Exception ex)
-        {
-            CrashLog.Write("Uninstall", ex);
-            return null;
-        }
-    });
-
-    private static PackageInfo? Info(Package p)
-    {
-        try
-        {
-            string? path = null;
-            try { path = p.InstalledLocation?.Path; } catch (Exception) { }
-            return new PackageInfo(p.Id.FamilyName, p.Id.FullName, path, p.IsFramework, p.IsResourcePackage, p.IsBundle);
-        }
-        catch (Exception) { return null; }
-    }
-
-    /// <summary>Removes the package for this user, with progress (0-1).</summary>
-    public static async Task<UninstallOutcome> RemoveXboxAsync(Game game, PackageInfo package, IProgress<double> progress)
-    {
-        if (string.Equals(package.FamilyName, OwnFamily, StringComparison.OrdinalIgnoreCase))
-            return new(false, "That's Game Atlas, not the game: nothing was removed");
-        CrashLog.Note("Uninstall", $"{game.Title}: removing package {package.FullName}");
-        try
-        {
-            var op = new PackageManager().RemovePackageAsync(package.FullName);
-            op.Progress = (_, p) => progress.Report(Math.Clamp(p.percentage / 100.0, 0, 1));
-            var result = await op;
-            if (result.IsRegistered || result.ExtendedErrorCode is { } e && e.HResult != 0)
-            {
-                CrashLog.Note("Uninstall", $"{game.Title}: Windows refused (0x{result.ExtendedErrorCode?.HResult:X8}) {result.ErrorText}");
-                return new(false, WindowsReason(result.ExtendedErrorCode?.HResult ?? 0), OfferStore: true);
-            }
-            CrashLog.Note("Uninstall", $"{game.Title}: package removed");
-            return new(true, $"{game.Title} was uninstalled");
-        }
-        catch (Exception ex)
-        {
-            CrashLog.Write("Uninstall", ex);
-            return new(false, WindowsReason(ex.HResult), OfferStore: true);
-        }
-    }
-
-    private static string WindowsReason(int hr) => (uint)hr switch
-    {
-        0x80073D02 => "The game is still running. Close it and try again",
-        0x80073D19 or 0x80070005 => "Windows didn't allow Game Atlas to remove it",
-        0x80073CFA => "Windows couldn't remove it",
-        _ => $"Windows couldn't remove it (0x{hr:X8})",
-    };
 
     // ---------------------------------------------------------------- Steam (#265)
 

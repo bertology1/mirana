@@ -192,7 +192,7 @@ public sealed partial class MainWindow
         foreach (var (id, (game, outcome)) in _lsOutcomes.ToList())
         {
             _lsOutcomes.TryRemove(id, out _);
-            if (!ok) { _lsNotes[id] = WriteFailed; continue; }
+            if (!ok) { _lsNotes[id] = result == LsWriteResult.PrivateCopy ? "Windows kept the change away from Lossless Scaling" : WriteFailed; continue; }
             pending.Remove(id);
             _lsNotes.Remove(id);
             switch (outcome.Outcome)

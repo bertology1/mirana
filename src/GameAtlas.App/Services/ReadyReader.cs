@@ -1,8 +1,8 @@
+using GameAtlas.Core.Navigation;
 using System.Diagnostics;
 using GameAtlas.Core.Handheld;
 using GameAtlas.Core.Stores;
 using Microsoft.Win32;
-using Windows.Management.Deployment;
 
 namespace GameAtlas.App.Services;
 
@@ -167,12 +167,15 @@ public static class ReadyReader
     /// <summary>The device maker's app (Armoury Crate, Legion Space, MSI Center M); false when it isn't installed.</summary>
     public static async Task<bool> OpenMakerAppAsync()
     {
-        string[] names = ["ArmouryCrate", "LegionSpace", "LegionGo", "MSICenter", "MSI.Center"];
         try
         {
-            var packages = await Task.Run(() => new PackageManager().FindPackagesForUser("").ToList());
-            var match = packages.FirstOrDefault(p => names.Any(n => p.Id.Name.Contains(n, StringComparison.OrdinalIgnoreCase)));
-            if (match is not null && (await match.GetAppListEntriesAsync()).FirstOrDefault() is { } entry && await entry.LaunchAsync()) return true;
+            // #375: found in Windows' own app list and opened through it, like any app in the Start menu.
+            if (await Task.Run(() => StartMenuItems.MakerApp(AppsFolder.List())) is { } app)
+            {
+                CrashLog.Note("Open maker app", app.Name);
+                using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("explorer.exe", $@"shell:AppsFolder\{app.Id}") { UseShellExecute = true });
+                return true;
+            }
         }
         catch (Exception ex) { CrashLog.Write("Open maker app", ex); }
         return false;

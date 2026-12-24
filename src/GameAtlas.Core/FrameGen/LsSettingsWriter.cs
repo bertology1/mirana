@@ -16,6 +16,8 @@ public enum LsWriteResult
     LsBusy,
     /// <summary>The write failed; the original file is in place.</summary>
     Failed,
+    /// <summary>#374: Windows redirected the write to the package's private copy; LS's own file is unchanged.</summary>
+    PrivateCopy,
 }
 
 /// <summary>
@@ -37,7 +39,7 @@ public enum LsWriteStep { Gate, Lock, StopLs, Backup, Edit, Write, Verify, Resta
 /// <summary>
 /// The one way Game Atlas changes Lossless Scaling's Settings.xml (#125). LS reads the file only when it starts, keeps
 /// no backup and is known to wipe it, so every write can fail at any step and leave the file as it was:
-/// gate → lock → stop LS → back up → edit → write a temp file and swap it in → re-read and check → start LS again.
+/// gate → lock → stop LS → back up → edit → overwrite the file in place (#374) → re-read and check → start LS again.
 /// A failed check puts the backup back. Only the parts the edit touches change; the rest stays byte for byte.
 /// </summary>
 public sealed class LsSettingsWriter(string settingsPath, string backupDir, Func<Version> lsVersion, ILsProcess ls)
@@ -90,14 +92,14 @@ public sealed class LsSettingsWriter(string settingsPath, string backupDir, Func
                 var bytes = file.Encode(file.Render(doc!));
 
                 Step?.Invoke(LsWriteStep.Write);
-                if (!await WriteAtomicallyAsync(bytes, ct)) return LsWriteResult.Failed;
+                if (await OverwriteAsync(bytes, backup, ct) is var written && written != LsWriteResult.Applied) return written;
 
                 Step?.Invoke(LsWriteStep.Verify);
                 var check = LsSettingsReader.Read(settingsPath, lsVersion(), allowUntested: true);
                 if (check.Gate != LsWriteGate.Writable)
                 {
                     Log?.Invoke($"Verification failed ({check.Problem}); restoring {Path.GetFileName(backup)}");
-                    File.Copy(backup, settingsPath, overwrite: true);
+                    PutBack(backup);
                     return LsWriteResult.Failed;
                 }
                 return LsWriteResult.Applied;
@@ -137,8 +139,9 @@ public sealed class LsSettingsWriter(string settingsPath, string backupDir, Func
             if (wasRunning && !await ls.StopAsync(StopGrace, ct)) return LsWriteResult.LsBusy;
             try
             {
-                if (File.Exists(settingsPath)) Backup(); // the damaged file too, in case it matters to someone
-                return await WriteAtomicallyAsync(await File.ReadAllBytesAsync(backup, ct), ct) ? LsWriteResult.Applied : LsWriteResult.Failed;
+                if (!File.Exists(settingsPath)) { Log?.Invoke("There's no Settings.xml to restore: start Lossless Scaling once"); return LsWriteResult.Failed; }
+                var bytes = await File.ReadAllBytesAsync(backup, ct);
+                return await OverwriteAsync(bytes, Backup(), ct); // the damaged file is kept too, in case it matters to someone
             }
             finally { if (wasRunning) await ls.StartAsync(CancellationToken.None); }
         }
@@ -189,32 +192,89 @@ public sealed class LsSettingsWriter(string settingsPath, string backupDir, Func
         return name.Length > 16 && int.TryParse(name[16..], out var n) ? t.AddTicks(n) : t;
     }
 
-    /// <summary>A temp file in the same folder, then File.Replace; three tries 200 ms apart while the file is in use.</summary>
-    private async Task<bool> WriteAtomicallyAsync(byte[] bytes, CancellationToken ct)
+    /// <summary>
+    /// #374: the bytes over the file that is there: no temp file and no swap, which Windows would keep in the package's
+    /// private copy of AppData where LS never looks. Three tries 200 ms apart while the file is in use. A missing file is
+    /// never created. When it can't be finished, <paramref name="backup"/> is written back.
+    /// </summary>
+    private async Task<LsWriteResult> OverwriteAsync(byte[] bytes, string? backup, CancellationToken ct)
     {
-        var temp = settingsPath + ".gameatlas.tmp";
         for (var attempt = 1; ; attempt++)
         {
+            var started = false;
             try
             {
-                await File.WriteAllBytesAsync(temp, bytes, ct);
-                if (File.Exists(settingsPath)) File.Replace(temp, settingsPath, destinationBackupFileName: null);
-                else File.Move(temp, settingsPath);
-                return true;
+                using (var file = new FileStream(settingsPath, FileMode.Open, FileAccess.Write, FileShare.Read))
+                {
+                    started = true;
+                    file.Write(bytes);
+                    file.SetLength(bytes.Length);
+                    file.Flush(flushToDisk: true);
+                }
+                if (PrivateCopy is not { } copy || !File.Exists(copy)) return LsWriteResult.Applied;
+                Log?.Invoke("Windows kept the change in Game Atlas's private copy; Lossless Scaling's own file is unchanged");
+                SetPrivateCopyAside();
+                return LsWriteResult.PrivateCopy;
             }
-            catch (IOException e) when (attempt < 3)
+            catch (IOException e) when (attempt < 3 && e is not (FileNotFoundException or DirectoryNotFoundException))
             {
                 Log?.Invoke($"Settings.xml is in use ({e.Message}); trying again");
-                await Task.Delay(RetryDelay, ct);
+                await Task.Delay(RetryDelay, started ? CancellationToken.None : ct); // half written: it's always finished or put back
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 Log?.Invoke($"Couldn't write Settings.xml: {e.Message}");
-                try { File.Delete(temp); } catch (IOException) { }
-                return false;
+                if (started && backup is not null) PutBack(backup);
+                return LsWriteResult.Failed;
             }
         }
     }
+
+    private void PutBack(string backup)
+    {
+        try
+        {
+            var bytes = File.ReadAllBytes(backup);
+            using var file = new FileStream(settingsPath, FileMode.Open, FileAccess.Write, FileShare.Read);
+            file.Write(bytes);
+            file.SetLength(bytes.Length);
+            file.Flush(flushToDisk: true);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log?.Invoke($"Couldn't restore {Path.GetFileName(backup)}: {e.Message}"); }
+    }
+
+    /// <summary>
+    /// Where Windows keeps this package's own version of Settings.xml when a write is redirected; null outside a package.
+    /// Game Atlas would read it instead of the real file.
+    /// </summary>
+    public string? PrivateCopy { get; init; }
+
+    /// <summary>The private copy for a package's data folder (…\Packages\family\LocalState); null for any other folder.</summary>
+    public static string? PrivateCopyFor(string dataDir)
+    {
+        var state = Path.TrimEndingDirectorySeparator(dataDir);
+        return Path.GetFileName(state).Equals("LocalState", StringComparison.OrdinalIgnoreCase) && Path.GetDirectoryName(state) is { } package
+            ? Path.Combine(package, "LocalCache", "Local", "Lossless Scaling", "Settings.xml") : null;
+    }
+
+    /// <summary>
+    /// A private copy left by an earlier build moves to the backups, so Game Atlas and Lossless Scaling see the same file
+    /// again. True when there was one.
+    /// </summary>
+    public static bool SetPrivateCopyAside(string? copy, string backupDir, Action<string>? log)
+    {
+        if (copy is null || !File.Exists(copy)) return false;
+        try
+        {
+            Directory.CreateDirectory(backupDir);
+            File.Move(copy, Path.Combine(backupDir, $"Private-{DateTime.Now:yyyyMMdd-HHmmss}.xml"), overwrite: true);
+            log?.Invoke("Game Atlas had a private copy of Settings.xml that Lossless Scaling never read; it's now with the backups");
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { log?.Invoke($"The private copy of Settings.xml couldn't be moved: {e.Message}"); }
+        return true;
+    }
+
+    private void SetPrivateCopyAside() => SetPrivateCopyAside(PrivateCopy, backupDir, Log);
 
     /// <summary>
     /// One writer at a time across processes (Game Atlas and the Helper, #131): a lock file opened with no sharing. Not a

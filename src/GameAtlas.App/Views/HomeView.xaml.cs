@@ -57,7 +57,7 @@ public sealed partial class HomeView : UserControl, IInputView
     /// <summary>What <see cref="_square"/> is becoming (during the cross-fade it's already the new value).</summary>
     private bool _squareTarget;
     private bool _shapeKnown;
-    private double _left = 80;
+    private double _left = 224, _right = 64;
     private double _scale = 1; // viewport factor for display sizes (logo box, title): 1 at 1080p
     private string? _logoSource;
     /// <summary>#336: the game whose logo is being cut out of its key art.</summary>
@@ -109,7 +109,8 @@ public sealed partial class HomeView : UserControl, IInputView
         // shadow layer reaches 40 px past the card, so with a 40 px capture margin a tile that crosses the edge had its
         // layer cut at the capture border. The sides now reach a whole tile (the largest, focused, plus its shadow) past
         // each end, so any tile that crosses the screen edge is captured whole; anything cut lies off the screen.
-        _rowFade = EdgeFade.AttachRow(CarouselHost, overflow: 64, sides: RowCaptureSide);
+        _rowFade = EdgeFade.AttachRow(CarouselHost, overflow: 64, sides: RowCaptureSide,
+            lead: () => Math.Max(0, _left - Math.Round((TileGrid.Glow + TileGrid.GlowSpread) * _scale) - EdgeFade.Side)); // #384: clear of the focused tile's glow
         // #351: the wall's tiles fade out under the strip and above the hint bar while there's more to scroll, instead of
         // being cut by a hard line where Home meets the top and bottom bars.
         // #359: 120 px at both edges, the same at the top as at the bottom.
@@ -342,11 +343,12 @@ public sealed partial class HomeView : UserControl, IInputView
             case Zone.Row:
                 switch (action)
                 {
+                    case GameAction.Left when _index == 0: SidebarFocus.Request(); break; // #382
                     case GameAction.Left: Move(-1); break;
                     case GameAction.Right: Move(1); break;
                     case GameAction.Down when _actions.Count > 0: sounds.Play(UiSound.Move); SetZone(Zone.Actions); break;
                     case GameAction.Down: sounds.Play(UiSound.Bump); break;
-                    case GameAction.Up: TopBarFocus.Request(); break; // #164: the cog and the picture
+                    case GameAction.Up: sounds.Play(UiSound.Bump); break;
                     case GameAction.A when Selected is { } game: Motion.PressFeedback(_tiles[_index]); LaunchRequested?.Invoke(game); break;
                     case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
                     case GameAction.B:
@@ -360,6 +362,7 @@ public sealed partial class HomeView : UserControl, IInputView
             case Zone.Actions:
                 switch (action)
                 {
+                    case GameAction.Left when _actionIndex == 0: SidebarFocus.Request(); break; // #382
                     case GameAction.Left or GameAction.Right:
                         var next = Math.Clamp(_actionIndex + (action == GameAction.Left ? -1 : 1), 0, _actions.Count - 1);
                         sounds.Play(next == _actionIndex ? UiSound.Bump : UiSound.Move);
@@ -446,9 +449,6 @@ public sealed partial class HomeView : UserControl, IInputView
     /// 24 px apart at 1080p; the focused tile grows to 1.08 into room left for it. Details start ~46 px below the
     /// tile; the logo box is 640×170 at 1080p. Runs on resize only, never on selection changes.
     /// </summary>
-    /// <summary>Home's left and right content margin: the shared page margin (#152), so the row lines up with the tabs.</summary>
-    internal static double Inset(double width) => PageLayout.Margin;
-
     private void Layout()
     {
         if (ActualWidth <= 0 || XamlRoot is null)
@@ -458,7 +458,7 @@ public sealed partial class HomeView : UserControl, IInputView
         }
         var vw = XamlRoot.Size.Width;
         var vh = XamlRoot.Size.Height;
-        PageLayout.Update(vh);
+        PageLayout.Update(vw, vh);
         _scale = Math.Clamp(vh / 1080, 0.7, 1.4);
         if (_square)
         {
@@ -473,7 +473,7 @@ public sealed partial class HomeView : UserControl, IInputView
             _tileH = Math.Round(Math.Clamp(Math.Min(vh * share, vw * 0.24), 180, 440));
             _tile = Math.Round(_tileH / 1.5);
         }
-        _left = Inset(vw);
+        (_left, _right) = (PageLayout.Left, PageLayout.Margin); // #384: beside the sidebar
         ArrangeLayout(vw); // #331
         // Room round the tile for the focus scale, the ring and the soft glow (28 px blur + 2 px spread, #94), so the
         // row and the top bar never cut the glow off.
@@ -502,7 +502,7 @@ public sealed partial class HomeView : UserControl, IInputView
         DetailsPanel.Spacing = _detailsSpacing;
         // #148: a 180 px logo area, the logo centred in it vertically.
         // #348: Stage Left's details have the left 1/3 less the margins.
-        var detailsWidth = IsStage ? Math.Max(240, StageSplit(vw) - _left - Math.Round(32 * _scale)) : vw - 2 * _left;
+        var detailsWidth = IsStage ? Math.Max(240, StageSplit(vw) - _left - Math.Round(32 * _scale)) : vw - _left - _right;
         _logoBox = IsStage
             // #348: Stage Left's logo fits within 520 × 200 px (at 1080p).
             ? new Windows.Foundation.Size(Math.Round(Math.Min(520 * _scale * DetailsBoost, detailsWidth)), Math.Round(200 * _scale * DetailsBoost))
@@ -544,8 +544,8 @@ public sealed partial class HomeView : UserControl, IInputView
         var footlights = _layout == HomeLayout.Footlights;
         // #331 Footlights: the details start on the content line and must stay clear of the row at the bottom.
         // #348 Stage Left: from the content line, on the left 1/3 (the grid has the rest).
-        var stageRight = IsStage && XamlRoot is { } xr ? xr.Size.Width - StageSplit(xr.Size.Width) + Math.Round(32 * _scale) : _left;
-        DetailsPanel.Margin = footlights || IsStage ? new Thickness(_left, PageLayout.ContentY, stageRight, 0) : new Thickness(_left, _topGap, _left, 0);
+        var stageRight = IsStage && XamlRoot is { } xr ? xr.Size.Width - StageSplit(xr.Size.Width) + Math.Round(32 * _scale) : _right;
+        DetailsPanel.Margin = footlights || IsStage ? new Thickness(_left, PageLayout.ContentY, stageRight, 0) : new Thickness(_left, _topGap, _right, 0);
         // #284: on a short screen the sessions caption gives way rather than run into the hint bar.
         var room = IsStage
             ? root.RowDefinitions[0].ActualHeight + root.RowDefinitions[1].ActualHeight - PageLayout.ContentY - _bottomGap
@@ -596,7 +596,7 @@ public sealed partial class HomeView : UserControl, IInputView
             _tiles[i].Translation = new Vector3((float)shift, 0, 0);
         }
         var step = _tile + Track.Spacing;
-        var visible = ActualWidth - 2 * _left;
+        var visible = ActualWidth - _left - _right;
         var content = _tiles.Count * step - Track.Spacing + 2 * room;
         var maxShift = Math.Max(0, content - visible);
         // The focused tile's own edge (not its extra room) lines up with the left inset.
@@ -930,7 +930,8 @@ public sealed partial class HomeView : UserControl, IInputView
             // #307: a game from Other platforms names its program first.
             case Zone.Row when Selected?.Other is { } other: Hints.SetHints(("", GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.OpensWith(other)),
                 ("Y", "Search"), ("X", "Game options"), ("A", "Play")); break;
-            default: Hints.SetHints(("Y", "Search"), ("X", "Game options"),
+            // #382: on the first game, ◀ opens the sidebar.
+            default: Hints.SetHints(_index == 0 && !IsWall ? ("◀", "Sidebar") : ("", ""), ("Y", "Search"), ("X", "Game options"),
                 ("A", Selected is { IsInstalled: false } ? "Install" : "Play")); break;
         }
     }

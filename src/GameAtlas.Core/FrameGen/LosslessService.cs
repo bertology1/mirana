@@ -19,6 +19,7 @@ public sealed class LosslessService : ILsProcess
     public static Action<string, Exception>? Error { get; set; }
 
     private readonly string _backupDir;
+    private readonly string? _privateCopy;
     private readonly string _localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
     private readonly SemaphoreSlim _refresh = new(1, 1);
     private LsSettingsWriter? _writer;
@@ -26,6 +27,7 @@ public sealed class LosslessService : ILsProcess
     public LosslessService(string dataDir)
     {
         _backupDir = Path.Combine(dataDir, "ls-backups");
+        _privateCopy = LsSettingsWriter.PrivateCopyFor(dataDir);
         _focusFile = Path.Combine(dataDir, LsTask.FocusFileName);
     }
 
@@ -59,6 +61,7 @@ public sealed class LosslessService : ILsProcess
                         Note?.Invoke("Lossless Scaling", $"Not installed (looked in {located} ms)");
                     return LsStatus.NotInstalled;
                 }
+                LsSettingsWriter.SetPrivateCopyAside(_privateCopy, _backupDir, m => Note?.Invoke("LS settings", m)); // #374
                 var read = LsSettingsReader.Read(install.SettingsPath, install.FileVersion, AllowUntested);
                 var (xml, missing) = QueryTask();
                 // #123: only a task Windows says is missing, or one that starts another exe, needs the setup again. When
@@ -75,6 +78,7 @@ public sealed class LosslessService : ILsProcess
                 _writer = new LsSettingsWriter(i.SettingsPath, _backupDir, () => i.FileVersion, this)
                 {
                     AllowUntested = AllowUntested,
+                    PrivateCopy = _privateCopy,
                     Log = m => Note?.Invoke("LS settings", m),
                 };
             else _writer = null;

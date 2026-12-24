@@ -70,7 +70,7 @@ public sealed class InputRouter
     private Action<GameAction>? _capture;
     private long _ignoreUntil;
 
-    /// <summary>#292: Ctrl+, opens Settings (the cog in the top bar).</summary>
+    /// <summary>#292: Ctrl+, opens Settings (in the sidebar).</summary>
     public event Action? SettingsRequested;
 
     /// <summary>#292: Page Up (-1) and Page Down (+1) scroll the page.</summary>

@@ -341,7 +341,7 @@ public sealed partial class MainWindow
         // The page and top bar: a XAML storyboard, stopped and put back (#32: a composition reset didn't hold on them).
         _pageMotion?.Stop();
         _pageMotion = null;
-        foreach (var e in new FrameworkElement[] { Pages, TopBar })
+        foreach (var e in new FrameworkElement[] { Pages, TopBar, Sidebar })
         {
             e.Opacity = 1;
             if (e.RenderTransform is TranslateTransform t) t.Y = 0;
@@ -375,7 +375,7 @@ public sealed partial class MainWindow
         _pageMotion?.Pause();
         var board = new Storyboard();
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        foreach (var e in new FrameworkElement[] { Pages, TopBar })
+        foreach (var e in new FrameworkElement[] { Pages, TopBar, Sidebar })
         {
             if (e.RenderTransform is not TranslateTransform) e.RenderTransform = new TranslateTransform();
             var fade = new DoubleAnimation { To = opacity, Duration = duration, BeginTime = delay, EasingFunction = ease };

@@ -131,6 +131,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         StyleText();
         TypeScale.Changed += () => { StyleText(); BuildRail(); ShowCategory(_category, keepFocus: true); };
         SizeChanged += (_, e) => Fit(e.NewSize.Width);
+        PageLayout.Changed += () => Fit(ActualWidth);
         UpdateRail();
     }
 
@@ -141,7 +142,7 @@ public sealed partial class SettingsView : UserControl, IInputView
     }
 
     /// <summary>
-    /// The page reaches up into the top bar's row so "Settings" sits where Home and Library sit: the band is the top
+    /// The page reaches up into the top bar's row so "Settings" sits in it: the band is the top
     /// bar's height, and the title is centred in it below the bar's top padding.
     /// </summary>
     public void SetTitleBand(double height, double topPadding, double bottomPadding)
@@ -180,18 +181,12 @@ public sealed partial class SettingsView : UserControl, IInputView
     }
 
     /// <summary>
-    /// LB/RB switch category anywhere. On the rail: Up/Down choose a category, A or Right go into it, B leaves
-    /// Settings. In a category: its rows take the input, Left on a row with nothing to change and B go back to the rail.
+    /// LB/RB switch pages, as everywhere (#382). On the rail: Up/Down choose a category, A or Right go into it, Left
+    /// opens the sidebar, B leaves Settings. In a category: its rows take the input, Left on a row with nothing to change and B go back to the rail.
     /// </summary>
     public void OnAction(GameAction action)
     {
         var sounds = App.Services.Sounds;
-        if (action is GameAction.LB or GameAction.RB)
-        {
-            sounds.Play(UiSound.Page);
-            ShowCategory((_category + (action == GameAction.RB ? 1 : -1) + Categories.Length) % Categories.Length);
-            return;
-        }
         if (!_inPane)
         {
             switch (action)
@@ -201,6 +196,7 @@ public sealed partial class SettingsView : UserControl, IInputView
                     sounds.Play(next == _category ? UiSound.Bump : UiSound.Move);
                     if (next != _category) ShowCategory(next);
                     break;
+                case GameAction.Left: SidebarFocus.Request(); break; // #382
                 case GameAction.A or GameAction.Right:
                     sounds.Play(UiSound.Confirm);
                     _inPane = true;
@@ -398,7 +394,7 @@ public sealed partial class SettingsView : UserControl, IInputView
 
     private void UpdateHints()
     {
-        if (!_inPane) Hints.SetHints(("B", "Back"), ("A", "Select"));
+        if (!_inPane) Hints.SetHints(("◀", "Sidebar"), ("B", "Back"), ("A", "Select"));
         else if (_category == 0 && _paneItems.ElementAtOrDefault(_paneIndex)?.Hint is { } hint)
             Hints.SetHints(("◀▶", "Change"), ("B", "Categories"), ("A", hint));
         else if (List.Focused is { SecondaryHint: { } x } focused)
@@ -416,20 +412,19 @@ public sealed partial class SettingsView : UserControl, IInputView
         PaneTitle.FontSize = TypeScale.Scaled(32);
         PaneText.FontFamily = TypeScale.UiFont;
         PaneText.FontSize = TypeScale.Scaled(18);
-        RailHintText.FontFamily = TypeScale.UiFont;
-        RailHintText.FontSize = TypeScale.Scaled(15);
     }
 
-    /// <summary>64 px sides and a 380 px rail at full HD; 40 px and a narrower rail on smaller windows.</summary>
+    /// <summary>#384: from 224 px, beside the sidebar, with a 400 px rail at full HD; a narrower rail on smaller windows.</summary>
     private void Fit(double width)
     {
         if (width <= 0) return;
         var narrow = width < 1500;
         var side = narrow ? 40 : 64;
-        Body.Margin = new Thickness(side, narrow ? 12 : 20, side, 0);
-        PageTitle.Margin = new Thickness(side, PageTitle.Margin.Top, 0, 0);
-        RailColumn.Width = new GridLength(narrow ? 300 : 380);
-        GapColumn.Width = new GridLength(narrow ? 32 : 48);
+        var left = PageLayout.Left;
+        Body.Margin = new Thickness(left, narrow ? 12 : 20, side, 0);
+        PageTitle.Margin = new Thickness(left, PageTitle.Margin.Top, 0, 0);
+        RailColumn.Width = new GridLength(narrow ? 280 : 400);
+        GapColumn.Width = new GridLength(narrow ? 28 : 40);
     }
 
     private void BuildRail()
@@ -926,7 +921,7 @@ public sealed partial class SettingsView : UserControl, IInputView
             Section = "Sounds",
             Enabled = s.Sounds.Enabled,
             Value = $"{Math.Round(s.Sounds.Volume * 100)}%",
-            Help = "Left/right: 10% steps. LB/RB: 0% or 100%.",
+            Help = "Left/right: 10% steps.",
             Adjust = d =>
             {
                 var v = Math.Abs(d) >= 10 ? (d > 0 ? 1 : 0) : Math.Round(Math.Clamp(s.Sounds.Volume + d * 0.1, 0, 1), 1);
@@ -994,11 +989,11 @@ public sealed partial class SettingsView : UserControl, IInputView
         foreach (var row in ServiceRows()) yield return row;
 
         // #164: Game Atlas binds nothing to the device maker's buttons (Armoury Crate, Legion, MSI), with one exception:
-        // Library on a ROG Xbox Ally opens the in-game drawer, while a game runs (LibraryTakeover). Settings is the cog in the top bar; Game options stays on X.
-        yield return new OptionRow("buttonsSettings", "Settings: the cog in the top bar")
+        // Library on a ROG Xbox Ally opens the in-game drawer, while a game runs (LibraryTakeover). Settings is in the sidebar (#382); Game options stays on X.
+        yield return new OptionRow("buttonsSettings", "Pages and Settings: the sidebar")
         {
             Section = "Controls", Glyph = "\uE713",
-            Detail = "Press Up from the first row on any page, then A. Left and right move between the cog and your picture.",
+            Detail = $"Press Left from the first column on any page. Settings and your profile are at the bottom. {ControllerGlyphs.Label("LB")} and {ControllerGlyphs.Label("RB")} change pages from anywhere.",
         };
         // #361: the controllers Game Atlas sees now; an unknown one says "not supported yet" (its IDs are in the log).
         var pads = InputRouter.Current?.Connected ?? [];

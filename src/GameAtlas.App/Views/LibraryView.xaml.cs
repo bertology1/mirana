@@ -79,7 +79,6 @@ public sealed partial class LibraryView : UserControl, IInputView
         EdgeFade.Attach(Scroller, top: EdgeFade.GridFade, bottom: EdgeFade.GridFade, eased: true); // soft edges instead of hard cuts (#108); like Home's wall (#359)
         Scrim.OpacityTransition = new ScalarTransition { Duration = LibraryRailView.OpenTime };
         Rail.Chosen += i => ShowCategory(_items[i].Key, focusFirst: true);
-        Rail.ToggleRequested += () => { if (_zone == Zone.Rail) CloseRail(); else OpenRail(); };
         Rail.CreateRequested += () => { if (_zone != Zone.Rail) OpenRail(); Rail.FocusOn(LibraryRailView.Plus); UpdateHints(); Create(); };
         Rail.EditRequested += i => { if (_zone != Zone.Rail) OpenRail(); Rail.FocusOn(i); UpdateHints(); EditFocused(); };
         PageLayout.Changed += PlaceRows;
@@ -90,7 +89,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         Scroller.SizeChanged += (_, e) => { if (e.NewSize.Width != e.PreviousSize.Width) DispatcherQueue.TryEnqueue(PlaceRows); };
         ApplyType();
         TypeScale.Changed += () => { ApplyType(); _tileSize = 0; PlaceRows(); BuildChips(); BuildPlatformRow(); BuildHeading(); };
-        ControllerGlyphs.Changed += () => { if (EmptyCollection.Visibility == Visibility.Visible) BuildEmptyCollection(); };
+        ControllerGlyphs.Changed += () => { BuildHeading(); if (EmptyCollection.Visibility == Visibility.Visible) BuildEmptyCollection(); };
         UpdateHints();
     }
 
@@ -187,7 +186,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         switch (action)
         {
             case GameAction.Left when _index % Columns == 0:
-                if (!InputRouter.IsRepeat) OpenRail(); // a held press stops at the first column
+                SidebarFocus.Request(); // #382; a held press stops at the first column
                 break;
             case GameAction.Left: Move(_index - 1); break;
             case GameAction.Right: Move(_index + 1); break;
@@ -212,7 +211,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         }
     }
 
-    /// <summary>The platforms when there are any, then the chips, then the top bar (#164).</summary>
+    /// <summary>The platforms when there are any, then the chips.</summary>
     private void UpFromGrid()
     {
         if (InputRouter.IsRepeat) return; // holding ▲ to get to the top of a long list stops at the first row
@@ -232,9 +231,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         var sounds = App.Services.Sounds;
         switch (action)
         {
-            case GameAction.Left when focus == 0:
-                if (!InputRouter.IsRepeat) OpenRail();
-                break;
+            case GameAction.Left when focus == 0: SidebarFocus.Request(); break; // #382
             case GameAction.Left or GameAction.Right:
                 var next = Math.Clamp(focus + (action == GameAction.Left ? -1 : 1), 0, count - 1);
                 sounds.Play(next == focus ? UiSound.Bump : UiSound.Move);
@@ -244,7 +241,7 @@ public sealed partial class LibraryView : UserControl, IInputView
                 break;
             case GameAction.A: choose(); break;
             case GameAction.Up when _zone == Zone.Platforms: sounds.Play(UiSound.Move); FocusChips(); break;
-            case GameAction.Up: if (!InputRouter.IsRepeat) TopBarFocus.Request(); break;
+            case GameAction.Up: if (!InputRouter.IsRepeat) sounds.Play(UiSound.Bump); break;
             case GameAction.Down when _zone == Zone.Chips && _platforms.Count > 1:
                 sounds.Play(UiSound.Move);
                 _platformFocus = Math.Max(0, _platforms.ToList().FindIndex(p => p.Platform == _platform));
@@ -267,8 +264,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         {
             case GameAction.A: AddGames(); break;
             case GameAction.X when Current?.CollectionId is { } id: sounds.Play(UiSound.Open); EditCollectionRequested?.Invoke(id); break;
-            case GameAction.Left: if (!InputRouter.IsRepeat) OpenRail(); break;
-            case GameAction.Up: if (!InputRouter.IsRepeat) TopBarFocus.Request(); break;
+            case GameAction.Left: SidebarFocus.Request(); break; // #382
             case GameAction.B: sounds.Play(UiSound.Back); BackRequested?.Invoke(); break;
             default: sounds.Play(UiSound.Bump); break;
         }
@@ -310,6 +306,13 @@ public sealed partial class LibraryView : UserControl, IInputView
         AddToCollectionRequested?.Invoke(id);
     }
 
+    /// <summary>#383: the categories, the collections and +, over the dimmed grid: A on Library in the sidebar, or a tap on the heading.</summary>
+    public void OpenCategories() { if (_zone != Zone.Rail) OpenRail(); }
+
+    private void HeadingRow_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) { e.Handled = true; OpenCategories(); }
+    private void PreviousGlyph_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) { e.Handled = true; StepCategory(-1); }
+    private void NextGlyph_Tapped(object sender, Microsoft.UI.Xaml.Input.TappedRoutedEventArgs e) { e.Handled = true; StepCategory(+1); }
+
     private void OpenRail()
     {
         App.Services.Sounds.Play(UiSound.Open);
@@ -336,6 +339,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         Scrim.OpacityTransition = Motion.Allowed ? new ScalarTransition { Duration = LibraryRailView.OpenTime } : null;
         Scrim.Opacity = open ? 1 : 0;
         Scrim.IsHitTestVisible = open;
+        SidebarFocus.Cover(this, open); // the panel opens where the sidebar is
         if (Rail.IsOpen != open) Rail.Open(open, LibraryRail.IndexOf(_items, _filterKey));
         SetTileFocus(_index, true);
         BuildChips();
@@ -397,7 +401,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         Apply(keepSelection: false);
     }
 
-    /// <summary>#371: the rail at 56, the chips at 96 from the window's top, the heading at 164 and the grid at 244.</summary>
+    /// <summary>#371: the sidebar at 56 (#382), the chips at 96 from the window's top, the heading at 164 and the grid at 244.</summary>
     private void PlaceRows()
     {
         var width = Scroller.ActualWidth;
@@ -410,7 +414,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         var right = K(_layout.Margin);
         ChipRow.Margin = new Thickness(left - 7, PageLayout.PillsY - 7, right, 0); // 7: the chips' focus ring
         HeadingRow.Margin = new Thickness(left, K(17), right, 0);
-        HeadingName.MaxWidth = Math.Max(120, width - left - right - K(420));
+        HeadingName.MaxWidth = Math.Max(120, width - left - right - K(560));
         PlatformScroller.Margin = new Thickness(left - 7, K(9), right, 0);
         Rail.Margin = new Thickness(K(_layout.RailLeft), PageLayout.PillsY, 0, K(8));
         Repeater.Margin = new Thickness(left, PageLayout.Gap, 0, 32);
@@ -523,14 +527,14 @@ public sealed partial class LibraryView : UserControl, IInputView
     /// <summary>The prompts for what has the focus. A on a game that isn't installed hands off to its store's installer (#27).</summary>
     private void UpdateHints()
     {
-        const string categories = "Categories";
+        const string sidebar = "Sidebar";
         var sort = $"Sort: {LibraryGrid.Label(_sort)}";
         switch (_zone)
         {
             case Zone.Rail when Rail.Index == LibraryRailView.Plus: Hints.SetHints(("B", "Back to games"), ("A", "New collection")); return;
             case Zone.Rail when Rail.Index < _items.Count && _items[Rail.Index].CanEdit: Hints.SetHints(("X", "Edit collection"), ("B", "Back to games"), ("A", "Open")); return;
             case Zone.Rail: Hints.SetHints(("B", "Back to games"), ("A", "Open")); return;
-            case Zone.AddGames: Hints.SetHints(("◀", categories), ("X", "Edit collection"), ("B", "Home"), ("A", "Add games")); return;
+            case Zone.AddGames: Hints.SetHints(("◀", sidebar), ("X", "Edit collection"), ("B", "Home"), ("A", "Add games")); return;
             case Zone.Chips or Zone.Platforms:
                 if (OnUpdates) Hints.SetHints(("◀▶", "Move"), ("B", "Back to games"), ("A", "Show"));
                 else Hints.SetHints(("◀▶", "Move"), ("Y", sort), ("B", "Back to games"), ("A", "Show"));
@@ -538,7 +542,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         }
         if (_index < _shown.Count && IsAdd(_shown[_index]))
         {
-            Hints.SetHints(("◀", categories), ("Y", sort), ("B", "Home"), ("A", "Add a game"));
+            Hints.SetHints(("◀", sidebar), ("Y", sort), ("B", "Home"), ("A", "Add a game"));
             return;
         }
         var install = _index < _shown.Count && !_shown[_index].IsInstalled;
@@ -546,7 +550,7 @@ public sealed partial class LibraryView : UserControl, IInputView
         // #307: a game from Other platforms says which program it opens with.
         if (_index < _shown.Count && _shown[_index].Other is { } other)
             hints.Add(("", GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.OpensWith(other)));
-        hints.Add(("◀", categories));
+        hints.Add(("◀", sidebar));
         if (OnUpdates)
         {
             // #310: as in the mockup: A Update, Y Update all, X Game options, B Back.
@@ -562,6 +566,8 @@ public sealed partial class LibraryView : UserControl, IInputView
     private void BuildHeading()
     {
         if (Current is not { } item) return;
+        PreviousGlyph.Content = PadGlyph.Create("LT");
+        NextGlyph.Content = PadGlyph.Create("RT");
         // A store is its logo, never its name.
         var store = item.Kind == RailKind.Store ? item.Filter.Store : null;
         HeadingLogo.Content = store is { } s ? StoreIcons.Logo(s, TypeScale.Title) : null;

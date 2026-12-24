@@ -1,13 +1,13 @@
 namespace GameAtlas.Core.Navigation;
 
 /// <summary>
-/// #347: how many columns Home's Wall of Fame uses. Posters keep 7 across the page. Square tiles are as tall as a
-/// poster would be (so the wall keeps using the screen: 5 across at 1920 px), and get one more column at a time while
+/// #347: how many columns Home's Wall of Fame uses. Posters keep 6 across the page (7 until the sidebar, #384). Square tiles are as tall as a
+/// poster would be (so the wall keeps using the screen: 4 across at 1920 px), and get one more column at a time while
 /// fewer than 1⅓ rows fit the height (a short or tall screen, large text), so the next row always peeks in.
 /// </summary>
 public static class WallGrid
 {
-    public const int PosterColumns = 7, MaxColumns = 9;
+    public const int PosterColumns = 6, MaxColumns = 9;
     /// <summary>The 224 : 40 tile-to-gap rule, as in the Library's grid. #350: the gap is the tile spacing setting's (40 at Roomy), rows 1.2× that.</summary>
     private const double TileUnit = 224, GapUnit = 40;
     /// <summary>At least this many rows show, so the row after the last full one peeks in by about a third.</summary>
@@ -28,15 +28,16 @@ public static class WallGrid
     /// <summary>#348 Stage Left: a poster about 207 px wide (at 1080p), a square about 262 px (close to a poster's area).</summary>
     public const double StagePoster = 207, StageSquare = 262;
 
-    /// <summary>#348 Stage Left's details column: the left 1/3 of the screen, never under 600 px, never over half.</summary>
-    public const double StageMinDetails = 600;
+    /// <summary>#348 Stage Left's details column: the left 1/3 of the page beside the sidebar (#384), never under 536 px, never over half.</summary>
+    public const double StageMinDetails = 536;
 
-    /// <summary>#348: where Stage Left's grid starts: 640 px at 1920, 600 px at 1280 (the minimum), at most half the width.</summary>
-    public static double StageSplit(double width) => Math.Round(Math.Min(width / 2, Math.Max(StageMinDetails, width / 3)));
+    /// <summary>#348: where Stage Left's grid starts, with the page's content starting at <paramref name="left"/>: 789 px at 1920.</summary>
+    public static double StageSplit(double width, double left) =>
+        Math.Round(left + Math.Min((width - left) / 2, Math.Max(StageMinDetails, (width - left) / 3)));
 
     /// <summary>
-    /// #348: the columns of Stage Left's grid on the right 2/3: as many as keep the tiles near their size at this scale
-    /// (about 5 posters or 4 squares at 1920 × 1080), at least 2, and for square tiles one more while fewer than 1⅓
+    /// #348: the columns of Stage Left's grid on the rest: as many as keep the tiles near their size at this scale
+    /// (about 4 posters or 3 squares at 1920 × 1080), at least 2, and for square tiles one more while fewer than 1⅓
     /// rows fit, so the next row peeks in.
     /// </summary>
     public static int StageColumns(bool square, double width, double height, double scale, double pad = 0, double gapUnit = GapUnit)

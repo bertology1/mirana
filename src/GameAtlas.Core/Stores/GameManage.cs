@@ -14,16 +14,19 @@ public sealed record ManagePlan(string Uri, string Toast);
 /// </summary>
 public static class GameManage
 {
+    /// <summary>Windows Settings › Apps › Installed apps.</summary>
+    public const string InstalledApps = "ms-settings:appsfeatures";
+
     /// <summary>
-    /// The store's own uninstall, or null when there's nothing safe to open: an Xbox game whose package family name isn't
-    /// known (Windows would open Game Atlas's own page instead, #263).
+    /// The store's own uninstall. An Xbox game opens on its page in Windows Settings (#373); when its package family name
+    /// isn't known, the list of installed apps, as Windows would open Game Atlas's own page instead (#263).
     /// </summary>
-    public static ManagePlan? Uninstall(Game game, string ownFamily = "") => game.Store switch
+    public static ManagePlan Uninstall(Game game, string ownFamily = "") => game.Store switch
     {
         StoreId.Steam => new($"steam://uninstall/{game.StoreGameId}", "Finish in Steam: it asks you to confirm"),
         StoreId.Xbox => XboxUninstall.SettingsLink(game.StoreGameId, ownFamily) is { } link
             ? new(link, "Finish in Windows Settings: choose Uninstall")
-            : null,
+            : new(InstalledApps, $"Find {game.Title} in the list, then choose Uninstall"),
         StoreId.Epic => new("com.epicgames.launcher://library", $"Finish in Epic Games: {game.Title} › … › Uninstall"),
         StoreId.Gog => new($"goggalaxy://openGameView/{game.StoreGameId}", "Finish in GOG Galaxy: Manage installation › Uninstall"),
         _ => throw new ArgumentOutOfRangeException(nameof(game)),

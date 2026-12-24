@@ -27,15 +27,21 @@
             <TextBlock x:Name="SortText" Grid.Column="1" VerticalAlignment="Center" Tapped="SortText_Tapped" />
         </Grid>
 
-        <!-- #371: the category's name (a store's logo) and how many games it has. -->
-        <Grid x:Name="HeadingRow" Grid.Row="1" ColumnSpacing="18" HorizontalAlignment="Left">
+        <!-- #371: the category's name (a store's logo) and how many games it has, between LT and RT, which change it
+             (#383). A tap on it opens the categories. -->
+        <Grid x:Name="HeadingRow" Grid.Row="1" ColumnSpacing="14" HorizontalAlignment="Left" Background="Transparent"
+              Tapped="HeadingRow_Tapped">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <ContentControl x:Name="HeadingLogo" IsTabStop="False" VerticalAlignment="Center" />
-            <TextBlock x:Name="HeadingName" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
-            <TextBlock x:Name="HeadingCount" Grid.Column="1" VerticalAlignment="Bottom" />
+            <ContentControl x:Name="PreviousGlyph" IsTabStop="False" VerticalAlignment="Center" Tapped="PreviousGlyph_Tapped" />
+            <ContentControl x:Name="HeadingLogo" Grid.Column="1" IsTabStop="False" VerticalAlignment="Center" />
+            <TextBlock x:Name="HeadingName" Grid.Column="1" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+            <TextBlock x:Name="HeadingCount" Grid.Column="2" VerticalAlignment="Bottom" />
+            <ContentControl x:Name="NextGlyph" Grid.Column="3" IsTabStop="False" VerticalAlignment="Center" Tapped="NextGlyph_Tapped" />
         </Grid>
 
         <!-- #307: in Other platforms, its platforms ("All 169", "PS1 42"…), reached with ▲ from the first row. -->
@@ -68,7 +74,7 @@
         <!-- #372: a collection with nothing in it: one button. -->
         <StackPanel x:Name="EmptyCollection" Grid.Row="3" Spacing="16" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
 
-        <!-- The open rail dims everything but itself and the prompts. -->
+        <!-- The categories (#383), opened from Library in the sidebar or the heading: everything else dims. -->
         <Border x:Name="Scrim" Grid.RowSpan="4" Background="#8C06080C" Opacity="0" IsHitTestVisible="False" Tapped="Scrim_Tapped" />
         <controls:LibraryRailView x:Name="Rail" Grid.RowSpan="4" HorizontalAlignment="Left" VerticalAlignment="Stretch" />
 
