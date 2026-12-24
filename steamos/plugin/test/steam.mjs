@@ -39,7 +39,7 @@ globalThis.DFL = {
   fakeRenderComponent: (f) => { steam.hooksGone = true; const r = f({}); steam.hooksGone = false; return r; }, // as Decky's: an error leaves them gone
   showContextMenu: (m) => { steam.shown = m; steam.menu = [m.props.children].flat().map((i) => ({ name: i.props.children, now: i.props.selected, pick: i.props.onSelected })); },
   ToggleField: ({ label, checked, onChange }) => h('input', { type: 'checkbox', 'aria-label': label, checked, onChange: () => onChange(!checked) }),
-  ButtonItem: ({ label, description, children, onClick, disabled }) => h('div', null, label, h('button', { onClick, disabled }, children), description),
+  ButtonItem: ({ label, description, children, onClick, disabled, layout }) => h('div', { 'data-layout': layout ?? 'inline' }, label, h('button', { onClick, disabled }, children), description),
 };
 
 export function resetSteam(apps) {

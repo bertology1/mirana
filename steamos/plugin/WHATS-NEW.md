@@ -1,6 +1,6 @@
 # Game Atlas for SteamOS: what's in this build
 
-New: network, battery and time at the top right, one swipe between the pages, and the game's backdrop behind the Library. Fixed: the line above
+Fixed: the swipe between pages, and controls that overlapped in the settings panel. New: less space between the artworks. New: network, battery and time at the top right, one swipe between the pages, and the game's backdrop behind the Library. Fixed: the line above
 Steam's bottom bar. Fixed: SteamGridDB's change artwork choice is in the ☰ menu. New: no Play and Game page buttons on Home, and a sidebar that stays narrow. ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
 or 1.5m. Steam games only.
 
@@ -26,11 +26,25 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 
 Fixed in this build, please try first:
 
+- **The swipe between pages.** On Home press R1, then L1; then go the same way with the sidebar. The page moves up or down with a short blur
+  while the sidebar, backdrop, status and bottom bar stay still. Try all three pages in both directions. If nothing moves, or it stutters,
+  send us the line "For a bug report" at the bottom of the panel right after: it now tells how the last swipe went.
+- **Settings panel.** … › Decky › Game Atlas: Home layout, Text font, Text size and Hidden suggestions have their name above and a full-width
+  button below. Go down through every row with the D-pad, once with Bitcount and once with Inter: nothing overlaps, and no row is skipped.
+  Choose Stage Left to see Square artwork too.
+
+New in this build:
+
+- **Less space between artworks.** The gap is 16 px on every page, was 40. Look at all four Home layouts, For You and the Library: six in
+  a row as before, and larger. The game in focus stands out and isn't cut off. Hold Down in a large Library: it scrolls as smoothly as before.
+
+Fixed in 0.3.16:
+
 - **No line above the bottom bar.** Look just above Steam's button names on Home in all four layouts, in the Library and in For You, with a
   dark and a bright backdrop: one smooth fade, no line or edge. Scroll the Library: the tiles fade out just above the button names. If you
   still see a line, send us a screenshot and the line "For a bug report" at the bottom of the panel.
 
-New in this build:
+New in 0.3.16:
 
 - **Network, battery and time.** At the top right of Home, the Library and For You. Compare them with Steam's own (press the STEAM or …
   button). Plug the charger in: a bolt shows. Below 20 % on battery it turns red. In flight mode the network sign is struck

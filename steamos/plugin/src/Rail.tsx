@@ -1,8 +1,7 @@
 import { Focusable } from '@decky/ui';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Live, loadPhoto, openForYou, openHome, openLibrary, openProfile, openSettings, photo } from './steam';
-
-import { arrive, keepLeaving, leaveFor } from './swipe';
+import { arrive, leaveFor } from './swipe';
 
 export type PageId = 'home' | 'library' | 'foryou';
 // GamepadButton
@@ -79,9 +78,7 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
   const content = useRef<HTMLDivElement>(null);
   const leaving = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    const el = content.current!.parentElement!;
-    const stop = arrive(page, el, leaving.current!);
-    return () => { stop(); keepLeaving(el); };
+    return arrive(page, content.current!, leaving.current!);
   }, []);
   /** Where the focus was on the page. */
   const was = useRef<HTMLElement | null>(null);
@@ -136,7 +133,7 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
       </svg>
       <div ref={leaving} className="ga-leaving" aria-hidden="true" {...({ inert: '' } as object)} />
       <Focusable className="ga-content" preferredFocus>
-        <div ref={content} style={{ display: 'contents' }} onFocus={(e) => { was.current = e.target as HTMLElement; moved.current = performance.now(); inRail.current = false; }}>{children}</div>
+        <div ref={content} className="ga-moves" onFocus={(e) => { was.current = e.target as HTMLElement; moved.current = performance.now(); inRail.current = false; }}>{children}</div>
       </Focusable>
     </Focusable>
   );

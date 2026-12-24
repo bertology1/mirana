@@ -40,7 +40,7 @@ function Switch({ screen: { health, status, change } }: { screen: ScreenSwitch }
 
 /** For Decky's Install Plugin from URL, or another device. */
 function CopyLink({ link }: { link: string }) {
-  const el = useRef<HTMLDivElement>(null);
+  const el = useRef<HTMLSpanElement>(null);
   const [note, setNote] = useState('');
   const press = async () => {
     const done = await copy(link, el.current?.ownerDocument ?? document);
@@ -48,9 +48,7 @@ function CopyLink({ link }: { link: string }) {
   };
   return (
     <PanelSectionRow>
-      <div ref={el} style={{ overflowWrap: 'anywhere' }}>
-        <ButtonItem layout="below" onClick={() => void press()} description={note || 'The link to the newest build'}>Copy download link</ButtonItem>
-      </div>
+      <ButtonItem layout="below" onClick={() => void press()} description={<span ref={el} className="ga-words">{note || 'The link to the newest build'}</span>}>Copy download link</ButtonItem>
     </PanelSectionRow>
   );
 }
@@ -101,7 +99,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         {screens.map((s) => <Switch key={s.health.screen} screen={s} />)}
         {lost && <PanelSectionRow><div role="status" style={small}>For You is off until Steam restarts. {lost}</div></PanelSectionRow>}
         <PanelSectionRow>
-          <ButtonItem label="Home layout" onClick={() => settings.nextLayout()}>{LAYOUTS.find(([id]) => id === layout)![1]}</ButtonItem>
+          <ButtonItem layout="below" label="Home layout" onClick={() => settings.nextLayout()}>{LAYOUTS.find(([id]) => id === layout)![1]}</ButtonItem>
         </PanelSectionRow>
         {layout === 'stage' && (
           <PanelSectionRow>
@@ -110,17 +108,17 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         )}
         {hidden.length > 0 && (
           <PanelSectionRow>
-            <ButtonItem label="Hidden suggestions" description="Shows all of them again" onClick={() => settings.set({ hidden: [] })}>{`${hidden.length} hidden`}</ButtonItem>
+            <ButtonItem layout="below" label="Hidden suggestions" description="Shows all of them again" onClick={() => settings.set({ hidden: [] })}>{`${hidden.length} hidden`}</ButtonItem>
           </PanelSectionRow>
         )}
         <PanelSectionRow>
           <ToggleField label="Backdrop motion" description="Off on battery" checked={motion} onChange={(on: boolean) => settings.set({ motion: on })} />
         </PanelSectionRow>
         <PanelSectionRow>
-          <ButtonItem label="Text font" onClick={() => settings.set({ font: font === 'inter' ? 'bitcount' : 'inter' })}>{font === 'inter' ? 'Inter' : 'Bitcount'}</ButtonItem>
+          <ButtonItem layout="below" label="Text font" onClick={() => settings.set({ font: font === 'inter' ? 'bitcount' : 'inter' })}>{font === 'inter' ? 'Inter' : 'Bitcount'}</ButtonItem>
         </PanelSectionRow>
         <PanelSectionRow>
-          <ButtonItem label="Text size" onClick={() => settings.nextTextSize()}>{`${text}%`}</ButtonItem>
+          <ButtonItem layout="below" label="Text size" onClick={() => settings.nextTextSize()}>{`${text}%`}</ButtonItem>
         </PanelSectionRow>
       </PanelSection>
       <UpdateRows updates={updates} />

@@ -6,8 +6,8 @@ import { mostlySquare } from './shapes';
 
 export interface GridShape { columns: number; left: number; gapX: number; gapY: number; ratio: number; pad: number }
 /** Numbers of the 1920 × 1200 mockup, as are those in the styles. */
-export const SIX: GridShape = { columns: 6, left: 224, gapX: 40, gapY: 48, ratio: 1.5, pad: 36 };
-export const FOUR: GridShape = { columns: 4, left: 827, gapX: 41, gapY: 48, ratio: 1.504, pad: 64 };
+export const SIX: GridShape = { columns: 6, left: 224, gapX: 16, gapY: 16, ratio: 1.5, pad: 36 };
+export const FOUR: GridShape = { columns: 4, left: 827, gapX: 16, gapY: 16, ratio: 1.502, pad: 64 };
 const RIGHT = 66;
 
 /** Tile sizes on a page this large: the width left beside the sidebar is always filled. */

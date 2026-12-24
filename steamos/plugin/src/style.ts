@@ -5,21 +5,13 @@ export const css = `
 @font-face { font-family: 'GA Bitcount'; src: url(data:font/woff2;base64,${bitcount}) format('woff2'); }
 @font-face { font-family: 'GA Inter'; font-weight: 100 900; src: url(data:font/woff2;base64,${inter}) format('woff2'); }
 .ga-root { --u: min(100vw / 1920, 100vh / 1200); --foot: var(--gamepadui-current-footer-height, 40px); position: absolute; top: 0; left: 0; width: 100%; height: 100vh; box-sizing: border-box;
-  overflow: hidden; background: #10131c; color: #f4f7fa; font: 500 calc(var(--u) * 30 * var(--t)) / 1.4 'GA Inter', 'Motiva Sans', sans-serif; }
+  overflow: hidden; overflow: clip; background: #10131c; color: #f4f7fa; font: 500 calc(var(--u) * 30 * var(--t)) / 1.4 'GA Inter', 'Motiva Sans', sans-serif; }
 .ga-bitcount, .ga-panel.ga-bitcount * { font-family: 'GA Bitcount', 'GA Inter', 'Motiva Sans', sans-serif; }
 .ga-title { font: inherit; font-weight: 700; line-height: 1; margin: 0; }
 .ga-frame { position: absolute; inset: 0; }
 .ga-content { position: absolute; inset: 0; }
-.ga-leaving { position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
-.ga-leaving.ga-swipe { visibility: visible; animation: ga-leave .22s ease-in both; }
-.ga-content.ga-swipe { animation: ga-arrive .22s ease-out both; }
-.ga-down { --by: calc(var(--u) * 90); } .ga-up { --by: calc(var(--u) * -90); }
-.ga-content.ga-blurred { animation-name: ga-arrive, ga-clearing; } .ga-leaving.ga-blurred { animation-name: ga-leave, ga-blurring; }
-@keyframes ga-arrive { from { transform: translateY(var(--by)); opacity: 0; } }
-@keyframes ga-leave { to { transform: translateY(calc(var(--by) * -1)); opacity: 0; } }
-@keyframes ga-clearing { 0%, 24% { filter: url(#ga-blur-8); } 25%, 49% { filter: url(#ga-blur-4); } 50%, 74% { filter: url(#ga-blur-2); } 75%, 100% { filter: none; } }
-@keyframes ga-blurring { 0%, 24% { filter: none; } 25%, 49% { filter: url(#ga-blur-2); } 50%, 74% { filter: url(#ga-blur-4); } 75%, 100% { filter: url(#ga-blur-8); } }
-@keyframes ga-fade-in { from { opacity: 0; } } @keyframes ga-fade-out { to { opacity: 0; } }
+.ga-moves, .ga-leaving { position: absolute; inset: 0; }
+.ga-leaving, .ga-leaving * { pointer-events: none; }
 
 .ga-status { position: absolute; right: calc(var(--u) * 64); top: calc(var(--u) * 36); height: calc(var(--u) * 44); display: flex; align-items: center; gap: calc(var(--u) * 36); z-index: 2;
   pointer-events: none; white-space: nowrap; color: #f4f7fa; font-size: calc(var(--u) * 32 * (.8 + .2 * var(--t))); line-height: 1; text-shadow: 0 0 calc(var(--u) * 8) rgba(0,0,0,.7); }
@@ -94,7 +86,7 @@ export const css = `
 .ga-root:has(.ga-wall) .ga-shade { opacity: .75; }
 .ga-wall { background: rgba(8,11,16,.3); }
 .ga-stage { background: rgba(8,11,16,.15); }
-.ga-row { position: absolute; left: 0; right: 0; display: flex; gap: calc(var(--u) * 40); padding: calc(var(--u) * 40) calc(var(--u) * 64) calc(var(--u) * 40) calc(var(--u) * 224);
+.ga-row { position: absolute; left: 0; right: 0; display: flex; gap: calc(var(--u) * 16); padding: calc(var(--u) * 40) calc(var(--u) * 64) calc(var(--u) * 40) calc(var(--u) * 224);
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding: 0 calc(var(--u) * 80) 0 calc(var(--u) * 224); }
 .ga-row::-webkit-scrollbar { display: none; }
 .ga-row .ga-tile { width: calc(var(--u) * 224); height: calc(var(--u) * 336); }
@@ -122,6 +114,7 @@ export const css = `
 .ga-text { margin: 0; color: #e3e8ee; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 2.8em; }
 .ga-stage .ga-text { -webkit-line-clamp: 7; }
 .ga-big .ga-stage .ga-text { -webkit-line-clamp: 6; }
+.ga-panel [role=status], .ga-panel .ga-words { overflow-wrap: anywhere; }
 .ga-strip { position: absolute; left: calc(var(--u) * 224); right: calc(var(--u) * 504); top: calc(var(--u) * 70); color: #c9d2dc; line-height: 1.25; }
 .ga-strip > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ga-strip .ga-title { font-size: calc(var(--u) * 56 * (.7 + .3 * var(--t))); line-height: 1.2; color: #f4f7fa; }
@@ -168,8 +161,7 @@ export const css = `
 .ga-bar > i { grid-column: 1 / 3; }
 .ga-bar i { display: block; height: calc(var(--u) * 8); border-radius: 99px; background: #2a3342; }
 .ga-bar i i { background: #7fbee6; }
-@media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-art, .ga-picture, .ga-smoke i { animation: none; }
-  .ga-content.ga-swipe { animation: ga-fade-in .12s linear both; } .ga-leaving.ga-swipe { animation: ga-fade-out .12s linear both; } }
+@media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-art, .ga-picture, .ga-smoke i { animation: none; } }
 `;
 
 const ID = 'game-atlas-style';

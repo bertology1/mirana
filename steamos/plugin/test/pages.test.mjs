@@ -120,27 +120,92 @@ test('the status follows the internet, the cable and the 24-hour clock', async (
   steam.modules = null;
 });
 
-// ---- One swipe between pages (#400)
+test('every button in the panel has its name above it, with every row showing (#406)', async () => {
+  resetSteam(many(3));
+  localStorage.setItem('game-atlas.settings', JSON.stringify({ layout: 'stage', hidden: [{ appid: 1, tags: [] }] }));
+  plugin = await start();
+  const rows = [...document.querySelectorAll('#panel [data-layout]')];
+  assert.ok(['Home layout', 'Hidden suggestions', 'Text font', 'Text size', 'Check for updates', 'Copy download link', 'Make Home fail'].every((n) => rows.some((r) => r.textContent.includes(n))));
+  assert.deepEqual([...new Set(rows.map((r) => r.dataset.layout))], ['below']);
+});
+
+// ---- One swipe between pages (#400, #407)
+/** The browser's animations, as far as the swipe uses them. */
+function animations() {
+  const seen = [];
+  window.requestAnimationFrame = (f) => setTimeout(f, 10);
+  window.cancelAnimationFrame = clearTimeout;
+  window.HTMLElement.prototype.animate = function (frames, how) {
+    const a = { el: this, frames, how, state: 'running', pause() { a.state = 'paused'; }, cancel() { a.state = 'gone'; },
+      play() { a.state = 'running'; setTimeout(() => { if (a.state === 'running') a.onfinish?.(); }, how.duration); } };
+    seen.push(a);
+    return a;
+  };
+  return { seen, running: () => seen.filter((a) => a.state !== 'gone'), stop() { delete window.HTMLElement.prototype.animate; delete window.requestAnimationFrame; delete window.cancelAnimationFrame; } };
+}
+const travel = (a) => a.frames.map((f) => Math.sign(parseFloat(f.transform.slice(11)) || 0));
+
 test('a page of ours leaves and the next arrives in the direction of the sidebar, then nothing is left over', async () => {
   resetSteam(many(3));
-  plugin = await start();
-  await openHome();
-  await press(R1);
-  await leaveHome();
-  await openLibrary();
-  assert.ok($('.ga-content').matches('.ga-swipe.ga-down'));
-  assert.equal($('.ga-leaving.ga-swipe .ga-home .ga-tile').getAttribute('aria-label'), 'Game 1');
-  assert.ok($('.ga-content').contains(document.activeElement), 'the focus is on the new page at once');
-  await wait(300);
-  assert.equal($('.ga-swipe'), null);
-  assert.equal($('.ga-leaving').childElementCount, 0);
-  await act(() => $('.ga-lib').back());
-  await leaveHome();
-  await openHome();
-  assert.ok($('.ga-content').matches('.ga-swipe.ga-up'));
-  await leaveHome();
-  await openLibrary(); // not from one of our pages: no swipe
-  assert.equal($('.ga-swipe'), null);
+  const moves = animations();
+  try {
+    plugin = await start();
+    await openHome();
+    assert.equal(moves.seen.length, 0); // the first page just shows
+    await press(R1);
+    await leaveHome();
+    await openLibrary();
+    // Steam writes the class names of its focusable elements anew when the focus moves in: the swipe can't hang on those.
+    $('.ga-content').className = 'ga-content Panel Focusable gpfocuswithin';
+    const [page, old] = moves.running();
+    assert.ok(page.el.contains($('.ga-lib')) && !page.el.matches('.ga-content'));
+    assert.equal(old.el.querySelector('.ga-home .ga-tile').getAttribute('aria-label'), 'Game 1');
+    assert.deepEqual([travel(page), travel(old)], [[1, 0], [0, -1]]); // up from below
+    assert.ok(page.el.contains(document.activeElement), 'the focus is on the new page at once');
+    await wait(400);
+    assert.equal(moves.running().length, 0);
+    assert.equal($('.ga-leaving').childElementCount, 0);
+    await act(() => $('.ga-lib').back());
+    await leaveHome();
+    await openHome();
+    assert.deepEqual(travel(moves.running()[0]), [-1, 0]);
+    await wait(400);
+    await leaveHome();
+    await openLibrary(); // not from one of our pages: no swipe
+    assert.equal(moves.running().length, 0);
+  } finally { await leaveHome(); moves.stop(); }
+});
+
+test('a page that Steam builds twice in a row still swipes, with the old page', async () => {
+  resetSteam(many(3));
+  const moves = animations();
+  try {
+    plugin = await start();
+    await openHome();
+    await act(() => item('Library').click()); // from the sidebar this time
+    await leaveHome();
+    await openLibrary();
+    await leaveHome();
+    await openLibrary();
+    assert.equal(moves.running().length, 4);
+    assert.ok($('.ga-leaving .ga-home'));
+    await wait(400);
+    assert.equal($('.ga-leaving').childElementCount, 0);
+  } finally { await leaveHome(); moves.stop(); }
+});
+
+test('with reduced motion pages fade shortly, without moving', async () => {
+  resetSteam(many(3));
+  const moves = animations();
+  window.matchMedia = () => ({ matches: true });
+  try {
+    plugin = await start();
+    await openHome();
+    await press(R1);
+    await leaveHome();
+    await openLibrary();
+    assert.deepEqual(moves.running().map((a) => [a.how.duration, travel(a)]), [[120, [0, 0]], [120, [0, 0]]]);
+  } finally { await leaveHome(); moves.stop(); delete window.matchMedia; }
 });
 
 // ---- The Library's backdrop (#401)
