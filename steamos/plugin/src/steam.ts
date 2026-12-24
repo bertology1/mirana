@@ -157,6 +157,15 @@ export function heroes(g: SteamGame): string[] {
   ]);
 }
 
+/** The game's logo, the player's own first; from this device only, like the pictures above. */
+export function logos(g: SteamGame): string[] {
+  return addresses([
+    () => steam().appStore?.GetCustomLogoImageURLs?.(g),
+    () => (steam().appDetailsStore?.GetLogoImages?.(g)?.rgLogoImages ?? []).slice(0, 4),
+    () => `/assets/${g.appid}/logo.png`,
+  ]);
+}
+
 export const tagName = (tag: number): string => tryIt(() => String(steam().appStore.GetLocalizationForStoreTag(tag) ?? ''), '');
 export function genre(g: SteamGame): string {
   const tag = genreTag(g);

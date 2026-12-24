@@ -6,7 +6,7 @@ import type { SteamGame } from './games';
 import type { Health } from './health';
 import { settings } from './settings';
 import { Rail, type PageId } from './Rail';
-import { posters, type Live } from './steam';
+import { logos, posters, type Live } from './steam';
 import { addStyle } from './style';
 
 export const PREFERRED_CHILD = 4; // NavEntryPositionPreferences
@@ -58,9 +58,19 @@ export class Guard extends Component<{ steamScreen: ReactNode; health: Health; c
 }
 
 /** The first picture that loads, or `otherwise` when none does. */
-export function Picture({ urls, otherwise }: { urls: string[]; otherwise: ReactNode }) {
+export function Picture({ urls, alt = '', otherwise }: { urls: string[]; alt?: string; otherwise: ReactNode }) {
   const [at, setAt] = useState(0);
-  return at < urls.length ? <img src={urls[at]} alt="" draggable={false} decoding="async" onError={() => setAt(at + 1)} /> : <>{otherwise}</>;
+  return at < urls.length ? <img src={urls[at]} alt={alt} draggable={false} decoding="async" onError={() => setAt(at + 1)} /> : <>{otherwise}</>;
+}
+
+/** The focused game's name: its logo, or the name in text when it has none. */
+export function Name({ game }: { game: SteamGame }) {
+  const urls = useMemo(() => logos(game), [game.appid]);
+  return (
+    <h1 className="ga-name" aria-label={game.display_name}>
+      <Picture key={game.appid} urls={urls} alt={game.display_name} otherwise={<span className="ga-title">{game.display_name}</span>} />
+    </h1>
+  );
 }
 
 export interface TileProps {

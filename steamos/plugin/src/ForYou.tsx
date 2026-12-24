@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore }
 import { hours, when, type SteamGame } from './games';
 import type { Health } from './health';
 import { Backdrop, useRested } from './Home';
-import { Guard, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
+import { Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
 import { ourPages } from './Rail';
 import { mostPlayed, MIN_QUALIFYING, pickUpAgain, qualifying, suggest, type Played, type Suggestion } from './recommend';
 import { settings } from './settings';
@@ -39,7 +39,7 @@ function Suggestions({ all, onPicked }: { all: Suggestion[]; onPicked(g: SteamGa
         ))}
       </Focusable>
       <div className="ga-why">
-        <h2 className="ga-title">{now.game.display_name}</h2>
+        <Name game={now.game} />
         <p>{now.reason}</p>
         {shared.length > 0 && <p>Both are {list(shared)}</p>}
       </div>

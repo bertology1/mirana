@@ -1,7 +1,7 @@
 # Game Atlas for SteamOS: what's in this build
 
-Fixed: the directional buttons stopped working on the first poster and in the sidebar until you touched the screen. The rest is as in
-0.3.3: a sidebar, four Home layouts, For You, and Bitcount for all of Game Atlas's text. Steam games only.
+New: the focused game's logo stands in place of its name, on Home and in For You. Fixed in 0.3.4: the directional buttons stopped
+working on the first poster and in the sidebar until you touched the screen. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
 
@@ -23,7 +23,11 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-Fixed in this build, please try first: restart Steam and don't touch the screen. On Home, move with the directional buttons: Right and Down
+New in this build. **Logos:** on Home, move along the row: each game shows its logo where its name was, and the details under it stay
+in place. A game without a logo shows its name in text. A logo you set yourself in Steam is the one you see. Look at all four Home
+layouts and at For You, and tell us of any logo that's hard to read.
+
+Fixed in 0.3.4, please try first: restart Steam and don't touch the screen. On Home, move with the directional buttons: Right and Down
 work from the first poster at once. Press Left into the sidebar, then Up, Down and Right: all respond. The same in the Library and For You,
 and with the stick.
 

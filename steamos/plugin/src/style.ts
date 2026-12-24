@@ -66,13 +66,19 @@ export const css = `
 .ga-about .ga-title { font-size: calc(var(--u) * 88 * (.7 + .3 * var(--t))); line-height: 1.16; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .ga-footlights .ga-about .ga-title { font-size: calc(var(--u) * 104 * (.7 + .3 * var(--t))); }
 .ga-stage .ga-about .ga-title { -webkit-line-clamp: 3; overflow-wrap: break-word; font-size: calc(var(--u) * 80 * (.8 + .2 * var(--t))); }
+.ga-name { --h: calc(var(--u) * 150 * (.7 + .3 * var(--t))); margin: 0; font: inherit; min-height: var(--h); display: flex; align-items: flex-end; max-width: 100%; }
+.ga-name img { display: block; width: auto; height: auto; max-width: min(100%, var(--u) * 640); max-height: var(--h); object-fit: contain; object-position: 0 100%;
+  filter: drop-shadow(0 0 calc(var(--u) * 10) rgba(0,0,0,.6)); }
+.ga-stage .ga-name { --h: calc(var(--u) * 190); }
+.ga-strip .ga-name { --h: calc(var(--u) * 92); margin-bottom: calc(var(--u) * 10); }
+.ga-why .ga-name { --h: calc(var(--u) * 100); }
 .ga-facts { display: flex; flex-wrap: wrap; gap: 0 calc(var(--u) * 32); color: #e3e8ee; }
 .ga-text { margin: 0; color: #e3e8ee; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 2.8em; }
 .ga-big .ga-text { -webkit-line-clamp: 2; }
 .ga-stage .ga-text { -webkit-line-clamp: 7; }
 .ga-big .ga-stage .ga-text { -webkit-line-clamp: 4; }
 .ga-actions { display: flex; flex-wrap: wrap; gap: calc(var(--u) * 20); }
-.ga-strip { position: absolute; left: calc(var(--u) * 224); right: calc(var(--u) * 360); top: calc(var(--u) * 108); color: #c9d2dc; line-height: 1.25; }
+.ga-strip { position: absolute; left: calc(var(--u) * 224); right: calc(var(--u) * 360); top: calc(var(--u) * 70); color: #c9d2dc; line-height: 1.25; }
 .ga-strip > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ga-strip .ga-title { font-size: calc(var(--u) * 56 * (.7 + .3 * var(--t))); line-height: 1.2; color: #f4f7fa; }
 .ga-wall .ga-grid { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--u) * 240); }

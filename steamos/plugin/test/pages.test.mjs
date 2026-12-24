@@ -138,7 +138,7 @@ test('the four layouts, in order, keep the focused game', async () => {
     assert.ok(button(name), name);
     assert.ok($(`.ga-${css}`), css);
     assert.equal($('.ga-tile.ga-on').getAttribute('aria-label'), 'Game 3', css);
-    assert.match($('.ga-home h1').textContent, /Game 3/);
+    assert.equal($('.ga-home h1 img').alt, 'Game 3');
   }
 });
 
@@ -183,7 +183,7 @@ test('suggests installed, unplayed games like those played, and says why', async
   await forYou(library());
   assert.deepEqual(names(), ['Glass', 'Cloud']);
   assert.equal(focused(), 'Glass');
-  assert.match($('.ga-why').textContent, /GlassLike Skyward, 41 h playedBoth are tag122 and tag21/);
+  assert.match($('.ga-why').textContent, /^Like Skyward, 41 h playedBoth are tag122 and tag21/);
   await act(() => tiles()[0].click());
   assert.deepEqual(calls, [['run', '10', '', -1, 100]]);
 });
@@ -261,4 +261,20 @@ test('with nothing to show at all there is still something to focus', async () =
   await forYou([app(1, 0, never)]);
   assert.ok($('.ga-few'));
   assert.equal(document.activeElement.textContent, 'Open Library');
+});
+
+test('the game name is its logo, and text when no logo loads', async () => {
+  resetSteam(many(3));
+  window.appStore.GetCustomLogoImageURLs = (g) => [`/custom/${g.appid}.png`];
+  plugin = await start();
+  await openHome();
+  const logo = () => $('.ga-home h1 img');
+  assert.match(logo().src, /custom\/1\.png$/);
+  await act(() => logo().dispatchEvent(new window.Event('error')));
+  assert.match(logo().src, /assets\/1\/logo\.png$/);
+  await act(() => logo().dispatchEvent(new window.Event('error')));
+  assert.equal(logo(), null);
+  assert.equal($('.ga-home h1').textContent, 'Game 1');
+  await act(() => tiles()[1].focus());
+  assert.match(logo().src, /custom\/2\.png$/);
 });

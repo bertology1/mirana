@@ -4,7 +4,7 @@ import { focusIndex, playedParts, type SteamGame } from './games';
 import { FOUR, Grid, SIX, type GridShape } from './Grid';
 import type { Health } from './health';
 import type { Layout } from './settings';
-import { Guard, Picture, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
+import { Guard, Name, Picture, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
 import {
   description, gameRunning, genre, heroes, libraryLoaded, loadGames, missingParts, onGameClosed, openGamePage, openLibrary, play, pluggedIn,
 } from './steam';
@@ -52,7 +52,7 @@ function About({ game }: { game: SteamGame }) {
   const facts = useMemo(() => [...playedParts(game), genre(game)].filter(Boolean), [game]);
   return (
     <>
-      <h1 className="ga-title">{game.display_name}</h1>
+      <Name game={game} />
       <div className="ga-facts">{facts.map((f) => <span key={f}>{f}</span>)}</div>
       <p className="ga-text">{text.appid === game.appid ? text.text : ''}</p>
     </>
@@ -113,7 +113,7 @@ function Games({ games, layout, health }: { games: SteamGame[]; layout: Layout; 
     footlights: () => <Focusable className="ga-page" flow-children="column">{about}{row}</Focusable>,
     wall: () => (
       <div className="ga-page">
-        <div className="ga-strip"><h1 className="ga-title">{game.display_name}</h1><div>{playedParts(game).reverse().join(' · ')}</div></div>
+        <div className="ga-strip"><Name game={game} /><div>{playedParts(game).reverse().join(' · ')}</div></div>
         {grid(SIX)}
       </div>
     ),
