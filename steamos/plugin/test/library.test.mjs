@@ -268,3 +268,29 @@ test('it checks by itself at most once a day, and never while a game runs', asyn
   plugin = await start();
   assert.equal(asked.length, 1);
 });
+
+const LINK = 'https://github.com/bertology1/mirana/releases/download/steamos-beta/GameAtlas-SteamOS.zip';
+const copyLink = () => act(async () => { button('Copy download link').click(); });
+test('Copy download link: by copy command, else the clipboard, else the link in text', async () => {
+  let copied = '';
+  const clipboard = (writeText) => Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true });
+  document.execCommand = () => {
+    const e = new window.Event('copy', { bubbles: true, cancelable: true });
+    e.clipboardData = { setData: (_, text) => { copied = text; } };
+    document.dispatchEvent(e);
+    return true;
+  };
+  clipboard(async () => { throw new Error('refused'); });
+  plugin = await start();
+  await copyLink();
+  assert.equal(copied, LINK);
+  assert.match($('#panel').textContent, /Copied\. Paste it/);
+  copied = '';
+  document.execCommand = () => false;
+  clipboard(async (text) => { copied = text; });
+  await copyLink();
+  assert.equal(copied, LINK);
+  clipboard(async () => { throw new Error('refused'); });
+  await copyLink();
+  assert.ok($('#panel').textContent.includes(`Steam didn't allow copying. The link is ${LINK}`));
+});

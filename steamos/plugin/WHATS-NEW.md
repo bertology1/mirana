@@ -1,6 +1,6 @@
 # Game Atlas for SteamOS: what's in this build
 
-Fixed: square artwork from SteamGridDB no longer takes Home or the Library down, the smoke runs into the bottom bar in the bar's own
+New: a button in the panel that copies the download link. Fixed: square artwork from SteamGridDB no longer takes Home or the Library down, the smoke runs into the bottom bar in the bar's own
 colour, and the artwork has its drop shadows back. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
@@ -23,7 +23,13 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-Fixed in this build, please try first:
+New in this build, please try first:
+
+- **Copy download link.** Panel › Updates › **Copy download link**: it says "Copied". Then Decky's settings › Developer › Install Plugin
+  from URL, and paste it there. Please tell us how you
+  pasted, and whether it was the right link. If it says Steam didn't allow copying, the link is shown there instead.
+
+Fixed in 0.3.8:
 
 - **Square artwork.** Turn on square artwork in SteamGridDB, then open Home, the Library, a game's page and Home again. Restart Steam and
   open Home once more. Each time our page shows, with square tiles. If not, send a photo of the screen.

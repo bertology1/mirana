@@ -1,12 +1,13 @@
 import { ButtonItem, PanelSection, PanelSectionRow, ToggleField } from '@decky/ui';
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
+import { copy } from './clipboard';
 import type { Health } from './health';
 import { barFound, failsLeft, makeFail, useSettings } from './parts';
 import { LAYOUTS, settings } from './settings';
 import { missingParts, panelReady } from './steam';
 import { addStyle } from './style';
-import type { Updates } from './updates';
+import { BETA_LINK, type Updates } from './updates';
 
 export interface ScreenSwitch {
   health: Health;
@@ -35,6 +36,23 @@ function Switch({ screen: { health, status, change } }: { screen: ScreenSwitch }
   );
 }
 
+/** For Decky's Install Plugin from URL, or another device. */
+function CopyLink({ link }: { link: string }) {
+  const el = useRef<HTMLDivElement>(null);
+  const [note, setNote] = useState('');
+  const press = async () => {
+    const done = await copy(link, el.current?.ownerDocument ?? document);
+    setNote(done ? "Copied. Paste it in Decky's settings › Developer › Install Plugin from URL." : `Steam didn't allow copying. The link is ${link}`);
+  };
+  return (
+    <PanelSectionRow>
+      <div ref={el} style={{ overflowWrap: 'anywhere' }}>
+        <ButtonItem layout="below" onClick={() => void press()} description={note || 'The link to the newest build'}>Copy download link</ButtonItem>
+      </div>
+    </PanelSectionRow>
+  );
+}
+
 function UpdateRows({ updates }: { updates: Updates }) {
   const { beta } = useSettings();
   const s = useSyncExternalStore(updates.subscribe, updates.get);
@@ -54,6 +72,7 @@ function UpdateRows({ updates }: { updates: Updates }) {
           Check for updates
         </ButtonItem>
       </PanelSectionRow>
+      <CopyLink link={s.update?.url ?? BETA_LINK} />
       <PanelSectionRow>
         <ToggleField label="Beta updates" description="On gets test builds. Off waits for the next finished version." checked={beta}
           onChange={(on: boolean) => { settings.set({ beta: on }); void updates.check(on); }} />
