@@ -1,7 +1,7 @@
 // The sidebar, Home's layouts and For You of the built plugin, in a stand-in for Steam.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, calls, leaveHome, openForYou, openHome, openLibrary, otherPlugin, resetSteam, start, steam, stop, tiles, wait } from './steam.mjs';
+import { $, act, app, calls, leaveHome, openForYou, openHome, openLibrary, otherPlugin, resetSteam, say, start, steam, stop, tiles, wait } from './steam.mjs';
 
 let plugin = null;
 const onError = console.error;
@@ -33,7 +33,7 @@ test('the sidebar marks the page and stays icons only; B goes back to the same g
   assert.ok(tiles()[3].classList.contains('ga-on'));
   await wait(260);
   await act(() => item('Home').focus());
-  assert.equal($('.ga-rail').textContent, 'L1R1'); // icons only, also with the focus in it
+  assert.equal($('.ga-rail').textContent, ''); // icons only, no L1 and R1 (#403), also with the focus in it
   assert.equal($('.ga-tile.ga-on'), null);
   assert.equal(item('Library').dataset.a, 'Open Library');
   await act(() => $('.ga-rail').back());
@@ -73,6 +73,97 @@ test('L1 and R1 switch between our pages only, and once per press', async () => 
   await openForYou();
   await press(L1);
   assert.deepEqual(calls[2], ['page', '/library/home']);
+});
+
+// ---- Status (#399)
+const net = () => $('.ga-status svg').getAttribute('aria-label');
+const power = () => $('.ga-battery')?.getAttribute('aria-label') ?? null;
+test('network, battery and time show on all three pages and never take the focus', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await say('power', { bHasBattery: true, eACState: 1, flLevel: 0.824 });
+  for (const open of [openHome, openLibrary, openForYou]) {
+    await open();
+    assert.match($('.ga-status').textContent, /^82%\d{1,2}:\d\d/);
+    assert.equal($('.ga-status [tabindex]'), null);
+    assert.deepEqual([net(), power()], ['Wi-Fi', 'Battery']);
+    if (open !== openForYou) await leaveHome();
+  }
+  await say('power', { bHasBattery: true, eACState: 1, flLevel: 0.15 });
+  assert.equal(power(), 'Battery low');
+  await say('power', { bHasBattery: true, eACState: 2, flLevel: 0.15 });
+  assert.equal(power(), 'Charging');
+  await say('power', { bHasBattery: false });
+  assert.equal(power(), null);
+});
+
+test('the status follows the internet, the cable and the 24-hour clock', async () => {
+  resetSteam(many(3));
+  class Devices { getClassName() { return 'CMsgNetworkDevicesData'; } static deserializeBinary(d) { return { toObject: () => ({ devices: d }) }; } }
+  steam.modules = [{ Devices }];
+  plugin = await start();
+  await openHome();
+  await say('devices', [{ estate: 5, etype: 2, wireless: { aps: [{ is_active: false, estrength: 4 }, { is_active: true, estrength: 1 }] } }]);
+  assert.equal(document.querySelectorAll('.ga-status path[opacity="1"]').length, 1);
+  await say('devices', [{ estate: 5, etype: 1 }]);
+  assert.equal(net(), 'Wired network');
+  await say('internet', { eConnectivityTestResult: 4, bChecking: false });
+  assert.equal(net(), 'Offline');
+  await say('internet', { eConnectivityTestResult: 1, bChecking: false });
+  assert.equal(net(), 'Wired network');
+  await say('devices', [{ estate: 2, etype: 2 }]);
+  assert.equal(net(), 'Offline');
+  await say('friends', JSON.stringify({ b24HourClock: 1 }));
+  assert.match($('.ga-status').textContent, /\d\d:\d\d$/);
+  await say('friends', JSON.stringify({ b24HourClock: 0 }));
+  assert.match($('.ga-status').textContent, /[AP]M$/);
+  steam.modules = null;
+});
+
+// ---- One swipe between pages (#400)
+test('a page of ours leaves and the next arrives in the direction of the sidebar, then nothing is left over', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  await press(R1);
+  await leaveHome();
+  await openLibrary();
+  assert.ok($('.ga-content').matches('.ga-swipe.ga-down'));
+  assert.equal($('.ga-leaving.ga-swipe .ga-home .ga-tile').getAttribute('aria-label'), 'Game 1');
+  assert.ok($('.ga-content').contains(document.activeElement), 'the focus is on the new page at once');
+  await wait(300);
+  assert.equal($('.ga-swipe'), null);
+  assert.equal($('.ga-leaving').childElementCount, 0);
+  await act(() => $('.ga-lib').back());
+  await leaveHome();
+  await openHome();
+  assert.ok($('.ga-content').matches('.ga-swipe.ga-up'));
+  await leaveHome();
+  await openLibrary(); // not from one of our pages: no swipe
+  assert.equal($('.ga-swipe'), null);
+});
+
+// ---- The Library's backdrop (#401)
+test("the last game's backdrop stays behind the Library while moving through it", async () => {
+  resetSteam(many(3));
+  const Real = window.Image;
+  window.Image = class { set src(u) { this.url = u; setTimeout(() => this.onload?.()); } get src() { return this.url; } };
+  try {
+    plugin = await start();
+    await openHome();
+    await act(() => tiles()[1].focus());
+    await wait(600);
+    const picture = () => $('.ga-picture:last-of-type img')?.getAttribute('src');
+    const was = picture();
+    assert.match(was, /\/2\//);
+    await leaveHome();
+    await openLibrary();
+    assert.ok($('.ga-back').matches('.ga-still:not(.ga-moving)'));
+    assert.equal(picture(), was);
+    await act(() => tiles()[2].focus());
+    await wait(600);
+    assert.equal(picture(), was);
+  } finally { window.Image = Real; }
 });
 
 test('A on Library while in the Library offers its categories', async () => {

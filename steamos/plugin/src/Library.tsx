@@ -1,11 +1,13 @@
 import { Focusable } from '@decky/ui';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Backdrop, lastShown } from './Backdrop';
 import { CHIPS, isInstalled, matches, short, type Chip, type SteamGame } from './games';
 import { Grid, SIX } from './Grid';
 import type { Health } from './health';
 import { Guard, PREFERRED_CHILD, Press, Root, useLive } from './parts';
+import { goTo } from './Rail';
 import { standIn } from './standIn';
-import { buttons, loadLibrary, menu, missingParts, onGameClosed, onLibraryPage, openGamePage, openHome, play, removedGames, type Library as Loaded } from './steam';
+import { buttons, loadLibrary, menu, missingParts, onGameClosed, onLibraryPage, openGamePage, play, removedGames, type Library as Loaded } from './steam';
 
 const TRIGGER_LEFT = 7; // GamepadButton
 const TRIGGER_RIGHT = 8;
@@ -24,6 +26,9 @@ function Page({ library, removed, health }: { library: Loaded; removed: Readonly
   const now = all[index];
   const games = useMemo(() => now.games.filter((g) => matches(chip, g, library.isBeaten)), [library, now, chip]);
   const start = Math.max(0, games.findIndex((g) => g.appid === last.appid));
+
+  /** #401: the picture that was behind the page before, and it stays that. */
+  const [behind] = useState(() => lastShown() ?? games[start] ?? null);
 
   const show = (id: string) => {
     last.category = id;
@@ -47,8 +52,8 @@ function Page({ library, removed, health }: { library: Loaded; removed: Readonly
   };
   const many = (n: number) => `${short(n)} ${n === 1 ? 'game' : 'games'}`;
   return (
-    <Root health={health} page="library" onSame={choose}>
-    <Focusable className="ga-lib" flow-children="column" onButtonDown={onButton} onCancelButton={openHome} onCancelActionDescription="Home">
+    <Root health={health} page="library" onSame={choose} behind={behind && <Backdrop game={behind} still />}>
+    <Focusable className="ga-lib" flow-children="column" onButtonDown={onButton} onCancelButton={() => goTo('library', 'home')} onCancelActionDescription="Home">
       <div className="ga-head">
         <b className="ga-key">{names.l2}</b><h1 className="ga-title">{now.name}</h1><span>{many(games.length)}</span><b className="ga-key">{names.r2}</b>
       </div>

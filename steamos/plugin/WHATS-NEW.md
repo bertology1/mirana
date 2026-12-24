@@ -1,6 +1,7 @@
 # Game Atlas for SteamOS: what's in this build
 
-Fixed: SteamGridDB's change artwork choice is in the ☰ menu. New: no Play and Game page buttons on Home, and a sidebar that stays narrow. ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
+New: network, battery and time at the top right, one swipe between the pages, and the game's backdrop behind the Library. Fixed: the line above
+Steam's bottom bar. Fixed: SteamGridDB's change artwork choice is in the ☰ menu. New: no Play and Game page buttons on Home, and a sidebar that stays narrow. ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
 or 1.5m. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
@@ -24,6 +25,24 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
    install didn't take.
 
 Fixed in this build, please try first:
+
+- **No line above the bottom bar.** Look just above Steam's button names on Home in all four layouts, in the Library and in For You, with a
+  dark and a bright backdrop: one smooth fade, no line or edge. Scroll the Library: the tiles fade out just above the button names. If you
+  still see a line, send us a screenshot and the line "For a bug report" at the bottom of the panel.
+
+New in this build:
+
+- **Network, battery and time.** At the top right of Home, the Library and For You. Compare them with Steam's own (press the STEAM or …
+  button). Plug the charger in: a bolt shows. Below 20 % on battery it turns red. In flight mode the network sign is struck
+  through. The time follows Steam's 24-hour clock setting. You can't move onto any of it. If Steam shows its own time there, ours stays away:
+  tell us if you ever see two, or none. Try 100, 125 and 150 % text: nothing overlaps.
+- **One swipe between pages.** Press R1 and L1 to go between Home, Library and For You: the page moves up or down as in the sidebar, while the
+  sidebar, backdrop, status and bottom bar stay still. Press a direction right away: the new page responds. Tell us if it stutters or flashes.
+- **Backdrop in the Library.** On Home rest on a game, then open the Library: that game's picture is behind it, darker. It stays the same and
+  still while you move and scroll. The names stay readable and scrolling is as smooth as before.
+- **Sidebar.** The L1 and R1 signs are gone (the buttons work as before) and Settings is a cog.
+
+Fixed in 0.3.15:
 
 - **SteamGridDB's Change artwork in the ☰ menu.** With the SteamGridDB plugin for Decky installed, press ☰ on a game: its change artwork
   choice is there. Choose it: the plugin's page for that game opens, and B comes back. If the choice or the page isn't there, send us the

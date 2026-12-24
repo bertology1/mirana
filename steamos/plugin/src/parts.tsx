@@ -9,8 +9,9 @@ import { settings } from './settings';
 import { Rail, type PageId } from './Rail';
 import { logoAddresses, refreshLogo } from './details';
 import { genre, posters, type Live } from './steam';
+import { Status } from './Status';
 import { isSquare, sawShape } from './shapes';
-import { addStyle, barIsClear, findBar, restoreBar, type Bar } from './style';
+import { addStyle, barIsClear, findBar, restoreBar, steamShowsTime, type Bar } from './style';
 
 export const PREFERRED_CHILD = 4; // NavEntryPositionPreferences
 export const MAINTAIN_X = 2;
@@ -37,6 +38,7 @@ export function Root({ health, page, behind, onSame, children }: {
   const el = useRef<HTMLDivElement>(null);
   if (failsLeft(health.screen) > 0) throw new Error(`Test: the Game Atlas ${health.screen} was asked to fail.`);
   const [bar, setBar] = useState(lastBar);
+  const [twice, setTwice] = useState(false);
   useLayoutEffect(() => { if (el.current) addStyle(el.current.ownerDocument); }, []);
   // Steam's bottom bar may not be drawn yet when we are, and it can be drawn anew. Before the first paint, so it doesn't flash between our pages.
   useLayoutEffect(() => {
@@ -44,6 +46,7 @@ export function Root({ health, page, behind, onSame, children }: {
     // What was found and made see-through stays as it is; a further part of the bar can still turn up.
     const look = () => {
       const b = el.current && findBar(el.current);
+      if (el.current) setTwice(steamShowsTime(el.current));
       if (b) setBar(lastBar = b);
       else if (lastBar.clear && !barIsClear(page)) setBar(lastBar = { ...lastBar, clear: false });
     };
@@ -63,6 +66,7 @@ export function Root({ health, page, behind, onSame, children }: {
       <div className="ga-foot" />
       {behind}
       <Rail page={page} onSame={onSame}>{children}</Rail>
+      {!twice && <Status />}
     </div>
   );
 }

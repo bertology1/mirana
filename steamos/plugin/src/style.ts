@@ -10,6 +10,23 @@ export const css = `
 .ga-title { font: inherit; font-weight: 700; line-height: 1; margin: 0; }
 .ga-frame { position: absolute; inset: 0; }
 .ga-content { position: absolute; inset: 0; }
+.ga-leaving { position: absolute; inset: 0; pointer-events: none; visibility: hidden; }
+.ga-leaving.ga-swipe { visibility: visible; animation: ga-leave .22s ease-in both; }
+.ga-content.ga-swipe { animation: ga-arrive .22s ease-out both; }
+.ga-down { --by: calc(var(--u) * 90); } .ga-up { --by: calc(var(--u) * -90); }
+.ga-content.ga-blurred { animation-name: ga-arrive, ga-clearing; } .ga-leaving.ga-blurred { animation-name: ga-leave, ga-blurring; }
+@keyframes ga-arrive { from { transform: translateY(var(--by)); opacity: 0; } }
+@keyframes ga-leave { to { transform: translateY(calc(var(--by) * -1)); opacity: 0; } }
+@keyframes ga-clearing { 0%, 24% { filter: url(#ga-blur-8); } 25%, 49% { filter: url(#ga-blur-4); } 50%, 74% { filter: url(#ga-blur-2); } 75%, 100% { filter: none; } }
+@keyframes ga-blurring { 0%, 24% { filter: none; } 25%, 49% { filter: url(#ga-blur-2); } 50%, 74% { filter: url(#ga-blur-4); } 75%, 100% { filter: url(#ga-blur-8); } }
+@keyframes ga-fade-in { from { opacity: 0; } } @keyframes ga-fade-out { to { opacity: 0; } }
+
+.ga-status { position: absolute; right: calc(var(--u) * 64); top: calc(var(--u) * 36); height: calc(var(--u) * 44); display: flex; align-items: center; gap: calc(var(--u) * 36); z-index: 2;
+  pointer-events: none; white-space: nowrap; color: #f4f7fa; font-size: calc(var(--u) * 32 * (.8 + .2 * var(--t))); line-height: 1; text-shadow: 0 0 calc(var(--u) * 8) rgba(0,0,0,.7); }
+.ga-status span { display: flex; align-items: center; gap: calc(var(--u) * 12); }
+.ga-status svg { width: calc(var(--u) * 40); height: calc(var(--u) * 40); flex: none; }
+.ga-status .ga-battery { width: calc(var(--u) * 52); height: calc(var(--u) * 28); }
+.ga-low { color: #ff8a7a; }
 
 .ga-rail { position: absolute; z-index: 3; left: calc(var(--u) * 56); top: calc(var(--u) * 32); bottom: max(calc(var(--u) * 92), var(--gamepadui-current-footer-height, 0px) + 6px);
   width: calc(var(--u) * 128); box-sizing: border-box; border-radius: calc(var(--u) * 22); background: rgba(14,17,25,.88); display: flex; flex-direction: column; align-items: center;
@@ -62,9 +79,12 @@ export const css = `
 .ga-clear { --bar: #0b0f14; }
 .ga-clear .ga-foot, .ga-clear .ga-wall::after, .ga-clear .ga-stage::after, .ga-clear .ga-lib::after { display: none; }
 .ga-clear .ga-back { bottom: 0; }
-.ga-clear .ga-fade { opacity: .75; }
+.ga-clear .ga-fade { height: calc(var(--u) * 260); opacity: .8; }
+.ga-clear .ga-smoke { opacity: .6; }
+.ga-still::after { content: ''; position: absolute; inset: 0; background: rgba(8,11,16,.55); }
+.ga-picture.ga-there { animation: none; }
 .ga-clear .ga-grid { -webkit-mask-image: linear-gradient(0deg, transparent, #000 calc(var(--u) * 70)); mask-image: linear-gradient(0deg, transparent, #000 calc(var(--u) * 70)); }
-[data-ga-clear], [data-ga-clear]::before, [data-ga-clear]::after { background: transparent !important; box-shadow: none !important; border-color: transparent !important;
+[data-ga-clear], [data-ga-clear]::before, [data-ga-clear]::after { background: transparent !important; box-shadow: none !important; border-color: transparent !important; outline-color: transparent !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 @keyframes ga-smoke { to { transform: translateX(calc(var(--tile) * -1)); } }
 @keyframes ga-in { from { opacity: 0; } }
@@ -102,7 +122,7 @@ export const css = `
 .ga-text { margin: 0; color: #e3e8ee; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 2.8em; }
 .ga-stage .ga-text { -webkit-line-clamp: 7; }
 .ga-big .ga-stage .ga-text { -webkit-line-clamp: 6; }
-.ga-strip { position: absolute; left: calc(var(--u) * 224); right: calc(var(--u) * 360); top: calc(var(--u) * 70); color: #c9d2dc; line-height: 1.25; }
+.ga-strip { position: absolute; left: calc(var(--u) * 224); right: calc(var(--u) * 504); top: calc(var(--u) * 70); color: #c9d2dc; line-height: 1.25; }
 .ga-strip > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ga-strip .ga-title { font-size: calc(var(--u) * 56 * (.7 + .3 * var(--t))); line-height: 1.2; color: #f4f7fa; }
 .ga-wall .ga-grid { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--u) * 240); }
@@ -114,8 +134,8 @@ export const css = `
 .ga-none .ga-title { font-size: calc(var(--u) * 72 * var(--t)); }
 
 .ga-lib { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: max(calc(var(--u) * 36), var(--basicui-header-height, 0px)); box-sizing: border-box; }
-.ga-head { display: flex; align-items: center; gap: calc(var(--u) * 20); padding: 0 calc(var(--u) * 64) 0 calc(var(--u) * 224); color: #c9d2dc; white-space: nowrap; }
-.ga-head .ga-title { font-size: calc(var(--u) * 56 * (.6 + .4 * var(--t))); line-height: 1.2; color: #f4f7fa; max-width: 60%; overflow: hidden; text-overflow: ellipsis; }
+.ga-head { display: flex; align-items: center; gap: calc(var(--u) * 20); padding: 0 calc(var(--u) * 504) 0 calc(var(--u) * 224); color: #c9d2dc; white-space: nowrap; }
+.ga-head .ga-title { font-size: calc(var(--u) * 56 * (.6 + .4 * var(--t))); line-height: 1.2; color: #f4f7fa; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ga-chips { display: flex; gap: calc(var(--u) * 14); padding: calc(var(--u) * 22) calc(var(--u) * 64) calc(var(--u) * 6) calc(var(--u) * 224); overflow-x: auto; scrollbar-width: none; flex: none; }
 .ga-chip { flex: none; padding: calc(var(--u) * 8) calc(var(--u) * 26); border-radius: 999px; background: #1c2330; color: #e3e8ee; outline: none; font-size: calc(var(--u) * 28 * var(--t)); }
 .ga-chip.ga-picked { background: #f4f7fa; color: #0b0f14; }
@@ -148,7 +168,8 @@ export const css = `
 .ga-bar > i { grid-column: 1 / 3; }
 .ga-bar i { display: block; height: calc(var(--u) * 8); border-radius: 99px; background: #2a3342; }
 .ga-bar i i { background: #7fbee6; }
-@media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-art, .ga-picture, .ga-smoke i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-art, .ga-picture, .ga-smoke i { animation: none; }
+  .ga-content.ga-swipe { animation: ga-fade-in .12s linear both; } .ga-leaving.ga-swipe { animation: ga-fade-out .12s linear both; } }
 `;
 
 const ID = 'game-atlas-style';
@@ -173,6 +194,23 @@ export function restoreBar(page: Document): void {
 /** Whether what we made see-through is still there: Steam can draw its bar anew. */
 export const barIsClear = (page: Document): boolean => !!page.querySelector(`[${CLEAR}]`);
 
+/** Steam's own header, with the time, is drawn over our page: then ours would be there twice. */
+export function steamShowsTime(root: HTMLElement): boolean {
+  try {
+    const page = root.ownerDocument;
+    const { innerWidth: width, innerHeight: height } = page.defaultView!;
+    return [...page.body.getElementsByTagName('*')].some((el) => {
+      if (el.childElementCount || root.contains(el) || !/^\D{0,4}\d{1,2}[:.]\d{2}\D{0,5}$/.test(el.textContent ?? '')) return false;
+      const at = el.getBoundingClientRect();
+      if (!at.width || at.top < 0 || at.bottom > height * 0.12 || at.left < width / 2 || at.right > width) return false;
+      if ((el as any).checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) return false;
+      const top = page.elementsFromPoint(at.left + at.width / 2, at.top + at.height / 2);
+      const [his, ours] = [top.indexOf(el), top.findIndex((e) => root.contains(e))];
+      return his >= 0 && (ours < 0 || his < ours);
+    });
+  } catch { return false; }
+}
+
 /** Steam's bottom bar as it's drawn: something wide and low at the bottom of the window with a colour of its own. Null when there's none.
  * It's made see-through where our page lies under all of it; only its background, so the button names stay. */
 export function findBar(root: HTMLElement): Bar | null {
@@ -189,6 +227,14 @@ export function findBar(root: HTMLElement): Bar | null {
       const c = seen[seen.length - 1];
       return c ? `rgb(${c.slice(0, 3).join(', ')})` : null;
     };
+    /** Draws an edge although it has no colour of its own: a border, a shadow, or a blur of what's behind it. */
+    const hasEdge = (el: Element): boolean => [undefined, '::before', '::after'].some((part) => {
+      const s = win.getComputedStyle(el, part);
+      if (part && (s.content === 'none' || !s.content)) return false;
+      const set = (v?: string) => !!v && v !== 'none';
+      return parseFloat(s.borderTopWidth) > 0 || parseFloat(s.borderBottomWidth) > 0 || set(s.boxShadow) || set(s.backdropFilter) || set((s as any).webkitBackdropFilter);
+    });
+    const edges: Element[] = [];
     let bar: Bar | null = null; // the last one found is on top
     const parts: Element[] = [];
     let under = true;
@@ -196,15 +242,16 @@ export function findBar(root: HTMLElement): Bar | null {
     for (const el of page.body.getElementsByTagName('*')) {
       if (root.contains(el)) continue;
       const at = el.getBoundingClientRect();
-      if (at.height < 8 || at.bottom < height - 2 || at.top < height * 0.85 || at.top > height || at.width < width * 0.85) continue;
+      if (at.top < height * 0.85 || at.top > height || at.width < width * 0.85) continue;
       const colour = colourOf(el, '::after') ?? colourOf(el, '::before') ?? colourOf(el);
-      if (!colour) continue;
+      // #402: thin lines and edges at the top of the bar, which stay to be seen when only its colour goes.
+      if (at.height < 8 || at.bottom < height - 2 || !colour) { if (colour ? at.height > 0 : hasEdge(el)) edges.push(el); continue; }
       bar = { colour, height: Math.max(0, ours.bottom - at.top) };
       parts.push(el);
       under &&= ours.bottom >= at.bottom - 2;
     }
     if (bar && under) {
-      parts.forEach((el) => el.setAttribute(CLEAR, ''));
+      [...parts, ...edges].forEach((el) => el.setAttribute(CLEAR, ''));
       return { ...(bar as Bar), clear: true };
     }
     return bar;

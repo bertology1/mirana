@@ -34,6 +34,7 @@ globalThis.DFL = {
   Focusable, PanelSection: box, PanelSectionRow: box,
   Navigation: { Navigate: (p) => calls.push(['page', p]), OpenQuickAccessMenu: (t) => calls.push(['quick', t]), NavigateToSteamWeb: (u) => calls.push(['web', u]) },
   Menu: ({ children }) => h('menu', null, children), MenuItem: ({ children, onSelected }) => h('button', { onClick: onSelected }, children),
+  findModuleExport: (fits) => steam.modules?.flatMap((m) => Object.values(m)).find((e) => fits(e)),
   findModuleByExport: (fits) => steam.modules?.find((m) => Object.values(m).some((e) => fits(e))),
   fakeRenderComponent: (f) => { steam.hooksGone = true; const r = f({}); steam.hooksGone = false; return r; }, // as Decky's: an error leaves them gone
   showContextMenu: (m) => { steam.shown = m; steam.menu = [m.props.children].flat().map((i) => ({ name: i.props.children, now: i.props.selected, pick: i.props.onSelected })); },
@@ -47,7 +48,9 @@ export function resetSteam(apps) {
     SteamClient: {
       Apps: { RunGame: (...a) => calls.push(['run', ...a]), GetMyAchievementsForApp: async (id) => ({ data: { rgAchievements: steam.earned?.[id] ?? [] } }) },
       GameSessions: { RegisterForAppLifetimeNotifications: (f) => { const all = hooks.lives ??= new Set(); all.add(f); hooks.life = (e) => all.forEach((x) => x(e)); return { unregister: () => all.delete(f) }; } },
-      System: { RegisterForBatteryStateChanges: hook('power'), GetSystemInfo: async () => ({ sCPUName: steam.cpu }) },
+      System: { RegisterForBatteryStateChanges: hook('power'), GetSystemInfo: async () => ({ sCPUName: steam.cpu }),
+        Network: { RegisterForConnectivityTestChanges: hook('internet'), RegisterForDeviceChanges: hook('devices') } },
+      FriendSettings: { RegisterForSettingsChanges: hook('friends') },
       InstallFolder: { RegisterForInstallFolderChanges: hook('folders'), GetInstallFolders: async () => steam.folders },
     },
     collectionStore: { allGamesCollection: { visibleApps: apps }, userCollections: [], GetCollection: () => ({ visibleApps: [] }) },

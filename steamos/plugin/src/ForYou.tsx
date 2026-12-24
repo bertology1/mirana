@@ -5,7 +5,7 @@ import { hours, when, type SteamGame } from './games';
 import type { Health } from './health';
 import { useRested } from './Home';
 import { Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
-import { ourPages } from './Rail';
+import { goTo, ourPages } from './Rail';
 import { mostPlayed, MIN_QUALIFYING, pickUpAgain, qualifying, suggest, type Played, type Suggestion } from './recommend';
 import { settings } from './settings';
 import { canPlay, latestAchievement, loadPlayed, menu, onGameClosed, openGamePage, openHome, openLibrary, play, removedGames, tagName, type Earned } from './steam';
@@ -102,7 +102,7 @@ function Page({ health }: { health: Health }) {
   const few = qualifying(played).length < MIN_QUALIFYING;
   return (
     <Root health={health} page="foryou" behind={rested && all.length > 0 && <Backdrop game={rested} />}>
-      <Focusable className="ga-foryou" flow-children="column" onCancelButton={openHome} onCancelActionDescription="Home">
+      <Focusable className="ga-foryou" flow-children="column" onCancelButton={() => goTo('foryou', 'home')} onCancelActionDescription="Home">
         {all.length > 0 && <Suggestions key={all.map((s) => s.game.appid).join()} all={all} onPicked={setPicked} />}
         {few && (
           <div className="ga-few"><h1 className="ga-title">Not enough to go by yet</h1>

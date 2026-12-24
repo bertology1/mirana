@@ -1,5 +1,5 @@
 import { routerHook } from '@decky/api';
-import { ButtonItem, Focusable, Menu, MenuItem, Navigation, PanelSection, PanelSectionRow, showContextMenu, ToggleField } from '@decky/ui';
+import { ButtonItem, findModuleExport, Focusable, Menu, MenuItem, Navigation, PanelSection, PanelSectionRow, showContextMenu, ToggleField } from '@decky/ui';
 import { createElement } from 'react';
 import { beatenGames, categories, gameId, genreTag, goByFolders, isGame, isInstalled, plain, recentGames, wallGames, type Collection, type SteamGame } from './games';
 
@@ -37,6 +37,17 @@ export class Live<T> {
 export const gameRunning = new Live(false);
 /** Plugged in, or no battery. Unknown counts as on battery. */
 export const pluggedIn = new Live(false);
+/** Null without a battery, and until Steam has told. `level` is 0 to 1. */
+export const battery = new Live<{ level: number; charging: boolean } | null>(null);
+/** `bars`: 0 to 3. Steam's own word where it gives one, else what the browser knows. */
+export const network = new Live({ online: true, wired: false, bars: 3 });
+/** Steam's 24-hour clock setting. Off means: as is usual for the language. */
+export const hours24 = new Live(false);
+export function clockText(at: Date, full: boolean): string {
+  const how: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit', ...(full ? { hourCycle: 'h23' } : {}) };
+  const language = tryIt(() => steam().LocalizationManager.GetPreferredLocales()[0], undefined as string | undefined);
+  try { return new Intl.DateTimeFormat(language, how).format(at); } catch { return new Intl.DateTimeFormat(undefined, how).format(at); }
+}
 /** Games on a library folder that isn't there now, such as a removed SD card. */
 export const removedGames = new Live<ReadonlySet<number>>(new Set());
 /** Every game in the library folders. Changes when one is installed or uninstalled. */
@@ -55,7 +66,16 @@ export function followSteam(): () => void {
     if (e?.bRunning) running.add(e.unAppID); else running.delete(e?.unAppID);
     gameRunning.set(running.size > 0);
   }));
-  follow(() => c?.System?.RegisterForBatteryStateChanges?.((b: any) => pluggedIn.set(b?.bHasBattery === false || b?.eACState === 2 || b?.eACState === 3)));
+  follow(() => c?.System?.RegisterForBatteryStateChanges?.((b: any) => {
+    const onPower = b?.eACState === 2 || b?.eACState === 3;
+    pluggedIn.set(b?.bHasBattery === false || onPower);
+    battery.set(b?.bHasBattery === false || typeof b?.flLevel !== 'number' ? null : { level: b.flLevel, charging: onPower });
+  }));
+  hooks.push(followNetwork(c?.System?.Network, follow));
+  tryIt(() => c?.FriendSettings?.RegisterForSettingsChanges?.((s: any) => {
+    const on = tryIt(() => (typeof s === 'string' ? JSON.parse(s) : s).b24HourClock, undefined);
+    if (on !== undefined) hours24.set(on === true || Number(on) === 1);
+  }), undefined);
   const folders = () => {
     c?.InstallFolder?.GetInstallFolders?.()?.then((all: any[]) => {
       const apps = (list: any[]) => new Set<number>(list.flatMap((f) => (f?.vecApps ?? []).map((a: any) => a.nAppID)));
@@ -73,6 +93,34 @@ export function followSteam(): () => void {
     if (/Custom APU 0(405|932)/i.test(i?.sCPUName ?? '')) buttons.set({ l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2' });
   })?.catch?.(() => {}), undefined);
   return () => hooks.forEach((h) => { try { h?.unregister?.(); } catch { /* already gone */ } });
+}
+
+function followNetwork(net: any, follow: (f: () => any) => void): { unregister(): void } {
+  let test = 0; // EConnectivityTestResult: 1 is connected, 0 not known
+  let devices: any[] | null = null;
+  const tell = () => {
+    const up = devices?.filter((d) => d?.estate === 5 && (d.etype === 1 || d.etype === 2)); // connected; by cable or Wi-Fi
+    const wired = !!up?.some((d) => d.etype === 1);
+    const point = up?.find((d) => d.etype === 2)?.wireless?.aps?.find((a: any) => a?.is_active);
+    const online = (test ? test === 1 : navigator.onLine !== false) && !(up && devices!.length && !up.length);
+    const now = { online, wired, bars: typeof point?.estrength === 'number' ? Math.min(3, point.estrength) : 3 };
+    if (JSON.stringify(now) !== JSON.stringify(network.get())) network.set(now);
+  };
+  follow(() => net?.RegisterForConnectivityTestChanges?.((t: any) => { if (t && !t.bChecking) { test = t.eConnectivityTestResult ?? 0; tell(); } }));
+  // The list of devices comes packed; Steam has the class that reads it.
+  let reader: any;
+  follow(() => net?.RegisterForDeviceChanges?.((data: any) => {
+    try {
+      reader ??= findModuleExport?.((e: any) => typeof e?.deserializeBinary === 'function' && /CMsgNetworkDevicesData/.test(String(e.prototype?.getClassName))) ?? null;
+      const list = reader?.deserializeBinary(data)?.toObject()?.devices;
+      if (Array.isArray(list)) { devices = list; tell(); }
+    } catch { /* only on or off, then */ }
+  }));
+  const w = steam();
+  w.addEventListener('online', tell);
+  w.addEventListener('offline', tell);
+  tell();
+  return { unregister() { w.removeEventListener('online', tell); w.removeEventListener('offline', tell); } };
 }
 
 /** The games the player hasn't hidden. */
