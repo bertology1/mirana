@@ -1,7 +1,7 @@
 # #391: the SteamOS plugin (steamos/plugin). Separate from the Windows build (ci.yml), which ignores these files.
 # Every push that changes the plugin builds a higher version and replaces the ZIP in the one "steamos-beta" pre-release,
-# so the tester's link never changes. Stable versions will be normal releases, made by hand with --latest=false: GitHub's
-# "latest" can only point at one app.
+# so the tester's link never changes. Stable versions are normal releases: run this by hand with "stable" ticked. They're
+# made with --latest=false, as GitHub's "latest" can only point at one app.
 name: SteamOS plugin
 
 on:
@@ -10,6 +10,13 @@ on:
     paths: ['steamos/**', '.github/workflows/steamos-plugin.yml']
   pull_request:
     paths: ['steamos/**', '.github/workflows/steamos-plugin.yml']
+
+  workflow_dispatch:
+    inputs:
+      stable:
+        description: Publish this as a stable release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,6 +46,9 @@ jobs:
           sed -i "1s/\$/ ($version)/" WHATS-NEW.md
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "Build version: $version"
+      - name: Mark a stable build
+        if: inputs.stable
+        run: npm pkg set channel=stable
       - run: npm run check
       - run: npm run build
       - run: npm test
@@ -47,6 +57,15 @@ jobs:
         with:
           name: GameAtlas-SteamOS-${{ env.VERSION }}
           path: steamos/plugin/out/GameAtlas-SteamOS.zip
+
+      - name: Publish the stable release
+        if: inputs.stable
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "steamos-v$VERSION" out/GameAtlas-SteamOS.zip --latest=false --target ${{ github.sha }} \
+            --title "Game Atlas for SteamOS $VERSION" --notes-file WHATS-NEW.md
 
       - name: Replace the beta
         if: github.event_name == 'push'

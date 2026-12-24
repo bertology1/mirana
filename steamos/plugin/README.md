@@ -1,11 +1,15 @@
-# Game Atlas for SteamOS (test plugin)
+# Game Atlas for SteamOS
 
-A [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin that puts a row of your recently played Steam
-games in place of Steam's Home. This is the feasibility test (#385): the rest of the SteamOS version waits for its result.
+A [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin that puts Game Atlas's Home and Library in place of
+Steam's, for Steam games. Settings are in its Quick Access panel.
 
-- `src/index.tsx` replaces the `/library/home` page; `src/Home.tsx` is our Home; `src/Panel.tsx` the Quick Access panel.
-- `src/health.ts` decides when to stand aside for Steam's Home (#386). `src/steam.ts` is the only file that touches Steam.
-- No Python part and no root. It makes no network requests of its own and saves one small setting.
+- `src/index.tsx` replaces the `/library/home` and `/library` pages; `src/Home.tsx` and `src/Library.tsx` are ours, built from
+  `src/parts.tsx` and `src/style.ts`; `src/Panel.tsx` is the Quick Access panel.
+- `src/health.ts` decides when to stand aside for Steam's own screen (#386). `src/steam.ts` is the only file that reads Steam.
+- `src/games.ts` holds the rules: order, categories, what counts as beaten. `src/fonts.ts` is generated: Latin subsets of the
+  Windows app's Bitcount and Inter files, as base64.
+- No Python part and no root. The only site it contacts is GitHub, to look for a newer version (`src/updates.ts`): at most
+  once a day by itself, never while a game runs. Decky does the installing, after asking.
 
 ```bash
 npm ci
@@ -19,3 +23,8 @@ focus behaves, or sleep and wake: only a device can.
 
 The "SteamOS plugin" workflow sets the version (`<major>.<minor>` from `package.json`, then the run number) and puts the
 newest beta ZIP at one fixed link, in the `steamos-beta` pre-release. How to install and what to test: `WHATS-NEW.md`.
+
+## A stable release
+
+Run the "SteamOS plugin" workflow by hand with **stable** ticked. It builds the chosen branch as a finished version and publishes
+it as `steamos-v<version>`. (GitHub offers this only once the workflow file is on the default branch.)

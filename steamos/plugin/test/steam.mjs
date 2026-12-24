@@ -19,17 +19,22 @@ export const app = (appid, days, more = {}) => ({
 });
 
 export const calls = [];
-let onLifetime = null;
+const hooks = {};
+const hook = (name, now) => (f) => { hooks[name] = f; now?.(f); return { unregister: () => { delete hooks[name]; } }; };
+/** Steam telling the plugin something: life (a game), power, folders. */
+export const say = (name, value) => act(async () => { hooks[name]?.(value); });
+export const steam = { folders: [], cpu: 'AMD Custom APU 0405' };
 const Focusable = ({ children, onActivate, onSecondaryButton, preferredFocus, autoFocus, onGamepadFocus, onOKActionDescription,
-  onSecondaryActionDescription, noFocusRing, navEntryPreferPosition, 'flow-children': flow, ...rest }) =>
-  h('div', { ...rest, tabIndex: onActivate ? 0 : undefined, onClick: onActivate, onContextMenu: onSecondaryButton,
+  onSecondaryActionDescription, onGamepadBlur, onButtonDown, onCancelButton, onCancelActionDescription, noFocusRing, navEntryPreferPosition, 'flow-children': flow, ...rest }) =>
+  h('div', { ...rest, 'data-a': onOKActionDescription, ref: (el) => { if (!el) return; el.press = onButtonDown; el.back = onCancelButton; if (autoFocus && !el.done) { el.done = true; el.focus(); } },
+    tabIndex: onActivate ? 0 : undefined, onClick: onActivate, onContextMenu: onSecondaryButton,
     'data-preferred': preferredFocus ? '' : undefined }, children);
 const box = ({ title, children }) => h('section', null, title, children);
 globalThis.DFL = {
   Focusable, PanelSection: box, PanelSectionRow: box,
   Navigation: { Navigate: (p) => calls.push(['page', p]) },
   ToggleField: ({ label, checked, onChange }) => h('input', { type: 'checkbox', 'aria-label': label, checked, onChange: () => onChange(!checked) }),
-  ButtonItem: ({ children, onClick, disabled }) => h('button', { onClick, disabled }, children),
+  ButtonItem: ({ label, description, children, onClick, disabled }) => h('div', null, label, h('button', { onClick, disabled }, children), description),
 };
 
 export function resetSteam(apps) {
@@ -37,38 +42,42 @@ export function resetSteam(apps) {
   Object.assign(window, {
     SteamClient: {
       Apps: { RunGame: (...a) => calls.push(['run', ...a]) },
-      GameSessions: { RegisterForAppLifetimeNotifications: (f) => { onLifetime = f; return { unregister: () => { onLifetime = null; } }; } },
+      GameSessions: { RegisterForAppLifetimeNotifications: (f) => { const all = hooks.lives ??= new Set(); all.add(f); hooks.life = (e) => all.forEach((x) => x(e)); return { unregister: () => all.delete(f) }; } },
+      System: { RegisterForBatteryStateChanges: hook('power'), GetSystemInfo: async () => ({ sCPUName: steam.cpu }) },
+      InstallFolder: { RegisterForInstallFolderChanges: hook('folders'), GetInstallFolders: async () => steam.folders },
     },
-    collectionStore: { allGamesCollection: { visibleApps: apps } },
-    appStore: { allApps: apps, GetCustomVerticalCapsuleURLs: () => [], GetVerticalCapsuleURLForApp: (g) => `/assets/${g.appid}/poster.jpg` },
+    collectionStore: { allGamesCollection: { visibleApps: apps }, userCollections: [], GetCollection: () => ({ visibleApps: [] }) },
+    appDetailsStore: { GetDescriptions: (id) => ({ strSnippet: `About <b>${id}</b> &amp; more` }) },
+    appStore: { allApps: apps, GetLocalizationForStoreTag: (t) => `tag${t}`, GetCustomVerticalCapsuleURLs: () => [], GetVerticalCapsuleURLForApp: (g) => `/assets/${g.appid}/poster.jpg` },
   });
 }
-export const gameClosed = () => onLifetime?.({ bRunning: false });
+export const gameClosed = () => say('life', { unAppID: 1, bRunning: false });
 
-// Steam's Home counts how often it's loaded, to show it isn't there behind ours.
+// Steam's own screens count how often they're loaded, to show they aren't there behind ours.
 export const steamHome = { mounted: 0 };
-function SteamHome() {
+function SteamScreen() {
   React.useEffect(() => { steamHome.mounted++; return () => { steamHome.mounted--; }; }, []);
-  return h('div', { id: 'steam-home' }, h('button', null, "Steam's own tile"));
+  return h('div', { id: 'steam-screen' }, h('button', null, "Steam's own tile"));
 }
 
-const patches = new Set();
+const patches = new Map([['/library/home', new Set()], ['/library', new Set()]]);
+export const patchCount = () => [...patches.values()].reduce((n, s) => n + s.size, 0);
 let page = null;
 let panel = null;
 let draw = () => {};
-function Page() {
+function Page({ path }) {
   const [, tick] = React.useReducer((n) => n + 1, 0);
   draw = tick;
-  let route = { path: '/library/home', children: h(SteamHome) };
-  for (const p of patches) route = p(route);
+  let route = { path, children: h(SteamScreen) };
+  for (const p of patches.get(path)) route = p(route);
   return route.children;
 }
 window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit = {
   connect: () => ({
     _version: 3,
     routerHook: {
-      addPatch: (_, p) => { patches.add(p); draw(); return p; },
-      removePatch: (_, p) => { patches.delete(p); draw(); },
+      addPatch: (path, p) => { patches.get(path).add(p); draw(); return p; },
+      removePatch: (path, p) => { patches.get(path).delete(p); draw(); },
     },
   }),
 };
@@ -78,7 +87,9 @@ export const $ = (q) => document.querySelector(q);
 export const tiles = () => [...document.querySelectorAll('.ga-tile')];
 export const wait = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
 
-export const openHome = () => act(() => { page = createRoot($('#page'), { onCaughtError() {} }); page.render(h(Page)); });
+export const open = (path) => act(async () => { page = createRoot($('#page'), { onCaughtError() {} }); page.render(h(Page, { path })); });
+export const openHome = () => open('/library/home');
+export const openLibrary = () => open('/library');
 export const leaveHome = () => act(() => { page?.unmount(); page = null; });
 
 let count = 0;
@@ -92,6 +103,5 @@ export async function start() {
 export async function stop(plugin) {
   await leaveHome();
   await act(() => { panel.unmount(); });
-  if (plugin) plugin.onDismount(); else patches.clear();
+  plugin.onDismount();
 }
-export { patches };

@@ -1,157 +1,161 @@
 import { Focusable } from '@decky/ui';
-import { Component, memo, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { focusIndex, playedLine, type SteamGame } from './games';
+import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { focusIndex, playedParts, type SteamGame } from './games';
 import type { Health } from './health';
-import { loadGames, missingParts, onGameClosed, openGamePage, play, posters } from './steam';
+import { Guard, Picture, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
+import {
+  description, gameRunning, genre, heroes, libraryLoaded, loadGames, missingParts, onGameClosed, openGamePage, openLibrary, play, pluggedIn,
+} from './steam';
 
-const PREFERRED_CHILD = 4; // NavEntryPositionPreferences.PREFERRED_CHILD
-const SETTLED_MS = 5000;
 const LOAD_TRIES = 40; // 20 s
+const REST_MS = 250;
 
 /** The game focused last, for coming back from a game, its page, or sleep. */
 let lastApp: number | null = null;
 
-/** For testers: how many more times our Home fails when it's drawn (#386). Kept, so it can also fail after a restart. */
-const FAIL_KEY = 'game-atlas.fail';
-export const failsLeft = (): number => Number(localStorage.getItem(FAIL_KEY)) || 0;
-export const makeHomeFail = (times: number): void => localStorage.setItem(FAIL_KEY, String(times));
-
-const css = `
-.ga-home { position: absolute; top: 0; left: 0; width: 100%; height: 100vh; box-sizing: border-box; overflow: hidden; color: #fff;
-  padding: calc(var(--basicui-header-height, 40px) + 4px) 0 calc(var(--gamepadui-current-footer-height, 40px) + 8px);
-  background: radial-gradient(120% 90% at 75% 0%, #1c1836 0%, #0b0e14 60%); display: flex; flex-direction: column; }
-.ga-row { display: flex; gap: 21px; padding: 32px 38px 32px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding: 0 60px; flex: none; }
-.ga-row::-webkit-scrollbar { display: none; }
-.ga-tile { flex: none; width: 149px; height: 224px; border-radius: 8px; background: #1b2130; position: relative; transition: transform .16s ease-out;
-  box-shadow: 0 6px 14px rgba(0,0,0,.45); outline: none; }
-.ga-tile img { width: 100%; height: 100%; object-fit: cover; border-radius: 8px; display: block; }
-.ga-tile.ga-on { transform: scale(1.04); box-shadow: 0 0 0 2px #fff, 0 0 20px 4px rgba(122,92,255,.6); }
-.ga-name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 12px;
-  font-size: 18px; line-height: 1.25; font-weight: 700; overflow: hidden; overflow-wrap: anywhere;
-  background: linear-gradient(160deg, #4a3a9c, #1a2036); border-radius: 8px; }
-.ga-about { padding: 0 40px; }
-.ga-title { font-size: 30px; font-weight: 700; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ga-line { font-size: 16px; color: #c3c9d6; margin-top: 6px; }
-@media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } }
-`;
-
-/** A poster; the next address when one fails, and the game's name when none works. */
-function Poster({ game }: { game: SteamGame }) {
-  const urls = useMemo(() => posters(game), [game.appid]);
-  const [at, setAt] = useState(0);
-  return at < urls.length
-    ? <img src={urls[at]} alt="" draggable={false} onError={() => setAt(at + 1)} />
-    : <div className="ga-name">{game.display_name}</div>;
+/** The value, once it has stopped changing for a moment: the picture and text wait until the player rests on a game. */
+function useRested<T>(value: T): T {
+  const [rested, setRested] = useState(value);
+  useEffect(() => {
+    if (value === rested) return;
+    const timer = setTimeout(() => setRested(value), REST_MS);
+    return () => clearTimeout(timer);
+  }, [value]);
+  return rested;
 }
 
-function Row({ games, health }: { games: SteamGame[]; health: Health }) {
-  const start = focusIndex(games, lastApp);
-  const [on, setOn] = useState(games[start].appid);
-  if (failsLeft() > 0) throw new Error('Test: the Game Atlas Home was asked to fail.');
-
-  useEffect(() => {
-    health.begin();
-    const timer = setTimeout(() => health.settled(), SETTLED_MS);
-    return () => { clearTimeout(timer); health.left(); };
-  }, []);
-
-  const focus = (i: number, tile?: EventTarget | null) => {
-    lastApp = games[i].appid;
-    setOn(games[i].appid);
-    (tile as HTMLElement | null)?.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: 'smooth' });
-  };
-  const game = games.find((g) => g.appid === on) ?? games[0];
+/** The game's wide picture, drifting slowly when plugged in, never while a game runs. */
+function Backdrop({ game }: { game: SteamGame }) {
+  const { motion } = useSettings();
+  const plugged = useLive(pluggedIn);
+  const running = useLive(gameRunning);
+  const urls = useMemo(() => heroes(game), [game.appid]);
   return (
-    <div className="ga-home">
-      <style>{css}</style>
-      <Focusable className="ga-row" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>
-        {games.map((g, i) => (
-          <Focusable
-            key={g.appid}
-            className={g === game ? 'ga-tile ga-on' : 'ga-tile'}
-            noFocusRing
-            preferredFocus={i === start}
-            {...({ autoFocus: i === start } as object)}
-            aria-label={g.display_name}
-            onGamepadFocus={(e) => focus(i, e?.currentTarget)}
-            onFocus={(e) => focus(i, e?.currentTarget)}
-            onActivate={() => { focus(i); play(g); }}
-            onOKActionDescription="Play"
-            onSecondaryButton={() => { focus(i); openGamePage(g); }}
-            onSecondaryActionDescription="Game page"
-          >
-            <Poster game={g} />
-          </Focusable>
-        ))}
-      </Focusable>
-      <div className="ga-about">
-        <div className="ga-title">{game.display_name}</div>
-        <div className="ga-line">{playedLine(game)}</div>
-      </div>
+    <div className={motion && plugged && !running ? 'ga-back ga-moving' : 'ga-back'} aria-hidden="true">
+      <Picture key={game.appid} urls={urls} otherwise={null} />
     </div>
   );
 }
 
-/** An error in our Home hands the screen to Steam's (#386). */
-class Guard extends Component<{ steamHome: ReactNode; health: Health; children: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  componentDidCatch(error: Error) {
-    if (failsLeft() > 0) makeHomeFail(failsLeft() - 1); // not where it's thrown: React draws once more before giving up
-    console.error('[Game Atlas] Home', error);
-    this.props.health.fail(`The Game Atlas Home had an error: ${error?.message ?? error}`);
-  }
-  render() { return this.state.failed ? this.props.steamHome : this.props.children; }
+function About({ game }: { game: SteamGame }) {
+  const rested = useRested(game);
+  const [text, setText] = useState({ appid: 0, text: '' });
+  useEffect(() => {
+    let here = true;
+    description(rested.appid).then((t) => { if (here) setText({ appid: rested.appid, text: t }); });
+    return () => { here = false; };
+  }, [rested.appid]);
+  const facts = useMemo(() => [...playedParts(game), genre(game)].filter(Boolean), [game]);
+  return (
+    <>
+      <h1 className="ga-title">{game.display_name}</h1>
+      <div className="ga-facts">{facts.map((f) => <span key={f}>{f}</span>)}</div>
+      <p className="ga-text">{text.appid === game.appid ? text.text : ''}</p>
+    </>
+  );
+}
+
+function Games({ games }: { games: SteamGame[] }) {
+  const [start] = useState(() => focusIndex(games, lastApp)); // focus is taken once, on opening
+  const [picked, setPicked] = useState(games[start].appid);
+  const [inRow, setInRow] = useState(true);
+  const game = games.find((g) => g.appid === picked) ?? games[0];
+  const rested = useRested(game);
+  const focus = useCallback((g: SteamGame, tile: HTMLElement | null) => {
+    lastApp = g.appid;
+    setPicked(g.appid);
+    setInRow(true);
+    // Gliding is for the next tile. With the D-pad held it falls behind, so a tile that's out of sight is shown at once.
+    const at = tile?.getBoundingClientRect();
+    const width = tile?.ownerDocument.defaultView?.innerWidth ?? 0;
+    const near = !!at && at.left > -at.width && at.right < width + at.width;
+    tile?.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: near ? 'smooth' : 'auto' });
+  }, []);
+  const leaveRow = () => setInRow(false);
+  return (
+    <>
+      <Backdrop game={rested} />
+      <Focusable className="ga-page" flow-children="column">
+        <Focusable className="ga-row" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>
+          {games.map((g, i) => (
+            <Tile key={g.appid} game={g} on={inRow && g === game} preferred={g === game} grab={i === start} aLabel="Play"
+              onFocusGame={focus} onA={play} onX={openGamePage} />
+          ))}
+        </Focusable>
+        <div className="ga-about">
+          <About game={game} />
+          <Focusable className="ga-actions" flow-children="row">
+            <Press className="ga-button ga-main" label="Play" onPress={() => play(game)} onFocused={leaveRow}>Play</Press>
+            <Press className="ga-button" label="Open" onPress={() => openGamePage(game)} onFocused={leaveRow}>Game page</Press>
+          </Focusable>
+        </div>
+      </Focusable>
+    </>
+  );
+}
+
+/** Steam has no installed games. The page fills by itself: the next look finds them. */
+function None() {
+  return (
+    <Focusable className="ga-none">
+      <h1 className="ga-title">No games installed</h1>
+      <div>Install a game from your library and it shows here.</div>
+      <Press className="ga-button ga-main" label="Open" grab onPress={openLibrary}>Open Library</Press>
+    </Focusable>
+  );
 }
 
 /** What stops our Home from showing although it's on; for the panel. */
 export const status = { seen: false, waiting: '' };
 
+function read(): SteamGame[] | null {
+  try {
+    const missing = missingParts();
+    status.waiting = missing.length ? `This version of Steam doesn't offer ${missing.join(', ')}.` : '';
+    return missing.length ? null : loadGames();
+  } catch (e) {
+    console.error('[Game Atlas] games', e);
+    status.waiting = "Steam's game list couldn't be read.";
+    return null;
+  }
+}
+
 /**
  * Stands where Steam's Home was. Steam's is drawn exactly as Steam made it while ours is off, broken or not ready;
  * while ours is up Steam's isn't loaded at all, so the controller can't reach it.
  */
-function Gate({ steamHome, health }: { steamHome: ReactNode; health: Health }) {
+function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health }) {
   const active = useSyncExternalStore(health.subscribe, () => health.active);
-  const [games, setGames] = useState<SteamGame[]>(() => (health.active ? read() : []));
+  const [games, setGames] = useState<SteamGame[]>(() => (health.active ? read() ?? [] : []));
+  const [none, setNone] = useState(false);
   status.seen = true;
 
-  // Right after Steam starts its library isn't loaded yet: look again for a while, then leave Steam's Home be.
+  // Right after Steam starts its library isn't loaded yet: look again for a while. Only a loaded library can be empty.
   useEffect(() => {
     if (!active || games.length) return;
     let tries = 0;
     const timer = setInterval(() => {
       const found = read();
-      if (found.length) setGames(found);
-      if (found.length || ++tries >= LOAD_TRIES) clearInterval(timer);
-    }, 500);
+      if (found?.length) { setGames(found); setNone(false); }
+      else if (++tries >= LOAD_TRIES && found && libraryLoaded()) setNone(true);
+      if (found?.length || (tries >= LOAD_TRIES && !(found && libraryLoaded()))) clearInterval(timer);
+    }, none ? 5000 : 500);
     return () => clearInterval(timer);
-  }, [active, games.length]);
+  }, [active, games.length, none]);
 
   // A game that just closed moves to the front.
-  useEffect(() => (active ? onGameClosed(() => setGames((old) => { const now = read(); return now.length ? now : old; })) : undefined), [active]);
+  useEffect(() => (active ? onGameClosed(() => setGames((old) => { const now = read(); return now?.length ? now : old; })) : undefined), [active]);
 
-  if (!active || !games.length) return <>{steamHome}</>;
-  return <Guard steamHome={steamHome} health={health}><Row games={games} health={health} /></Guard>;
+  if (!active || (!games.length && !none)) return <>{steamScreen}</>;
+  return (
+    <Guard steamScreen={steamScreen} health={health}>
+      <Root health={health}>{games.length ? <Games games={games} /> : <None />}</Root>
+    </Guard>
+  );
 }
-
-function read(): SteamGame[] {
-  try {
-    const missing = missingParts();
-    const games = missing.length ? [] : loadGames();
-    status.waiting = missing.length ? `This version of Steam doesn't offer ${missing.join(', ')}.`
-      : games.length ? '' : 'No installed Steam game has been played yet.';
-    return games;
-  } catch (e) {
-    console.error('[Game Atlas] games', e);
-    status.waiting = "Steam's game list couldn't be read.";
-    return [];
-  }
-}
-
 const Screen = memo(Gate);
 
 /** Other plugins that change Home wrap this function and then look inside what it draws, where they expect a memo component. */
-export function Home(props: { steamHome: ReactNode; health: Health }) {
+export function Home(props: { steamScreen: ReactNode; health: Health }) {
   return <Screen {...props} />;
 }

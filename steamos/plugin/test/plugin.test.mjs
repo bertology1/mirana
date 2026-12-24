@@ -1,18 +1,18 @@
 // The built plugin (npm run build first) in a stand-in for Steam.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, calls, gameClosed, leaveHome, openHome, patches, resetSteam, start, steamHome, stop, tiles, wait } from './steam.mjs';
+import { $, act, app, calls, gameClosed, leaveHome, openHome, patchCount, resetSteam, start, steam, steamHome, stop, tiles, wait } from './steam.mjs';
 
 let plugin = null;
 const onError = console.error;
-beforeEach(() => { localStorage.clear(); resetSteam([app(1, 5), app(2, 0), app(3, 2)]); console.error = () => {}; });
+beforeEach(() => { localStorage.clear(); localStorage.setItem('game-atlas.update-check', String(Date.now())); steam.folders = []; steam.cpu = 'AMD Custom APU 0405'; resetSteam([app(1, 5), app(2, 0), app(3, 2)]); console.error = () => {}; });
 afterEach(async () => { if (plugin) await stop(plugin); plugin = null; console.error = onError; });
 
 const names = () => tiles().map((t) => t.getAttribute('aria-label'));
-const ours = () => { assert.ok($('.ga-home')); assert.equal(steamHome.mounted, 0); };
-const steams = () => { assert.ok($('#steam-home')); assert.equal(steamHome.mounted, 1); assert.equal($('.ga-home'), null); };
+const ours = () => { assert.ok($('.ga-root')); assert.equal(steamHome.mounted, 0); };
+const steams = () => { assert.ok($('#steam-screen')); assert.equal(steamHome.mounted, 1); assert.equal($('.ga-root'), null); };
 const button = (text) => [...document.querySelectorAll('button')].find((b) => b.textContent.includes(text));
-const toggle = () => act(() => $('#panel input').click());
+const toggle = (name = 'Game Atlas Home') => act(() => $(`#panel input[aria-label="${name}"]`).click());
 
 test('our Home replaces Steam\'s, which is not loaded behind it', async () => {
   plugin = await start();
@@ -21,12 +21,12 @@ test('our Home replaces Steam\'s, which is not loaded behind it', async () => {
   assert.deepEqual(names(), ['Game 2', 'Game 3', 'Game 1']);
 });
 
-test('only installed Steam games that were played', async () => {
+test('only installed Steam games, played or just installed', async () => {
   resetSteam([app(1, 1), app(2, 1, { local_per_client_data: { installed: false } }), app(3, 1, { app_type: 1073741824 }),
-    app(4, 1, { app_type: 4 }), app(5, 1, { rt_last_time_played: 0 })]);
+    app(4, 1, { app_type: 4 }), app(5, 1, { rt_last_time_played: 0, minutes_playtime_forever: 0, rt_last_time_played_or_installed: 9 })]);
   plugin = await start();
   await openHome();
-  assert.deepEqual(names(), ['Game 1']);
+  assert.deepEqual(names(), ['Game 1', 'Game 5']);
 });
 
 test('A starts the game once, X opens its page', async () => {
@@ -44,7 +44,7 @@ test('coming back focuses the same game', async () => {
   await act(() => tiles()[2].focus());
   await leaveHome();
   await openHome();
-  assert.equal($('[data-preferred]').getAttribute('aria-label'), 'Game 1');
+  assert.equal($('.ga-tile[data-preferred]').getAttribute('aria-label'), 'Game 1');
   assert.ok(tiles()[2].classList.contains('ga-on'));
 });
 
@@ -53,7 +53,7 @@ test('a game that closed moves to the front and stays the focused one', async ()
   await openHome();
   await act(() => tiles()[2].focus());
   window.collectionStore.allGamesCollection.visibleApps[0].rt_last_time_played += 6 * 86_400;
-  gameClosed();
+  await gameClosed();
   await wait(1700);
   assert.deepEqual(names(), ['Game 1', 'Game 2', 'Game 3']);
   assert.equal($('.ga-on').getAttribute('aria-label'), 'Game 1');
@@ -64,7 +64,7 @@ test('the switch brings Steam\'s Home back and ours again, on screen', async () 
   await openHome();
   await toggle();
   steams();
-  assert.equal(patches.size, 0);
+  assert.equal(patchCount(), 1); // the Library's
   await toggle();
   ours();
 });
@@ -74,7 +74,7 @@ test('off stays off after a restart, and the route is untouched', async () => {
   await toggle();
   await stop(plugin);
   plugin = await start();
-  assert.equal(patches.size, 0);
+  assert.equal(patchCount(), 1);
   await openHome();
   steams();
 });

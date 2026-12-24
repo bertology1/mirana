@@ -1,39 +1,50 @@
 # Game Atlas for SteamOS: what's in this build
 
-The first test build. It answers one question: can Game Atlas stand in for Steam's Home on a real device?
-Steam games only. Everything else (Library, For You, more settings) waits for the answer.
+The full Home, the Library, settings and updates. Steam games only. For You comes later, once its design is agreed.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
+
+Already have the test build? Do step 3 again; your switch stays as it was.
 
 1. Once, in Desktop Mode: install Decky Loader from https://decky.xyz, then return to Gaming Mode.
 2. Press the … button, open Decky (the plug icon), then its settings (the cog). Under General, turn on **Developer mode**.
 3. Open **Developer** and choose **Install Plugin from URL**. Enter
    `https://github.com/bertology1/mirana/releases/download/steamos-beta/GameAtlas-SteamOS.zip`
-   The link always gives the newest beta: use it again to update.
-4. Turn off any other plugin that changes Home for the first round. Try them together afterwards.
+   The link always gives the newest beta.
 
-If anything goes wrong: … › Decky › Game Atlas › turn off **Game Atlas Home**, or uninstall the plugin in Decky's settings.
+If anything goes wrong: … › Decky › Game Atlas › turn off **Game Atlas Home** or **Game Atlas Library**, or uninstall the plugin in
+Decky's settings.
 
 ## Test
 
+The button names below are the Steam Deck's. On a ROG Ally, L2 and R2 are LT and RT.
+
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
-2. **Home.** Press the STEAM button and choose Home. One row of recently played games, the last played first. The focused
-   one has a white ring and a glow, with its name and play time under the row.
-3. **Only our Home.** Move left, right, up and down, past both ends of the row. Focus never disappears, and nothing of
-   Steam's own Home reacts.
-4. **Game page.** Press X on the third game: Steam's page for it opens. Press B: the third game is focused again.
-5. **Play.** Press A on the third game: it starts as usual. Quit it: the same game is focused, and it's now first.
-6. **Sleep.** Focus the third game, sleep the device, wake it: it's still focused, and the first press moves by one. Then
-   sleep and wake with a game running, and quit the game.
-7. **Off and on.** On Home, press … and turn **Game Atlas Home** off: Steam's Home is back without a restart, and works.
-   Turn it on: ours is back.
-8. **An error.** … › Decky › Game Atlas › **Make Home fail once**, open Library, then Home: Steam's Home shows, and the
-   panel says why. Restart Steam: ours is back.
-9. **Two errors.** Choose **Make Home fail twice**, open Library, then Home: Steam's Home shows. Restart Steam: Steam's
-   Home again, and the panel says it stays off. Restart once more: still off, until you turn it on.
-10. **Always reachable.** The STEAM menu, Store, Downloads, Settings and Power work as before.
+2. **Home (new design).** STEAM button › Home. The focused game's picture fills the background; under the row are its name, play
+   time, when you last played, its genre, a short description, and Play and Game page.
+3. **Home's buttons.** On the fourth game press down: Play is focused. Right: Game page. Up: the fourth game again. A plays, X opens
+   the game's page, and after B or quitting the game the same game is focused.
+4. **Search.** On Home, then in the Library, press Y: Steam's search opens.
+5. **Library (new).** STEAM button › Library. Six posters across, sorted by name. Hold down on the D-pad for a few seconds: the
+   focused game stays in view. Move back up: the row of filters gets the focus.
+6. **Categories.** R2 and L2 step through All games, Installed, Updates (only when a game has one), Favourites, then your own
+   Steam collections.
+7. **Filters.** Try Not played, In progress, Beaten and Deck Verified. Beaten means: all achievements earned, or in a Steam
+   collection of yours named Beaten, Completed or Finished.
+8. **Keeps your place.** In the Library go some rows down, press X, then B: the same game is focused. The same after playing one.
+   Press B in the Library: Home opens.
+9. **Not installed.** In All games, A on a game that isn't installed opens its Steam page, where you can install it.
+10. **SD card.** With games on an SD card: take it out. In Installed, those games stay, dimmed, with "SD card not in".
+11. **Settings.** In the panel turn **Pixel font** off and on, and press **Text size** three times: the screen behind changes at
+    once. Turn **Game Atlas Library** off with the Library open: Steam's own is back; Home stays ours.
+12. **Backdrop motion.** Plugged in, Home's picture drifts slowly. Unplug: it stands still.
+13. **Updates.** In the panel turn on **Beta updates**: it says "Up to date", or offers a newer beta. When one is offered, choose
+    it: Decky asks, then installs it, and your settings are kept.
+14. **An error in the Library.** Panel › **Make Library fail once**, open Home, then the Library: Steam's Library shows, the panel says
+    why, and Home is still ours. Restart Steam: ours is back.
+15. **Always reachable.** The STEAM menu, Store, Downloads, Settings and Power work as before.
 
-**Go** if 3 to 7 pass every time over a few days of use. **No-go** if focus gets lost, or Steam's Home reacts behind ours.
+Please note the device, and the SteamOS, Steam and Decky versions (STEAM › Settings › System; Decky's settings › General).
 
-Not visible: the plugin checks at every start that the parts of Steam it needs are there, and leaves Steam alone if not.
+Not visible: while a game runs nothing of Game Atlas moves or checks for updates. It looks for updates by itself at most once a day.

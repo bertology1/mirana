@@ -1,46 +1,102 @@
 import { ButtonItem, PanelSection, PanelSectionRow, ToggleField } from '@decky/ui';
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
 import type { Health } from './health';
-import { failsLeft, makeHomeFail, status } from './Home';
+import { failsLeft, makeFail, useSettings } from './parts';
+import { settings } from './settings';
 import { missingParts, panelReady } from './steam';
+import type { Updates } from './updates';
 
-/** The Game Atlas panel in Quick Access: the switch, why it's off, and the version. */
-export function Panel({ health, onChange }: { health: Health; onChange: (on: boolean) => void }) {
+export interface ScreenSwitch {
+  health: Health;
+  status: { seen: boolean; waiting: string };
+  change(on: boolean): void;
+}
+
+const small = { fontSize: 13, lineHeight: 1.4 };
+
+/** A screen's switch, and under it why Steam's own is showing although it's on (#386). */
+function Switch({ screen: { health, status, change } }: { screen: ScreenSwitch }) {
   const active = useSyncExternalStore(health.subscribe, () => health.active);
   const reason = useSyncExternalStore(health.subscribe, () => health.reason);
-  const [, redraw] = useState(0);
-  const fail = (times: number) => { makeHomeFail(times); redraw((n) => n + 1); };
   const missing = missingParts();
-  const note = missing.length ? `Steam's own Home is showing: this version of Steam doesn't offer ${missing.join(', ')}.`
-    : reason ? `Steam's own Home is showing. ${reason}`
-    : active && status.waiting ? `Steam's own Home is showing. ${status.waiting}`
-    : active && !status.seen ? 'Open Home to see it.' : '';
-  const beta = pkg.channel === 'beta';
-  const version = `Game Atlas ${pkg.version}${beta ? ' · Beta' : ''}`;
-  if (!panelReady()) return <div style={{ padding: 16 }}>{version}<br />{note}</div>;
+  const name = health.screen;
+  const why = missing.length ? `This version of Steam doesn't offer ${missing.join(', ')}.` : reason || (active ? status.waiting : '');
+  const note = why ? `Steam's own ${name} is showing. ${why}` : active && !status.seen ? `Open ${name} to see it.` : '';
   return (
     <>
-      <PanelSection title="Game Atlas">
+      <PanelSectionRow>
+        <ToggleField label={`Game Atlas ${name}`} description={`Off brings back Steam's ${name}`} checked={active} onChange={change} />
+      </PanelSectionRow>
+      {note && <PanelSectionRow><div role="status" style={small}>{note}</div></PanelSectionRow>}
+    </>
+  );
+}
+
+function UpdateRows({ updates }: { updates: Updates }) {
+  const { beta } = useSettings();
+  const s = useSyncExternalStore(updates.subscribe, updates.get);
+  useEffect(() => { void updates.daily(beta); }, []);
+  const text = { idle: '', checking: 'Checking…', current: 'Up to date', found: '', failed: s.note, asked: s.note }[s.step];
+  return (
+    <PanelSection title="Updates">
+      {s.update && (
         <PanelSectionRow>
-          <ToggleField label="Game Atlas Home" description="Off shows Steam's own Home." checked={active} onChange={onChange} />
+          <ButtonItem layout="below" onClick={() => void updates.install()} description={s.note}>
+            {`Update to ${s.update.version}${s.update.beta ? ' (Beta)' : ''}`}
+          </ButtonItem>
         </PanelSectionRow>
-        {note && <PanelSectionRow><div role="status" style={{ fontSize: 13, lineHeight: 1.4 }}>{note}</div></PanelSectionRow>}
+      )}
+      <PanelSectionRow>
+        <ButtonItem layout="below" disabled={s.step === 'checking'} onClick={() => void updates.check(beta)} description={s.update ? undefined : text}>
+          Check for updates
+        </ButtonItem>
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <ToggleField label="Beta updates" description="On gets test builds. Off waits for the next finished version." checked={beta}
+          onChange={(on: boolean) => { settings.set({ beta: on }); void updates.check(on); }} />
+      </PanelSectionRow>
+    </PanelSection>
+  );
+}
+
+/** #389: the Game Atlas panel in Quick Access. */
+export function Panel({ screens, updates }: { screens: ScreenSwitch[]; updates: Updates }) {
+  const { motion, pixel, text } = useSettings();
+  const [, redraw] = useState(0);
+  const beta = pkg.channel === 'beta';
+  const version = `Game Atlas ${pkg.version}${beta ? ' · Beta' : ''}`;
+  if (!panelReady()) return <div style={{ padding: 16 }}>{version}<br />Steam's own screens are showing: this version of Steam draws panels in another way.</div>;
+  const fail = (screen: string, times: number) => { makeFail(screen, times); redraw((n) => n + 1); };
+  const armed = screens.map((s) => s.health.screen).filter((s) => failsLeft(s));
+  return (
+    <>
+      <PanelSection>
+        {screens.map((s) => <Switch key={s.health.screen} screen={s} />)}
+        <PanelSectionRow>
+          <ToggleField label="Backdrop motion" description="Off on battery" checked={motion} onChange={(on: boolean) => settings.set({ motion: on })} />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ToggleField label="Pixel font" description="Titles only" checked={pixel} onChange={(on: boolean) => settings.set({ pixel: on })} />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ButtonItem label="Text size" onClick={() => settings.nextTextSize()}>{`${text}%`}</ButtonItem>
+        </PanelSectionRow>
       </PanelSection>
+      <UpdateRows updates={updates} />
       {beta && (
         <PanelSection title="For testing">
+          <PanelSectionRow><ButtonItem layout="below" onClick={() => fail('Home', 1)}>Make Home fail once</ButtonItem></PanelSectionRow>
+          <PanelSectionRow><ButtonItem layout="below" onClick={() => fail('Home', 2)}>Make Home fail twice</ButtonItem></PanelSectionRow>
           <PanelSectionRow>
-            <ButtonItem layout="below" disabled={!active} onClick={() => fail(1)}>Make Home fail once</ButtonItem>
-          </PanelSectionRow>
-          <PanelSectionRow>
-            <ButtonItem layout="below" disabled={!active} onClick={() => fail(2)}
-              description={active && failsLeft() ? "Open Library, then Home: Steam's Home should show." : "Checks that Steam's Home takes over after an error."}>
-              Make Home fail twice
+            <ButtonItem layout="below" onClick={() => fail('Library', 1)}
+              description={armed.length ? `The next time ${armed.join(' and ')} opens, Steam's own should show.` : "Checks that Steam's own screen takes over after an error."}>
+              Make Library fail once
             </ButtonItem>
           </PanelSectionRow>
         </PanelSection>
       )}
-      <PanelSection><PanelSectionRow><div style={{ fontSize: 13, opacity: 0.7 }}>{version}</div></PanelSectionRow></PanelSection>
+      <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}</div></PanelSectionRow></PanelSection>
     </>
   );
 }

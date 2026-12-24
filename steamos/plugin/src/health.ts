@@ -1,5 +1,5 @@
 /**
- * #386: whether Game Atlas may draw Steam's Home. It stands aside for the rest of the session after an error, and stays
+ * #386: whether Game Atlas may draw one of Steam's screens (Home, Library). It stands aside for the rest of the session after an error, and stays
  * off after two failed starts in a row, until the player turns it back on. A start that took all of Steam down with it
  * is noticed the next time: it began and never ended.
  */
@@ -7,7 +7,7 @@ export interface Saved {
   on: boolean;
   /** Failed starts in a row. */
   failures: number;
-  /** Our Home is being drawn and hasn't proved itself yet. */
+  /** Our screen is being drawn and hasn't proved itself yet. */
   begun: boolean;
   /** Why it's off, for the panel. */
   reason: string;
@@ -26,9 +26,9 @@ export class Health {
   private unloaded = false;
   private listeners = new Set<() => void>();
 
-  constructor(private store: Store) {
+  constructor(private store: Store, readonly screen: string) {
     this.saved = Health.parse(store.read());
-    if (this.saved.begun) this.count('Steam closed while the Game Atlas Home was opening.');
+    if (this.saved.begun) this.count(`Steam closed while the Game Atlas ${screen} was opening.`);
   }
 
   static parse(text: string | null): Saved {
@@ -42,7 +42,7 @@ export class Health {
     };
   }
 
-  /** Our Home may be drawn now. */
+  /** Our screen may be drawn now. */
   get active(): boolean { return this.saved.on && !this.stopped && !this.unloaded; }
   get reason(): string { return this.active ? '' : this.saved.reason; }
 
@@ -52,21 +52,21 @@ export class Health {
     this.save({ on, failures: 0, begun: false, reason: '' });
   }
 
-  /** Our Home is on screen. */
+  /** It is on screen. */
   begin(): void { this.save({ ...this.saved, begun: true }); }
   /** It has been up long enough to trust. */
   settled(): void { this.save({ ...this.saved, begun: false, failures: 0, reason: '' }); }
   /** The player left before that: neither good nor bad. */
   left(): void { if (this.saved.begun) this.save({ ...this.saved, begun: false }); }
 
-  /** An error while drawing: Steam's own Home from now on. */
+  /** An error while drawing: Steam's own screen from now on. */
   fail(reason: string): void {
     if (this.stopped) return;
     this.stopped = true;
     this.count(reason);
   }
 
-  /** The plugin is being removed or reloaded: Steam's Home comes back at once, and the setting stays. */
+  /** The plugin is being removed or reloaded: Steam's screens come back at once, and the setting stays. */
   unload(): void {
     this.unloaded = true;
     this.left();
