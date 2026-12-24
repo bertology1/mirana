@@ -93,11 +93,11 @@ test('facts have icons, in the strip of Wall of Fame too', async () => {
   library(app(7, 1, { store_tag: [21] }));
   plugin = await start();
   await openHome();
-  assert.equal(document.querySelectorAll('.ga-facts svg').length, 3);
+  assert.equal(document.querySelectorAll('.ga-facts svg').length, 2);
   await leaveHome();
   await stop(plugin);
   localStorage.setItem('game-atlas.settings', '{"layout":"wall"}');
   plugin = await start();
   await openHome();
-  assert.equal(document.querySelectorAll('.ga-strip .ga-facts svg').length, 3);
+  assert.equal(document.querySelectorAll('.ga-strip .ga-facts svg').length, 2);
 });

@@ -181,7 +181,7 @@ test("Home shows the game's facts and Steam's description", async () => {
   plugin = await start();
   await openHome();
   await wait(10);
-  assert.equal($('.ga-facts').textContent, '41 h playedLast played yesterdaytag21');
+  assert.equal($('.ga-facts').textContent, '41 htag21');
   assert.equal($('.ga-text').textContent, 'About 7 & more');
 });
 

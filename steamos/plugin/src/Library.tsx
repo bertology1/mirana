@@ -1,6 +1,6 @@
 import { Focusable } from '@decky/ui';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { CHIPS, isInstalled, matches, type Chip, type SteamGame } from './games';
+import { CHIPS, isInstalled, matches, short, type Chip, type SteamGame } from './games';
 import { Grid, SIX } from './Grid';
 import type { Health } from './health';
 import { Guard, PREFERRED_CHILD, Press, Root, useLive } from './parts';
@@ -45,7 +45,7 @@ function Page({ library, removed, health }: { library: Loaded; removed: Readonly
     e.stopPropagation?.();
     step(b === TRIGGER_LEFT ? -1 : 1);
   };
-  const many = (n: number) => `${n.toLocaleString()} ${n === 1 ? 'game' : 'games'}`;
+  const many = (n: number) => `${short(n)} ${n === 1 ? 'game' : 'games'}`;
   return (
     <Root health={health} page="library" onSame={choose}>
     <Focusable className="ga-lib" flow-children="column" onButtonDown={onButton} onCancelButton={openHome} onCancelActionDescription="Home">

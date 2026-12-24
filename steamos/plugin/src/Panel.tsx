@@ -84,7 +84,7 @@ function UpdateRows({ updates }: { updates: Updates }) {
 /** #389: the Game Atlas panel in Quick Access. */
 export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; forYou: Health; updates: Updates }) {
   const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
-  const { motion, font, text, layout, hidden } = useSettings();
+  const { motion, font, text, layout, square, hidden } = useSettings();
   const styled = useCallback((el: HTMLElement | null) => { if (el) addStyle(el.ownerDocument); }, []);
   const [, redraw] = useState(0);
   const beta = pkg.channel === 'beta';
@@ -100,6 +100,11 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         <PanelSectionRow>
           <ButtonItem label="Home layout" onClick={() => settings.nextLayout()}>{LAYOUTS.find(([id]) => id === layout)![1]}</ButtonItem>
         </PanelSectionRow>
+        {layout === 'stage' && (
+          <PanelSectionRow>
+            <ToggleField label="Square artwork" description="For Stage Left. Tall posters are cut to fit" checked={square} onChange={(on: boolean) => settings.set({ square: on })} />
+          </PanelSectionRow>
+        )}
         {hidden.length > 0 && (
           <PanelSectionRow>
             <ButtonItem label="Hidden suggestions" description="Shows all of them again" onClick={() => settings.set({ hidden: [] })}>{`${hidden.length} hidden`}</ButtonItem>

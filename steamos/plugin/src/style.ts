@@ -56,11 +56,11 @@ export const css = `
 .ga-shade { background: radial-gradient(62% 80% at 70% 46%, transparent 40%, rgba(0,0,0,.6)),
   linear-gradient(180deg, rgba(4,5,7,.6), rgba(4,5,7,.55) 12%, rgba(4,5,7,.47) 27%, rgba(4,5,7,.36) 37%, rgba(4,5,7,.22) 45%, rgba(4,5,7,.09) 53%, rgba(4,5,7,0) 60%),
   linear-gradient(90deg, rgba(11,15,20,.98), rgba(11,15,20,.96) 33%, rgba(11,15,20,.7) 44%, rgba(11,15,20,.2) 58%, rgba(11,15,20,0) 70%); }
-.ga-fade { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 250); }
+.ga-fade { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 130); }
 .ga-fade, .ga-wall::after, .ga-stage::after, .ga-lib::after { background: var(--bar); -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0.000) 0%, rgba(0,0,0,0.009) 10%, rgba(0,0,0,0.058) 20%, rgba(0,0,0,0.163) 30%, rgba(0,0,0,0.317) 40%, rgba(0,0,0,0.500) 50%, rgba(0,0,0,0.683) 60%, rgba(0,0,0,0.837) 70%, rgba(0,0,0,0.942) 80%, rgba(0,0,0,0.991) 90%, rgba(0,0,0,1.000) 100%); mask-image: linear-gradient(180deg, rgba(0,0,0,0.000) 0%, rgba(0,0,0,0.009) 10%, rgba(0,0,0,0.058) 20%, rgba(0,0,0,0.163) 30%, rgba(0,0,0,0.317) 40%, rgba(0,0,0,0.500) 50%, rgba(0,0,0,0.683) 60%, rgba(0,0,0,0.837) 70%, rgba(0,0,0,0.942) 80%, rgba(0,0,0,0.991) 90%, rgba(0,0,0,1.000) 100%); }
 .ga-wall::after, .ga-stage::after, .ga-lib::after { content: ''; position: absolute; left: 0; right: 0; bottom: var(--foot); height: calc(var(--u) * 90); z-index: 1; pointer-events: none; }
-.ga-smoke { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 283); overflow: hidden; }
-.ga-smoke i { --tile: calc(var(--u) * 2717); position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + var(--tile)); background: var(--bar); will-change: transform;
+.ga-smoke { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 140); overflow: hidden; }
+.ga-smoke i { --tile: calc(var(--u) * 2000); position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + var(--tile)); background: var(--bar); will-change: transform;
   -webkit-mask-size: var(--tile) 100%; mask-size: var(--tile) 100%; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; animation: ga-smoke 40s linear infinite paused; }
 .ga-moving .ga-art, .ga-moving .ga-smoke i { animation-play-state: running; }
 @keyframes ga-smoke { to { transform: translateX(calc(var(--tile) * -1)); } }
@@ -91,9 +91,10 @@ export const css = `
 .ga-stage .ga-name { --h: calc(var(--u) * 190); }
 .ga-strip .ga-name { --h: calc(var(--u) * 92); margin-bottom: calc(var(--u) * 10); }
 .ga-why .ga-name { --h: calc(var(--u) * 100); }
-.ga-facts { display: flex; flex-wrap: wrap; gap: 0 calc(var(--u) * 32); color: #e3e8ee; }
-.ga-facts span { display: inline-flex; align-items: center; gap: .4em; }
-.ga-strip .ga-facts { flex-wrap: nowrap; }
+.ga-facts { display: flex; min-width: 0; gap: 0 calc(var(--u) * 32); color: #e3e8ee; }
+.ga-facts span { display: flex; align-items: center; gap: .4em; flex: none; }
+.ga-facts span:last-child { flex: 0 1 auto; min-width: 0; }
+.ga-facts b { font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ga-facts svg { width: 1.1em; height: 1.1em; flex: none; color: #aeb9c6; }
 .ga-text { margin: 0; color: #e3e8ee; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 2.8em; }
 .ga-big .ga-text { -webkit-line-clamp: 2; }

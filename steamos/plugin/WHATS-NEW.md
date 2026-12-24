@@ -1,7 +1,7 @@
 # Game Atlas for SteamOS: what's in this build
 
-New: a button in the panel that copies the download link. Fixed: square artwork from SteamGridDB no longer takes Home or the Library down, the smoke runs into the bottom bar in the bar's own
-colour, and the artwork has its drop shadows back. Steam games only.
+New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
+or 1.5m. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
 
@@ -25,6 +25,14 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 
 New in this build, please try first:
 
+- **Square artwork in Stage Left.** Panel › **Home layout**: Stage Left. Below it is now **Square artwork**: turn it on. All tiles are
+  square; tall posters are cut to fit. Off goes back to the shape most of your artwork has. The row only shows with Stage Left.
+- **Less smoke.** On Home and For You the smoke is about half as high, just above Steam's bar.
+- **Shorter details.** Under the logo: the clock with the time ("41 h") and the tag with the genre, on one line, also at 150 % text. When
+  you last played is gone. From 1,000 on, hours and the Library's number of games are short: 1.2k, 34k, 1.5m, rounded down.
+
+New in 0.3.9:
+
 - **Copy download link.** Panel › Updates › **Copy download link**: it says "Copied". Then Decky's settings › Developer › Install Plugin
   from URL, and paste it there. Please tell us how you
   pasted, and whether it was the right link. If it says Steam didn't allow copying, the link is shown there instead.
@@ -44,8 +52,6 @@ New in 0.3.7:
 - **Kept details.** After installing this build, leave Steam on for a few minutes without a game running. Then move along the row: logo
   and description are there at once. Restart Steam, also in flight mode: still there. Choose another logo for a game in Steam, go back to
   Home and rest on it for two seconds: the new logo shows.
-- **Icons.** Under the logo: a clock with the hours played, a calendar with when you last played, a tag with the genre. The same line is
-  at the top of Wall of Fame. Look at 150 % text too.
 
 Fixed in 0.3.6:
 

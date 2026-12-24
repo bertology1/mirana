@@ -77,7 +77,7 @@ function Row({ games, start, now, on, onFocus }: { games: SteamGame[]; start: nu
 }
 
 /** #397: the four layouts. The same game, details and buttons, arranged in another way. */
-function Games({ games, layout, health }: { games: SteamGame[]; layout: Layout; health: Health }) {
+function Games({ games, layout, square, health }: { games: SteamGame[]; layout: Layout; square: boolean; health: Health }) {
   const [start] = useState(() => { // focus is taken once, on opening
     const at = games.findIndex((g) => g.appid === lastApp);
     return at >= 0 ? at : focusIndex(games, places[layout] ?? null);
@@ -95,7 +95,7 @@ function Games({ games, layout, health }: { games: SteamGame[]; layout: Layout; 
   const row = <Row games={games} start={start} now={game} on={inTiles} onFocus={focus} />;
   const about = <div className="ga-about"><About game={game} /><Actions game={game} onFocused={leave} /></div>;
   const grid = (shape: GridShape) => (
-    <Grid games={games} shape={shape} start={start} grab empty="" label={() => 'Play'} onFocusGame={focus} onA={play} onX={openGamePage} />
+    <Grid games={games} shape={shape} square={square && layout === 'stage'} start={start} grab empty="" label={() => 'Play'} onFocusGame={focus} onA={play} onX={openGamePage} />
   );
   const page = {
     shelf: () => <Focusable className="ga-page" flow-children="column">{row}{about}</Focusable>,
@@ -149,7 +149,7 @@ function read(layout: Layout): SteamGame[] | null {
  */
 function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health }) {
   const active = useSyncExternalStore(health.subscribe, () => health.active);
-  const { layout } = useSettings();
+  const { layout, square } = useSettings();
   const [again, look] = useState(0);
   const apps = useLive(installedApps); // a game was installed or uninstalled
   // Read together with the layout, so a layout is never drawn with another one's games.
@@ -176,7 +176,7 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
   if (!active || (!games.length && !none)) return <>{steamScreen}</>;
   return (
     <Guard steamScreen={steamScreen} health={health}>
-      {games.length ? <Games key={layout} games={games} layout={layout} health={health} /> : <Root health={health} page="home"><None /></Root>}
+      {games.length ? <Games key={layout} games={games} layout={layout} square={square} health={health} /> : <Root health={health} page="home"><None /></Root>}
     </Guard>
   );
 }

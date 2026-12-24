@@ -45,21 +45,23 @@ export function focusIndex(games: SteamGame[], appid: number | null): number {
   return Math.max(0, games.findIndex((g) => g.appid === appid));
 }
 
-/** "45 min", "9.5 h", "41 h". */
-export const hours = (minutes: number): string =>
-  (minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(minutes < 600 ? 1 : 0).replace(/\.0$/, '')} h`);
-
-export interface Fact { icon: 'clock' | 'calendar' | 'tag'; text: string }
-
-/** "41 h played", "Last played yesterday"; or that it hasn't been played. */
-export function playedParts(g: SteamGame, now = Date.now()): Fact[] {
-  const at = (g.rt_last_time_played ?? 0) * 1000;
-  const minutes = g.minutes_playtime_forever ?? 0;
-  if (!at && !minutes) return [{ icon: 'clock', text: 'Not played yet' }];
-  const parts: Fact[] = minutes ? [{ icon: 'clock', text: `${hours(minutes)} played` }] : [];
-  if (!at) return parts;
-  return [...parts, { icon: 'calendar', text: `Last played ${when(at, now)}` }];
+/** "950", "1.2k", "34k", "1.5m". Rounded down, so it never says more than there is. */
+export function short(n: number): string {
+  if (n < 1000) return String(Math.floor(n));
+  const [value, unit] = n < 1_000_000 ? [n / 1000, 'k'] : [n / 1_000_000, 'm'];
+  return `${value < 100 ? Math.floor(value * 10) / 10 : Math.floor(value)}${unit}`;
 }
+
+/** "45 min", "9.5 h", "41 h", "1.2k h". */
+export const hours = (minutes: number): string => {
+  if (minutes < 60) return `${minutes} min`;
+  if (minutes < 600) return `${(minutes / 60).toFixed(1).replace(/\.0$/, '')} h`;
+  return `${short(Math.round(minutes / 60))} h`;
+};
+
+/** The time played in all, or that it hasn't been. Empty when Steam knows of a session but not how long. */
+export const timePlayed = (g: SteamGame): string =>
+  (g.minutes_playtime_forever ? hours(g.minutes_playtime_forever) : g.rt_last_time_played ? '' : 'Not played yet');
 
 /** "today", "yesterday", "12 days ago", "in October", "in October 2024". */
 export function when(at: number, now = Date.now()): string {

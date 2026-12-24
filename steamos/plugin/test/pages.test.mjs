@@ -343,3 +343,34 @@ test('square artwork: a grid turns square when most pictures are, whole pictures
   assert.equal($('.ga-odd'), null);
   assert.equal(localStorage.getItem('game-atlas.square'), 'true');
 });
+
+test('Stage Left: Square artwork in the panel makes every tile square, whatever the picture; other layouts have no such row', async () => {
+  localStorage.setItem('game-atlas.settings', '{"layout":"stage"}');
+  resetSteam(many(12));
+  plugin = await start();
+  await openHome();
+  await all(600, 900);
+  const shape = () => { const s = tiles()[0].style; return Math.round((parseFloat(s.height) / parseFloat(s.width)) * 10) / 10; };
+  assert.equal(shape(), 1.5);
+  await toggle('Square artwork');
+  assert.equal(shape(), 1);
+  assert.equal($('.ga-odd'), null);
+  assert.equal(JSON.parse(localStorage.getItem('game-atlas.settings')).square, true);
+  await act(() => button('Stage Left').click());
+  assert.equal($('#panel input[aria-label="Square artwork"]'), null);
+});
+
+test('large numbers are short: hours and the number of games', async () => {
+  const time = (minutes) => app(1, 1, { minutes_playtime_forever: minutes });
+  for (const [minutes, text] of [[45, '45 min'], [570, '9.5 h'], [59_940, '999 h'], [60_000, '1k h'], [74_999, '1.2k h'], [60 * 123_456, '123k h'], [60 * 1_560_000, '1.5m h']]) {
+    resetSteam([time(minutes)]);
+    plugin = await start();
+    await openHome();
+    assert.equal($('.ga-facts').textContent, text);
+    await stop(plugin);
+  }
+  resetSteam(many(1234));
+  plugin = await start();
+  await openLibrary();
+  assert.match($('.ga-head').textContent, /1\.2k games/);
+});

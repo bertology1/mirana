@@ -20,7 +20,9 @@ export function measure(shape: GridShape, width: number, height: number, square 
 }
 
 /** A grid of posters that draws only the rows near the screen, for libraries of any size. */
-export function Grid({ games, shape, start, grab, isAway, empty, onFocusGame, label, onA, onX }: {
+export function Grid({ games, shape, square: always = false, start, grab, isAway, empty, onFocusGame, label, onA, onX }: {
+  /** Square tiles whatever the artwork, cut to fit; otherwise square when most artwork is. */
+  square?: boolean;
   games: SteamGame[]; shape: GridShape; start: number; grab: boolean; empty: string;
   isAway?(g: SteamGame): boolean; label(g: SteamGame): string; onFocusGame(g: SteamGame): void; onA: TileProps['onA']; onX: TileProps['onX'];
 }) {
@@ -29,7 +31,8 @@ export function Grid({ games, shape, start, grab, isAway, empty, onFocusGame, la
   const [picked, setPicked] = useState(games[start]?.appid ?? null);
   const [inGrid, setInGrid] = useState(grab);
   const [top, setTop] = useState(0);
-  const square = useLive(mostlySquare);
+  const most = useLive(mostlySquare);
+  const square = always || most;
   const m = useMemo(() => measure(shape, size.width, size.page, square), [shape, size, square]);
   const { columns } = shape;
   const rows = Math.ceil(games.length / columns);
@@ -89,7 +92,7 @@ export function Grid({ games, shape, start, grab, isAway, empty, onFocusGame, la
           <Focusable key={r} className="ga-line" flow-children="row" navEntryPreferPosition={MAINTAIN_X} preferredFocus={r === row}
             style={{ top: m.pad + r * m.stepY, height: m.height }}>
             {games.slice(r * columns, (r + 1) * columns).map((g, c) => (
-              <Tile key={g.appid} game={g} left={m.left + c * m.stepX} width={m.width} height={m.height} cell={square ? 'square' : 'poster'}
+              <Tile key={g.appid} game={g} left={m.left + c * m.stepX} width={m.width} height={m.height} cell={always ? 'fill' : square ? 'square' : 'poster'}
                 on={inGrid && g.appid === picked} preferred={g.appid === picked} grab={grab && r * columns + c === start} away={isAway?.(g)}
                 aLabel={label(g)} onFocusGame={focus} onA={onA} onX={onX} />
             ))}
