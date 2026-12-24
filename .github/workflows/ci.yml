@@ -1,8 +1,11 @@
 name: CI
 
+# The SteamOS plugin has its own workflow (steamos-plugin.yml) and never starts a Windows build.
 on:
   push:
+    paths-ignore: ['steamos/**', '.github/workflows/steamos-plugin.yml']
   pull_request:
+    paths-ignore: ['steamos/**', '.github/workflows/steamos-plugin.yml']
 
 jobs:
   core:

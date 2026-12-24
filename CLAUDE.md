@@ -22,3 +22,9 @@
 - When the user reports a bug, note it in `docs/reported-bugs.md` (date, what they saw, the build) and reply that it's
   noted. Don't investigate or fix it then. Bugs are logged as issues later, when the user asks, and worked on in bulk
   with the other open items.
+
+## SteamOS plugin
+- `steamos/plugin` is built only by `.github/workflows/steamos-plugin.yml`; it stamps its own version, so the rules above about
+  the Windows package and its two links don't apply. Never remove its "Stamp the build version" step.
+- Keep `steamos/plugin/WHATS-NEW.md` current: it goes out with every beta. The test link never changes:
+  https://github.com/bertology1/mirana/releases/download/steamos-beta/GameAtlas-SteamOS.zip
