@@ -19,11 +19,13 @@ export interface Settings {
   /** Square tiles in Stage Left. */
   square: boolean;
   beta: boolean;
+  /** A test (#408): a splash while a game starts. */
+  splash: boolean;
   hidden: NotForMe[];
 }
 
 export const TEXT_SIZES = [100, 125, 150];
-const DEFAULTS: Settings = { motion: true, font: 'bitcount', text: 100, layout: 'shelf', square: false, beta: false, hidden: [] };
+const DEFAULTS: Settings = { motion: true, font: 'bitcount', text: 100, layout: 'shelf', square: false, beta: false, splash: false, hidden: [] };
 const after = <T,>(list: T[], now: T): T => list[(list.indexOf(now) + 1) % list.length];
 
 export class SettingsStore {
@@ -35,9 +37,9 @@ export class SettingsStore {
   static parse(text: string | null): Settings {
     let s: any = {};
     try { s = JSON.parse(text ?? '{}') ?? {}; } catch { /* damaged: defaults */ }
-    const flag = (k: 'motion' | 'beta' | 'square') => (typeof s[k] === 'boolean' ? s[k] : DEFAULTS[k]);
+    const flag = (k: 'motion' | 'beta' | 'square' | 'splash') => (typeof s[k] === 'boolean' ? s[k] : DEFAULTS[k]);
     return {
-      motion: flag('motion'), beta: flag('beta'), square: flag('square'),
+      motion: flag('motion'), beta: flag('beta'), square: flag('square'), splash: flag('splash'),
       // 0.2 had a "Pixel font" switch for titles: off meant the plain font.
       font: s.font === 'inter' || (s.font === undefined && s.pixel === false) ? 'inter' : DEFAULTS.font,
       text: TEXT_SIZES.includes(s.text) ? s.text : DEFAULTS.text,

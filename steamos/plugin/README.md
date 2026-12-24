@@ -10,6 +10,7 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
 - `src/Backdrop.tsx` and `src/duotone.ts` are the Windows app's backdrop. `src/shapes.ts` follows square artwork. `src/standIn.tsx` keeps
   other plugins from changing our screens; when one tries, `src/index.tsx` moves our patch behind it.
 - `src/Status.tsx` shows network, battery and time (#399). `src/swipe.ts` moves from one of our pages to the next (#400).
+- `src/Splash.tsx` is a test (#408), off by default and only in betas: a splash while a game starts, gone at the first sign of a prompt.
 - `src/health.ts` decides when to stand aside for Steam's own screen (#386). `src/steam.ts` is the only file that reads Steam.
 - `src/gameMenu.tsx` opens Steam's own game menu on ☰, found by what its code looks like; without it, a short one of ours.
 - `src/games.ts` holds the rules: order, categories, what counts as beaten. `src/recommend.ts` holds

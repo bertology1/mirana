@@ -161,6 +161,11 @@ export const css = `
 .ga-bar > i { grid-column: 1 / 3; }
 .ga-bar i { display: block; height: calc(var(--u) * 8); border-radius: 99px; background: #2a3342; }
 .ga-bar i i { background: #7fbee6; }
+.ga-splash { position: fixed; z-index: 1000; }
+.ga-starting { position: absolute; inset: 0; box-sizing: border-box; padding: calc(var(--u) * 96); display: flex; flex-direction: column; justify-content: flex-end; outline: none; }
+.ga-starting p { margin: calc(var(--u) * 28) 0 0; font-size: calc(var(--u) * 34); }
+.ga-starting .ga-title { font-size: calc(var(--u) * 112); overflow-wrap: anywhere; }
+.ga-starting .ga-hint { display: flex; align-items: center; gap: calc(var(--u) * 12); font-size: calc(var(--u) * 28); color: #c9d2dc; }
 @media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-art, .ga-picture, .ga-smoke i { animation: none; } }
 `;
 

@@ -11,6 +11,7 @@ import { Panel, type ScreenSwitch } from './Panel';
 import { ourPages, type PageId } from './Rail';
 import { settings, storage } from './settings';
 import { FOR_YOU, followSteam, gameRunning, missingParts } from './steam';
+import { splashFollowsSwitch } from './Splash';
 import { removeStyle } from './style';
 import { Updates } from './updates';
 
@@ -69,6 +70,7 @@ export default definePlugin(() => {
   pages();
   const unwatch = [forYou, ...screens.map((s) => s.health)].map((h) => h.subscribe(pages));
   const updates = new Updates(pkg.version, storage('game-atlas.update-check'), gameRunning.get);
+  const noSplash = pkg.channel === 'beta' ? splashFollowsSwitch() : () => {};
   const letGo = keepDetails(() => screens.some((s) => s.health.active));
   const first = setTimeout(() => void updates.daily(settings.get().beta), 60_000); // Steam has enough to do as it starts
 
@@ -78,6 +80,7 @@ export default definePlugin(() => {
     content: <Panel screens={screens} forYou={forYou} updates={updates} />,
     onDismount() {
       clearTimeout(first);
+      noSplash();
       letGo();
       unfollow();
       forYou.unload();

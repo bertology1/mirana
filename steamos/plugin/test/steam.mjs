@@ -22,7 +22,7 @@ export const calls = [];
 const hooks = {};
 const hook = (name, now) => (f) => { hooks[name] = f; now?.(f); return { unregister: () => { delete hooks[name]; } }; };
 /** Steam telling the plugin something: life (a game), power, folders. */
-export const say = (name, value) => act(async () => { hooks[name]?.(value); });
+export const say = (name, ...value) => act(async () => { hooks[name]?.(...value); });
 export const steam = { folders: [], cpu: 'AMD Custom APU 0405' };
 const Focusable = ({ children, onActivate, onSecondaryButton, preferredFocus, autoFocus, onGamepadFocus, onOKActionDescription,
   onSecondaryActionDescription, onGamepadBlur, onButtonDown, onCancelButton, onCancelActionDescription, onGamepadDirection, onMenuButton, onMenuActionDescription, onOptionsButton, onOptionsActionDescription, noFocusRing, navEntryPreferPosition, 'flow-children': flow, ...rest }) =>
@@ -46,7 +46,7 @@ export function resetSteam(apps) {
   calls.length = 0;
   Object.assign(window, {
     SteamClient: {
-      Apps: { RunGame: (...a) => calls.push(['run', ...a]), GetMyAchievementsForApp: async (id) => ({ data: { rgAchievements: steam.earned?.[id] ?? [] } }) },
+      Apps: { ...(steam.tells && { RegisterForGameActionUserRequest: hook('asks'), RegisterForGameActionShowError: hook('error'), RegisterForGameActionTaskChange: hook('step') }), RunGame: (...a) => calls.push(['run', ...a]), GetMyAchievementsForApp: async (id) => ({ data: { rgAchievements: steam.earned?.[id] ?? [] } }) },
       GameSessions: { RegisterForAppLifetimeNotifications: (f) => { const all = hooks.lives ??= new Set(); all.add(f); hooks.life = (e) => all.forEach((x) => x(e)); return { unregister: () => all.delete(f) }; } },
       System: { RegisterForBatteryStateChanges: hook('power'), GetSystemInfo: async () => ({ sCPUName: steam.cpu }),
         Network: { RegisterForConnectivityTestChanges: hook('internet'), RegisterForDeviceChanges: hook('devices') } },
@@ -71,12 +71,17 @@ const routes = new Map();
 const patches = new Map([['/library/home', new Set()], ['/library', new Set()]]);
 export const patchCount = () => [...patches.values()].reduce((n, s) => n + s.size, 0);
 const wrappers = new Map();
+export const globals = new Map();
 let page = null;
 let panel = null;
 let draw = () => {};
 function Page({ path }) {
   const [, tick] = React.useReducer((n) => n + 1, 0);
   draw = tick;
+  if (globals.size) return h(React.Fragment, null, h(Route, { path }), [...globals].map(([k, C]) => h(C, { key: k })));
+  return h(Route, { path });
+}
+function Route({ path }) {
   if (routes.has(path)) return h(routes.get(path));
   let route = { path, children: h(SteamScreen) };
   for (const p of patches.get(path) ?? []) {
@@ -94,6 +99,7 @@ window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIIn
     _version: 3,
     fetchNoCors: (url) => steam.deckyFetch(url),
     routerHook: {
+      addGlobalComponent: (n, c) => { globals.set(n, c); draw(); }, removeGlobalComponent: (n) => { globals.delete(n); draw(); },
       addRoute: (path, c) => { routes.set(path, c); }, removeRoute: (path) => { routes.delete(path); },
       addPatch: (path, p) => { patches.get(path).add(p); draw(); return p; },
       removePatch: (path, p) => { patches.get(path).delete(p); draw(); },

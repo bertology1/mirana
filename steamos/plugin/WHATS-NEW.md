@@ -1,6 +1,6 @@
 # Game Atlas for SteamOS: what's in this build
 
-Fixed: the swipe between pages, and controls that overlapped in the settings panel. New: less space between the artworks. New: network, battery and time at the top right, one swipe between the pages, and the game's backdrop behind the Library. Fixed: the line above
+New, to try out: a launch splash, off until you switch it on. Fixed: the swipe between pages, and controls that overlapped in the settings panel. New: less space between the artworks. New: network, battery and time at the top right, one swipe between the pages, and the game's backdrop behind the Library. Fixed: the line above
 Steam's bottom bar. Fixed: SteamGridDB's change artwork choice is in the ☰ menu. New: no Play and Game page buttons on Home, and a sidebar that stays narrow. ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
 or 1.5m. Steam games only.
 
@@ -24,7 +24,19 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-Fixed in this build, please try first:
+New in this build, to try out:
+
+- **Launch splash, a test.** … › Decky › Game Atlas › For testing: turn on **Launch splash**. It's plain on purpose; we first need to know
+  whether it can work. After each start below, open the panel and send us the "Last start" line under the switch.
+  1. Press A on a game on Home: its name shows with "Starting…". Watch whether Steam's own launch screen flashes before, after or above it.
+     It goes when the game's window comes up, and after 30 seconds at the latest.
+  2. Start another and press B: the splash closes and the game keeps loading. Close the game: you're back on our page with the focus on it.
+  3. Start a game that asks something first (launch options, a licence agreement, a cloud save conflict, shaders being prepared): the splash
+     is gone and you can answer. **If it covers a question, press B, turn the switch off and tell us which one: then we drop the splash.**
+  4. Try one with its own launcher, and one that fails to start (such as online only in flight mode).
+  5. Turn the switch off and start a game: no splash.
+
+Fixed in 0.3.17:
 
 - **The swipe between pages.** On Home press R1, then L1; then go the same way with the sidebar. The page moves up or down with a short blur
   while the sidebar, backdrop, status and bottom bar stay still. Try all three pages in both directions. If nothing moves, or it stutters,
@@ -33,7 +45,7 @@ Fixed in this build, please try first:
   button below. Go down through every row with the D-pad, once with Bitcount and once with Inter: nothing overlaps, and no row is skipped.
   Choose Stage Left to see Square artwork too.
 
-New in this build:
+New in 0.3.17:
 
 - **Less space between artworks.** The gap is 16 px on every page, was 40. Look at all four Home layouts, For You and the Library: six in
   a row as before, and larger. The game in focus stands out and isn't cut off. Hold Down in a large Library: it scrolls as smoothly as before.
