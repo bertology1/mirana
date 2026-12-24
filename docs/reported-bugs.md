@@ -5,6 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-25 | SteamOS plugin 0.3.15 (to confirm) | There's a subtle line just above the bottom bar. Not known yet: which page and Home layout. | noted; not investigated |
 | 2026-12-24 | SteamOS plugin 0.3.13 (to confirm) | The change artwork option of the SteamGridDB plugin for Decky isn't in the menu that ☰ opens on a game. Not known yet: whether it's Steam's menu or our short spare one ("game menu" in the panel's bug report line), and whether the option does show in the menu on Steam's own screens. | cause not confirmed; likely our short spare menu came up instead of Steam's. Changed in the next beta (0.3.15), to confirm on the device |
 | 2026-12-24 | SteamOS plugin 0.3.7 (to confirm) | The app says it couldn't reach GitHub. Not known yet: whether this is Check for updates in the Game Atlas panel or Decky's own installer, whether it keeps happening, and whether the device is online otherwise. | cause not confirmed; likely GitHub's request limit. Changed in the next beta (0.3.11), to confirm on the device |
 | 2026-12-24 | SteamOS plugin 0.3.7 (to confirm) | The artwork has no drop shadows, which it has in the Windows app. Not known yet: whether it's missing on every page (Home, Library, For You) and in every Home layout. | fixed in the next beta (0.3.8), to confirm on the device |
