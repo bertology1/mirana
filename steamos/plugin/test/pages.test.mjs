@@ -23,26 +23,33 @@ const focused = () => document.activeElement.getAttribute('aria-label') ?? docum
 const many = (n) => Array.from({ length: n }, (_, i) => app(i + 1, i + 1));
 
 // ---- Sidebar (#396)
-test('the sidebar marks the page and opens with names while the focus is in it; B goes back to the same game', async () => {
+test('the sidebar marks the page and stays icons only; B goes back to the same game', async () => {
   resetSteam(many(5));
   plugin = await start();
   await openHome();
   assert.deepEqual(items().map((i) => i.getAttribute('aria-label')), ['Home', 'Library', 'For You', 'Settings', 'Profile']);
   assert.ok(item('Home').classList.contains('ga-now'));
-  assert.equal($('.ga-open'), null);
   await act(() => tiles()[3].focus());
+  assert.ok(tiles()[3].classList.contains('ga-on'));
   await wait(260);
   await act(() => item('Home').focus());
-  assert.ok($('.ga-open'));
+  assert.equal($('.ga-rail').textContent, 'L1R1'); // icons only, also with the focus in it
+  assert.equal($('.ga-tile.ga-on'), null);
+  assert.equal(item('Library').dataset.a, 'Open Library');
   await act(() => $('.ga-rail').back());
-  assert.equal($('.ga-open'), null);
   assert.equal(focused(), 'Game 4');
-  const page = [...document.querySelectorAll('.ga-button')][1];
-  await act(() => page.focus());
-  await wait(260);
-  await act(() => item('Profile').focus());
-  await act(() => $('.ga-rail').back());
-  assert.equal(focused(), 'Game page');
+  assert.ok(tiles()[3].classList.contains('ga-on'));
+});
+
+test("Home has no Play and Game page buttons: that's A and X on the game", async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  for (let i = 0; i < 4; i++) {
+    assert.equal($('.ga-button'), null);
+    assert.equal(tiles()[0].dataset.a, 'Play');
+    await act(() => [...document.querySelectorAll('#panel button')].find((b) => /Top Shelf|Footlights|Wall of|Stage/.test(b.textContent)).click());
+  }
 });
 
 test('sidebar items open their pages', async () => {
@@ -79,7 +86,7 @@ test('A on Library while in the Library offers its categories', async () => {
   await act(() => steam.menu[0].pick());
 });
 
-test('holding Left stops at the first column; a new press opens the sidebar', async () => {
+test('holding Left stops at the first column; a new press goes to the sidebar', async () => {
   resetSteam(many(3));
   plugin = await start();
   await openHome();
@@ -90,10 +97,9 @@ test('holding Left stops at the first column; a new press opens the sidebar', as
   });
   await act(() => tiles()[0].focus());
   await left(true);
-  assert.equal($('.ga-open'), null);
   assert.equal(focused(), 'Game 1');
   await left(false);
-  assert.ok($('.ga-open'));
+  assert.equal(focused(), 'Home');
   // The same when Steam doesn't report the press: right after a move it's a held one.
   await act(() => $('.ga-rail').back());
   await wait(60);
@@ -101,7 +107,7 @@ test('holding Left stops at the first column; a new press opens the sidebar', as
   assert.equal(focused(), 'Game 1');
   await wait(260);
   await act(async () => { item('Home').focus(); await wait(10); });
-  assert.ok($('.ga-open'));
+  assert.equal(focused(), 'Home');
 });
 
 test('no element takes the directions away from Steam (0.3.3: the D-pad was dead on them)', async () => {
@@ -415,7 +421,7 @@ const steamsMenu = (draw) => {
   return [{ a: () => 'unrelated' }, { x: Inside, y: () => 'other', z: (e) => jsx(draw, { ...e, navigator: 'nav' }), w: 5 }];
 };
 
-test("☰ opens Steam's own menu for the game in focus, on tiles and on Home's buttons", async () => {
+test("☰ opens Steam's own menu for the game in focus", async () => {
   const seen = [];
   steam.modules = steamsMenu((p) => { seen.push(p); return globalThis.SP_REACT.createElement('i', { id: 'theirs' }); });
   resetSteam(many(3));
@@ -424,12 +430,8 @@ test("☰ opens Steam's own menu for the game in focus, on tiles and on Home's b
   plugin = await start();
   await openHome();
   await act(() => tiles()[1].menu({ currentTarget: null }));
-  let close = await showMenu();
+  const close = await showMenu();
   assert.ok($('#theirs'));
-  assert.equal(seen.at(-1).overview, whole);
-  await close();
-  await act(() => [...document.querySelectorAll('.ga-button')].find((b) => b.textContent === 'Game page').menu({ currentTarget: null }));
-  close = await showMenu();
   assert.equal(seen.at(-1).overview, whole);
   await close();
   delete steam.modules;

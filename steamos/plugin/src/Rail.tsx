@@ -51,24 +51,23 @@ function Item({ icon, name, urls, now, onFocused, onPress }: {
       onGamepadBlur={() => setOn(false)}
       onBlur={() => setOn(false)}
       onActivate={(e) => onPress(e?.currentTarget ?? null)}
-      onOKActionDescription="Open"
+      onOKActionDescription={`Open ${name}`}
     >
       {urls ? <Photo key={urls.join()} urls={urls} otherwise={drawn} /> : drawn}
-      <span>{name}</span>
     </Focusable>
   );
 }
 
 /**
  * #396: the sidebar, and the page beside it. The two are neighbours in one row, so Left from the first column goes to the sidebar and
- * Right comes back by Steam's own rules. It shows names while the focus is in it.
+ * Right or B comes back. Icons only: Steam's bar names the one in focus.
  */
 export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: EventTarget | null): void; children: ReactNode }) {
   const ours = useSyncExternalStore(ourPages.subscribe, ourPages.get);
   const names = useSyncExternalStore(buttons.subscribe, buttons.get);
   const face = useSyncExternalStore(photo.subscribe, photo.get);
   useEffect(() => { loadPhoto(); }, []);
-  const [open, setOpen] = useState(false);
+  const inRail = useRef(false);
   const content = useRef<HTMLDivElement>(null);
   /** Where the focus was on the page. */
   const was = useRef<HTMLElement | null>(null);
@@ -77,7 +76,7 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
 
   const back = () => {
     const el = was.current?.isConnected ? was.current : content.current?.querySelector<HTMLElement>('.ga-tile, .ga-button, .ga-chip');
-    setOpen(false);
+    inRail.current = false;
     el?.focus();
   };
   const go = (id: PageId, start: () => void) => (from: EventTarget | null) => {
@@ -98,17 +97,17 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
   const inside = () => {
     const now = performance.now();
     const held = now - left.current.at < 50 ? left.current.held : now - moved.current < HELD_MS;
-    if (!open && held && was.current?.isConnected) setTimeout(back); // once Steam has finished its own move
-    else setOpen(true);
+    if (!inRail.current && held && was.current?.isConnected) setTimeout(back); // once Steam has finished its own move
+    else inRail.current = true;
   };
   return (
     <Focusable className="ga-frame" flow-children="row" onButtonDown={onButton} navEntryPreferPosition={PREFERRED_CHILD}>
       <Focusable
-        className={open ? 'ga-rail ga-open' : 'ga-rail'}
+        className="ga-rail"
         flow-children="column"
         navEntryPreferPosition={PREFERRED_CHILD}
-        onCancelButton={open ? back : undefined}
-        onCancelActionDescription={open ? 'Close' : undefined}
+        onCancelButton={back}
+        onCancelActionDescription="Back"
       >
         <b className="ga-key">{names.l1}</b>
         {PAGES.filter((p) => p.id !== 'foryou' || ours.has('foryou')).map((p) => (
@@ -120,9 +119,8 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
         <Item icon="profile" name="Profile" urls={face} onFocused={inside} onPress={openProfile} />
       </Focusable>
       <Focusable className="ga-content" preferredFocus>
-        <div ref={content} style={{ display: 'contents' }} onFocus={(e) => { was.current = e.target as HTMLElement; moved.current = performance.now(); setOpen(false); }}>{children}</div>
+        <div ref={content} style={{ display: 'contents' }} onFocus={(e) => { was.current = e.target as HTMLElement; moved.current = performance.now(); inRail.current = false; }}>{children}</div>
       </Focusable>
-      {open && <div className="ga-dim" onClick={back} />}
     </Focusable>
   );
 }

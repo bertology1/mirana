@@ -1,5 +1,5 @@
 import { Focusable } from '@decky/ui';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
 import { Backdrop } from './Backdrop';
 import { description, keptDescription } from './details';
 import { focusIndex, type SteamGame } from './games';
@@ -48,16 +48,9 @@ function About({ game }: { game: SteamGame }) {
   );
 }
 
-function Actions({ game, onFocused }: { game: SteamGame; onFocused(): void }) {
-  return (
-    <Focusable className="ga-actions" flow-children="row">
-      <Press game={game} className="ga-button ga-main" label="Play" onPress={() => play(game)} onFocused={onFocused}>Play</Press>
-      <Press game={game} className="ga-button" label="Open" onPress={() => openGamePage(game)} onFocused={onFocused}>Game page</Press>
-    </Focusable>
-  );
-}
-
-function Row({ games, start, now, on, onFocus }: { games: SteamGame[]; start: number; now: SteamGame; on: boolean; onFocus(g: SteamGame): void }) {
+function Row({ games, start, now, on, onFocus, onLeave }: {
+  games: SteamGame[]; start: number; now: SteamGame; on: boolean; onFocus(g: SteamGame): void; onLeave(): void;
+}) {
   const focus = useCallback((g: SteamGame, tile: HTMLElement | null) => {
     onFocus(g);
     // Gliding is for the next tile. With the D-pad held it falls behind, so a tile that's out of sight is shown at once.
@@ -67,7 +60,8 @@ function Row({ games, start, now, on, onFocus }: { games: SteamGame[]; start: nu
     tile?.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: near ? 'smooth' : 'auto' });
   }, [onFocus]);
   return (
-    <Focusable className="ga-row" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>
+    <Focusable className="ga-row" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}
+      onBlur={(e: FocusEvent) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) onLeave(); }}>
       {games.map((g, i) => (
         <Tile key={g.appid} game={g} on={on && g === now} preferred={g === now} grab={i === start} aLabel="Play"
           onFocusGame={focus} onA={play} onX={openGamePage} />
@@ -76,7 +70,7 @@ function Row({ games, start, now, on, onFocus }: { games: SteamGame[]; start: nu
   );
 }
 
-/** #397: the four layouts. The same game, details and buttons, arranged in another way. */
+/** #397: the four layouts. The same game and details, arranged in another way. */
 function Games({ games, layout, square, health }: { games: SteamGame[]; layout: Layout; square: boolean; health: Health }) {
   const [start] = useState(() => { // focus is taken once, on opening
     const at = games.findIndex((g) => g.appid === lastApp);
@@ -92,21 +86,21 @@ function Games({ games, layout, square, health }: { games: SteamGame[]; layout: 
     setInTiles(true);
   }, [layout]);
   const leave = () => setInTiles(false);
-  const row = <Row games={games} start={start} now={game} on={inTiles} onFocus={focus} />;
-  const about = <div className="ga-about"><About game={game} /><Actions game={game} onFocused={leave} /></div>;
+  const row = <Row games={games} start={start} now={game} on={inTiles} onFocus={focus} onLeave={leave} />;
+  const about = <div className="ga-about"><About game={game} /></div>;
   const grid = (shape: GridShape) => (
     <Grid games={games} shape={shape} square={square && layout === 'stage'} start={start} grab empty="" label={() => 'Play'} onFocusGame={focus} onA={play} onX={openGamePage} />
   );
   const page = {
-    shelf: () => <Focusable className="ga-page" flow-children="column">{row}{about}</Focusable>,
-    footlights: () => <Focusable className="ga-page" flow-children="column">{about}{row}</Focusable>,
+    shelf: () => <div className="ga-page">{row}{about}</div>,
+    footlights: () => <div className="ga-page">{about}{row}</div>,
     wall: () => (
       <div className="ga-page">
         <div className="ga-strip"><Name game={game} /><Facts game={game} /></div>
         {grid(SIX)}
       </div>
     ),
-    stage: () => <Focusable className="ga-page" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}>{about}<Focusable className="ga-side" preferredFocus>{grid(FOUR)}</Focusable></Focusable>,
+    stage: () => <div className="ga-page">{about}<div className="ga-side">{grid(FOUR)}</div></div>,
   }[layout];
   return (
     <Root health={health} page="home" behind={<Backdrop game={rested} />}>

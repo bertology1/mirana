@@ -1,6 +1,6 @@
 # Game Atlas for SteamOS: what's in this build
 
-New: ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
+New: no Play and Game page buttons on Home, and a sidebar that stays narrow. ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
 or 1.5m. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
@@ -25,12 +25,19 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 
 New in this build, please try first:
 
+- **No Play and Game page buttons on Home.** A plays the game in focus and X opens its page, as Steam's bar says. In all four layouts, move
+  through the games and into the sidebar and back. At 150 % text there's room for more of the description.
+- **The sidebar stays narrow.** Press Left into it: icons only, nothing opens out or goes dim. Steam's bar says what A opens, such as "Open
+  Library". B or Right goes back to the same game.
+
+New in 0.3.13:
+
 - **Start (☰) opens Steam's game menu.** On Home, the Library and For You, put the focus on a game and press ☰: Steam's own menu for that
-  game opens. It also works on Home's Play and Game page buttons and on For You's cards. Try Properties and Add to favourites; B closes the
+  game opens. It also works on For You's cards. Try Properties and Add to favourites; B closes the
   menu and the focus is back on the game. If you get a menu with only Play, Game page, favourites, Properties and Uninstall, that's our
   spare one: send us the line "For a bug report" at the bottom of the panel, right after opening it.
 - **Not for me is on Y.** On a For You suggestion press Y, as ☰ is Steam's menu now.
-- **Your photo in the sidebar.** The Profile button shows your Steam photo as a rounded square, narrow and opened out. A still picture, also
+- **Your photo in the sidebar.** The Profile button shows your Steam photo as a rounded square. A still picture, also
   when yours moves. Without a photo the drawn figure stays.
 
 New in 0.3.12:
@@ -96,9 +103,9 @@ and with the stick.
 
 New since 0.2:
 
-2. **Sidebar.** STEAM button › Home. Hold Left to the first poster: the focus stops there. Press Left again: the sidebar opens with
-   names. Move Up and Down through Home, Library, For You, Settings and Profile. B, or Right, closes it and the same poster is focused.
-3. **Sidebar items.** Open Library with A. Open the sidebar there and press A on Library: a menu with your categories. Settings opens
+2. **Sidebar.** STEAM button › Home. Hold Left to the first poster: the focus stops there. Press Left again: the focus is in
+   the sidebar. Move Up and Down through Home, Library, For You, Settings and Profile. B, or Right, goes back to the same poster.
+3. **Sidebar items.** Open Library with A. Go to the sidebar there and press A on Library: a menu with your categories. Settings opens
    Quick Access on Decky, and Profile your Steam profile. Please tell us if either opens something else. Try the icons by touch too.
 4. **L1 and R1.** They step between Home, Library and For You, and stop at the ends. Please tell us if Steam does something
    of its own on L1 or R1 at the same time.
@@ -120,19 +127,18 @@ New since 0.2:
 
 From the last build, if you haven't tested it yet:
 
-12. **Home's buttons (Top Shelf).** On the fourth game press Down: Play is focused. Right: Game page. Up: the fourth game again.
-13. **Search.** On Home, then in the Library, press Y: Steam's search opens.
-14. **Categories and filters.** In the Library, R2 and L2 step through All games, Installed, Updates (only when a game has one),
+12. **Search.** On Home, then in the Library, press Y: Steam's search opens.
+13. **Categories and filters.** In the Library, R2 and L2 step through All games, Installed, Updates (only when a game has one),
     Favourites, then your own collections. Try Not played, In progress, Beaten and Deck Verified. Beaten means: all achievements
     earned, or in a Steam collection of yours named Beaten, Completed or Finished.
-15. **Not installed.** In All games, A on a game that isn't installed opens its Steam page, where you can install it.
-16. **SD card.** With games on an SD card: take it out. In Installed, those games stay, dimmed, with "SD card not in".
-17. **Backdrop motion.** Plugged in, Home's picture drifts slowly. Unplug: it stands still.
-18. **Updates.** In the panel turn on **Beta updates**: it says "Up to date", or offers a newer beta. When one is offered, choose
+14. **Not installed.** In All games, A on a game that isn't installed opens its Steam page, where you can install it.
+15. **SD card.** With games on an SD card: take it out. In Installed, those games stay, dimmed, with "SD card not in".
+16. **Backdrop motion.** Plugged in, Home's picture drifts slowly. Unplug: it stands still.
+17. **Updates.** In the panel turn on **Beta updates**: it says "Up to date", or offers a newer beta. When one is offered, choose
     it: Decky asks, then installs it, and your settings are kept.
-19. **An error in the Library.** Panel › **Make Library fail once**, open Home, then the Library: Steam's Library shows, the panel says
+18. **An error in the Library.** Panel › **Make Library fail once**, open Home, then the Library: Steam's Library shows, the panel says
     why, and Home is still ours. Restart Steam: ours is back.
-20. **Always reachable.** The STEAM menu, Store, Downloads, Settings and Power work as before.
+19. **Always reachable.** The STEAM menu, Store, Downloads, Settings and Power work as before.
 
 Please note the device, and the SteamOS, Steam and Decky versions (STEAM › Settings › System; Decky's settings › General).
 
