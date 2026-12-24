@@ -456,12 +456,48 @@ test('☰ when Steam\'s menu breaks or is gone: a short one of ours', async () =
   steam.menu.slice(2).forEach((m) => m.pick());
   assert.deepEqual(asked, [['favourite', [1], true], ['properties', 1, 'general'], ['uninstall', [1], false]]);
   await stop(plugin);
-  steam.modules = [{ ...steamsMenu(() => null)[1], v: (e) => globalThis.SP_REACT.createElement('b', { navigator: e }) }]; // two that fit: neither
+  steam.modules = undefined; // nothing like it in this Steam
   plugin = await start();
   await openHome();
   await act(() => tiles()[0].menu({ currentTarget: null }));
   assert.deepEqual(steam.menu.map((m) => m.name), ours);
   delete steam.modules;
+});
+
+test("SteamGridDB's change artwork: the menu that plugin changed is used, wherever it is among ones alike; else ours has it", async () => {
+  const { createElement } = globalThis.SP_REACT;
+  const make = (id) => class extends globalThis.SP_REACT.Component { render() { return createElement('i', { id, 'data-of': this.props.overview?.appid }); } };
+  const [Collection, Game] = [make('collection'), make('game')];
+  const wrap = (Inner) => (e) => createElement(Inner, { ...e, navigator: 'nav' });
+  const css = () => 'e().LibraryContextMenu';
+  const change = (C) => { C.prototype.render.__deckyPatch = {}; };
+  resetSteam(many(3));
+  window.DeckyPluginLoader = { routerHook: { routerState: { _routes: new Map([['/steamgriddb/:appid/:assetType?', {}]]) } }, plugins: [{ name: 'SteamGridDB' }] };
+  try {
+    const needsMore = (e) => createElement(Collection, { navigator: e.overview.nothing.here });
+    steam.modules = [{ css, needsMore, a: wrap(Collection) }, { b: wrap(Game) }];
+    plugin = await start();
+    await openHome();
+    await act(() => tiles()[1].menu({ currentTarget: null })); // it changed neither: ours, with the choice
+    assert.equal(steam.hooksGone, false);
+    assert.ok(steam.menu.some((m) => m.name === 'Change artwork'));
+    await act(() => steam.menu.find((m) => m.name === 'Change artwork').pick());
+    assert.deepEqual(calls.at(-1), ['page', '/steamgriddb/2']);
+    change(Game); // the plugin came up later than we did
+    await act(() => tiles()[1].menu({ currentTarget: null }));
+    const close = await showMenu();
+    assert.equal($('#game')?.dataset.of, '2');
+    assert.equal($('#collection'), null);
+    await close();
+    window.DeckyPluginLoader.routerHook = {}; // a Decky that keeps its pages elsewhere
+    steam.modules = undefined;
+    await stop(plugin);
+    plugin = await start();
+    await openHome();
+    await act(() => tiles()[2].menu({ currentTarget: null }));
+    await act(() => steam.menu.find((m) => m.name === 'Change artwork').pick());
+    assert.deepEqual(calls.at(-1), ['page', '/steamgriddb/3']);
+  } finally { delete window.DeckyPluginLoader; delete steam.modules; }
 });
 
 test("the sidebar shows the player's photo; the drawn figure without one", async () => {

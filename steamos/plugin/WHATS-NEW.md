@@ -1,6 +1,6 @@
 # Game Atlas for SteamOS: what's in this build
 
-New: no Play and Game page buttons on Home, and a sidebar that stays narrow. ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
+Fixed: SteamGridDB's change artwork choice is in the ☰ menu. New: no Play and Game page buttons on Home, and a sidebar that stays narrow. ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
 or 1.5m. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
@@ -23,7 +23,13 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build, please try first:
+Fixed in this build, please try first:
+
+- **SteamGridDB's Change artwork in the ☰ menu.** With the SteamGridDB plugin for Decky installed, press ☰ on a game: its change artwork
+  choice is there. Choose it: the plugin's page for that game opens, and B comes back. If the choice or the page isn't there, send us the
+  line "For a bug report" at the bottom of the panel, right after opening the menu.
+
+New in 0.3.14:
 
 - **No Play and Game page buttons on Home.** A plays the game in focus and X opens its page, as Steam's bar says. In all four layouts, move
   through the games and into the sidebar and back. At 150 % text there's room for more of the description.

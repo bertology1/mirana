@@ -253,6 +253,19 @@ export const openProperties = (g: SteamGame): void => { tryIt(() => steam().Stea
 /** Steam's own question comes first. */
 export const uninstall = (g: SteamGame): void => { tryIt(() => steam().SteamClient.Installs.OpenUninstallWizard([g.appid], false), undefined); };
 
+/** The page of the SteamGridDB plugin for a game's artwork, as it told Decky; null without the plugin. */
+export function artworkPage(): string | null {
+  const decky = steam().DeckyPluginLoader;
+  const routes = tryIt(() => { const r = decky.routerHook.routerState; return [...(r._routes ?? r.publicState().routes).keys()] as string[]; }, []);
+  const own = routes.find((r) => /^\/steamgriddb\/:appid/i.test(r));
+  if (own) return own;
+  return tryIt(() => decky.plugins.some((p: any) => /^steamgriddb$/i.test(p?.name)), false) ? '/steamgriddb/:appid' : null;
+}
+export function openArtwork(g: SteamGame): void {
+  const page = artworkPage();
+  if (page) Navigation.Navigate(page.replace(/:appid\??/, String(g.appid)).replace(/\/:[^/]+\?/g, ''));
+}
+
 /** Addresses of the player's photo to try in order. Empty when Steam has none yet. */
 export const photo = new Live<readonly string[]>([]);
 export async function loadPhoto(): Promise<void> {

@@ -35,6 +35,7 @@ globalThis.DFL = {
   Navigation: { Navigate: (p) => calls.push(['page', p]), OpenQuickAccessMenu: (t) => calls.push(['quick', t]), NavigateToSteamWeb: (u) => calls.push(['web', u]) },
   Menu: ({ children }) => h('menu', null, children), MenuItem: ({ children, onSelected }) => h('button', { onClick: onSelected }, children),
   findModuleByExport: (fits) => steam.modules?.find((m) => Object.values(m).some((e) => fits(e))),
+  fakeRenderComponent: (f) => { steam.hooksGone = true; const r = f({}); steam.hooksGone = false; return r; }, // as Decky's: an error leaves them gone
   showContextMenu: (m) => { steam.shown = m; steam.menu = [m.props.children].flat().map((i) => ({ name: i.props.children, now: i.props.selected, pick: i.props.onSelected })); },
   ToggleField: ({ label, checked, onChange }) => h('input', { type: 'checkbox', 'aria-label': label, checked, onChange: () => onChange(!checked) }),
   ButtonItem: ({ label, description, children, onClick, disabled }) => h('div', null, label, h('button', { onClick, disabled }, children), description),
