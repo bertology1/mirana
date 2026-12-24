@@ -1,6 +1,6 @@
 {
   "name": "game-atlas-steamos",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "channel": "beta",
   "private": true,
   "description": "Game Atlas for SteamOS, a Decky Loader plugin",

@@ -9,6 +9,8 @@ export interface SteamGame {
   rt_last_time_played?: number;
   rt_last_time_played_or_installed?: number;
   minutes_playtime_forever?: number;
+  minutes_playtime_last_two_weeks?: number;
+  metacritic_score?: number;
   steam_deck_compat_category?: number;
   store_tag?: number[];
   local_per_client_data?: { installed?: boolean; display_status?: number };
@@ -36,17 +38,27 @@ export function focusIndex(games: SteamGame[], appid: number | null): number {
   return Math.max(0, games.findIndex((g) => g.appid === appid));
 }
 
+/** "45 min", "9.5 h", "41 h". */
+export const hours = (minutes: number): string =>
+  (minutes < 60 ? `${minutes} min` : `${(minutes / 60).toFixed(minutes < 600 ? 1 : 0).replace(/\.0$/, '')} h`);
+
 /** "41 h played", "Last played yesterday"; or that it hasn't been played. */
 export function playedParts(g: SteamGame, now = Date.now()): string[] {
   const at = (g.rt_last_time_played ?? 0) * 1000;
   const minutes = g.minutes_playtime_forever ?? 0;
   if (!at && !minutes) return ['Not played yet'];
-  const parts = minutes ? [minutes < 60 ? `${minutes} min played` : `${(minutes / 60).toFixed(minutes < 600 ? 1 : 0).replace(/\.0$/, '')} h played`] : [];
+  const parts = minutes ? [`${hours(minutes)} played`] : [];
   if (!at) return parts;
+  return [...parts, `Last played ${when(at, now)}`];
+}
+
+/** "today", "yesterday", "12 days ago", "in October", "in October 2024". */
+export function when(at: number, now = Date.now()): string {
   const day = (ms: number) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000; };
   const days = day(now) - day(at);
-  return [...parts, `Last played ${days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 30 ? `${days} days ago`
-    : `in ${new Date(at).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}`}`];
+  if (days < 30) return days <= 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`;
+  const date = new Date(at);
+  return `in ${date.toLocaleDateString(undefined, { month: 'long', ...(days > 330 ? { year: 'numeric' } : {}) })}`;
 }
 
 // Steam's most common tags that say what kind of game it is, rather than how it's played or who made it.
@@ -67,6 +79,13 @@ export function plain(text: string | null | undefined): string {
 // EDisplayStatus: Updating, UpdatePaused, UpdateQueued, UpdateRequired, UpdateDisabled, UpdateFailed
 const UPDATE = new Set([6, 18, 19, 20, 21, 39]);
 export const hasUpdate = (g: SteamGame): boolean => isInstalled(g) && UPDATE.has(g.local_per_client_data?.display_status ?? 0);
+
+/** Wall of Fame and Stage Left (#397): every installed game, the played ones first by when, then the rest A to Z. */
+export function wallGames(all: Iterable<SteamGame>): SteamGame[] {
+  const games = [...all].filter((g) => isGame(g) && isInstalled(g));
+  const played = games.filter((g) => g.rt_last_time_played);
+  return [...played.sort((a, b) => b.rt_last_time_played! - a.rt_last_time_played!), ...games.filter((g) => !g.rt_last_time_played).sort(byName)];
+}
 
 export interface Collection { id: string; name: string; games: SteamGame[] }
 

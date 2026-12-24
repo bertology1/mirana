@@ -1,6 +1,7 @@
 import { routerHook } from '@decky/api';
-import { ButtonItem, Focusable, Navigation, PanelSection, PanelSectionRow, ToggleField } from '@decky/ui';
-import { beatenGames, categories, gameId, genreTag, plain, recentGames, type Collection, type SteamGame } from './games';
+import { ButtonItem, Focusable, Menu, MenuItem, Navigation, PanelSection, PanelSectionRow, showContextMenu, ToggleField } from '@decky/ui';
+import { createElement } from 'react';
+import { beatenGames, categories, gameId, genreTag, isInstalled, plain, recentGames, wallGames, type Collection, type SteamGame } from './games';
 
 /** Steam's own objects. Read when needed: they can be missing, or change with a Steam update. */
 const steam = () => window as any;
@@ -39,7 +40,7 @@ export const pluggedIn = new Live(false);
 /** Games on a library folder that isn't there now, such as a removed SD card. */
 export const removedGames = new Live<ReadonlySet<number>>(new Set());
 /** Button names as printed on this device. */
-export const buttons = new Live({ l2: 'LT', r2: 'RT' });
+export const buttons = new Live({ l1: 'LB', r1: 'RB', l2: 'LT', r2: 'RT' });
 
 /** Follows what Steam says about games, power and storage. Returns how to stop. */
 export function followSteam(): () => void {
@@ -62,7 +63,7 @@ export function followSteam(): () => void {
   tryIt(folders, undefined);
   // The Steam Deck's processors are made for it alone: 0405 (LCD) and 0932 (OLED).
   tryIt(() => c?.System?.GetSystemInfo?.()?.then((i: any) => {
-    if (/Custom APU 0(405|932)/i.test(i?.sCPUName ?? '')) buttons.set({ l2: 'L2', r2: 'R2' });
+    if (/Custom APU 0(405|932)/i.test(i?.sCPUName ?? '')) buttons.set({ l1: 'L1', r1: 'R1', l2: 'L2', r2: 'R2' });
   })?.catch?.(() => {}), undefined);
   return () => hooks.forEach((h) => { try { h?.unregister?.(); } catch { /* already gone */ } });
 }
@@ -75,16 +76,42 @@ function visibleGames(): SteamGame[] {
     : (w.appStore?.allApps ?? []).filter((g: SteamGame) => !w.collectionStore?.BIsHidden?.(g.appid));
 }
 
-/** The row on Home; empty while Steam is still loading its library, or with no games. */
-export function loadGames(): SteamGame[] {
+/** The games on Home; empty while Steam is still loading its library, or with no games. */
+export function loadGames(all: boolean): SteamGame[] {
   const gone = removedGames.get();
-  return recentGames(visibleGames().filter((g) => !gone.has(g?.appid)));
+  const here = visibleGames().filter((g) => !gone.has(g?.appid));
+  return all ? wallGames(here) : recentGames(here);
 }
 
 /** Steam has loaded its list, so "no games" really means none. */
 export const libraryLoaded = (): boolean => !!steam().appStore?.allApps?.length || steam().appStore?.m_bIsInitialized === true;
 
 export interface Library { categories: Collection[]; isBeaten: (g: SteamGame) => boolean }
+
+/** #390: what For You goes by. */
+export function loadPlayed(): { games: SteamGame[]; isBeaten: (g: SteamGame) => boolean; favourites: ReadonlySet<number> } {
+  const { categories: all, isBeaten } = loadLibrary(removedGames.get());
+  const list = (id: string) => all.find((c) => c.id === id)?.games ?? [];
+  return { games: list('all'), isBeaten, favourites: new Set(list('favourites').map((g) => g.appid)) };
+}
+
+/** Installed, and on storage that's there now. */
+export const canPlay = (g: SteamGame): boolean => isInstalled(g) && !removedGames.get().has(g.appid);
+
+export interface Earned { name: string; at: number; game: SteamGame }
+/** The achievement earned last in these games. Steam is asked one game at a time, so ask about few. */
+export async function latestAchievement(games: SteamGame[]): Promise<Earned | null> {
+  let latest: Earned | null = null;
+  for (const game of games) {
+    try {
+      const r = await steam().SteamClient.Apps.GetMyAchievementsForApp(String(game.appid));
+      for (const a of r?.data?.rgAchievements ?? []) {
+        if (a?.bAchieved && a.strName && a.rtUnlocked * 1000 > (latest?.at ?? 0)) latest = { name: a.strName, at: a.rtUnlocked * 1000, game };
+      }
+    } catch { /* without this game's */ }
+  }
+  return latest;
+}
 
 /** #388: everything the Library shows. */
 export function loadLibrary(removed: ReadonlySet<number>): Library {
@@ -130,9 +157,10 @@ export function heroes(g: SteamGame): string[] {
   ]);
 }
 
+export const tagName = (tag: number): string => tryIt(() => String(steam().appStore.GetLocalizationForStoreTag(tag) ?? ''), '');
 export function genre(g: SteamGame): string {
   const tag = genreTag(g);
-  return tag ? tryIt(() => String(steam().appStore.GetLocalizationForStoreTag(tag) ?? ''), '') : '';
+  return tag ? tagName(tag) : '';
 }
 
 /** Steam's short description, asking Steam for it when it isn't there yet. */
@@ -185,3 +213,23 @@ export const onLibraryPage = (): boolean => tryIt(() => {
 
 export const openHome = (): void => Navigation.Navigate('/library/home');
 export const openLibrary = (): void => Navigation.Navigate('/library');
+export const FOR_YOU = '/game-atlas/for-you';
+export const openForYou = (): void => Navigation.Navigate(FOR_YOU);
+
+/** Decky in Quick Access, on our own panel where this version of Decky lets us ask for it. */
+export function openSettings(): void {
+  tryIt(() => steam().DeckyPluginLoader?.deckyState?.setActivePlugin?.('Game Atlas'), undefined);
+  Navigation.OpenQuickAccessMenu?.(999); // QuickAccessTab.Decky
+}
+/** The player's Steam profile. Steam knows who "my" is. */
+export const openProfile = (): void => Navigation.NavigateToSteamWeb?.('https://steamcommunity.com/my/profile');
+
+/** Steam's own menu with these choices. False when this version of Steam doesn't offer it. */
+export function menu(label: string, choices: { name: string; now?: boolean; pick(): void }[], from?: EventTarget | null): boolean {
+  if (!showContextMenu || !Menu || !MenuItem) return false;
+  try {
+    showContextMenu(createElement(Menu, { label }, choices.map((c) =>
+      createElement(MenuItem, { key: c.name, selected: c.now, onSelected: c.pick }, c.name))), from ?? undefined);
+    return true;
+  } catch (e) { console.error('[Game Atlas] menu', e); return false; }
+}

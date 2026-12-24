@@ -1,10 +1,11 @@
 # Game Atlas for SteamOS: what's in this build
 
-The full Home, the Library, settings and updates. Steam games only. For You comes later, once its design is agreed.
+New: a sidebar, four Home layouts, For You, and Bitcount for all of Game Atlas's text. Fixed: in the Library, the focused row could
+end up half out of view. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
 
-Already have the test build? Do step 3 again; your switch stays as it was.
+Already have the test build? Do step 3 again; your settings stay as they were.
 
 1. Once, in Desktop Mode: install Decky Loader from https://decky.xyz, then return to Gaming Mode.
 2. Press the … button, open Decky (the plug icon), then its settings (the cog). Under General, turn on **Developer mode**.
@@ -17,34 +18,52 @@ Decky's settings.
 
 ## Test
 
-The button names below are the Steam Deck's. On a ROG Ally, L2 and R2 are LT and RT.
+The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 are LB, RB, LT and RT.
 
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
-2. **Home (new design).** STEAM button › Home. The focused game's picture fills the background; under the row are its name, play
-   time, when you last played, its genre, a short description, and Play and Game page.
-3. **Home's buttons.** On the fourth game press down: Play is focused. Right: Game page. Up: the fourth game again. A plays, X opens
-   the game's page, and after B or quitting the game the same game is focused.
-4. **Search.** On Home, then in the Library, press Y: Steam's search opens.
-5. **Library (new).** STEAM button › Library. Six posters across, sorted by name. Hold down on the D-pad for a few seconds: the
-   focused game stays in view. Move back up: the row of filters gets the focus.
-6. **Categories.** R2 and L2 step through All games, Installed, Updates (only when a game has one), Favourites, then your own
-   Steam collections.
-7. **Filters.** Try Not played, In progress, Beaten and Deck Verified. Beaten means: all achievements earned, or in a Steam
-   collection of yours named Beaten, Completed or Finished.
-8. **Keeps your place.** In the Library go some rows down, press X, then B: the same game is focused. The same after playing one.
-   Press B in the Library: Home opens.
-9. **Not installed.** In All games, A on a game that isn't installed opens its Steam page, where you can install it.
-10. **SD card.** With games on an SD card: take it out. In Installed, those games stay, dimmed, with "SD card not in".
-11. **Settings.** In the panel turn **Pixel font** off and on, and press **Text size** three times: the screen behind changes at
-    once. Turn **Game Atlas Library** off with the Library open: Steam's own is back; Home stays ours.
-12. **Backdrop motion.** Plugged in, Home's picture drifts slowly. Unplug: it stands still.
-13. **Updates.** In the panel turn on **Beta updates**: it says "Up to date", or offers a newer beta. When one is offered, choose
+
+New in this build:
+
+2. **Sidebar.** STEAM button › Home. Hold Left to the first poster: the focus stops there. Press Left again: the sidebar opens with
+   names. Move Up and Down through Home, Library, For You, Settings and Profile. B, or Right, closes it and the same poster is focused.
+3. **Sidebar items.** Open Library with A. Open the sidebar there and press A on Library: a menu with your categories. Settings opens
+   Quick Access on Decky, and Profile your Steam profile. Please tell us if either opens something else. Try the icons by touch too.
+4. **L1 and R1.** They step between Home, Library and For You, and stop at the ends. Please tell us if Steam does something
+   of its own on L1 or R1 at the same time.
+5. **Home layout.** Panel › **Home layout**, press it for each of the four: Top Shelf, Footlights (row at the bottom), Wall of Fame (all
+   installed games, played ones first) and Stage Left (details left, four posters across). In each: the same game stays focused; move
+   around; A plays; X opens the game's page, and after B the same game is focused. Also after the device has slept.
+6. **Text.** Read the names, facts and description at 100 % and at 150 % (panel › **Text size**). Press **Text font** for Inter and
+   again for Bitcount. The panel changes too, except perhaps Steam's own rows: tell us which text there doesn't change.
+7. **For You.** Up to six installed games you haven't played, with the reason under the row. A plays, X opens the game's page.
+   With fewer than 3 games played for 2 hours or more, beaten or marked as favourites, it says so instead. With nothing left to
+   suggest, only the cards show.
+8. **Not for me.** On a suggestion press ☰ and choose **Not for me**: it goes, and the one next to it is focused. In the panel,
+   **Hidden suggestions** brings it back; that row only shows while something is hidden.
+9. **For You's cards.** Down from the posters. A on Pick up again plays; on Most played and Latest achievement it opens the game's
+   page. A card without anything to show is left out. Please check the hours and the achievement against Steam's.
+10. **Library, fixed.** Restart Steam, open the Library first and hold Down for a few seconds, then let go: the focused row is in the
+    middle, not cut off at the top.
+11. **Off means off.** Turn **Game Atlas Home** off with Home open: Steam's own Home is back, without our sidebar. Turn it on again.
+
+From the last build, if you haven't tested it yet:
+
+12. **Home's buttons (Top Shelf).** On the fourth game press Down: Play is focused. Right: Game page. Up: the fourth game again.
+13. **Search.** On Home, then in the Library, press Y: Steam's search opens.
+14. **Categories and filters.** In the Library, R2 and L2 step through All games, Installed, Updates (only when a game has one),
+    Favourites, then your own collections. Try Not played, In progress, Beaten and Deck Verified. Beaten means: all achievements
+    earned, or in a Steam collection of yours named Beaten, Completed or Finished.
+15. **Not installed.** In All games, A on a game that isn't installed opens its Steam page, where you can install it.
+16. **SD card.** With games on an SD card: take it out. In Installed, those games stay, dimmed, with "SD card not in".
+17. **Backdrop motion.** Plugged in, Home's picture drifts slowly. Unplug: it stands still.
+18. **Updates.** In the panel turn on **Beta updates**: it says "Up to date", or offers a newer beta. When one is offered, choose
     it: Decky asks, then installs it, and your settings are kept.
-14. **An error in the Library.** Panel › **Make Library fail once**, open Home, then the Library: Steam's Library shows, the panel says
+19. **An error in the Library.** Panel › **Make Library fail once**, open Home, then the Library: Steam's Library shows, the panel says
     why, and Home is still ours. Restart Steam: ours is back.
-15. **Always reachable.** The STEAM menu, Store, Downloads, Settings and Power work as before.
+20. **Always reachable.** The STEAM menu, Store, Downloads, Settings and Power work as before.
 
 Please note the device, and the SteamOS, Steam and Decky versions (STEAM › Settings › System; Decky's settings › General).
 
-Not visible: while a game runs nothing of Game Atlas moves or checks for updates. It looks for updates by itself at most once a day.
+Not visible: suggestions are worked out on the device and nothing about your play is sent anywhere. For You is only worked out when
+you open it, so it doesn't slow Home. While a game runs nothing of Game Atlas moves or checks for updates.

@@ -25,14 +25,16 @@ const hook = (name, now) => (f) => { hooks[name] = f; now?.(f); return { unregis
 export const say = (name, value) => act(async () => { hooks[name]?.(value); });
 export const steam = { folders: [], cpu: 'AMD Custom APU 0405' };
 const Focusable = ({ children, onActivate, onSecondaryButton, preferredFocus, autoFocus, onGamepadFocus, onOKActionDescription,
-  onSecondaryActionDescription, onGamepadBlur, onButtonDown, onCancelButton, onCancelActionDescription, noFocusRing, navEntryPreferPosition, 'flow-children': flow, ...rest }) =>
-  h('div', { ...rest, 'data-a': onOKActionDescription, ref: (el) => { if (!el) return; el.press = onButtonDown; el.back = onCancelButton; if (autoFocus && !el.done) { el.done = true; el.focus(); } },
+  onSecondaryActionDescription, onGamepadBlur, onButtonDown, onCancelButton, onCancelActionDescription, onGamepadDirection, onMenuButton, onMenuActionDescription, noFocusRing, navEntryPreferPosition, 'flow-children': flow, ...rest }) =>
+  h('div', { ...rest, 'data-a': onOKActionDescription, ref: (el) => { if (!el) return; el.press = onButtonDown; el.back = onCancelButton; el.menu = onMenuButton; el.direction = onGamepadDirection; if (autoFocus && !el.done) { el.done = true; el.focus(); } },
     tabIndex: onActivate ? 0 : undefined, onClick: onActivate, onContextMenu: onSecondaryButton,
     'data-preferred': preferredFocus ? '' : undefined }, children);
 const box = ({ title, children }) => h('section', null, title, children);
 globalThis.DFL = {
   Focusable, PanelSection: box, PanelSectionRow: box,
-  Navigation: { Navigate: (p) => calls.push(['page', p]) },
+  Navigation: { Navigate: (p) => calls.push(['page', p]), OpenQuickAccessMenu: (t) => calls.push(['quick', t]), NavigateToSteamWeb: (u) => calls.push(['web', u]) },
+  Menu: () => null, MenuItem: () => null,
+  showContextMenu: (m) => { steam.menu = [m.props.children].flat().map((i) => ({ name: i.props.children, now: i.props.selected, pick: i.props.onSelected })); },
   ToggleField: ({ label, checked, onChange }) => h('input', { type: 'checkbox', 'aria-label': label, checked, onChange: () => onChange(!checked) }),
   ButtonItem: ({ label, description, children, onClick, disabled }) => h('div', null, label, h('button', { onClick, disabled }, children), description),
 };
@@ -41,7 +43,7 @@ export function resetSteam(apps) {
   calls.length = 0;
   Object.assign(window, {
     SteamClient: {
-      Apps: { RunGame: (...a) => calls.push(['run', ...a]) },
+      Apps: { RunGame: (...a) => calls.push(['run', ...a]), GetMyAchievementsForApp: async (id) => ({ data: { rgAchievements: steam.earned?.[id] ?? [] } }) },
       GameSessions: { RegisterForAppLifetimeNotifications: (f) => { const all = hooks.lives ??= new Set(); all.add(f); hooks.life = (e) => all.forEach((x) => x(e)); return { unregister: () => all.delete(f) }; } },
       System: { RegisterForBatteryStateChanges: hook('power'), GetSystemInfo: async () => ({ sCPUName: steam.cpu }) },
       InstallFolder: { RegisterForInstallFolderChanges: hook('folders'), GetInstallFolders: async () => steam.folders },
@@ -60,6 +62,7 @@ function SteamScreen() {
   return h('div', { id: 'steam-screen' }, h('button', null, "Steam's own tile"));
 }
 
+const routes = new Map();
 const patches = new Map([['/library/home', new Set()], ['/library', new Set()]]);
 export const patchCount = () => [...patches.values()].reduce((n, s) => n + s.size, 0);
 let page = null;
@@ -68,14 +71,16 @@ let draw = () => {};
 function Page({ path }) {
   const [, tick] = React.useReducer((n) => n + 1, 0);
   draw = tick;
+  if (routes.has(path)) return h(routes.get(path));
   let route = { path, children: h(SteamScreen) };
-  for (const p of patches.get(path)) route = p(route);
+  for (const p of patches.get(path) ?? []) route = p(route);
   return route.children;
 }
 window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit = {
   connect: () => ({
     _version: 3,
     routerHook: {
+      addRoute: (path, c) => { routes.set(path, c); }, removeRoute: (path) => { routes.delete(path); },
       addPatch: (path, p) => { patches.get(path).add(p); draw(); return p; },
       removePatch: (path, p) => { patches.get(path).delete(p); draw(); },
     },
@@ -89,6 +94,7 @@ export const wait = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
 
 export const open = (path) => act(async () => { page = createRoot($('#page'), { onCaughtError() {} }); page.render(h(Page, { path })); });
 export const openHome = () => open('/library/home');
+export const openForYou = () => open('/game-atlas/for-you');
 export const openLibrary = () => open('/library');
 export const leaveHome = () => act(() => { page?.unmount(); page = null; });
 

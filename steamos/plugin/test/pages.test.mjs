@@ -1,0 +1,239 @@
+// The sidebar, Home's layouts and For You of the built plugin, in a stand-in for Steam.
+import assert from 'node:assert/strict';
+import { afterEach, beforeEach, test } from 'node:test';
+import { $, act, app, calls, leaveHome, openForYou, openHome, openLibrary, resetSteam, start, steam, stop, tiles, wait } from './steam.mjs';
+
+let plugin = null;
+const onError = console.error;
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem('game-atlas.update-check', String(Date.now()));
+  Object.assign(steam, { folders: [], cpu: 'AMD Custom APU 0405', earned: {}, menu: null });
+  console.error = () => {};
+});
+afterEach(async () => { if (plugin) await stop(plugin); plugin = null; console.error = onError; });
+const names = () => tiles().map((t) => t.getAttribute('aria-label'));
+const items = () => [...document.querySelectorAll('.ga-item')];
+const item = (name) => items().find((i) => i.getAttribute('aria-label') === name);
+const button = (text) => [...document.querySelectorAll('#panel button')].find((b) => b.textContent.includes(text));
+const toggle = (name) => act(() => $(`#panel input[aria-label="${name}"]`).click());
+const L1 = 5, R1 = 6;
+const press = (b, more = {}) => act(() => $('.ga-frame').press({ detail: { button: b, ...more }, stopPropagation() {} }));
+const focused = () => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent;
+const many = (n) => Array.from({ length: n }, (_, i) => app(i + 1, i + 1));
+
+// ---- Sidebar (#396)
+test('the sidebar marks the page and opens with names while the focus is in it; B goes back to the same game', async () => {
+  resetSteam(many(5));
+  plugin = await start();
+  await openHome();
+  assert.deepEqual(items().map((i) => i.getAttribute('aria-label')), ['Home', 'Library', 'For You', 'Settings', 'Profile']);
+  assert.ok(item('Home').classList.contains('ga-now'));
+  assert.equal($('.ga-open'), null);
+  await act(() => tiles()[3].focus());
+  await act(() => item('Home').focus());
+  assert.ok($('.ga-open'));
+  await act(() => $('.ga-rail').back());
+  assert.equal($('.ga-open'), null);
+  assert.equal(focused(), 'Game 4');
+  const page = [...document.querySelectorAll('.ga-button')][1];
+  await act(() => page.focus());
+  await act(() => item('Profile').focus());
+  await act(() => $('.ga-rail').direction({ detail: { button: 12 } }));
+  assert.equal(focused(), 'Game page');
+});
+
+test('sidebar items open their pages', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  for (const n of ['Library', 'For You', 'Settings', 'Profile']) await act(() => item(n).click());
+  assert.deepEqual(calls, [['page', '/library'], ['page', '/game-atlas/for-you'], ['quick', 999], ['web', 'https://steamcommunity.com/my/profile']]);
+});
+
+test('L1 and R1 switch between our pages only, and once per press', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  await press(L1); await press(R1); await press(R1, { is_repeat: true });
+  assert.deepEqual(calls, [['page', '/library']]);
+  await toggle('Game Atlas Library');
+  await press(R1);
+  assert.deepEqual(calls[1], ['page', '/game-atlas/for-you']);
+  await leaveHome();
+  await openForYou();
+  await press(L1);
+  assert.deepEqual(calls[2], ['page', '/library/home']);
+});
+
+test('A on Library while in the Library offers its categories', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openLibrary();
+  await act(() => item('Library').click());
+  assert.deepEqual(steam.menu.map((m) => m.name), ['All games', 'Installed', 'Favourites']);
+  await act(() => steam.menu[1].pick());
+  assert.equal($('.ga-head h1').textContent, 'Installed');
+  await act(() => steam.menu[0].pick());
+});
+
+test('holding Left stops at the first column', async () => {
+  // Steam moves the focus itself; what can be shown here is that a held press is stopped, on the first tile only.
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  let stopped = 0;
+  const left = (more) => ({ detail: { button: 11, ...more }, stopPropagation() { stopped++; }, preventDefault() {} });
+  tiles()[0].direction(left());
+  assert.equal(stopped, 0);
+  tiles()[0].direction(left({ is_repeat: true }));
+  assert.equal(stopped, 1);
+  assert.equal(tiles()[1].direction, undefined);
+});
+
+test('a screen that is off leaves no sidebar behind', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  await toggle('Game Atlas Home');
+  assert.equal($('.ga-rail'), null);
+  assert.ok($('#steam-screen'));
+});
+
+// ---- Layouts (#397)
+test('the four layouts, in order, keep the focused game', async () => {
+  resetSteam([...many(30), app(40, 0, { rt_last_time_played: 0, minutes_playtime_forever: 0, display_name: 'Abe' })]);
+  plugin = await start();
+  await openHome();
+  await act(() => tiles()[2].focus());
+  assert.ok($('.ga-shelf'));
+  assert.equal(tiles().length, 20);
+  for (const [name, css] of [['Footlights', 'footlights'], ['Wall of Fame', 'wall'], ['Stage Left', 'stage'], ['Top Shelf', 'shelf']]) {
+    await act(() => button(button('Top Shelf') ? 'Top Shelf' : button('Footlights') ? 'Footlights' : button('Wall') ? 'Wall' : 'Stage').click());
+    assert.ok(button(name), name);
+    assert.ok($(`.ga-${css}`), css);
+    assert.equal($('.ga-tile.ga-on').getAttribute('aria-label'), 'Game 3', css);
+    assert.match($('.ga-home h1').textContent, /Game 3/);
+  }
+});
+
+test('Wall of Fame: played games first by when, then A to Z, only near rows drawn', async () => {
+  localStorage.setItem('game-atlas.settings', '{"layout":"wall"}');
+  const never = { rt_last_time_played: 0, minutes_playtime_forever: 0 };
+  resetSteam([app(1, 0, { ...never, display_name: 'Zed' }), app(2, 9), app(3, 0, { ...never, display_name: 'Abe' }), app(4, 1)]);
+  plugin = await start();
+  await openHome();
+  assert.deepEqual(names(), ['Game 4', 'Game 2', 'Abe', 'Zed']);
+  await stop(plugin);
+  resetSteam(many(1500));
+  plugin = await start();
+  await openHome();
+  assert.ok(tiles().length < 60, `${tiles().length}`);
+});
+
+test('a layout or font that is not known falls back; 0.2\'s Pixel font off becomes Inter', async () => {
+  localStorage.setItem('game-atlas.settings', '{"layout":"moon","pixel":false,"hidden":"x"}');
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  assert.ok($('.ga-shelf'));
+  assert.equal($('.ga-root.ga-bitcount'), null);
+});
+
+// ---- For You (#390)
+const RPG = 122, ACTION = 19, PUZZLE = 1664, SOLO = 4182;
+const never = { rt_last_time_played: 0, minutes_playtime_forever: 0 };
+const library = () => [
+  app(1, 1, { store_tag: [SOLO, RPG, 21], minutes_playtime_forever: 2460, minutes_playtime_last_two_weeks: 660, display_name: 'Skyward' }),
+  app(2, 3, { store_tag: [SOLO, RPG], minutes_playtime_forever: 200, minutes_playtime_last_two_weeks: 240 }),
+  app(3, 60, { store_tag: [SOLO, ACTION], minutes_playtime_forever: 540, display_name: 'Tidal' }),
+  app(10, 0, { ...never, store_tag: [SOLO, RPG, 21], display_name: 'Glass' }),
+  app(11, 0, { ...never, store_tag: [SOLO, RPG], display_name: 'Cloud' }),
+  app(12, 0, { ...never, store_tag: [SOLO, PUZZLE], display_name: 'Other' }),
+  app(13, 0, { ...never, store_tag: [SOLO, RPG], local_per_client_data: { installed: false }, display_name: 'Not here' }),
+];
+const forYou = async (apps, change) => { resetSteam(apps); change?.(); plugin = await start(); await openForYou(); await wait(10); };
+
+test('suggests installed, unplayed games like those played, and says why', async () => {
+  await forYou(library());
+  assert.deepEqual(names(), ['Glass', 'Cloud']);
+  assert.equal(focused(), 'Glass');
+  assert.match($('.ga-why').textContent, /GlassLike Skyward, 41 h playedBoth are tag122 and tag21/);
+  await act(() => tiles()[0].click());
+  assert.deepEqual(calls, [['run', '10', '', -1, 100]]);
+});
+
+test('games on a removed SD card are not suggested', async () => {
+  steam.folders = [{ bIsMounted: false, vecApps: [{ nAppID: 10 }] }];
+  await forYou(library());
+  assert.deepEqual(names(), ['Cloud']);
+});
+
+test('a beaten game gives the reason; favourites count without 2 hours', async () => {
+  await forYou(library(), () => { window.collectionStore.userCollections = [{ id: 'b', displayName: 'Beaten', visibleApps: [window.appStore.allApps[0]] }]; });
+  assert.match($('.ga-why').textContent, /Because you beat Skyward/);
+  await stop(plugin);
+  const few = library(); few[1].minutes_playtime_forever = 30;
+  await forYou(few, () => { window.collectionStore.GetCollection = () => ({ visibleApps: [few[1]] }); });
+  assert.ok(names().includes('Glass'));
+});
+
+test('Not for me hides a game, focuses its neighbour, and Quick Access brings it back', async () => {
+  await forYou(library());
+  assert.equal(button('hidden'), undefined);
+  await act(() => tiles()[0].menu({ currentTarget: null }));
+  assert.deepEqual(steam.menu.map((m) => m.name), ['Not for me']);
+  await act(() => steam.menu[0].pick());
+  assert.equal(names().includes('Glass'), false);
+  await act(() => button('1 hidden').click());
+  assert.deepEqual(names(), ['Glass', 'Cloud']);
+  assert.equal(button('hidden'), undefined);
+});
+
+test('fewer than 3 games to go by: no suggestions, it says so, the cards stay', async () => {
+  await forYou(library().filter((g) => g.appid !== 3));
+  assert.equal(tiles().length, 0);
+  assert.match($('.ga-few').textContent, /3 games for 2 hours/);
+  assert.ok($('.ga-card'));
+  assert.equal(document.activeElement, $('.ga-card'));
+});
+
+test('the cards: A plays Pick up again and opens the page on the other two', async () => {
+  const at = Math.floor(Date.now() / 1000);
+  steam.earned = { 1: [{ bAchieved: true, strName: 'Storm Reader', rtUnlocked: at - 86_400 }, { bAchieved: false, strName: 'No', rtUnlocked: 0 }], 2: [{ bAchieved: true, strName: 'Old', rtUnlocked: 5 }] };
+  await forYou(library());
+  const cards = [...document.querySelectorAll('.ga-card')];
+  assert.match(cards[0].textContent, /Pick up againTidal9 h played, last in /);
+  assert.match(cards[1].textContent, /Skyward11 hGame 24 h/);
+  assert.match(cards[2].textContent, /Storm ReaderSkyward, yesterday/);
+  await act(() => cards[1].click());
+  await act(() => cards[2].click());
+  await act(() => cards[0].click());
+  assert.deepEqual(calls, [['page', '/library/app/1'], ['page', '/library/app/1'], ['run', '3', '', -1, 100]]);
+});
+
+test('an error in For You goes Home, removes it from the sidebar and says why; Home stays ours', async () => {
+  localStorage.setItem('game-atlas.fail.For You', '1');
+  await forYou(library());
+  assert.deepEqual(calls, [['page', '/library/home']]);
+  await leaveHome();
+  await openHome();
+  assert.ok($('.ga-shelf'));
+  assert.equal(item('For You'), undefined);
+  assert.match($('#panel').textContent, /For You is off until Steam restarts/);
+});
+
+test('with both screens off, For You leaves too', async () => {
+  await forYou(library());
+  await toggle('Game Atlas Home');
+  assert.ok($('.ga-foryou'));
+  await toggle('Game Atlas Library');
+  assert.equal($('.ga-foryou'), null);
+  assert.deepEqual(calls, [['page', '/library/home']]);
+});
+
+test('with nothing to show at all there is still something to focus', async () => {
+  await forYou([app(1, 0, never)]);
+  assert.ok($('.ga-few'));
+  assert.equal(document.activeElement.textContent, 'Open Library');
+});

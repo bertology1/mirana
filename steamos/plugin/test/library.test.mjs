@@ -119,11 +119,11 @@ test("a page under the Library, such as a game's, stays Steam's", async () => {
 
 test('button names match the device', async () => {
   await begin(many(3));
-  assert.equal($('.ga-key').textContent, 'L2');
+  assert.equal($('.ga-head .ga-key').textContent, 'L2');
   await stop(plugin);
   steam.cpu = 'AMD Ryzen Z1 Extreme';
   await begin(many(3));
-  assert.equal($('.ga-key').textContent, 'LT');
+  assert.equal($('.ga-head .ga-key').textContent, 'LT');
 });
 
 test("an error in our Library shows Steam's and leaves our Home alone", async () => {
@@ -147,13 +147,15 @@ test("the Library's switch works on its own, on screen", async () => {
   assert.ok($('.ga-lib'));
 });
 
-test('text size and pixel font apply at once and are kept', async () => {
+test('text size and font apply at once and are kept', async () => {
   await begin(many(3));
-  assert.ok($('.ga-pixel'));
+  assert.ok($('.ga-root.ga-bitcount'));
   await act(() => button('100%').click());
-  await toggle('Pixel font');
+  await act(() => button('Bitcount').click());
   assert.equal($('.ga-root').style.getPropertyValue('--t'), '1.25');
-  assert.equal($('.ga-pixel'), null);
+  assert.equal($('.ga-bitcount'), null);
+  await act(() => button('Inter').click());
+  assert.ok($('.ga-root.ga-bitcount'));
   await stop(plugin);
   plugin = await start();
   await openHome();

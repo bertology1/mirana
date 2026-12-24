@@ -1,10 +1,11 @@
 import { ButtonItem, PanelSection, PanelSectionRow, ToggleField } from '@decky/ui';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
 import type { Health } from './health';
 import { failsLeft, makeFail, useSettings } from './parts';
-import { settings } from './settings';
+import { LAYOUTS, settings } from './settings';
 import { missingParts, panelReady } from './steam';
+import { addStyle } from './style';
 import type { Updates } from './updates';
 
 export interface ScreenSwitch {
@@ -61,8 +62,10 @@ function UpdateRows({ updates }: { updates: Updates }) {
 }
 
 /** #389: the Game Atlas panel in Quick Access. */
-export function Panel({ screens, updates }: { screens: ScreenSwitch[]; updates: Updates }) {
-  const { motion, pixel, text } = useSettings();
+export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; forYou: Health; updates: Updates }) {
+  const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
+  const { motion, font, text, layout, hidden } = useSettings();
+  const styled = useCallback((el: HTMLElement | null) => { if (el) addStyle(el.ownerDocument); }, []);
   const [, redraw] = useState(0);
   const beta = pkg.channel === 'beta';
   const version = `Game Atlas ${pkg.version}${beta ? ' · Beta' : ''}`;
@@ -70,14 +73,23 @@ export function Panel({ screens, updates }: { screens: ScreenSwitch[]; updates: 
   const fail = (screen: string, times: number) => { makeFail(screen, times); redraw((n) => n + 1); };
   const armed = screens.map((s) => s.health.screen).filter((s) => failsLeft(s));
   return (
-    <>
+    <div ref={styled} className={font === 'bitcount' ? 'ga-panel ga-bitcount' : 'ga-panel'}>
       <PanelSection>
         {screens.map((s) => <Switch key={s.health.screen} screen={s} />)}
+        {lost && <PanelSectionRow><div role="status" style={small}>For You is off until Steam restarts. {lost}</div></PanelSectionRow>}
+        <PanelSectionRow>
+          <ButtonItem label="Home layout" onClick={() => settings.nextLayout()}>{LAYOUTS.find(([id]) => id === layout)![1]}</ButtonItem>
+        </PanelSectionRow>
+        {hidden.length > 0 && (
+          <PanelSectionRow>
+            <ButtonItem label="Hidden suggestions" description="Shows all of them again" onClick={() => settings.set({ hidden: [] })}>{`${hidden.length} hidden`}</ButtonItem>
+          </PanelSectionRow>
+        )}
         <PanelSectionRow>
           <ToggleField label="Backdrop motion" description="Off on battery" checked={motion} onChange={(on: boolean) => settings.set({ motion: on })} />
         </PanelSectionRow>
         <PanelSectionRow>
-          <ToggleField label="Pixel font" description="Titles only" checked={pixel} onChange={(on: boolean) => settings.set({ pixel: on })} />
+          <ButtonItem label="Text font" onClick={() => settings.set({ font: font === 'inter' ? 'bitcount' : 'inter' })}>{font === 'inter' ? 'Inter' : 'Bitcount'}</ButtonItem>
         </PanelSectionRow>
         <PanelSectionRow>
           <ButtonItem label="Text size" onClick={() => settings.nextTextSize()}>{`${text}%`}</ButtonItem>
@@ -97,6 +109,6 @@ export function Panel({ screens, updates }: { screens: ScreenSwitch[]; updates: 
         </PanelSection>
       )}
       <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}</div></PanelSectionRow></PanelSection>
-    </>
+    </div>
   );
 }

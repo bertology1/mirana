@@ -1,0 +1,127 @@
+import { Focusable } from '@decky/ui';
+import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { hours, when, type SteamGame } from './games';
+import type { Health } from './health';
+import { Backdrop, useRested } from './Home';
+import { Guard, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
+import { ourPages } from './Rail';
+import { mostPlayed, MIN_QUALIFYING, pickUpAgain, qualifying, suggest, type Played, type Suggestion } from './recommend';
+import { settings } from './settings';
+import { canPlay, latestAchievement, loadPlayed, menu, onGameClosed, openGamePage, openHome, openLibrary, play, removedGames, tagName, type Earned } from './steam';
+
+let lastApp: number | null = null;
+
+const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
+
+function Suggestions({ all, onPicked }: { all: Suggestion[]; onPicked(g: SteamGame): void }) {
+  const [start] = useState(() => Math.max(0, all.findIndex((s) => s.game.appid === lastApp)));
+  const [picked, setPicked] = useState(all[start].game.appid);
+  const [inRow, setInRow] = useState(true);
+  const now = all.find((s) => s.game.appid === picked) ?? all[0];
+  const focus = useCallback((g: SteamGame) => { lastApp = g.appid; setPicked(g.appid); setInRow(true); onPicked(g); }, [onPicked]);
+  useEffect(() => onPicked(now.game), []);
+  const hide = useCallback((g: SteamGame, from: EventTarget | null) => {
+    const pick = () => {
+      const at = all.findIndex((s) => s.game === g);
+      lastApp = (all[at + 1] ?? all[at - 1])?.game.appid ?? null; // the neighbour takes the focus
+      settings.set({ hidden: [...settings.get().hidden, { appid: g.appid, tags: g.store_tag ?? [] }] });
+    };
+    if (!menu(g.display_name, [{ name: 'Not for me', pick }], from)) pick();
+  }, [all]);
+  const shared = now.shared.map(tagName).filter(Boolean);
+  return (
+    <>
+      <div className="ga-might"><h1 className="ga-title">You might like</h1><span>Installed games you haven't played</span></div>
+      <Focusable className="ga-row ga-six" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD} onBlur={() => setInRow(false)}>
+        {all.map((s, i) => (
+          <Tile key={s.game.appid} game={s.game} on={inRow && s === now} preferred={s === now} grab={i === start} first={i === 0} aLabel="Play"
+            onFocusGame={focus} onA={play} onX={openGamePage} onMenu={hide} menuLabel="Not for me" />
+        ))}
+      </Focusable>
+      <div className="ga-why">
+        <h2 className="ga-title">{now.game.display_name}</h2>
+        <p>{now.reason}</p>
+        {shared.length > 0 && <p>Both are {list(shared)}</p>}
+      </div>
+    </>
+  );
+}
+
+function Cards({ played, grab }: { played: Played; grab: boolean }) {
+  const [earned, setEarned] = useState<Earned | null | undefined>(undefined); // undefined: still asking Steam
+  const again = useMemo(() => pickUpAgain(played), [played]);
+  const most = useMemo(() => mostPlayed(played.games), [played]);
+  useEffect(() => {
+    let here = true;
+    const recent = played.games.filter((g) => g.rt_last_time_played).sort((a, b) => b.rt_last_time_played! - a.rt_last_time_played!).slice(0, 5);
+    latestAchievement(recent).then((e) => { if (here) setEarned(e); });
+    return () => { here = false; };
+  }, [played]);
+  const top = most[0]?.minutes_playtime_last_two_weeks ?? 1;
+  const cards = [
+    again && (
+      <Press key="again" className="ga-card" label="Play" grab={grab} onPress={() => play(again)} onX={() => openGamePage(again)}>
+        <h2>Pick up again</h2><div className="ga-title">{again.display_name}</div>
+        <p>{hours(again.minutes_playtime_forever ?? 0)} played, last {when(again.rt_last_time_played! * 1000)}</p>
+      </Press>
+    ),
+    most.length > 0 && (
+      <Press key="most" className="ga-card" label="Game page" grab={grab && !again} onPress={() => openGamePage(most[0])}>
+        <h2>Most played, last 2 weeks</h2>
+        {most.map((g) => (
+          <div key={g.appid} className="ga-bar">
+            <span>{g.display_name}</span><span>{hours(g.minutes_playtime_last_two_weeks!)}</span>
+            <i><i style={{ width: `${Math.max(2, (g.minutes_playtime_last_two_weeks! / top) * 100)}%` }} /></i>
+          </div>
+        ))}
+      </Press>
+    ),
+    earned && (
+      <Press key="earned" className="ga-card" label="Game page" grab={grab && !again && !most.length} onPress={() => openGamePage(earned.game)}>
+        <h2>Latest achievement</h2><div className="ga-title">{earned.name}</div>
+        <p>{earned.game.display_name}, {when(earned.at)}</p>
+      </Press>
+    ),
+  ].filter(Boolean);
+  // Nothing at all to show: there's still something to focus, and a way on.
+  if (!cards.length && grab && earned === null) return <div className="ga-cards"><Press className="ga-button" label="Open" grab first onPress={openLibrary}>Open Library</Press></div>;
+  if (!cards.length) return null;
+  return <Focusable className="ga-cards" flow-children="row">{cards}</Focusable>;
+}
+
+function Page({ health }: { health: Health }) {
+  const { hidden } = useSettings();
+  const removed = useLive(removedGames);
+  const [again, look] = useState(0);
+  useEffect(() => onGameClosed(() => look((n) => n + 1)), []);
+  const played: Played = useMemo(() => ({ ...loadPlayed(), canPlay, hidden }), [hidden, removed, again]);
+  const all = useMemo(() => suggest(played), [played]);
+  const [picked, setPicked] = useState<SteamGame | null>(null);
+  const rested = useRested(picked);
+  const few = qualifying(played).length < MIN_QUALIFYING;
+  return (
+    <Root health={health} page="foryou" behind={rested && all.length > 0 && <Backdrop game={rested} />}>
+      <Focusable className="ga-foryou" flow-children="column" onCancelButton={openHome} onCancelActionDescription="Home">
+        {all.length > 0 && <Suggestions key={all.map((s) => s.game.appid).join()} all={all} onPicked={setPicked} />}
+        {few && (
+          <div className="ga-few"><h1 className="ga-title">Not enough to go by yet</h1>
+            <p>Suggestions show here once you've played {MIN_QUALIFYING} games for 2 hours or more, or marked them as favourites.</p></div>
+        )}
+        <Cards played={played} grab={!all.length} />
+      </Focusable>
+    </Root>
+  );
+}
+
+/** This page is ours alone, so there's no Steam screen to fall back on: after an error, or with it off, Home takes over. */
+function Leave() {
+  useEffect(() => { openHome(); }, []);
+  return null;
+}
+
+/** #390. Only built when it's opened, so it costs Home nothing. */
+export const ForYou = memo(function ForYou({ health, isOn }: { health: Health; isOn(): boolean }) {
+  const active = useSyncExternalStore(ourPages.subscribe, isOn);
+  if (!active) return <Leave />;
+  return <Guard steamScreen={null} health={health}><Page health={health} /></Guard>;
+});

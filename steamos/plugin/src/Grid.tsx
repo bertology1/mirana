@@ -1,0 +1,98 @@
+import { Focusable } from '@decky/ui';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type FocusEvent } from 'react';
+import { rowsToDraw, type SteamGame } from './games';
+import { MAINTAIN_X, PREFERRED_CHILD, Tile, type TileProps } from './parts';
+
+export interface GridShape { columns: number; left: number; gapX: number; gapY: number; ratio: number; pad: number }
+/** Numbers of the 1920 × 1200 mockup, as are those in the styles. */
+export const SIX: GridShape = { columns: 6, left: 224, gapX: 40, gapY: 48, ratio: 1.5, pad: 36 };
+export const FOUR: GridShape = { columns: 4, left: 827, gapX: 41, gapY: 48, ratio: 1.504, pad: 64 };
+const RIGHT = 66;
+
+/** Tile sizes on a page this large: the width left beside the sidebar is always filled. */
+export function measure(shape: GridShape, width: number, height: number) {
+  const u = Math.min(width / 1920, height / 1200);
+  const [left, gapX] = [shape.left * u, shape.gapX * u];
+  const w = Math.max(1, (width - left - RIGHT * u - gapX * (shape.columns - 1)) / shape.columns);
+  return { left, width: w, height: w * shape.ratio, stepX: w + gapX, stepY: w * shape.ratio + shape.gapY * u, pad: shape.pad * u };
+}
+
+/** A grid of posters that draws only the rows near the screen, for libraries of any size. */
+export function Grid({ games, shape, start, grab, isAway, empty, onFocusGame, label, onA, onX }: {
+  games: SteamGame[]; shape: GridShape; start: number; grab: boolean; empty: string;
+  isAway?(g: SteamGame): boolean; label(g: SteamGame): string; onFocusGame(g: SteamGame): void; onA: TileProps['onA']; onX: TileProps['onX'];
+}) {
+  const box = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0, page: 0 });
+  const [picked, setPicked] = useState(games[start]?.appid ?? null);
+  const [inGrid, setInGrid] = useState(grab);
+  const [top, setTop] = useState(0);
+  const m = useMemo(() => measure(shape, size.width, size.page), [shape, size]);
+  const { columns } = shape;
+  const rows = Math.ceil(games.length / columns);
+  const at = Math.max(0, games.findIndex((g) => g.appid === picked));
+  const row = Math.floor(at / columns);
+  const goal = (r: number) => (r === 0 ? 0 : Math.max(0, m.pad + r * m.stepY - (size.height - m.height) / 2));
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    const win = el?.ownerDocument.defaultView;
+    if (!el || !win) return;
+    const look = () => setSize((old) => {
+      const now = { width: el.clientWidth || win.innerWidth, height: el.clientHeight || win.innerHeight, page: win.innerHeight };
+      return now.width === old.width && now.height === old.height && now.page === old.page ? old : now;
+    });
+    look();
+    // The first time, our styles come only after this, and the text size changes the height too: keep watching.
+    const watch = (win as any).ResizeObserver ? new (win as any).ResizeObserver(look) : null;
+    watch?.observe(el);
+    win.addEventListener('resize', look);
+    return () => { watch?.disconnect(); win.removeEventListener('resize', look); };
+  }, []);
+
+  // Back where the player was, before anything is seen.
+  useLayoutEffect(() => {
+    if (!box.current || !size.width) return;
+    box.current.scrollTop = goal(row);
+    setTop(goal(row));
+  }, [size]);
+
+  const focus = useCallback((g: SteamGame) => {
+    onFocusGame(g);
+    setPicked(g.appid);
+    setInGrid(true);
+    const r = Math.floor(games.indexOf(g) / columns);
+    const el = box.current;
+    if (!el || r < 0) return;
+    // A glide starts over with every press, so with the D-pad held it falls behind: never let it be more than a row away.
+    const by = goal(r) - el.scrollTop;
+    if (Math.abs(by) > m.stepY) el.scrollTop = goal(r) - Math.sign(by) * m.stepY;
+    el.scrollTo?.({ top: goal(r), behavior: 'smooth' });
+  }, [games, m, size, onFocusGame]);
+  const leave = (e: FocusEvent) => { if (e.relatedTarget && !box.current?.contains(e.relatedTarget as Node)) setInGrid(false); };
+
+  const first = Math.floor(top / m.stepY);
+  const draw = size.width ? rowsToDraw(rows, first, Math.ceil(size.height / m.stepY) + 1, row) : [];
+  // A row number only changes twice or so per screen scrolled, so the grid isn't drawn again for every pixel.
+  const scrolled = () => {
+    const t = box.current?.scrollTop ?? 0;
+    if (Math.floor(t / m.stepY) !== first) setTop(t);
+  };
+  return (
+    <div ref={box} className="ga-grid" onScroll={scrolled} onBlur={leave}>
+      {!games.length && <div className="ga-empty">{empty}</div>}
+      <Focusable flow-children="column" navEntryPreferPosition={PREFERRED_CHILD} style={{ position: 'relative', height: m.pad * 2 + rows * m.stepY }}>
+        {draw.map((r) => (
+          <Focusable key={r} className="ga-line" flow-children="row" navEntryPreferPosition={MAINTAIN_X} preferredFocus={r === row}
+            style={{ top: m.pad + r * m.stepY, height: m.height }}>
+            {games.slice(r * columns, (r + 1) * columns).map((g, c) => (
+              <Tile key={g.appid} game={g} left={m.left + c * m.stepX} width={m.width} height={m.height} first={c === 0}
+                on={inGrid && g.appid === picked} preferred={g.appid === picked} grab={grab && r * columns + c === start} away={isAway?.(g)}
+                aLabel={label(g)} onFocusGame={focus} onA={onA} onX={onX} />
+            ))}
+          </Focusable>
+        ))}
+      </Focusable>
+    </div>
+  );
+}
