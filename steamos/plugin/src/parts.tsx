@@ -9,7 +9,7 @@ import { Rail, type PageId } from './Rail';
 import { logoAddresses, refreshLogo } from './details';
 import { genre, posters, type Live } from './steam';
 import { isSquare, sawShape } from './shapes';
-import { addStyle, findBar, type Bar } from './style';
+import { addStyle, barIsClear, findBar, restoreBar, type Bar } from './style';
 
 export const PREFERRED_CHILD = 4; // NavEntryPositionPreferences
 export const MAINTAIN_X = 2;
@@ -26,7 +26,7 @@ export const makeFail = (screen: string, times: number): void => localStorage.se
 /** Steam's bottom bar, as last seen. */
 let lastBar: Bar = { colour: '#000', height: null };
 /** For a bug report: what we found of it. */
-export const barFound = (): string => (lastBar.height === null ? 'not found' : `${lastBar.colour} ${Math.round(lastBar.height)} px`);
+export const barFound = (): string => (lastBar.height === null ? 'not found' : `${lastBar.colour} ${Math.round(lastBar.height)} px${lastBar.clear ? ', see-through' : ''}`);
 
 /** The outside of our screens: styles, text size and font, the sidebar, and the word to Health that it's up. */
 export function Root({ health, page, behind, onSame, children }: {
@@ -37,21 +37,28 @@ export function Root({ health, page, behind, onSame, children }: {
   if (failsLeft(health.screen) > 0) throw new Error(`Test: the Game Atlas ${health.screen} was asked to fail.`);
   const [bar, setBar] = useState(lastBar);
   useLayoutEffect(() => { if (el.current) addStyle(el.current.ownerDocument); }, []);
-  // Steam's bottom bar may not be drawn yet when we are.
-  useEffect(() => {
-    const look = () => { const b = el.current && findBar(el.current); if (b) setBar(lastBar = b); };
+  // Steam's bottom bar may not be drawn yet when we are, and it can be drawn anew. Before the first paint, so it doesn't flash between our pages.
+  useLayoutEffect(() => {
+    const page = el.current!.ownerDocument;
+    // What was found and made see-through stays as it is; a further part of the bar can still turn up.
+    const look = () => {
+      const b = el.current && findBar(el.current);
+      if (b) setBar(lastBar = b);
+      else if (lastBar.clear && !barIsClear(page)) setBar(lastBar = { ...lastBar, clear: false });
+    };
     look();
+    const watch = setInterval(() => { if (lastBar.clear && !barIsClear(page)) look(); }, 2000);
     const timers = [600, 2500].map((ms) => setTimeout(look, ms));
-    return () => timers.forEach(clearTimeout);
+    return () => { timers.forEach(clearTimeout); clearInterval(watch); restoreBar(page); };
   }, []);
   useEffect(() => {
     health.begin();
     const timer = setTimeout(() => health.settled(), SETTLED_MS);
     return () => { clearTimeout(timer); health.left(); };
   }, []);
-  const names = ['ga-root', font === 'bitcount' && 'ga-bitcount', text > 100 && 'ga-big'].filter(Boolean).join(' ');
+  const names = ['ga-root', font === 'bitcount' && 'ga-bitcount', text > 100 && 'ga-big', bar.clear && 'ga-clear'].filter(Boolean).join(' ');
   return (
-    <div ref={el} className={names} style={{ '--t': text / 100, '--bar': bar.colour, ...(bar.height !== null && { '--foot': `${bar.height}px` }) } as object}>
+    <div ref={el} className={names} style={{ '--t': text / 100, ...(!bar.clear && { '--bar': bar.colour }), ...(bar.height !== null && { '--foot': `${bar.height}px` }) } as object}>
       <div className="ga-foot" />
       {behind}
       <Rail page={page} onSame={onSame}>{children}</Rail>

@@ -63,6 +63,13 @@ export const css = `
 .ga-smoke i { --tile: calc(var(--u) * 2000); position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + var(--tile)); background: var(--bar); will-change: transform;
   -webkit-mask-size: var(--tile) 100%; mask-size: var(--tile) 100%; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; animation: ga-smoke 40s linear infinite paused; }
 .ga-moving .ga-art, .ga-moving .ga-smoke i { animation-play-state: running; }
+.ga-clear { --bar: #0b0f14; }
+.ga-clear .ga-foot, .ga-clear .ga-wall::after, .ga-clear .ga-stage::after, .ga-clear .ga-lib::after { display: none; }
+.ga-clear .ga-back { bottom: 0; }
+.ga-clear .ga-fade { opacity: .75; }
+.ga-clear .ga-grid { -webkit-mask-image: linear-gradient(0deg, transparent, #000 calc(var(--u) * 70)); mask-image: linear-gradient(0deg, transparent, #000 calc(var(--u) * 70)); }
+[data-ga-clear], [data-ga-clear]::before, [data-ga-clear]::after { background: transparent !important; box-shadow: none !important; border-color: transparent !important;
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 @keyframes ga-smoke { to { transform: translateX(calc(var(--tile) * -1)); } }
 @keyframes ga-in { from { opacity: 0; } }
 @keyframes ga-drift { from { transform: scale(1.02); } to { transform: scale(1.09) translate(-1.2%, -1%); } }
@@ -162,9 +169,18 @@ export function addStyle(page: Document): void {
   page.head.appendChild(el);
   pages.add(page);
 }
-export interface Bar { colour: string; /** How much of our page it covers; null: not known. */ height: number | null }
+export interface Bar { colour: string; /** How much of our page it covers; null: not known. */ height: number | null; /** See-through, with our page under it. */ clear?: boolean }
 
-/** Steam's bottom bar as it's drawn: something wide and low at the bottom of the window with a colour of its own. Null when there's none. */
+const CLEAR = 'data-ga-clear';
+/** Steam's bar gets its own look back. */
+export function restoreBar(page: Document): void {
+  try { page.querySelectorAll(`[${CLEAR}]`).forEach((el) => el.removeAttribute(CLEAR)); } catch { /* the window is gone */ }
+}
+/** Whether what we made see-through is still there: Steam can draw its bar anew. */
+export const barIsClear = (page: Document): boolean => !!page.querySelector(`[${CLEAR}]`);
+
+/** Steam's bottom bar as it's drawn: something wide and low at the bottom of the window with a colour of its own. Null when there's none.
+ * It's made see-through where our page lies under all of it; only its background, so the button names stay. */
 export function findBar(root: HTMLElement): Bar | null {
   try {
     const page = root.ownerDocument;
@@ -180,12 +196,22 @@ export function findBar(root: HTMLElement): Bar | null {
       return c ? `rgb(${c.slice(0, 3).join(', ')})` : null;
     };
     let bar: Bar | null = null; // the last one found is on top
+    const parts: Element[] = [];
+    let under = true;
+    const ours = root.getBoundingClientRect();
     for (const el of page.body.getElementsByTagName('*')) {
       if (root.contains(el)) continue;
       const at = el.getBoundingClientRect();
       if (at.height < 8 || at.bottom < height - 2 || at.top < height * 0.85 || at.top > height || at.width < width * 0.85) continue;
       const colour = colourOf(el, '::after') ?? colourOf(el, '::before') ?? colourOf(el);
-      if (colour) bar = { colour, height: Math.max(0, root.getBoundingClientRect().bottom - at.top) };
+      if (!colour) continue;
+      bar = { colour, height: Math.max(0, ours.bottom - at.top) };
+      parts.push(el);
+      under &&= ours.bottom >= at.bottom - 2;
+    }
+    if (bar && under) {
+      parts.forEach((el) => el.setAttribute(CLEAR, ''));
+      return { ...(bar as Bar), clear: true };
     }
     return bar;
   } catch { return null; }

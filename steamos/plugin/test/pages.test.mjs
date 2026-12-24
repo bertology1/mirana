@@ -374,3 +374,30 @@ test('large numbers are short: hours and the number of games', async () => {
   await openLibrary();
   assert.match($('.ga-head').textContent, /1\.2k games/);
 });
+
+test("Steam's bottom bar is see-through while our page is up, and Steam's own again after", async () => {
+  Object.assign(window, { innerWidth: 1280, innerHeight: 800 });
+  const footer = document.body.appendChild(document.createElement('footer'));
+  footer.style.backgroundColor = 'rgb(0, 0, 0)';
+  const real = window.Element.prototype.getBoundingClientRect;
+  let ours = 800; // where our page ends
+  window.Element.prototype.getBoundingClientRect = function () {
+    if (this === footer) return { top: 760, bottom: 800, height: 40, width: 1280, left: 0, right: 1280 };
+    if (this.classList?.contains('ga-root')) return { top: 0, bottom: ours, height: ours, width: 1280, left: 0, right: 1280 };
+    return real.call(this);
+  };
+  try {
+    resetSteam(many(3));
+    plugin = await start();
+    await openHome();
+    assert.ok(footer.hasAttribute('data-ga-clear'));
+    assert.ok($('.ga-root.ga-clear'));
+    await leaveHome();
+    assert.ok(!footer.hasAttribute('data-ga-clear'));
+    ours = 760; // nothing of ours under it: left alone
+    await openHome();
+    assert.ok(!footer.hasAttribute('data-ga-clear'));
+    assert.equal($('.ga-root.ga-clear'), null);
+    assert.equal($('.ga-root').style.getPropertyValue('--bar'), 'rgb(0, 0, 0)');
+  } finally { window.Element.prototype.getBoundingClientRect = real; footer.remove(); }
+});

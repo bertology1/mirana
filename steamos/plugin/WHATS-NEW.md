@@ -1,6 +1,6 @@
 # Game Atlas for SteamOS: what's in this build
 
-Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
+New: Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
 or 1.5m. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
@@ -23,7 +23,14 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-Fixed in this build, please try first:
+New in this build, please try first:
+
+- **See-through bottom bar.** On Home and For You the backdrop and the smoke run to the bottom edge of the screen, behind Steam's button
+  names. In Wall of Fame, Stage Left and the Library the tiles fade out just above them. Check that you can read the names over a bright
+  backdrop. Open a game's page, the Store and Settings: there Steam's bar looks as it always did. If the bar is still black on Home, send
+  us the line "For a bug report" at the bottom of the panel.
+
+New in 0.3.11:
 
 - **Check for updates.** Panel › Updates › **Check for updates**, with **Beta updates** on: it says "Up to date". Press it several times: the
   same. In flight mode it says it couldn't reach GitHub. If it fails while online, send us the line "For a bug report" at the bottom of the
