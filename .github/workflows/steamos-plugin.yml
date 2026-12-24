@@ -1,0 +1,67 @@
+# #391: the SteamOS plugin (steamos/plugin). Separate from the Windows build (ci.yml), which ignores these files.
+# Every push that changes the plugin builds a higher version and replaces the ZIP in the one "steamos-beta" pre-release,
+# so the tester's link never changes. Stable versions will be normal releases, made by hand with --latest=false: GitHub's
+# "latest" can only point at one app.
+name: SteamOS plugin
+
+on:
+  push:
+    branches: ['**']
+    paths: ['steamos/**', '.github/workflows/steamos-plugin.yml']
+  pull_request:
+    paths: ['steamos/**', '.github/workflows/steamos-plugin.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: steamos-plugin-${{ github.event_name }}
+
+jobs:
+  build:
+    name: Build, test and publish the beta
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the steamos-beta pre-release
+    defaults:
+      run:
+        working-directory: steamos/plugin
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+      - name: Stamp the build version
+        run: |
+          version="$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").${{ github.run_number }}"
+          npm version "$version" --no-git-tag-version --allow-same-version > /dev/null
+          sed -i "1s/\$/ ($version)/" WHATS-NEW.md
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+          echo "Build version: $version"
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+      - run: ./package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GameAtlas-SteamOS-${{ env.VERSION }}
+          path: steamos/plugin/out/GameAtlas-SteamOS.zip
+
+      - name: Replace the beta
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          title="Game Atlas for SteamOS, beta $VERSION"
+          { cat WHATS-NEW.md; echo; echo "Built from ${{ github.sha }} (${{ github.ref_name }})."; } > notes.md
+          if gh release view steamos-beta > /dev/null 2>&1; then
+            gh release upload steamos-beta out/GameAtlas-SteamOS.zip --clobber
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/steamos-beta" -f sha=${{ github.sha }} -F force=true > /dev/null \
+              || echo "::notice::The steamos-beta tag stays on an older commit; the ZIP is new."
+            gh release edit steamos-beta --prerelease --title "$title" --notes-file notes.md
+          else
+            gh release create steamos-beta out/GameAtlas-SteamOS.zip --prerelease --target ${{ github.sha }} \
+              --title "$title" --notes-file notes.md
+          fi

@@ -1,0 +1,11 @@
+{
+  "name": "Game Atlas",
+  "author": "bertology1",
+  "flags": [],
+  "api_version": 1,
+  "publish": {
+    "tags": ["home", "library"],
+    "description": "Your games on Steam's Home screen, the Game Atlas way.",
+    "image": ""
+  }
+}

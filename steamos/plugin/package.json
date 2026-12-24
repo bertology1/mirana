@@ -1,0 +1,28 @@
+{
+  "name": "game-atlas-steamos",
+  "version": "0.1.0",
+  "channel": "beta",
+  "private": true,
+  "description": "Game Atlas for SteamOS, a Decky Loader plugin",
+  "type": "module",
+  "scripts": {
+    "build": "rollup -c",
+    "check": "tsc --noEmit",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@decky/api": "1.2.0",
+    "@decky/ui": "5.0.4"
+  },
+  "devDependencies": {
+    "@decky/rollup": "1.0.2",
+    "@types/react": "19.1.1",
+    "@types/react-dom": "19.1.1",
+    "@types/react-router": "5.1.20",
+    "jsdom": "^26.1.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "rollup": "^4.18.0",
+    "typescript": "^5.9.2"
+  }
+}
