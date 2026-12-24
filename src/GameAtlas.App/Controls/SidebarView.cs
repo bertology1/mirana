@@ -223,6 +223,7 @@ public sealed partial class SidebarView : UserControl
             HorizontalContentAlignment = HorizontalAlignment.Stretch, VerticalContentAlignment = VerticalAlignment.Stretch,
             IsTabStop = false, AllowFocusOnInteraction = false,
         };
+        AutomationProperties.SetAutomationId(button, "Sidebar" + item);
         AutomationProperties.SetName(button, on ? $"{Spoken(item)}, current page" : Spoken(item));
         if (!IsOpen) ToolTipService.SetToolTip(button, item == SidebarItem.Profile ? _profileName : AppSidebar.Name(item));
         _buttons.Add(button);

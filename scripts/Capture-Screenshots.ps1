@@ -124,7 +124,8 @@ function Assert-Chrome([string] $name, [string[]] $hints) {
             $c = $byId[$id]
             if (-not $c -or $c.IsOffscreen -or -not $c.Name -or $c.BoundingRectangle.Right -gt $screen.Width) { $missing += $id }
         }
-        if (-not ($byId['AvatarInitials'] -or $byId['AvatarImage'])) { $missing += 'avatar' }
+        # #382: every main page has the sidebar; these are pages of their own.
+        if ($name -notin '22-art-picker', '43-font-style', '55-tuning' -and -not $byId['SidebarProfile']) { $missing += 'sidebar' }
         foreach ($h in $hints) {
             $found = $texts | Where-Object { $_.Name -eq $h -and $_.BoundingRectangle.Bottom -gt $screen.Height * 0.85 -and $_.BoundingRectangle.Bottom -le $screen.Height }
             if (-not $found) { $missing += "hint '$h'" }
@@ -454,8 +455,9 @@ Send 'f' 2000                    # X (F): the app's options
 Save-Screen '41-apps-options'
 Send '{ESC}' 800
 1..3 | ForEach-Object { Send '{RIGHT}' 250 }   # to the Add app tile
-Send '~' 6000                    # A: Add an app, the Start menu's apps with their icons
+Send '~' 12000                   # A: Add an app, the Start menu's apps with their icons
 Save-Screen '42-add-app'
+Get-Content (Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\log.txt") -ErrorAction SilentlyContinue | Select-String 'Add app' | Select-Object -Last 12 | ForEach-Object { Write-Host $_.Line }
 Send '{ESC}' 1000                # B: closes, focus back on Add app
 Send 'e' 3500                    # RB: For You (#76): Highlights, on the first suggestion
 Save-Screen '46-for-you-highlights'

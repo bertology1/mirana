@@ -283,11 +283,25 @@ public sealed partial class SettingsView
         var text = Text(line, 18, 600, later ? TypeScale.SecondaryColor : TypeScale.Primary);
         text.TextTrimming = TextTrimming.CharacterEllipsis;
         text.MaxLines = 2;
-        Grid.SetColumn(text, 1);
-        header.Children.Add(text);
-        status.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(status, 2);
-        header.Children.Add(status);
+        if (XamlRoot?.Size.Width is > 0 and < 1500)
+        {
+            // #384: beside the sidebar on a handheld the cards are too narrow for one line: the status goes under the text.
+            status.HorizontalAlignment = HorizontalAlignment.Left;
+            var stack = new StackPanel { Spacing = 8, VerticalAlignment = VerticalAlignment.Center };
+            stack.Children.Add(text);
+            stack.Children.Add(status);
+            Grid.SetColumn(stack, 1);
+            Grid.SetColumnSpan(stack, 2);
+            header.Children.Add(stack);
+        }
+        else
+        {
+            Grid.SetColumn(text, 1);
+            header.Children.Add(text);
+            status.VerticalAlignment = VerticalAlignment.Center;
+            Grid.SetColumn(status, 2);
+            header.Children.Add(status);
+        }
 
         var body = new StackPanel();
         body.Children.Add(header);

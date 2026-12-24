@@ -931,7 +931,7 @@ public sealed partial class HomeView : UserControl, IInputView
             case Zone.Row when Selected?.Other is { } other: Hints.SetHints(("", GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.OpensWith(other)),
                 ("Y", "Search"), ("X", "Game options"), ("A", "Play")); break;
             // #382: on the first game, ◀ opens the sidebar.
-            default: Hints.SetHints(_index == 0 && !IsWall ? ("◀", "Sidebar") : ("", ""), ("Y", "Search"), ("X", "Game options"),
+            default: Hints.SetHints((IsWall ? _wallIndex % WallColumns == 0 : _index == 0) ? ("◀", "Sidebar") : ("", ""), ("Y", "Search"), ("X", "Game options"),
                 ("A", Selected is { IsInstalled: false } ? "Install" : "Play")); break;
         }
     }

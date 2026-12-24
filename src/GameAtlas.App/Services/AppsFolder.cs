@@ -60,12 +60,26 @@ internal static class AppsFolder
         finally { Marshal.FreeCoTaskMem((nint)name); Marshal.FreeCoTaskMem((nint)id); Release(item2); }
     }
 
+    private static readonly SemaphoreSlim Turn = new(4);
+    private static int _failures;
+
+    /// <summary>Notes why an app has no icon, for the first few only.</summary>
+    private static Image? None(string id, string step, int code)
+    {
+        if (Interlocked.Increment(ref _failures) <= 5) CrashLog.Note("Add app: icon", $"{id}: {step} 0x{code:X8}");
+        return null;
+    }
+
     /// <summary>The app's icon as Windows draws it, as a PNG; null when it has none.</summary>
     public static async Task<IRandomAccessStream?> IconAsync(string id, int size = 256)
     {
         try
         {
-            if (await Task.Run(() => Pixels(id, size)) is not { } image) return null;
+            await Turn.WaitAsync(); // a long list asks for all its icons at once
+            Image? image;
+            try { image = await Task.Run(() => Pixels(id, size)); }
+            finally { Turn.Release(); }
+            if (image is null) return null;
             var stream = new InMemoryRandomAccessStream();
             var encoder = await BitmapEncoder.CreateAsync(BitmapEncoder.PngEncoderId, stream);
             encoder.SetPixelData(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, (uint)image.Width, (uint)image.Height, 96, 96, image.Bytes);
@@ -86,17 +100,18 @@ internal static class AppsFolder
         {
             fixed (char* path = $@"shell:AppsFolder\{id}")
             fixed (Guid* iid = &ImageFactory)
-                if (SHCreateItemFromParsingName(path, null, iid, &factory) < 0) return null;
+                if (SHCreateItemFromParsingName(path, null, iid, &factory) is < 0 and var hr) return None(id, "not found", hr);
             const int iconOnly = 0x4;
             var get = (delegate* unmanaged[Stdcall]<void*, Size, int, nint*, int>)Slot(factory, 3);
-            if (get(factory, new Size { Width = size, Height = size }, iconOnly, &bitmap) < 0 || bitmap == 0) return null;
+            var got = get(factory, new Size { Width = size, Height = size }, iconOnly, &bitmap);
+            if (got < 0 || bitmap == 0) return None(id, "no image", got);
             Bitmap info;
-            if (GetObjectW(bitmap, sizeof(Bitmap), &info) == 0 || info.Width <= 0 || info.Height == 0) return null;
+            if (GetObjectW(bitmap, sizeof(Bitmap), &info) == 0 || info.Width <= 0 || info.Height == 0) return None(id, "no bitmap", 0);
             var (width, height) = (info.Width, Math.Abs(info.Height));
             var header = new BitmapInfo { Size = 40, Width = width, Height = -height, Planes = 1, BitCount = 32 }; // top row first
             var bytes = new byte[width * height * 4];
             var dc = GetDC(0);
-            try { fixed (byte* p = bytes) if (GetDIBits(dc, bitmap, 0, (uint)height, p, &header, 0) == 0) return null; }
+            try { fixed (byte* p = bytes) if (GetDIBits(dc, bitmap, 0, (uint)height, p, &header, 0) == 0) return None(id, "no pixels", 0); }
             finally { _ = ReleaseDC(0, dc); }
             // An icon without an alpha channel comes back all clear: it's opaque.
             var clear = true;

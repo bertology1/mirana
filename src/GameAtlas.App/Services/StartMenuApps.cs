@@ -30,7 +30,7 @@ public static class StartMenuApps
                 if (StartMenuItems.IsNoise(item) || item.Id.StartsWith("mshroom.GameAtlas", StringComparison.OrdinalIgnoreCase)) continue;
                 // A desktop program with a Start menu shortcut is added by it, as before, so one already in Apps is recognised.
                 var link = item.IsPackaged ? null : links.GetValueOrDefault(item.Name);
-                apps.TryAdd(item.Name, link is not null ? FromLink(item.Name, link)
+                apps.TryAdd(item.Name, link is not null ? FromLink(item.Name, link, item.Id)
                     : new StartApp(item.Name, new AppxLaunch(item.Id), item.IsPackaged ? "Store app" : "Program", () => AppsFolder.IconAsync(item.Id)));
             }
         }
@@ -40,7 +40,9 @@ public static class StartMenuApps
         return apps.Values.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    private static StartApp FromLink(string name, string link) => new(name, new ExeLaunch(link, [], null), "Program", () => ThumbnailAsync(link));
+    /// <summary>A program by its shortcut; its icon from Windows' list when it's there, else the shortcut's own.</summary>
+    private static StartApp FromLink(string name, string link, string? id = null) => new(name, new ExeLaunch(link, [], null), "Program",
+        async () => (id is null ? null : await AppsFolder.IconAsync(id)) ?? await ThumbnailAsync(link));
 
     /// <summary>The programs' shortcuts in the Start menu, by name.</summary>
     private static Dictionary<string, string> Links()
@@ -66,7 +68,7 @@ public static class StartMenuApps
             var file = await StorageFile.GetFileFromPathAsync(path);
             return await file.GetThumbnailAsync(ThumbnailMode.SingleItem, 256, ThumbnailOptions.ResizeThumbnail);
         }
-        catch (Exception) { return null; }
+        catch (Exception ex) { CrashLog.Note("Add app: icon", $"{Path.GetFileName(path)}: {ex.GetType().Name} 0x{ex.HResult:X8}"); return null; }
     }
 
     /// <summary>Saves an app's icon as a PNG in the data folder; null when Windows has none.</summary>
