@@ -10,7 +10,7 @@ const many = (n) => Array.from({ length: n }, (_, i) => app(i + 1, 1, { display_
 beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('game-atlas.update-check', String(Date.now()));
-  steam.folders = []; steam.cpu = 'AMD Custom APU 0405';
+  steam.folders = []; steam.deckyFetch = undefined; steam.cpu = 'AMD Custom APU 0405';
   console.error = () => {};
 });
 // Where the player was is remembered for as long as Steam runs: each test starts at All, on the first game.
@@ -99,7 +99,7 @@ test('games on a removed SD card stay, dimmed', async () => {
   assert.equal(title(), 'Installed');
   assert.deepEqual(names(), ['Game 1', 'Game 2']);
   assert.ok(tiles()[1].classList.contains('ga-away'));
-  steam.folders = [];
+  steam.folders = []; steam.deckyFetch = undefined;
   await say('folders');
   assert.deepEqual(names(), ['Game 1']);
   await press(L2);
@@ -246,7 +246,7 @@ test("without Decky's help the link is shown; without GitHub it says so", async 
   assert.match($('#panel').textContent, /Install Plugin from URL: https:\/\/github/);
   github(null, [], 500);
   await checkNow();
-  assert.match($('#panel').textContent, /Couldn't reach GitHub/);
+  assert.match($('#panel').textContent, /GitHub answered with an error \(500\)/);
 });
 
 test('it checks by itself at most once a day, and never while a game runs', async () => {
@@ -267,6 +267,38 @@ test('it checks by itself at most once a day, and never while a game runs', asyn
   await stop(plugin);
   plugin = await start();
   assert.equal(asked.length, 1);
+});
+
+test('the list next to the download comes first, through Decky; the API is only asked without it', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  const api = github(null, [], 403);
+  steam.deckyFetch = async (url) => { assert.match(url, /steamos-beta\/updates\.json$/); return { ok: true, status: 200, json: async () => [beta('9.0.10'), stable('9.0.9')] }; };
+  await checkNow();
+  assert.ok(button('Update to 9.0.9'));
+  await toggle('Beta updates');
+  await wait(10);
+  assert.ok(button('Update to 9.0.10 (Beta)'));
+  assert.equal(api.length, 0);
+  steam.deckyFetch = undefined; // an older Decky
+  await checkNow();
+  assert.match($('#panel').textContent, /too many requests from your network.*Copy download link/);
+  assert.match($('#panel').textContent, /update check: file: .*; API: GitHub answered 403/);
+  globalThis.fetch = steam.deckyFetch = async () => { throw new TypeError('Failed to fetch'); };
+  await checkNow();
+  assert.match($('#panel').textContent, /Couldn't reach GitHub/);
+});
+
+test('after a failed check it waits an hour before trying again by itself', async () => {
+  localStorage.removeItem('game-atlas.update-check');
+  const api = github(null, [], 403);
+  resetSteam(many(3));
+  plugin = await start();
+  await wait(10);
+  const before = api.length;
+  assert.ok(before > 0);
+  await act(async () => plugin.content.props.updates.daily(true));
+  assert.equal(api.length, before);
 });
 
 const LINK = 'https://github.com/bertology1/mirana/releases/download/steamos-beta/GameAtlas-SteamOS.zip';

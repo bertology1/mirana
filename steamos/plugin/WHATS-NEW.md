@@ -1,6 +1,6 @@
 # Game Atlas for SteamOS: what's in this build
 
-New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
+Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
 or 1.5m. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
@@ -23,7 +23,13 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build, please try first:
+Fixed in this build, please try first:
+
+- **Check for updates.** Panel › Updates › **Check for updates**, with **Beta updates** on: it says "Up to date". Press it several times: the
+  same. In flight mode it says it couldn't reach GitHub. If it fails while online, send us the line "For a bug report" at the bottom of the
+  panel: it now says why.
+
+New in 0.3.10:
 
 - **Square artwork in Stage Left.** Panel › **Home layout**: Stage Left. Below it is now **Square artwork**: turn it on. All tiles are
   square; tall posters are cut to fit. Off goes back to the shape most of your artwork has. The row only shows with Stage Left.

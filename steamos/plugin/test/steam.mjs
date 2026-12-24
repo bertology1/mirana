@@ -87,6 +87,7 @@ function Page({ path }) {
 window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit = {
   connect: () => ({
     _version: 3,
+    fetchNoCors: (url) => steam.deckyFetch(url),
     routerHook: {
       addRoute: (path, c) => { routes.set(path, c); }, removeRoute: (path) => { routes.delete(path); },
       addPatch: (path, p) => { patches.get(path).add(p); draw(); return p; },
