@@ -72,7 +72,7 @@ test('the Downloads badge counts what is downloading or queued, and is gone at z
   const badge = () => $('.ga-count')?.textContent ?? null;
   assert.equal(badge(), null);
   const at = (queue_index, more = {}) => ({ appid: 1, queue_index, active: false, completed: false, ...more });
-  await say('downloads', true, [at(0, { active: true }), at(1), at(-1), at(-1, { completed: true })]);
+  await say('downloads', true, [at(0, { active: true }), at(1, { appid: 2 }), at(-1, { appid: 3 }), at(-1, { appid: 4, completed: true })]);
   assert.equal(badge(), '2');
   assert.equal($('.ga-item[aria-label="Downloads, 2"]').dataset.a, 'Open Downloads');
   // The one downloading shows its own icon; the sign is back when its picture fails, it's paused, or nothing is left.
@@ -106,6 +106,14 @@ test("without a list Steam's own statuses give the number and the icon", async (
   assert.deepEqual(seen(), ['2', '3']);
   await say('loading', { update_appid: 2, update_state: 'Updating', paused: false });
   assert.deepEqual(seen(), ['2', '2']);
+  // Proton isn't one of the games, but counts beside them (#412).
+  await say('loading', { update_appid: 1493710, update_state: 'Updating', paused: false });
+  assert.deepEqual(seen(), ['3', '1493710']);
+  await say('loading', { update_appid: 1493710, update_state: 'Updating', paused: true });
+  assert.deepEqual(seen(), ['3', null]);
+  await say('downloads', true, [{ appid: 1493710, queue_index: 0, active: true }, { appid: 2, queue_index: 1 }, { appid: 228980, queue_index: 2 }]);
+  assert.equal(seen()[0], '4'); // each once, whoever tells of it
+  await say('downloads', true, []);
   await say('loading', { update_appid: 0, update_state: 'None', paused: false });
   for (const g of window.appStore.allApps) g.local_per_client_data.display_status = 11;
   await wait(2100);
@@ -157,7 +165,7 @@ test('a row fades out before the sidebar, up to the selected game and no further
   await openHome();
   const veil = () => parseFloat($('.ga-veil').style.getPropertyValue('--veil'));
   const u = Math.min(window.innerWidth / 1920, window.innerHeight / 1200);
-  for (const [left, end] of [[219, 212], [300, 288], [1500, 400], [-100, 212]]) {
+  for (const [left, end] of [[235, 228], [300, 288], [1500, 400], [-100, 228]]) {
     tiles()[2].getBoundingClientRect = () => ({ left: left * u, right: left * u + 100, width: 100, height: 150 });
     await act(() => tiles()[2].focus());
     await act(() => $('.ga-row').dispatchEvent(new window.Event('scroll')));

@@ -6,7 +6,7 @@ import { mostlySquare } from './shapes';
 
 export interface GridShape { columns: number; left: number; gapX: number; gapY: number; ratio: number; pad: number }
 /** Numbers of the 1920 × 1200 mockup, as are those in the styles. */
-export const SIX: GridShape = { columns: 6, left: 224, gapX: 24, gapY: 24, ratio: 1.5, pad: 36 };
+export const SIX: GridShape = { columns: 6, left: 240, gapX: 24, gapY: 24, ratio: 1.5, pad: 36 };
 export const FOUR: GridShape = { columns: 4, left: 827, gapX: 24, gapY: 24, ratio: 1.502, pad: 64 };
 const RIGHT = 66;
 

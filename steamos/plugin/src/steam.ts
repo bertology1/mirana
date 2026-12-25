@@ -66,16 +66,20 @@ export function followSteam(): () => void {
     if (e?.bRunning) running.add(e.unAppID); else running.delete(e?.unAppID);
     gameRunning.set(running.size > 0);
   }));
-  told = { list: null, now: 0, shape: 'nothing told' };
+  told = nothingTold();
   follow(() => c?.Downloads?.RegisterForDownloadItems?.((...args: any[]) => {
     const list = args.map(unpack).find(Array.isArray) ?? null;
-    told.shape = list ? `${list.length} told` : `not a list: ${args.map((a) => a?.constructor?.name ?? String(a)).join(', ')}`;
+    const odd = list?.find((i: any) => i && typeof i.queue_index !== 'number');
+    told.shape = !list ? `not a list: ${args.map((a) => a?.constructor?.name ?? String(a)).join(', ')}` : `${list.length} told${odd ? ` with ${Object.keys(odd).slice(0, 12).join(' ')}` : ''}`;
     told.list = list;
     lookAtDownloads();
   }));
   follow(() => c?.Downloads?.RegisterForDownloadOverview?.((o: any) => {
-    const now = o && !o.paused && o.update_appid && !/^(None|Stopping)$/.test(String(o.update_state)) ? Number(o.update_appid) : 0;
-    if (now !== told.now) { told.now = now; lookAtDownloads(); } // told many times a second
+    const idle = !o?.update_appid || o.update_state === 0 || /^(None|Stopping)$/.test(String(o.update_state));
+    const now = idle ? 'none' : `${o.update_appid} ${o.update_state}${o.paused ? ' paused' : ''}`;
+    if (now === told.now) return; // told many times a second
+    Object.assign(told, { now, current: idle ? 0 : Number(o.update_appid), paused: !!o?.paused });
+    lookAtDownloads();
   }));
   follow(() => c?.System?.RegisterForBatteryStateChanges?.((b: any) => {
     const onPower = b?.eACState === 2 || b?.eACState === 3;
@@ -315,27 +319,31 @@ export const openSteamSettings = (): void => openSteam('Settings', '/settings');
 export const openDownloads = (): void => openSteam('Downloads', '/downloads');
 export const openStore = (): void => Navigation.NavigateToSteamWeb?.('https://store.steampowered.com/');
 export const downloads = new Live<{ count: number; /** Addresses to try for the icon of the one downloading now. */ icon: readonly string[] }>({ count: 0, icon: [] });
-let told: { list: any[] | null; now: number; shape: string } = { list: null, now: 0, shape: 'nothing told' };
-let inLibrary = 0;
+function nothingTold() { return { list: null as any[] | null, current: 0, paused: false, now: 'nothing told', shape: 'nothing told' }; }
+let told = nothingTold();
+let found = '';
 const unpack = (x: any): any => (typeof x === 'string' ? tryIt(() => JSON.parse(x), null) : x && typeof x === 'object' && typeof x[Symbol.iterator] === 'function' && !ArrayBuffer.isView(x) ? [...x] : x);
 // EDisplayStatus, what Steam's own Library says of a game: installing, updating, downloading; then paused and queued ones.
 const BUSY = new Set([3, 6, 7]);
 const WAITING = new Set([18, 19, 22, 23]);
-/** Downloading or in the queue; what's only planned for later has no place there. From Steam's list of downloads, and where that says
- * nothing we can use, from what its Library says of each game. */
+/** Everything downloading or in the queue, games as well as Proton and other tools; what's only planned for later has no place there.
+ * No one source has it all: Steam's list of downloads, its overview of the current one, and what its Library says of each. */
 export function lookAtDownloads(): void {
   const listed = (told.list ?? []).filter((i) => i && !i.completed && (i.active || i.queue_index >= 0));
   const status = (g: any) => (g?.local_per_client_data ?? g?.per_client_data?.[0])?.display_status;
-  const all: any[] = tryIt(() => [...(steam().appStore?.allApps ?? [])], []);
-  const busy = all.filter((g) => BUSY.has(status(g)));
-  const count = listed.length || busy.length + all.filter((g) => WAITING.has(status(g))).length;
-  inLibrary = busy.length;
-  const now = told.now || listed.find((i) => i.active && !i.paused)?.appid || busy[0]?.appid;
-  const next = { count: Math.max(count, now ? 1 : 0), icon: now ? icons(now) : [] };
+  const store = steam().appStore;
+  const all = new Set<any>([...tryIt(() => [...store.allApps], []), ...tryIt(() => [...store.m_mapApps.values()], [])]);
+  const busy: any[] = [];
+  const waiting: any[] = [];
+  all.forEach((g) => { const s = status(g); if (BUSY.has(s)) busy.push(g); else if (WAITING.has(s)) waiting.push(g); });
+  const ids = new Set([told.current, ...[...listed, ...busy, ...waiting].map((x) => x.appid)].filter(Boolean).map(Number));
+  const now = told.paused ? 0 : told.current || listed.find((i) => i.active && !i.paused)?.appid || busy[0]?.appid;
+  found = `list ${told.shape}, ${listed.length} used, now ${told.now}, in the Library ${busy.length} and ${waiting.length}`;
+  const next = { count: ids.size, icon: now ? icons(now) : [] };
   if (JSON.stringify(next) !== JSON.stringify(downloads.get())) downloads.set(next);
 }
 /** For a bug report. */
-export const downloadsReport = (): string => `list ${told.shape}, now ${told.now || 'none'}, in the Library ${inLibrary}, shown ${downloads.get().count}, pictures ${downloads.get().icon.length}`;
+export const downloadsReport = (): string => `${found || 'not looked'}, shown ${downloads.get().count}, pictures ${downloads.get().icon.length}`;
 /** The player's Steam profile. Steam knows who "my" is. */
 export const openProfile = (): void => Navigation.NavigateToSteamWeb?.('https://steamcommunity.com/my/profile');
 

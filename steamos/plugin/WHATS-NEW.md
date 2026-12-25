@@ -26,6 +26,18 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 
 Fixed in this build, please try first:
 
+- **Proton counts too.** Start a download of Proton or another tool (or an update of one) beside a game: the number on Downloads is the same as
+  on Steam's Downloads page. Also with only Proton downloading: the number is 1. If it isn't, open … › Decky › Game Atlas while it downloads and
+  send us the line "For a bug report" at the bottom, from "downloads:" on.
+
+New in this build:
+
+- **Even space around the sidebar.** The same room on its left, above it, below it down to Steam's button names, and between it and the page.
+  Look at Home in all four layouts, the Library and For You. All its icons fit, and nothing jumps sideways as you swipe between the pages. The
+  tiles in the Library and Wall of Fame are a touch smaller for it.
+
+Fixed in 0.3.24:
+
 - **Nothing under the sidebar.** On Home in Top Shelf, go right until the row moves, then back left. The games on the left fade out before they
   reach the sidebar, without an edge, and the selected game always stays whole. The same in Footlights, in For You, and for the row of
   filters in the Library. The sidebar itself is solid now.

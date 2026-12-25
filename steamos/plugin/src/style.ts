@@ -20,7 +20,7 @@ export const css = `
 .ga-status .ga-battery { width: calc(var(--u) * 52); height: calc(var(--u) * 28); }
 .ga-low { color: #ff8a7a; }
 
-.ga-rail { position: absolute; z-index: 3; left: calc(var(--u) * 56); top: calc(var(--u) * 32); bottom: max(calc(var(--u) * 92), var(--gamepadui-current-footer-height, 0px) + 6px);
+.ga-rail { position: absolute; z-index: 3; left: calc(var(--u) * 56); top: calc(var(--u) * 56); bottom: calc(var(--foot) + var(--u) * 56);
   width: calc(var(--u) * 128); box-sizing: border-box; border-radius: calc(var(--u) * 22); background: #0e1119; display: flex; flex-direction: column; align-items: center;
   gap: calc(var(--u) * 12); padding: calc(var(--u) * 18) calc(var(--u) * 16); }
 .ga-item { flex: none; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 24); width: 100%; height: calc(var(--u) * 96); box-sizing: border-box;
@@ -95,22 +95,22 @@ export const css = `
 .ga-root:has(.ga-wall) .ga-shade { opacity: .75; }
 .ga-wall { background: rgba(8,11,16,.3); }
 .ga-stage { background: rgba(8,11,16,.15); }
-.ga-row { position: absolute; left: 0; right: 0; display: flex; gap: calc(var(--u) * 24); padding: calc(var(--u) * 40) calc(var(--u) * 64) calc(var(--u) * 40) calc(var(--u) * 224);
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding: 0 calc(var(--u) * 80) 0 calc(var(--u) * 224); }
+.ga-row { position: absolute; left: 0; right: 0; display: flex; gap: calc(var(--u) * 24); padding: calc(var(--u) * 40) calc(var(--u) * 64) calc(var(--u) * 40) calc(var(--u) * 240);
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding: 0 calc(var(--u) * 80) 0 calc(var(--u) * 240); }
 /* What scrolls sideways is gone before it reaches the sidebar. How gradually follows from the room beside the selected game: that one stays whole. */
 @property --veil { syntax: '<length>'; inherits: true; initial-value: 0px; }
-.ga-veil { --veil: calc(var(--u) * 212); transition: --veil .15s; }
+.ga-veil { --veil: calc(var(--u) * 228); transition: --veil .15s; }
 .ga-row { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + var(--veil) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + var(--veil) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + var(--veil) * 0.75), #000 var(--veil)); mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + var(--veil) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + var(--veil) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + var(--veil) * 0.75), #000 var(--veil)); }
-.ga-chips { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + (var(--u) * 214) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + (var(--u) * 214) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + (var(--u) * 214) * 0.75), #000 (var(--u) * 214)); mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + (var(--u) * 214) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + (var(--u) * 214) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + (var(--u) * 214) * 0.75), #000 (var(--u) * 214)); }
+.ga-chips { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + (var(--u) * 230) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + (var(--u) * 230) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + (var(--u) * 230) * 0.75), #000 (var(--u) * 230)); mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + (var(--u) * 230) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + (var(--u) * 230) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + (var(--u) * 230) * 0.75), #000 (var(--u) * 230)); }
 .ga-row::-webkit-scrollbar { display: none; }
 .ga-row .ga-tile { width: calc(var(--u) * 224); height: calc(var(--u) * 336); }
 .ga-row .ga-tile.ga-square { width: calc(var(--u) * 336); }
 .ga-shelf .ga-row { top: calc(var(--u) * 124); }
 .ga-footlights .ga-row { bottom: calc(var(--foot) + var(--u) * 52); }
-.ga-about { position: absolute; left: calc(var(--u) * 224); width: calc(var(--u) * 900 * (.6 + .4 * var(--t))); display: flex; flex-direction: column; gap: calc(var(--u) * 24 * (1.6 - .6 * var(--t))); }
+.ga-about { position: absolute; left: calc(var(--u) * 240); width: calc(var(--u) * 900 * (.6 + .4 * var(--t))); display: flex; flex-direction: column; gap: calc(var(--u) * 24 * (1.6 - .6 * var(--t))); }
 .ga-shelf .ga-about { top: calc(var(--u) * 564); }
 .ga-footlights .ga-about { top: calc(var(--u) * 170); }
-.ga-stage .ga-about { left: calc(var(--u) * 248); top: calc(var(--u) * 164); width: calc(var(--u) * 515); }
+.ga-stage .ga-about { top: calc(var(--u) * 164); width: calc(var(--u) * 531); }
 .ga-about .ga-title { font-size: calc(var(--u) * 88 * (.7 + .3 * var(--t))); line-height: 1.16; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .ga-footlights .ga-about .ga-title { font-size: calc(var(--u) * 104 * (.7 + .3 * var(--t))); }
 .ga-stage .ga-about .ga-title { -webkit-line-clamp: 3; overflow-wrap: break-word; font-size: calc(var(--u) * 80 * (.8 + .2 * var(--t))); }
@@ -129,7 +129,7 @@ export const css = `
 .ga-stage .ga-text { -webkit-line-clamp: 7; }
 .ga-big .ga-stage .ga-text { -webkit-line-clamp: 6; }
 .ga-panel [role=status], .ga-panel .ga-words { overflow-wrap: anywhere; }
-.ga-strip { position: absolute; left: calc(var(--u) * 224); right: calc(var(--u) * 504); top: calc(var(--u) * 70); color: #c9d2dc; line-height: 1.25; }
+.ga-strip { position: absolute; left: calc(var(--u) * 240); right: calc(var(--u) * 504); top: calc(var(--u) * 70); color: #c9d2dc; line-height: 1.25; }
 .ga-strip > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ga-strip .ga-title { font-size: calc(var(--u) * 56 * (.7 + .3 * var(--t))); line-height: 1.2; color: #f4f7fa; }
 .ga-wall .ga-grid { position: absolute; left: 0; right: 0; bottom: 0; top: calc(var(--u) * 240); }
@@ -141,27 +141,27 @@ export const css = `
 .ga-none .ga-title { font-size: calc(var(--u) * 72 * var(--t)); }
 
 .ga-lib { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: max(calc(var(--u) * 36), var(--basicui-header-height, 0px)); box-sizing: border-box; }
-.ga-head { display: flex; align-items: center; gap: calc(var(--u) * 20); padding: 0 calc(var(--u) * 504) 0 calc(var(--u) * 224); color: #c9d2dc; white-space: nowrap; }
+.ga-head { display: flex; align-items: center; gap: calc(var(--u) * 20); padding: 0 calc(var(--u) * 504) 0 calc(var(--u) * 240); color: #c9d2dc; white-space: nowrap; }
 .ga-head .ga-title { font-size: calc(var(--u) * 56 * (.6 + .4 * var(--t))); line-height: 1.2; color: #f4f7fa; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ga-chips { display: flex; gap: calc(var(--u) * 14); padding: calc(var(--u) * 22) calc(var(--u) * 64) calc(var(--u) * 6) calc(var(--u) * 224); overflow-x: auto; scrollbar-width: none; flex: none; }
+.ga-chips { display: flex; gap: calc(var(--u) * 14); padding: calc(var(--u) * 22) calc(var(--u) * 64) calc(var(--u) * 6) calc(var(--u) * 240); overflow-x: auto; scrollbar-width: none; flex: none; }
 .ga-chip { flex: none; padding: calc(var(--u) * 8) calc(var(--u) * 26); border-radius: 999px; background: #1c2330; color: #e3e8ee; outline: none; font-size: calc(var(--u) * 28 * var(--t)); }
 .ga-chip.ga-picked { background: #f4f7fa; color: #0b0f14; }
 .ga-grid { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; margin-bottom: var(--foot); }
 .ga-grid::-webkit-scrollbar { display: none; }
 .ga-line { position: absolute; left: 0; right: 0; }
 .ga-line .ga-tile { position: absolute; top: 0; }
-.ga-empty { padding: calc(var(--u) * 80) calc(var(--u) * 64) 0 calc(var(--u) * 224); color: #c9d2dc; }
+.ga-empty { padding: calc(var(--u) * 80) calc(var(--u) * 64) 0 calc(var(--u) * 240); color: #c9d2dc; }
 
-.ga-might { position: absolute; left: calc(var(--u) * 224); right: calc(var(--u) * 64); top: calc(var(--u) * 100); display: flex; align-items: baseline; gap: 0 calc(var(--u) * 24); white-space: nowrap;
+.ga-might { position: absolute; left: calc(var(--u) * 240); right: calc(var(--u) * 64); top: calc(var(--u) * 100); display: flex; align-items: baseline; gap: 0 calc(var(--u) * 24); white-space: nowrap;
   font-size: calc(var(--u) * 28 * var(--t)); color: #e3e8ee; }
 .ga-might .ga-title { font-size: calc(var(--u) * 52); color: #f4f7fa; }
 .ga-foryou .ga-row { top: calc(var(--u) * 160); }
-.ga-why { position: absolute; left: calc(var(--u) * 224); right: calc(var(--u) * 64); top: calc(var(--u) * 572); display: flex; flex-direction: column; gap: calc(var(--u) * 12); }
+.ga-why { position: absolute; left: calc(var(--u) * 240); right: calc(var(--u) * 64); top: calc(var(--u) * 572); display: flex; flex-direction: column; gap: calc(var(--u) * 12); }
 .ga-why > * { margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ga-why .ga-title { font-size: calc(var(--u) * 64); line-height: 1.2; }
-.ga-few { position: absolute; left: calc(var(--u) * 224); top: calc(var(--u) * 164); width: calc(var(--u) * 1300); }
+.ga-few { position: absolute; left: calc(var(--u) * 240); top: calc(var(--u) * 164); width: calc(var(--u) * 1300); }
 .ga-few .ga-title { font-size: calc(var(--u) * 64); }
-.ga-cards { position: absolute; left: calc(var(--u) * 224); right: calc(var(--u) * 64); bottom: calc(var(--u) * 92); min-height: calc(var(--u) * 236); display: grid; grid-auto-flow: column;
+.ga-cards { position: absolute; left: calc(var(--u) * 240); right: calc(var(--u) * 64); bottom: calc(var(--u) * 92); min-height: calc(var(--u) * 236); display: grid; grid-auto-flow: column;
   grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(var(--u) * 32); }
 .ga-cards > .ga-button { align-self: end; }
 .ga-card { background: rgba(20,26,34,.9); border-radius: calc(var(--u) * 14); padding: calc(var(--u) * 24) calc(var(--u) * 32); box-sizing: border-box; outline: none; display: flex; flex-direction: column;

@@ -164,7 +164,7 @@ export function Veil({ children }: { children: ReactNode }) {
       tile = here.querySelector('.ga-tile.ga-on') ?? (tile?.isConnected ? tile : null);
       const u = Math.min(win.innerWidth / 1920, win.innerHeight / 1200);
       const left = tile ? tile.getBoundingClientRect().left - 12 * u : 0;
-      here.style.setProperty('--veil', `${Math.round(Math.min(400 * u, Math.max(212 * u, left)))}px`);
+      here.style.setProperty('--veil', `${Math.round(Math.min(400 * u, Math.max(228 * u, left)))}px`);
     };
     const focused = (e: Event) => { tile = (e.target as Element).closest?.('.ga-tile') ?? tile; win.requestAnimationFrame?.(set); };
     here.addEventListener('scroll', set, { capture: true, passive: true });
