@@ -26,11 +26,17 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 
 Fixed in this build, please try first:
 
+- **Black smoke after waking.** On Home, put the device to sleep and wake it, with and without a lock screen, a few times: the page still runs
+  on behind Steam's button names, as before. Give it up to five seconds. The same on the Library and For You, and after a game. If it's black
+  and stays black, open … › Decky › Game Atlas right then and send us the line "For a bug report" at the bottom, the part "bottom bar".
+
+Fixed in 0.3.25:
+
 - **Proton counts too.** Start a download of Proton or another tool (or an update of one) beside a game: the number on Downloads is the same as
   on Steam's Downloads page. Also with only Proton downloading: the number is 1. If it isn't, open … › Decky › Game Atlas while it downloads and
   send us the line "For a bug report" at the bottom, from "downloads:" on.
 
-New in this build:
+New in 0.3.25:
 
 - **Even space around the sidebar.** The same room on its left, above it, below it down to Steam's button names, and between it and the page.
   Look at Home in all four layouts, the Library and For You. All its icons fit, and nothing jumps sideways as you swipe between the pages. The

@@ -642,8 +642,9 @@ test("Steam's bottom bar is see-through while our page is up, and Steam's own ag
   footer.style.backgroundColor = 'rgb(0, 0, 0)';
   const real = window.Element.prototype.getBoundingClientRect;
   let ours = 800; // where our page ends
+  let off = 0; // how far the bar is from its place
   window.Element.prototype.getBoundingClientRect = function () {
-    if (this === footer) return { top: 760, bottom: 800, height: 40, width: 1280, left: 0, right: 1280 };
+    if (this === footer) return { top: 760 + off, bottom: 800 + off, height: 40, width: 1280, left: 0, right: 1280 };
     if (this.classList?.contains('ga-root')) return { top: 0, bottom: ours, height: ours, width: 1280, left: 0, right: 1280 };
     return real.call(this);
   };
@@ -653,12 +654,25 @@ test("Steam's bottom bar is see-through while our page is up, and Steam's own ag
     await openHome();
     assert.ok(footer.hasAttribute('data-ga-clear'));
     assert.ok($('.ga-root.ga-clear'));
+    // Waking the device: the bar is gone a while, comes back anew and slides into place. It's see-through again after.
+    footer.remove();
+    footer.removeAttribute('data-ga-clear');
+    await wait(700);
+    assert.ok(!$('.ga-root.ga-clear'));
+    off = 40;
+    document.body.append(footer);
+    await wait(700);
+    assert.ok(!$('.ga-root.ga-clear'));
+    off = 0;
+    await wait(2300);
+    assert.ok(footer.hasAttribute('data-ga-clear'));
+    assert.ok($('.ga-root.ga-clear'));
     await leaveHome();
     assert.ok(!footer.hasAttribute('data-ga-clear'));
     ours = 760; // nothing of ours under it: left alone
     await openHome();
     assert.ok(!footer.hasAttribute('data-ga-clear'));
-    assert.equal($('.ga-root.ga-clear'), null);
+    assert.ok(!$('.ga-root.ga-clear'));
     assert.equal($('.ga-root').style.getPropertyValue('--bar'), 'rgb(0, 0, 0)');
   } finally { window.Element.prototype.getBoundingClientRect = real; footer.remove(); }
 });

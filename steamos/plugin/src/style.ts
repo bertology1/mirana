@@ -266,6 +266,24 @@ export function watchSteamTime(root: HTMLElement, tell: (shown: boolean) => void
   return () => { changes?.disconnect(); page.removeEventListener('visibilitychange', soon); clearInterval(until); clearInterval(slow); };
 }
 
+/** Looks again when Steam adds or removes something, or its window comes back: at once when that can't wait, else a moment later. */
+export function watchSteamPage(root: HTMLElement, look: () => void, now: () => boolean): () => void {
+  const page = root.ownerDocument;
+  const win = page.defaultView as any;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let last = -1e9;
+  const soon = () => {
+    if (now() && performance.now() - last > 200) { last = performance.now(); look(); } // before it's painted
+    timer ??= setTimeout(() => { timer = undefined; look(); }, 300);
+  };
+  const changes: MutationObserver | null = win.MutationObserver
+    ? new win.MutationObserver((all: MutationRecord[]) => { if (all.some((m) => !root.contains(m.target))) soon(); }) : null;
+  changes?.observe(page.body, { subtree: true, childList: true });
+  page.addEventListener('visibilitychange', soon);
+  win.addEventListener('resize', soon);
+  return () => { changes?.disconnect(); clearTimeout(timer); page.removeEventListener('visibilitychange', soon); win.removeEventListener('resize', soon); };
+}
+
 /** Steam's bottom bar as it's drawn: something wide and low at the bottom of the window with a colour of its own. Null when there's none.
  * It's made see-through where our page lies under all of it; only its background, so the button names stay. */
 export function findBar(root: HTMLElement): Bar | null {

@@ -11,7 +11,7 @@ import { logoAddresses, refreshLogo } from './details';
 import { genre, posters, type Live } from './steam';
 import { Status } from './Status';
 import { isSquare, sawShape } from './shapes';
-import { addStyle, barIsClear, findBar, restoreBar, watchSteamTime, type Bar } from './style';
+import { addStyle, barIsClear, findBar, restoreBar, watchSteamPage, watchSteamTime, type Bar } from './style';
 
 export const PREFERRED_CHILD = 4; // NavEntryPositionPreferences
 export const MAINTAIN_X = 2;
@@ -43,16 +43,24 @@ export function Root({ health, page, behind, onSame, children }: {
   // Steam's bottom bar may not be drawn yet when we are, and it can be drawn anew. Before the first paint, so it doesn't flash between our pages.
   useLayoutEffect(() => {
     const page = el.current!.ownerDocument;
+    let doubt = true; // a page's first look counts at once
     // What was found and made see-through stays as it is; a further part of the bar can still turn up.
     const look = () => {
-      const b = el.current && findBar(el.current);
+      if (page.visibilityState === 'hidden' || !el.current) return;
+      const b = findBar(el.current);
+      // Steam draws its bar anew, such as on waking, and on the way it can be missing or out of place: that alone changes nothing.
+      const worse = lastBar.clear && (b ? !b.clear : !barIsClear(page));
+      if (worse && !doubt) { doubt = true; return; }
+      doubt = false;
       if (b) setBar(lastBar = b);
-      else if (lastBar.clear && !barIsClear(page)) setBar(lastBar = { ...lastBar, clear: false });
+      else if (worse) setBar(lastBar = { ...lastBar, clear: false });
     };
     look();
-    const watch = setInterval(() => { if (lastBar.clear && !barIsClear(page)) look(); }, 2000);
+    // Never given up: whatever went wrong once, the next look puts it right.
+    const watch = setInterval(() => { if (!lastBar.clear || doubt || !barIsClear(page)) look(); }, 2000);
     const timers = [600, 2500].map((ms) => setTimeout(look, ms));
-    return () => { timers.forEach(clearTimeout); clearInterval(watch); restoreBar(page); };
+    const unwatch = watchSteamPage(el.current!, look, () => !barIsClear(page));
+    return () => { timers.forEach(clearTimeout); clearInterval(watch); unwatch(); restoreBar(page); };
   }, []);
   useLayoutEffect(() => watchSteamTime(el.current!, setTwice), []);
   useEffect(() => {
