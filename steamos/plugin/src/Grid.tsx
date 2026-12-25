@@ -20,10 +20,11 @@ export function measure(shape: GridShape, width: number, height: number, square 
 }
 
 /** A grid of posters that draws only the rows near the screen, for libraries of any size. */
-export function Grid({ games, shape, square: always = false, start, grab, isAway, empty, onFocusGame, label, onA, onX }: {
+export function Grid({ games, shape, square: always = false, start, grab, isAway, tag, empty, onFocusGame, label, onA, onX }: {
   /** Square tiles whatever the artwork, cut to fit; otherwise square when most artwork is. */
   square?: boolean;
   games: SteamGame[]; shape: GridShape; start: number; grab: boolean; empty: string;
+  tag?(g: SteamGame): string | undefined;
   isAway?(g: SteamGame): boolean; label(g: SteamGame): string; onFocusGame(g: SteamGame): void; onA: TileProps['onA']; onX: TileProps['onX'];
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -94,7 +95,7 @@ export function Grid({ games, shape, square: always = false, start, grab, isAway
             {games.slice(r * columns, (r + 1) * columns).map((g, c) => (
               <Tile key={g.appid} game={g} left={m.left + c * m.stepX} width={m.width} height={m.height} cell={always ? 'fill' : square ? 'square' : 'poster'}
                 on={inGrid && g.appid === picked} preferred={g.appid === picked} grab={grab && r * columns + c === start} away={isAway?.(g)}
-                aLabel={label(g)} onFocusGame={focus} onA={onA} onX={onX} />
+                aLabel={label(g)} tag={tag?.(g)} onFocusGame={focus} onA={onA} onX={onX} />
             ))}
           </Focusable>
         ))}

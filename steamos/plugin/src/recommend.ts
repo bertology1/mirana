@@ -40,7 +40,7 @@ export function weight(g: SteamGame, p: Played, now: number): number {
   return w * (0.35 + 0.65 * 0.5 ** (age / HALF_LIFE_DAYS));
 }
 
-export function suggest(p: Played, now = Date.now()): Suggestion[] {
+export function suggest(p: Played, now = Date.now(), max = MAX_SUGGESTIONS): Suggestion[] {
   const basis = qualifying(p);
   if (basis.length < MIN_QUALIFYING) return [];
   const weights = new Map(basis.map((g) => [g, weight(g, p, now)]));
@@ -70,12 +70,23 @@ export function suggest(p: Played, now = Date.now()): Suggestion[] {
   const used = new Map<string, number>();
   for (const s of found.sort((a, b) => b.score - a.score)) {
     const times = used.get(s.reason) ?? 0;
-    if (times >= 2 && found.length > MAX_SUGGESTIONS * 2) continue;
+    if (times >= 2 && found.length > max * 2) continue;
     used.set(s.reason, times + 1);
     picked.push(s);
-    if (picked.length === MAX_SUGGESTIONS) break;
+    if (picked.length === max) break;
   }
   return picked;
+}
+
+/** #421: games to install, at most this many: For You's choice, then others that haven't been played, the best reviewed first. */
+export function toInstall(p: Omit<Played, 'canPlay'>, owned: SteamGame[], max: number, now = Date.now()): SteamGame[] {
+  if (max <= 0) return [];
+  const here = new Set(owned);
+  const hidden = new Set(p.hidden.map((h) => h.appid));
+  const best = suggest({ ...p, canPlay: (g) => here.has(g) }, now, max).map((s) => s.game);
+  const rest = owned.filter((g) => !isPlayed(g) && !hidden.has(g.appid) && !p.isBeaten(g) && !best.includes(g))
+    .sort((a, b) => (b.metacritic_score ?? 0) - (a.metacritic_score ?? 0) || a.appid - b.appid);
+  return [...best, ...rest].slice(0, max);
 }
 
 function reason(like: SteamGame, p: Played): string {

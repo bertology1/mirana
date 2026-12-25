@@ -97,10 +97,28 @@ export const css = `
 .ga-about { position: absolute; left: calc(var(--u) * 240); width: calc(var(--u) * 900 * (.6 + .4 * var(--t))); display: flex; flex-direction: column; gap: calc(var(--u) * 24 * (1.6 - .6 * var(--t))); }
 .ga-shelf .ga-about { top: calc(var(--u) * 564); }
 .ga-footlights .ga-about { top: calc(var(--u) * 170); }
-.ga-stage .ga-about { top: calc(var(--u) * 164); width: calc(var(--u) * 531); }
+/* From below the status bar to the sidebar's lower edge; the text gets what the panels leave. */
+.ga-stage .ga-about { top: calc(var(--u) * 164); bottom: calc(var(--foot) + var(--u) * 56); width: calc(var(--u) * 531); }
+.ga-stage .ga-about > * { flex: none; }
+.ga-stage .ga-room { flex: 1 1 0; min-height: 0; overflow: hidden; }
+.ga-infos { display: flex; flex-direction: column; gap: calc(var(--u) * 24); }
+.ga-infos.ga-alone { margin-bottom: calc(var(--u) * 244 * (.5 + .5 * var(--t))); }
+.ga-info { box-sizing: border-box; background: rgba(14,17,25,.82); border-radius: calc(var(--u) * 14); padding: calc(var(--u) * 22) calc(var(--u) * 28); display: flex; flex-direction: column;
+  gap: calc(var(--u) * 10); font-size: calc(var(--u) * 28 * (.5 + .5 * var(--t))); line-height: 1.3; color: #e3e8ee; }
+.ga-info header { display: flex; justify-content: space-between; gap: 1em; color: #c9d2dc; white-space: nowrap; }
+.ga-about .ga-info .ga-title { font-size: 1.28em; line-height: 1.3; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ga-info p { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ga-progress { flex: none; height: calc(var(--u) * 10); border-radius: calc(var(--u) * 5); background: #2a3242; overflow: hidden; }
+.ga-progress i { display: block; height: 100%; border-radius: inherit; background: #7fc0ea; }
+.ga-latest { display: flex; gap: .35em; margin-top: calc(var(--u) * 8); white-space: nowrap; }
+.ga-latest b { color: #f4f7fa; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.ga-latest span { flex: none; }
+.ga-tag { position: absolute; z-index: 1; left: calc(var(--u) * 12); top: calc(var(--u) * 12); display: flex; align-items: center; gap: calc(var(--u) * 8); height: calc(var(--u) * 48 * (.6 + .4 * var(--t))); padding: 0 calc(var(--u) * 14);
+  border-radius: 99px; background: #f4f7fa; color: #0b0f14; font-size: calc(var(--u) * 28 * (.6 + .4 * var(--t))); line-height: 1; white-space: nowrap; box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 12) rgba(0,0,0,.45); }
+.ga-tag svg { width: .86em; height: .86em; flex: none; }
 .ga-about .ga-title { font-size: calc(var(--u) * 88 * (.7 + .3 * var(--t))); line-height: 1.16; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .ga-footlights .ga-about .ga-title { font-size: calc(var(--u) * 104 * (.7 + .3 * var(--t))); }
-.ga-stage .ga-about .ga-title { -webkit-line-clamp: 3; overflow-wrap: break-word; font-size: calc(var(--u) * 80 * (.8 + .2 * var(--t))); }
+.ga-stage .ga-name .ga-title { -webkit-line-clamp: 2; overflow-wrap: break-word; font-size: calc(var(--u) * 80 * (.8 + .2 * var(--t))); }
 .ga-name { --h: calc(var(--u) * 150 * (.7 + .3 * var(--t))); margin: 0; font: inherit; min-height: var(--h); display: flex; align-items: flex-end; max-width: 100%; }
 .ga-name img { display: block; width: auto; height: auto; max-width: min(100%, var(--u) * 640); max-height: var(--h); object-fit: contain; object-position: 0 100%;
   filter: drop-shadow(0 0 calc(var(--u) * 10) rgba(0,0,0,.6)); }
@@ -113,8 +131,7 @@ export const css = `
 .ga-facts b { font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ga-facts svg { width: 1.1em; height: 1.1em; flex: none; color: #aeb9c6; }
 .ga-text { margin: 0; color: #e3e8ee; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 2.8em; }
-.ga-stage .ga-text { -webkit-line-clamp: 7; }
-.ga-big .ga-stage .ga-text { -webkit-line-clamp: 6; }
+.ga-stage .ga-text { -webkit-line-clamp: 7; min-height: 0; }
 .ga-panel [role=status], .ga-panel .ga-words { overflow-wrap: anywhere; }
 .ga-strip { position: absolute; left: calc(var(--u) * 240); right: calc(var(--u) * 504); top: calc(var(--u) * 70); color: #c9d2dc; line-height: 1.25; }
 .ga-strip > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

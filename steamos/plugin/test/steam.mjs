@@ -50,13 +50,14 @@ export function resetSteam(apps) {
       GameSessions: { RegisterForAppLifetimeNotifications: (f) => { const all = hooks.lives ??= new Set(); all.add(f); hooks.life = (e) => all.forEach((x) => x(e)); return { unregister: () => all.delete(f) }; } },
       System: { RegisterForBatteryStateChanges: hook('power'), GetSystemInfo: async () => ({ sCPUName: steam.cpu }),
         Network: { RegisterForConnectivityTestChanges: hook('internet'), RegisterForDeviceChanges: hook('devices') } },
+      Installs: { OpenInstallWizard: (ids) => calls.push(['install', ...ids]) },
       FriendSettings: { RegisterForSettingsChanges: hook('friends') },
       Downloads: { RegisterForDownloadItems: hook('downloads'), RegisterForDownloadOverview: hook('loading') },
       InstallFolder: { RegisterForInstallFolderChanges: hook('folders'), GetInstallFolders: async () => steam.folders },
     },
     collectionStore: { allGamesCollection: { visibleApps: apps }, userCollections: [], GetCollection: () => ({ visibleApps: [] }) },
     appDetailsStore: { GetDescriptions: (id) => ({ strSnippet: `About <b>${id}</b> &amp; more` }) },
-    appStore: { allApps: apps, GetLocalizationForStoreTag: (t) => `tag${t}`, GetCustomVerticalCapsuleURLs: () => [], GetVerticalCapsuleURLForApp: (g) => `/assets/${g.appid}/poster.jpg` },
+    appStore: { GetAppOverviewByAppID: (id) => apps.find((a) => a.appid === id), allApps: apps, GetLocalizationForStoreTag: (t) => `tag${t}`, GetCustomVerticalCapsuleURLs: () => [], GetVerticalCapsuleURLForApp: (g) => `/assets/${g.appid}/poster.jpg` },
   });
 }
 export const gameClosed = () => say('life', { unAppID: 1, bRunning: false });

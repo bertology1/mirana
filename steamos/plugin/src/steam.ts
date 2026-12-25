@@ -67,6 +67,7 @@ export function followSteam(): () => void {
     gameRunning.set(running.size > 0);
   }));
   told = nothingTold();
+  loading.set(null);
   follow(() => c?.Downloads?.RegisterForDownloadItems?.((...args: any[]) => {
     const list = args.map(unpack).find(Array.isArray) ?? null;
     const odd = list?.find((i: any) => i && typeof i.queue_index !== 'number');
@@ -76,6 +77,7 @@ export function followSteam(): () => void {
   }));
   follow(() => c?.Downloads?.RegisterForDownloadOverview?.((o: any) => {
     const idle = !o?.update_appid || o.update_state === 0 || /^(None|Stopping)$/.test(String(o.update_state));
+    lookAtLoading(idle ? null : o);
     const now = idle ? 'none' : `${o.update_appid} ${o.update_state}${o.paused ? ' paused' : ''}`;
     if (now === told.now) return; // told many times a second
     Object.assign(told, { now, current: idle ? 0 : Number(o.update_appid), paused: !!o?.paused });
@@ -170,6 +172,13 @@ export function loadPlayed(): { games: SteamGame[]; isBeaten: (g: SteamGame) => 
   return { games: list('all'), isBeaten, favourites: new Set(list('favourites').map((g) => g.appid)) };
 }
 
+/** #421: games of the player's own that aren't installed, for the empty spots of Stage Left. Not the family's, nor any on an SD card that's out. */
+export function ownedGames(): SteamGame[] {
+  const w = steam();
+  const borrowed = (g: any) => tryIt(() => g.BIsBorrowed?.() === true, false) || tryIt(() => w.appStore.GetAppOverviewByAppID(g.appid).BIsBorrowed?.() === true, false);
+  return tryIt(() => visibleGames().filter((g) => isGame(g) && !isInstalled(g) && !removedGames.get().has(g.appid) && !borrowed(g)), []);
+}
+
 /** Installed, and on storage that's there now. */
 export const canPlay = (g: SteamGame): boolean => isInstalled(g) && !removedGames.get().has(g.appid);
 
@@ -186,6 +195,24 @@ export async function latestAchievement(games: SteamGame[]): Promise<Earned | nu
     } catch { /* without this game's */ }
   }
   return latest;
+}
+
+export interface Achievements { earned: number; total: number; latest: { name: string; at: number } | null }
+const known = new Map<number, Achievements | null>();
+export const keptAchievements = (appid: number): Achievements | null => known.get(appid) ?? null;
+/** #420: null for a game without achievements. The numbers are Steam's own where it gives them, as on its page for the game. */
+export async function achievements(appid: number): Promise<Achievements | null> {
+  const w = steam();
+  let list: any[] = [];
+  try { list = (await w.SteamClient.Apps.GetMyAchievementsForApp(String(appid)))?.data?.rgAchievements ?? []; } catch { /* the store below may know */ }
+  try { await w.appDetailsStore?.RequestAchievements?.(appid); } catch { /* the list alone, then */ }
+  const own = tryIt(() => w.appDetailsStore.GetAchievements(appid), null as any);
+  const got = list.filter((a) => a?.bAchieved);
+  const total = own?.nTotal || list.length;
+  const last = got.filter((a) => a.strName && a.rtUnlocked).sort((a, b) => b.rtUnlocked - a.rtUnlocked)[0];
+  const now = total ? { earned: Math.min(total, own?.nTotal ? own.nAchieved ?? got.length : got.length), total, latest: last ? { name: last.strName, at: last.rtUnlocked * 1000 } : null } : null;
+  known.set(appid, now);
+  return now;
 }
 
 /** #388: everything the Library shows. */
@@ -290,6 +317,18 @@ export function play(g: SteamGame): void {
   }
 }
 
+/** A on a game that isn't installed: Steam's own question, which says how large it is and where it goes. Nothing downloads before the player's yes. */
+export function install(g: SteamGame): void {
+  if (Date.now() - lastStart < 1500) return;
+  lastStart = Date.now();
+  try {
+    steam().SteamClient.Installs.OpenInstallWizard([g.appid]);
+  } catch (e) {
+    console.error('[Game Atlas] OpenInstallWizard', e);
+    openGamePage(g); // Steam's own Install button is there
+  }
+}
+
 /** X: Steam's page for the game. */
 export function openGamePage(g: SteamGame): void {
   Navigation.Navigate(`/library/app/${g.appid}`);
@@ -318,10 +357,17 @@ function openSteam(page: 'Settings' | 'Downloads', path: string): void {
 export const openSteamSettings = (): void => openSteam('Settings', '/settings');
 export const openDownloads = (): void => openSteam('Downloads', '/downloads');
 export const openStore = (): void => Navigation.NavigateToSteamWeb?.('https://store.steampowered.com/');
-export const downloads = new Live<{ count: number; /** Addresses to try for the icon of the one downloading now. */ icon: readonly string[] }>({ count: 0, icon: [] });
+export const downloads = new Live<{ count: number; /** Addresses to try for the icon of the one downloading now. */ icon: readonly string[]; apps: readonly number[] }>({ count: 0, icon: [], apps: [] });
 function nothingTold() { return { list: null as any[] | null, current: 0, paused: false, now: 'nothing told', shape: 'nothing told' }; }
 let told = nothingTold();
 let found = '';
+/** The download of the moment and how far it is. Null when nothing is downloading. */
+export const loading = new Live<{ appid: number; percent: number | null; install: boolean } | null>(null);
+function lookAtLoading(o: any): void {
+  const all = Number(o?.update_bytes_to_download) || 0;
+  const next = o && !o.paused ? { appid: Number(o.update_appid), percent: all ? Math.min(100, Math.floor(((Number(o.update_bytes_downloaded) || 0) / all) * 100)) : null, install: !!o.update_is_install } : null;
+  if (JSON.stringify(next) !== JSON.stringify(loading.get())) loading.set(next);
+}
 const unpack = (x: any): any => (typeof x === 'string' ? tryIt(() => JSON.parse(x), null) : x && typeof x === 'object' && typeof x[Symbol.iterator] === 'function' && !ArrayBuffer.isView(x) ? [...x] : x);
 // EDisplayStatus, what Steam's own Library says of a game: installing, updating, downloading; then paused and queued ones.
 const BUSY = new Set([3, 6, 7]);
@@ -339,7 +385,7 @@ export function lookAtDownloads(): void {
   const ids = new Set([told.current, ...[...listed, ...busy, ...waiting].map((x) => x.appid)].filter(Boolean).map(Number));
   const now = told.paused ? 0 : told.current || listed.find((i) => i.active && !i.paused)?.appid || busy[0]?.appid;
   found = `list ${told.shape}, ${listed.length} used, now ${told.now}, in the Library ${busy.length} and ${waiting.length}`;
-  const next = { count: ids.size, icon: now ? icons(now) : [] };
+  const next = { count: ids.size, icon: now ? icons(now) : [], apps: [...ids] as number[] };
   if (JSON.stringify(next) !== JSON.stringify(downloads.get())) downloads.set(next);
 }
 /** For a bug report. */

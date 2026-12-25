@@ -1,3 +1,4 @@
+import { newsReport } from './news';
 import { ButtonItem, PanelSection, PanelSectionRow, ToggleField } from '@decky/ui';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
@@ -135,7 +136,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         </PanelSection>
       )}
       <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}
-        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; swipe: ${swipeReport()}; downloads: ${downloadsReport()}`}</>}
+        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; swipe: ${swipeReport()}; downloads: ${downloadsReport()}`}</>}
       </div></PanelSectionRow></PanelSection>
     </div>
   );

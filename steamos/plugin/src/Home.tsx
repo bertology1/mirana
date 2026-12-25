@@ -1,15 +1,18 @@
 import { Focusable } from '@decky/ui';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
 import { Backdrop } from './Backdrop';
 import { description, keptDescription } from './details';
 import { focusIndex, type SteamGame } from './games';
 import { FOUR, Grid, SIX, type GridShape } from './Grid';
 import type { Health } from './health';
-import type { Layout } from './settings';
+import { Panels } from './Panels';
+import { toInstall } from './recommend';
+import type { Layout, NotForMe } from './settings';
+import { mostlySquare } from './shapes';
 import { standIn } from './standIn';
 import { Facts, Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings, Veil } from './parts';
 import {
-  installedApps, libraryLoaded, loadGames, missingParts, onGameClosed, openGamePage, openLibrary, play,
+  downloads, install, installedApps, libraryLoaded, loadGames, loadPlayed, missingParts, onGameClosed, openDownloads, openGamePage, openLibrary, ownedGames, play,
 } from './steam';
 
 const LOAD_TRIES = 40; // 20 s
@@ -31,7 +34,31 @@ export function useRested<T>(value: T): T {
   return rested;
 }
 
-function About({ game }: { game: SteamGame }) {
+/** As many lines as there's room for between the facts and the panels below, never part of one. */
+function useLines(on: boolean) {
+  const el = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const room = el.current;
+    const text = room?.firstElementChild as HTMLElement | null;
+    const win = room?.ownerDocument.defaultView as any;
+    if (!on || !room || !text || !win) return;
+    const look = () => {
+      const line = parseFloat(win.getComputedStyle(text).lineHeight);
+      if (!room.clientHeight || !line) return;
+      const lines = Math.min(7, Math.floor((room.clientHeight + 1) / line));
+      text.style.setProperty('-webkit-line-clamp', String(Math.max(1, lines)));
+      text.style.visibility = lines ? '' : 'hidden';
+    };
+    look();
+    const watch = win.ResizeObserver ? new win.ResizeObserver(look) : null;
+    watch?.observe(room);
+    return () => watch?.disconnect();
+  }, [on]);
+  return el;
+}
+
+function About({ game, panels = false }: { game: SteamGame; panels?: boolean }) {
+  const room = useLines(panels);
   const rested = useRested(game);
   const [text, setText] = useState({ appid: 0, text: '' });
   useEffect(() => {
@@ -43,7 +70,8 @@ function About({ game }: { game: SteamGame }) {
     <>
       <Name game={game} />
       <Facts game={game} />
-      <p className="ga-text">{text.appid === game.appid ? text.text : keptDescription(game.appid)}</p>
+      <div ref={room} className="ga-room"><p className="ga-text">{text.appid === game.appid ? text.text : keptDescription(game.appid)}</p></div>
+      {panels && <Panels game={game} />}
     </>
   );
 }
@@ -73,7 +101,7 @@ function Row({ games, start, now, on, onFocus, onLeave }: {
 }
 
 /** #397: the four layouts. The same game and details, arranged in another way. */
-function Games({ games, layout, square, health }: { games: SteamGame[]; layout: Layout; square: boolean; health: Health }) {
+function Games({ games, more, layout, square, health }: { games: SteamGame[]; /** Not installed. */ more: SteamGame[]; layout: Layout; square: boolean; health: Health }) {
   const [start] = useState(() => { // focus is taken once, on opening
     const at = games.findIndex((g) => g.appid === lastApp);
     return at >= 0 ? at : focusIndex(games, places[layout] ?? null);
@@ -89,9 +117,14 @@ function Games({ games, layout, square, health }: { games: SteamGame[]; layout: 
   }, [layout]);
   const leave = () => setInTiles(false);
   const row = <Row games={games} start={start} now={game} on={inTiles} onFocus={focus} onLeave={leave} />;
-  const about = <div className="ga-about"><About game={game} /></div>;
+  const about = <div className="ga-about"><About game={game} panels={layout === 'stage'} /></div>;
+  const { apps: coming } = useLive(downloads);
+  const isMore = (g: SteamGame) => more.includes(g);
+  const isComing = (g: SteamGame) => coming.includes(g.appid);
+  const press = (g: SteamGame) => (!isMore(g) ? play(g) : isComing(g) ? openDownloads() : install(g));
   const grid = (shape: GridShape) => (
-    <Grid games={games} shape={shape} square={square && layout === 'stage'} start={start} grab empty="" label={() => 'Play'} onFocusGame={focus} onA={play} onX={openGamePage} />
+    <Grid games={games} shape={shape} square={square && layout === 'stage'} start={start} grab empty="" label={(g) => (!isMore(g) ? 'Play' : isComing(g) ? 'Downloads' : 'Install')}
+      tag={(g) => (isMore(g) ? (isComing(g) ? 'Installing' : 'Install') : undefined)} onFocusGame={focus} onA={press} onX={openGamePage} />
   );
   const page = {
     shelf: () => <div className="ga-page">{row}{about}</div>,
@@ -109,6 +142,14 @@ function Games({ games, layout, square, health }: { games: SteamGame[]; layout: 
       <div className={`ga-home ga-${layout}`}>{page()}</div>
     </Root>
   );
+}
+
+/** #421: the tiles on Stage Left's first screen, rows that show in part included: three rows of posters, four of squares. */
+const screenful = (square: boolean) => FOUR.columns * (square ? 4 : 3);
+function gamesToInstall(installed: number, square: boolean, hidden: NotForMe[]): SteamGame[] {
+  const free = screenful(square) - installed;
+  if (!installed || free <= 0) return [];
+  try { return toInstall({ ...loadPlayed(), hidden }, ownedGames(), free); } catch (e) { console.error('[Game Atlas] games to install', e); return []; }
 }
 
 /** Steam has no installed games. The page fills by itself: the next look finds them. */
@@ -145,11 +186,22 @@ function read(layout: Layout): SteamGame[] | null {
  */
 function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health }) {
   const active = useSyncExternalStore(health.subscribe, () => health.active);
-  const { layout, square } = useSettings();
+  const { layout, square, hidden } = useSettings();
+  const most = useLive(mostlySquare);
   const [again, look] = useState(0);
   const apps = useLive(installedApps); // a game was installed or uninstalled
+  // Steam's folders list a game from the start of its download; that it's done shows as the queue changes, with the mark a moment later.
+  const queue = useLive(downloads).apps.join();
+  useEffect(() => {
+    if (!active || layout !== 'stage') return;
+    const timer = setTimeout(() => look((n) => n + 1), 3000);
+    return () => clearTimeout(timer);
+  }, [queue]);
   // Read together with the layout, so a layout is never drawn with another one's games.
   const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again, apps]);
+  const more = useMemo(() => (layout === 'stage' ? gamesToInstall(games.length, square || most, hidden) : []), [games, layout, square || most, hidden]);
+  // With games to install on it, the page starts anew when one has been: its tile moves, and the focus with it.
+  const turn = `${layout} ${more.length ? games.length : 'full'}`;
   const [none, setNone] = useState(false);
   status.seen = true;
 
@@ -172,7 +224,7 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
   if (!active || (!games.length && !none)) return <>{steamScreen}</>;
   return (
     <Guard steamScreen={steamScreen} health={health}>
-      {games.length ? <Games key={layout} games={games} layout={layout} square={square} health={health} /> : <Root health={health} page="home"><None /></Root>}
+      {games.length ? <Games key={turn} games={more.length ? [...games, ...more] : games} more={more} layout={layout} square={square} health={health} /> : <Root health={health} page="home"><None /></Root>}
     </Guard>
   );
 }
