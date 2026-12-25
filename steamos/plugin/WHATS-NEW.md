@@ -26,6 +26,14 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 
 Fixed in this build, please try first:
 
+- **Nothing under the sidebar.** On Home in Top Shelf, go right until the row moves, then back left. The games on the left fade out before they
+  reach the sidebar, without an edge, and the selected game always stays whole. The same in Footlights, in For You, and for the row of
+  filters in the Library. The sidebar itself is solid now.
+- **Footlights sits higher.** The games have clear room above Steam's button names. Try it with the largest text too: the text stays above them.
+- **Number on Downloads is centred.** Look at it with one and two digits, in Bitcount and in Inter.
+
+Fixed in 0.3.23:
+
 - **The Downloads icon.** Start two downloads and look at the sidebar on Home: within a few seconds the icon of the game that's downloading is
   there with a 2 on it, also when the downloads were running before you opened Home. Pause: the sign is back, with the number. If the sign
   doesn't change, open … › Decky › Game Atlas while they download and send us the line "For a bug report" at the bottom, from "downloads:" on.

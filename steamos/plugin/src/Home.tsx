@@ -7,7 +7,7 @@ import { FOUR, Grid, SIX, type GridShape } from './Grid';
 import type { Health } from './health';
 import type { Layout } from './settings';
 import { standIn } from './standIn';
-import { Facts, Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
+import { Facts, Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings, Veil } from './parts';
 import {
   installedApps, libraryLoaded, loadGames, missingParts, onGameClosed, openGamePage, openLibrary, play,
 } from './steam';
@@ -60,13 +60,15 @@ function Row({ games, start, now, on, onFocus, onLeave }: {
     tile?.scrollIntoView?.({ inline: 'nearest', block: 'nearest', behavior: near ? 'smooth' : 'auto' });
   }, [onFocus]);
   return (
-    <Focusable className="ga-row" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}
-      onBlur={(e: FocusEvent) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) onLeave(); }}>
-      {games.map((g, i) => (
-        <Tile key={g.appid} game={g} on={on && g === now} preferred={g === now} grab={i === start} aLabel="Play"
-          onFocusGame={focus} onA={play} onX={openGamePage} />
-      ))}
-    </Focusable>
+    <Veil>
+      <Focusable className="ga-row" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD}
+        onBlur={(e: FocusEvent) => { if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget as Node)) onLeave(); }}>
+        {games.map((g, i) => (
+          <Tile key={g.appid} game={g} on={on && g === now} preferred={g === now} grab={i === start} aLabel="Play"
+            onFocusGame={focus} onA={play} onX={openGamePage} />
+        ))}
+      </Focusable>
+    </Veil>
   );
 }
 

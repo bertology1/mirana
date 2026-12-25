@@ -151,6 +151,20 @@ test('L1 and R1 switch between our pages only, and once per press', async () => 
   assert.deepEqual(calls[2], ['page', '/library/home']);
 });
 
+test('a row fades out before the sidebar, up to the selected game and no further', async () => {
+  resetSteam(many(5));
+  plugin = await start();
+  await openHome();
+  const veil = () => parseFloat($('.ga-veil').style.getPropertyValue('--veil'));
+  const u = Math.min(window.innerWidth / 1920, window.innerHeight / 1200);
+  for (const [left, end] of [[219, 212], [300, 288], [1500, 400], [-100, 212]]) {
+    tiles()[2].getBoundingClientRect = () => ({ left: left * u, right: left * u + 100, width: 100, height: 150 });
+    await act(() => tiles()[2].focus());
+    await act(() => $('.ga-row').dispatchEvent(new window.Event('scroll')));
+    assert.ok(Math.abs(veil() - end * u) <= 1, `${left}: ${veil()} for ${end * u}`);
+  }
+});
+
 // ---- Status (#399)
 const net = () => $('.ga-status svg').getAttribute('aria-label');
 const power = () => $('.ga-battery')?.getAttribute('aria-label') ?? null;

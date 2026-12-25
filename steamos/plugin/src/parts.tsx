@@ -153,6 +153,27 @@ export interface TileProps {
   yLabel?: string;
 }
 
+/** Around a row that scrolls sideways: it fades out before the sidebar, as softly as the place of the selected game allows. */
+export function Veil({ children }: { children: ReactNode }) {
+  const el = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const here = el.current!;
+    const win = here.ownerDocument.defaultView!;
+    let tile: Element | null = null;
+    const set = () => {
+      tile = here.querySelector('.ga-tile.ga-on') ?? (tile?.isConnected ? tile : null);
+      const u = Math.min(win.innerWidth / 1920, win.innerHeight / 1200);
+      const left = tile ? tile.getBoundingClientRect().left - 12 * u : 0;
+      here.style.setProperty('--veil', `${Math.round(Math.min(400 * u, Math.max(212 * u, left)))}px`);
+    };
+    const focused = (e: Event) => { tile = (e.target as Element).closest?.('.ga-tile') ?? tile; win.requestAnimationFrame?.(set); };
+    here.addEventListener('scroll', set, { capture: true, passive: true });
+    here.addEventListener('focusin', focused);
+    return () => { here.removeEventListener('scroll', set, { capture: true }); here.removeEventListener('focusin', focused); };
+  }, []);
+  return <div ref={el} className="ga-veil">{children}</div>;
+}
+
 /** One game: its poster, or its name when it has none. */
 export const Tile = memo(function Tile(p: TileProps) {
   const { game: g } = p;

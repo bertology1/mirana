@@ -4,7 +4,7 @@ import { Backdrop } from './Backdrop';
 import { hours, when, type SteamGame } from './games';
 import type { Health } from './health';
 import { useRested } from './Home';
-import { Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings } from './parts';
+import { Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings, Veil } from './parts';
 import { goTo, ourPages } from './Rail';
 import { mostPlayed, MIN_QUALIFYING, pickUpAgain, qualifying, suggest, type Played, type Suggestion } from './recommend';
 import { settings } from './settings';
@@ -33,12 +33,14 @@ function Suggestions({ all, onPicked }: { all: Suggestion[]; onPicked(g: SteamGa
   return (
     <>
       <div className="ga-might"><h1 className="ga-title">You might like</h1><span>Installed games you haven't played</span></div>
-      <Focusable className="ga-row ga-six" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD} onBlur={() => setInRow(false)}>
-        {all.map((s, i) => (
-          <Tile key={s.game.appid} game={s.game} on={inRow && s === now} preferred={s === now} grab={i === start} aLabel="Play"
-            onFocusGame={focus} onA={play} onX={openGamePage} onY={hide} yLabel="Not for me" />
-        ))}
-      </Focusable>
+      <Veil>
+        <Focusable className="ga-row ga-six" flow-children="row" navEntryPreferPosition={PREFERRED_CHILD} onBlur={() => setInRow(false)}>
+          {all.map((s, i) => (
+            <Tile key={s.game.appid} game={s.game} on={inRow && s === now} preferred={s === now} grab={i === start} aLabel="Play"
+              onFocusGame={focus} onA={play} onX={openGamePage} onY={hide} yLabel="Not for me" />
+          ))}
+        </Focusable>
+      </Veil>
       <div className="ga-why">
         <Name game={now.game} />
         <p>{now.reason}</p>
