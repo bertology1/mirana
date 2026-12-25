@@ -11,7 +11,7 @@ import { logoAddresses, refreshLogo } from './details';
 import { genre, posters, type Live } from './steam';
 import { Status } from './Status';
 import { isSquare, sawShape } from './shapes';
-import { addStyle, barIsClear, findBar, restoreBar, steamShowsTime, type Bar } from './style';
+import { addStyle, barIsClear, findBar, restoreBar, watchSteamTime, type Bar } from './style';
 
 export const PREFERRED_CHILD = 4; // NavEntryPositionPreferences
 export const MAINTAIN_X = 2;
@@ -46,7 +46,6 @@ export function Root({ health, page, behind, onSame, children }: {
     // What was found and made see-through stays as it is; a further part of the bar can still turn up.
     const look = () => {
       const b = el.current && findBar(el.current);
-      if (el.current) setTwice(steamShowsTime(el.current));
       if (b) setBar(lastBar = b);
       else if (lastBar.clear && !barIsClear(page)) setBar(lastBar = { ...lastBar, clear: false });
     };
@@ -55,6 +54,7 @@ export function Root({ health, page, behind, onSame, children }: {
     const timers = [600, 2500].map((ms) => setTimeout(look, ms));
     return () => { timers.forEach(clearTimeout); clearInterval(watch); restoreBar(page); };
   }, []);
+  useLayoutEffect(() => watchSteamTime(el.current!, setTwice), []);
   useEffect(() => {
     health.begin();
     const timer = setTimeout(() => health.settled(), SETTLED_MS);

@@ -66,6 +66,10 @@ export function followSteam(): () => void {
     if (e?.bRunning) running.add(e.unAppID); else running.delete(e?.unAppID);
     gameRunning.set(running.size > 0);
   }));
+  follow(() => c?.Downloads?.RegisterForDownloadItems?.((_: boolean, items: any) => {
+    const n = [...(items ?? [])].filter((i) => i && !i.completed && (i.active || i.queue_index >= 0)).length;
+    if (n !== waitingDownloads.get()) waitingDownloads.set(n);
+  }));
   follow(() => c?.System?.RegisterForBatteryStateChanges?.((b: any) => {
     const onPower = b?.eACState === 2 || b?.eACState === 3;
     pluggedIn.set(b?.bHasBattery === false || onPower);
@@ -318,11 +322,20 @@ export const openLibrary = (): void => Navigation.Navigate('/library');
 export const FOR_YOU = '/game-atlas/for-you';
 export const openForYou = (): void => Navigation.Navigate(FOR_YOU);
 
-/** Decky in Quick Access, on our own panel where this version of Decky lets us ask for it. */
-export function openSettings(): void {
-  tryIt(() => steam().DeckyPluginLoader?.deckyState?.setActivePlugin?.('Game Atlas'), undefined);
-  Navigation.OpenQuickAccessMenu?.(999); // QuickAccessTab.Decky
+/** One of Steam's own pages, by Steam's own way there, or else by its address. */
+function openSteam(page: 'Settings' | 'Downloads', path: string): void {
+  const store = steam().SteamUIStore;
+  const win = tryIt(() => store.GetFocusedWindowInstance(), null) ?? tryIt(() => store.WindowStore.GamepadUIMainWindowInstance, null);
+  const way = win?.Navigator ?? win?.m_Navigator;
+  if (typeof way?.[page] === 'function') { try { way[page](); return; } catch (e) { console.error('[Game Atlas]', page, e); } }
+  Navigation.Navigate(path);
 }
+/** The device's settings, not ours: those are in the Decky panel (#413). */
+export const openSteamSettings = (): void => openSteam('Settings', '/settings');
+export const openDownloads = (): void => openSteam('Downloads', '/downloads');
+export const openStore = (): void => Navigation.NavigateToSteamWeb?.('https://store.steampowered.com/');
+/** Downloading or in the queue. What's only planned for later has no place in the queue. */
+export const waitingDownloads = new Live(0);
 /** The player's Steam profile. Steam knows who "my" is. */
 export const openProfile = (): void => Navigation.NavigateToSteamWeb?.('https://steamcommunity.com/my/profile');
 

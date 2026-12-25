@@ -24,17 +24,33 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build, to try out:
+Fixed in this build, please try first:
 
-- **Launch splash, a test.** … › Decky › Game Atlas › For testing: turn on **Launch splash**. It's plain on purpose; we first need to know
-  whether it can work. After each start below, open the panel and send us the "Last start" line under the switch.
-  1. Press A on a game on Home: its name shows with "Starting…". Watch whether Steam's own launch screen flashes before, after or above it.
-     It goes when the game's window comes up, and after 30 seconds at the latest.
-  2. Start another and press B: the splash closes and the game keeps loading. Close the game: you're back on our page with the focus on it.
-  3. Start a game that asks something first (launch options, a licence agreement, a cloud save conflict, shaders being prepared): the splash
-     is gone and you can answer. **If it covers a question, press B, turn the switch off and tell us which one: then we drop the splash.**
-  4. Try one with its own launcher, and one that fails to start (such as online only in flight mode).
-  5. Turn the switch off and start a game: no splash.
+- **Steam's time over ours.** Lock the device and unlock it on Home: while Steam's own bar shows at the top, our network, battery and time are
+  gone; when Steam's goes, ours come back. Never both on top of each other, no flicker. Try it on the Library and For You too, after sleep, and
+  when you come back from a game or from the STEAM menu. If you do see both, send us a screenshot.
+- **Launch splash, second try, still a test.** … › Decky › Game Atlas › For testing: turn on **Launch splash**, then press A on a game on Home.
+  Its name should now stay up with "Starting…" until the game's window comes, or for 30 seconds at the latest. We believe the first try gave
+  way to steps that every start goes through; we couldn't check that on a device. **Whatever you see, please send us the "Last start" line
+  under the switch:** it now also tells whether something of Steam lies over the splash, and what. Then also try:
+  1. B on the splash: it closes and the game keeps loading.
+  2. A game that asks something first (launch options, a licence agreement, a cloud save conflict): the splash is gone and you can answer.
+     **If it covers a question, press B, turn the switch off and tell us which one: then we drop the splash.**
+  3. A game with its own launcher, and one that fails to start (such as online only in flight mode).
+
+New in this build:
+
+- **The selected game stands out.** On Home the other games are darker. Go along the tiles in all four layouts, and with square artwork: the
+  light goes with the focus, smoothly. Go to the sidebar: all games are dark. The Library and For You stay fully lit. Tell us if dark covers
+  become too hard to see.
+- **Store and Downloads in the sidebar**, under a thin line. Go down to them: Steam's bar says "Open Store" and "Open Downloads". A opens
+  Steam's own page. Press B there and count how many presses bring you back, also after looking around in the Store. L1 and R1 still go only
+  between Home, Library and For You.
+- **Number on Downloads.** Start two downloads: the sign shows 2, as many as are downloading or queued on Steam's Downloads page. It goes down
+  as they finish or you remove them, and is gone at none. Downloads planned for later shouldn't count; tell us if they do.
+- **The cog opens Steam's Settings.** B comes back. Our own settings are under … › Decky › Game Atlas, as before.
+- **A little more space between games**, 24 px on every page (was 16). Six in a row as before.
+- **Softer bottom.** The smoke has the app's own dark tint. The button names should be easy to read on a bright backdrop, without a line or band.
 
 Fixed in 0.3.17:
 

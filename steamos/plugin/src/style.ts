@@ -30,6 +30,10 @@ export const css = `
 .ga-item.ga-now { background: #7a5cff; color: #fff; }
 .ga-item.ga-on { box-shadow: 0 0 0 max(2px, var(--u) * 3) #fff; }
 .ga-space { flex: 1; }
+.ga-divider { flex: none; width: calc(var(--u) * 72); height: max(1px, var(--u) * 2); margin: calc(var(--u) * 6) 0; background: #3a4354; }
+.ga-item { position: relative; }
+.ga-count { position: absolute; right: calc(var(--u) * 6); top: calc(var(--u) * 6); min-width: calc(var(--u) * 42); height: calc(var(--u) * 42); padding: 0 calc(var(--u) * 8); box-sizing: border-box;
+  border-radius: calc(var(--u) * 21); background: #7a5cff; color: #fff; font-size: calc(var(--u) * 28); font-weight: 700; line-height: calc(var(--u) * 42); text-align: center; box-shadow: 0 0 0 calc(var(--u) * 3) #0e1119; }
 .ga-key { flex: none; padding: 0 calc(var(--u) * 10); min-width: calc(var(--u) * 36); box-sizing: border-box; border-radius: calc(var(--u) * 8); background: #e3e8ee; color: #0b0e13;
   font-size: max(12px, var(--u) * 22 * (.5 + .5 * var(--t))); font-weight: 700; line-height: 1.6; text-align: center; }
 
@@ -39,6 +43,8 @@ export const css = `
 .ga-tile.ga-odd img { object-fit: contain; }
 .ga-tile.ga-on { transform: scale(1.04); z-index: 1; box-shadow: 0 0 0 max(2px, var(--u) * 3) #fff, 0 0 calc(var(--u) * 28) calc(var(--u) * 5) rgba(127,190,230,.75); }
 .ga-tile.ga-away img, .ga-tile.ga-away .ga-made { opacity: .35; }
+.ga-home .ga-tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; background: #000; opacity: .45; transition: opacity .15s; pointer-events: none; }
+.ga-home .ga-tile.ga-on::after { opacity: 0; }
 .ga-made { position: absolute; inset: 0; border-radius: inherit; display: flex; align-items: flex-end; overflow: hidden; padding: calc(var(--u) * 16);
   background: linear-gradient(165deg, #4a3a9c, #141a2c 75%); }
 .ga-made .ga-title { font-size: calc(var(--u) * 32); max-height: 100%; overflow: hidden; overflow-wrap: anywhere; }
@@ -68,7 +74,7 @@ export const css = `
 .ga-smoke i { --tile: calc(var(--u) * 2000); position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + var(--tile)); background: var(--bar); will-change: transform;
   -webkit-mask-size: var(--tile) 100%; mask-size: var(--tile) 100%; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; animation: ga-smoke 40s linear infinite paused; }
 .ga-moving .ga-art, .ga-moving .ga-smoke i { animation-play-state: running; }
-.ga-clear { --bar: #0b0f14; }
+.ga-clear { --bar: #101218; }
 .ga-clear .ga-foot, .ga-clear .ga-wall::after, .ga-clear .ga-stage::after, .ga-clear .ga-lib::after { display: none; }
 .ga-clear .ga-back { bottom: 0; }
 .ga-clear .ga-fade { height: calc(var(--u) * 260); opacity: .8; }
@@ -86,7 +92,7 @@ export const css = `
 .ga-root:has(.ga-wall) .ga-shade { opacity: .75; }
 .ga-wall { background: rgba(8,11,16,.3); }
 .ga-stage { background: rgba(8,11,16,.15); }
-.ga-row { position: absolute; left: 0; right: 0; display: flex; gap: calc(var(--u) * 16); padding: calc(var(--u) * 40) calc(var(--u) * 64) calc(var(--u) * 40) calc(var(--u) * 224);
+.ga-row { position: absolute; left: 0; right: 0; display: flex; gap: calc(var(--u) * 24); padding: calc(var(--u) * 40) calc(var(--u) * 64) calc(var(--u) * 40) calc(var(--u) * 224);
   overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding: 0 calc(var(--u) * 80) 0 calc(var(--u) * 224); }
 .ga-row::-webkit-scrollbar { display: none; }
 .ga-row .ga-tile { width: calc(var(--u) * 224); height: calc(var(--u) * 336); }
@@ -196,16 +202,65 @@ export function steamShowsTime(root: HTMLElement): boolean {
   try {
     const page = root.ownerDocument;
     const { innerWidth: width, innerHeight: height } = page.defaultView!;
-    return [...page.body.getElementsByTagName('*')].some((el) => {
-      if (el.childElementCount || root.contains(el) || !/^\D{0,4}\d{1,2}[:.]\d{2}\D{0,5}$/.test(el.textContent ?? '')) return false;
+    const time = /^\D{0,4}\d{1,2}\s?[:.]\s?\d{2}\D{0,5}$/;
+    /** On top of ours. A header that lets touches through is left out by the browser, unless it's asked about for a moment. */
+    const over = (el: HTMLElement): boolean => {
       const at = el.getBoundingClientRect();
-      if (!at.width || at.top < 0 || at.bottom > height * 0.12 || at.left < width / 2 || at.right > width) return false;
+      if (!at.width || at.bottom <= 0 || at.top > height * 0.12 || at.left < width / 2 || at.left >= width) return false;
       if ((el as any).checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) return false;
-      const top = page.elementsFromPoint(at.left + at.width / 2, at.top + at.height / 2);
-      const [his, ours] = [top.indexOf(el), top.findIndex((e) => root.contains(e))];
+      const find = () => page.elementsFromPoint(Math.min(width - 1, at.left + at.width / 2), Math.max(1, at.top + at.height / 2));
+      let there = find();
+      if (!there.includes(el)) {
+        const [was, how] = [el.style.getPropertyValue('pointer-events'), el.style.getPropertyPriority('pointer-events')];
+        el.style.setProperty('pointer-events', 'auto', 'important');
+        there = find();
+        if (was) el.style.setProperty('pointer-events', was, how); else el.style.removeProperty('pointer-events');
+      }
+      const [his, ours] = [there.indexOf(el), there.findIndex((e) => root.contains(e))];
       return his >= 0 && (ours < 0 || his < ours);
-    });
+    };
+    const texts = page.createTreeWalker(page.body, 4 /* SHOW_TEXT */);
+    for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+      if (!/\d/.test(t.nodeValue ?? '') || root.contains(t)) continue;
+      // The time can be in pieces: hours and minutes, or a separate AM.
+      const [el, around] = [t.parentElement, t.parentElement?.parentElement];
+      const clock = [el, around].find((e) => e && e !== page.body && time.test(e.textContent?.trim() ?? ''));
+      if (clock && over(clock)) return true;
+    }
+    return false;
   } catch { return false; }
+}
+
+const LOOK_MS = 60;
+const GLIDE_MS = 700;
+/** #416: Steam's header comes and goes while our page is up, such as after unlocking. Looked for as Steam changes something, before that's
+ * painted, and until it's gone. */
+export function watchSteamTime(root: HTMLElement, tell: (shown: boolean) => void): () => void {
+  const page = root.ownerDocument;
+  const win = page.defaultView!;
+  let shown = false;
+  let last = -1e9;
+  let busyTo = 0;
+  const look = () => {
+    if (page.visibilityState === 'hidden') return;
+    last = performance.now();
+    const now = steamShowsTime(root);
+    changes?.takeRecords(); // what looking changed
+    if (now !== shown) tell(shown = now);
+  };
+  // It can glide or fade in and out, which changes nothing in the page: keep looking for a moment.
+  const soon = () => {
+    busyTo = performance.now() + GLIDE_MS;
+    if (performance.now() - last >= LOOK_MS) look();
+  };
+  const changes = (win as any).MutationObserver
+    ? new (win as any).MutationObserver((all: MutationRecord[]) => { if (all.some((m) => !root.contains(m.target))) soon(); }) as MutationObserver : null;
+  changes?.observe(page.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+  page.addEventListener('visibilitychange', soon);
+  const until = setInterval(() => { if (shown || performance.now() < busyTo) look(); }, LOOK_MS);
+  const slow = setInterval(look, 2000);
+  soon();
+  return () => { changes?.disconnect(); page.removeEventListener('visibilitychange', soon); clearInterval(until); clearInterval(slow); };
 }
 
 /** Steam's bottom bar as it's drawn: something wide and low at the bottom of the window with a colour of its own. Null when there's none.

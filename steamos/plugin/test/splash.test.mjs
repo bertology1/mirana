@@ -63,6 +63,17 @@ for (const [name, ...news] of [
   assert.match($('#panel').textContent, /Last start: .*UpdatingAppInfo.*closed/);
 });
 
+test('it stays through the steps every start goes through, unless Steam stays at one (#414)', async () => {
+  on();
+  await begin();
+  for (const step of ['ProcessingShaderCache', 'ShowInterstitials', 'CreatingProcess']) await say('step', 1, '1', 'LaunchApp', step, '');
+  await wait(1100);
+  assert.equal(splash(), 'Game 1');
+  await say('step', 1, '1', 'LaunchApp', 'ProcessingShaderCache', '');
+  await wait(1100);
+  assert.equal(splash(), null);
+});
+
 test('it goes for a dialog Steam says nothing about', async () => {
   on();
   await begin();

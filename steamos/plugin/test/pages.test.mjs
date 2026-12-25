@@ -27,7 +27,7 @@ test('the sidebar marks the page and stays icons only; B goes back to the same g
   resetSteam(many(5));
   plugin = await start();
   await openHome();
-  assert.deepEqual(items().map((i) => i.getAttribute('aria-label')), ['Home', 'Library', 'For You', 'Settings', 'Profile']);
+  assert.deepEqual(items().map((i) => i.getAttribute('aria-label')), ['Home', 'Library', 'For You', 'Store', 'Downloads', 'Settings', 'Profile']);
   assert.ok(item('Home').classList.contains('ga-now'));
   await act(() => tiles()[3].focus());
   assert.ok(tiles()[3].classList.contains('ga-on'));
@@ -56,8 +56,53 @@ test('sidebar items open their pages', async () => {
   resetSteam(many(3));
   plugin = await start();
   await openHome();
-  for (const n of ['Library', 'For You', 'Settings', 'Profile']) await act(() => item(n).click());
-  assert.deepEqual(calls, [['page', '/library'], ['page', '/game-atlas/for-you'], ['quick', 999], ['web', 'https://steamcommunity.com/my/profile']]);
+  for (const n of ['Library', 'For You', 'Store', 'Downloads', 'Settings', 'Profile']) await act(() => item(n).click());
+  window.SteamUIStore = { GetFocusedWindowInstance: () => ({ Navigator: { Settings: () => calls.push(['settings']), Downloads: () => calls.push(['downloads']) } }) };
+  for (const n of ['Downloads', 'Settings']) await act(() => item(n).click()); // Steam's own way there, where it has one
+  delete window.SteamUIStore;
+  assert.deepEqual(calls, [['page', '/library'], ['page', '/game-atlas/for-you'], ['web', 'https://store.steampowered.com/'], ['page', '/downloads'], ['page', '/settings'],
+    ['web', 'https://steamcommunity.com/my/profile'], ['downloads'], ['settings']]);
+  assert.deepEqual(['Store', 'Settings'].map((n) => item(n).dataset.a), ['Open Store', 'Open Settings']);
+});
+
+test('the Downloads badge counts what is downloading or queued, and is gone at zero (#412)', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  const badge = () => $('.ga-count')?.textContent ?? null;
+  assert.equal(badge(), null);
+  const at = (queue_index, more = {}) => ({ appid: 1, queue_index, active: false, completed: false, ...more });
+  await say('downloads', true, [at(0, { active: true }), at(1), at(-1), at(-1, { completed: true })]);
+  assert.equal(badge(), '2');
+  assert.equal($('.ga-item[aria-label="Downloads, 2"]').dataset.a, 'Open Downloads');
+  await say('downloads', false, [at(-1, { completed: true })]);
+  assert.equal(badge(), null);
+  await say('downloads', false, undefined);
+  assert.equal(badge(), null);
+});
+
+test("our time and battery go while Steam's own header lies over them, whenever it comes (#416)", async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  await openHome();
+  const root = $('.ga-root');
+  const header = document.createElement('div');
+  header.innerHTML = '<span><b>8</b>:40 PM</span>';
+  const clock = header.firstChild;
+  clock.style.pointerEvents = 'none';
+  clock.getBoundingClientRect = () => ({ left: 900, right: 1000, top: 10, bottom: 40, width: 100, height: 30 });
+  document.elementsFromPoint = () => [...(clock.style.pointerEvents === 'none' ? [] : [clock]), root]; // as a browser does
+  try {
+    assert.equal(!!$('.ga-status'), true);
+    await wait(260);
+    await act(async () => { document.body.append(header); });
+    await wait(150);
+    assert.equal(!!$('.ga-status'), false);
+    assert.equal(clock.style.pointerEvents, 'none');
+    document.elementsFromPoint = () => [root, clock]; // under ours it's no trouble
+    await wait(450);
+    assert.equal(!!$('.ga-status'), true);
+  } finally { header.remove(); delete document.elementsFromPoint; }
 });
 
 test('L1 and R1 switch between our pages only, and once per press', async () => {

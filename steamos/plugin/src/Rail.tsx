@@ -1,6 +1,6 @@
 import { Focusable } from '@decky/ui';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Live, loadPhoto, openForYou, openHome, openLibrary, openProfile, openSettings, photo } from './steam';
+import { Live, loadPhoto, openForYou, openHome, openLibrary, openDownloads, openProfile, openStore, openSteamSettings, photo, waitingDownloads } from './steam';
 import { arrive, leaveFor } from './swipe';
 
 export type PageId = 'home' | 'library' | 'foryou';
@@ -19,6 +19,8 @@ const ICONS = {
   home: 'M4 11l8-7 8 7M6 10v10h5v-6h2v6h5V10',
   library: 'M5 4v16M10 4v16M15 5l4 15',
   foryou: 'M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z',
+  store: 'M5 8h14l-1 12H6L5 8zM9 8V6a3 3 0 0 1 6 0v2',
+  downloads: 'M12 4v11M7 10.5l5 5 5-5M5 20h14',
   settings: 'M19.41 10.29 L21.90 10.61 L21.90 13.39 L19.41 13.71 L18.45 16.03 L19.99 18.02 L18.02 19.99 L16.03 18.45 L13.71 19.41 L13.39 21.90 L10.61 21.90 L10.29 19.41 L7.97 18.45 L5.98 19.99 L4.01 18.02 L5.55 16.03 L4.59 13.71 L2.10 13.39 L2.10 10.61 L4.59 10.29 L5.55 7.97 L4.01 5.98 L5.98 4.01 L7.97 5.55 L10.29 4.59 L10.61 2.10 L13.39 2.10 L13.71 4.59 L16.03 5.55 L18.02 4.01 L19.99 5.98 L18.45 7.97ZM12 8.8a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 0 0 0-6.4z',
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
 };
@@ -41,8 +43,8 @@ export function goTo(from: PageId, to: PageId): void {
   PAGES[at(to)].open();
 }
 
-function Item({ icon, name, urls, now, onFocused, onPress }: {
-  icon: keyof typeof ICONS; name: string; urls?: readonly string[]; now?: boolean; onFocused(): void; onPress(from: EventTarget | null): void;
+function Item({ icon, name, urls, now, count = 0, onFocused, onPress }: {
+  icon: keyof typeof ICONS; name: string; urls?: readonly string[]; now?: boolean; count?: number; onFocused(): void; onPress(from: EventTarget | null): void;
 }) {
   const [on, setOn] = useState(false);
   const focus = () => { setOn(true); onFocused(); };
@@ -52,7 +54,7 @@ function Item({ icon, name, urls, now, onFocused, onPress }: {
       className={['ga-item', now && 'ga-now', on && 'ga-on'].filter(Boolean).join(' ')}
       noFocusRing
       preferredFocus={now}
-      aria-label={name}
+      aria-label={count ? `${name}, ${count}` : name}
       {...({ role: 'button', 'aria-current': now ? 'page' : undefined } as object)}
       onGamepadFocus={focus}
       onFocus={focus}
@@ -62,6 +64,7 @@ function Item({ icon, name, urls, now, onFocused, onPress }: {
       onOKActionDescription={`Open ${name}`}
     >
       {urls ? <Photo key={urls.join()} urls={urls} otherwise={drawn} /> : drawn}
+      {count > 0 && <span className="ga-count" aria-hidden="true">{count > 99 ? '99+' : count}</span>}
     </Focusable>
   );
 }
@@ -73,6 +76,7 @@ function Item({ icon, name, urls, now, onFocused, onPress }: {
 export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: EventTarget | null): void; children: ReactNode }) {
   const ours = useSyncExternalStore(ourPages.subscribe, ourPages.get);
   const face = useSyncExternalStore(photo.subscribe, photo.get);
+  const waiting = useSyncExternalStore(waitingDownloads.subscribe, waitingDownloads.get);
   useEffect(() => { loadPhoto(); }, []);
   const inRail = useRef(false);
   const content = useRef<HTMLDivElement>(null);
@@ -124,8 +128,11 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
         {PAGES.filter((p) => p.id !== 'foryou' || ours.has('foryou')).map((p) => (
           <Item key={p.id} icon={p.id} name={p.name} now={p.id === page} onFocused={inside} onPress={go(p.id)} />
         ))}
+        <div className="ga-divider" />
+        <Item icon="store" name="Store" onFocused={inside} onPress={openStore} />
+        <Item icon="downloads" name="Downloads" count={waiting} onFocused={inside} onPress={openDownloads} />
         <div className="ga-space" />
-        <Item icon="settings" name="Settings" onFocused={inside} onPress={openSettings} />
+        <Item icon="settings" name="Settings" onFocused={inside} onPress={openSteamSettings} />
         <Item icon="profile" name="Profile" urls={face} onFocused={inside} onPress={openProfile} />
       </Focusable>
       <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">

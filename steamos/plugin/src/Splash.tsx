@@ -17,7 +17,10 @@ const LIMIT_MS = 30_000;
 const RUNNING_MS = 10_000;
 const NAME = 'GameAtlasSplash';
 /** Steam's steps on the way to a game that have something to read or press. */
-const ASKS = /Show|Shader|Conflict|Pending|Fail|Cancel|Error/i;
+const ASKS = /Show(?!Interstitial)|Eula|Conflict|Pending|Fail|Cancel|Error/i;
+/** Steps every start goes through, mostly at once. Only when Steam stays at one is there something to see (#414). */
+const MAY_ASK = /Interstitial|Shader/i;
+const STAYS_MS = 1000;
 const DIALOGS = '.DialogContent, .ModalPosition, [class*="ModalOverlayContent"], [role="dialog"], [role="alertdialog"], dialog[open]';
 
 const up = new Live<SteamGame | null>(null);
@@ -34,6 +37,8 @@ function note(what: string): void {
   splashLog.set(lines.join('; '));
 }
 
+const nameOf = (el: Element): string => `${el.tagName.toLowerCase()} ${el.getAttribute('class') ?? ''}`.trim().slice(0, 50);
+
 function close(why: string): void {
   if (!up.get()) return;
   note(`closed: ${why}`);
@@ -47,10 +52,16 @@ function start(game: SteamGame): void {
   lines = [];
   running = false;
   let timers: ReturnType<typeof setTimeout>[] = [];
+  let staying: ReturnType<typeof setTimeout> | undefined;
   const unfollow = followLaunch({
     asks: (what) => { note(`Steam asks: ${what}`); close('a prompt'); },
     error: (what) => { note(`error: ${what}`); close('an error'); },
-    step: (what) => { note(what); if (ASKS.test(what)) close('a prompt'); },
+    step: (what) => {
+      note(what);
+      clearTimeout(staying);
+      if (ASKS.test(what)) close('a prompt');
+      else if (MAY_ASK.test(what)) timers.push(staying = setTimeout(() => close(`Steam stayed at ${what}`), STAYS_MS));
+    },
     running: (on) => {
       note(on ? 'running' : 'ended');
       running = on;
@@ -77,14 +88,21 @@ function Plain({ game }: { game: SteamGame }) {
     addStyle(page);
     const before = page.activeElement as HTMLElement | null;
     const splash = el.current!;
-    splash.querySelector<HTMLElement>('.ga-starting')?.focus(); // not autoFocus: that comes before we know where the focus was
+    splash.querySelector<HTMLElement>('.ga-starting')?.focus({ preventScroll: true }); // not autoFocus: that comes before we know where the focus was
     const dialogs = () => [...page.querySelectorAll(DIALOGS)].filter((d) => !splash.contains(d) && d.getClientRects().length > 0);
     const there = new Set(dialogs());
     let last = page.activeElement;
+    let over = '';
     const watch = setInterval(() => {
-      if (dialogs().some((d) => !there.has(d))) { note('a dialog came up'); return close('a prompt'); }
+      const dialog = dialogs().find((d) => !there.has(d));
+      if (dialog) { note(`a dialog came up: ${nameOf(dialog)}`); return close('a prompt'); }
+      // Whether it's seen at all: Steam's own launch screen may lie over it.
+      const top = page.elementFromPoint?.(win.innerWidth / 2, win.innerHeight / 2) ?? null;
+      const cover = top && !splash.contains(top) ? nameOf(top) : '';
+      if (cover !== over) note(cover ? `covered by ${cover}` : 'on top again');
+      over = cover;
       const now = page.activeElement;
-      if (now !== last && now && !splash.contains(now)) note(`focus went to ${now.tagName.toLowerCase()} ${String(now.className).slice(0, 40)}`);
+      if (now !== last && now && !splash.contains(now)) note(`focus went to ${nameOf(now)}`);
       last = now;
     }, 150);
     // Which of these tells that the game's window is up is one of the questions.
@@ -97,7 +115,7 @@ function Plain({ game }: { game: SteamGame }) {
       win.removeEventListener('blur', blur);
       page.removeEventListener('visibilitychange', hidden);
       const had = splash.contains(page.activeElement);
-      setTimeout(() => { if ((had || page.activeElement === page.body) && before?.isConnected) before.focus(); });
+      setTimeout(() => { if ((had || page.activeElement === page.body) && before?.isConnected) before.focus({ preventScroll: true }); });
     };
   }, []);
   return (

@@ -51,6 +51,7 @@ export function resetSteam(apps) {
       System: { RegisterForBatteryStateChanges: hook('power'), GetSystemInfo: async () => ({ sCPUName: steam.cpu }),
         Network: { RegisterForConnectivityTestChanges: hook('internet'), RegisterForDeviceChanges: hook('devices') } },
       FriendSettings: { RegisterForSettingsChanges: hook('friends') },
+      Downloads: { RegisterForDownloadItems: hook('downloads') },
       InstallFolder: { RegisterForInstallFolderChanges: hook('folders'), GetInstallFolders: async () => steam.folders },
     },
     collectionStore: { allGamesCollection: { visibleApps: apps }, userCollections: [], GetCollection: () => ({ visibleApps: [] }) },
