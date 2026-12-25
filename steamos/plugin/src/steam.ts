@@ -267,45 +267,12 @@ export function onGameClosed(callback: () => void): () => void {
   return () => { clearTimeout(timer); try { hook?.unregister?.(); } catch { /* already gone */ } };
 }
 
-export interface LaunchNews {
-  /** Steam needs an answer from the player before it goes on. */
-  asks(what: string): void;
-  error(what: string): void;
-  step(what: string): void;
-  running(on: boolean): void;
-  back(): void;
-}
-/** What Steam tells while it starts a game. Null when it doesn't tell about prompts and errors: then nothing may stand in front of them. */
-export function followLaunch(news: LaunchNews): (() => void) | null {
-  const c = steam().SteamClient;
-  const apps = c?.Apps;
-  if (!apps?.RegisterForGameActionUserRequest || !apps.RegisterForGameActionShowError || !apps.RegisterForGameActionTaskChange) return null;
-  const hooks: any[] = [];
-  const stop = () => hooks.forEach((h) => { try { h?.unregister?.(); } catch { /* already gone */ } });
-  try {
-    hooks.push(apps.RegisterForGameActionUserRequest((_: number, __: string, ___: string, what: string) => news.asks(String(what))));
-    hooks.push(apps.RegisterForGameActionShowError((_: number, __: string, ___: string, what: string) => news.error(String(what))));
-    hooks.push(apps.RegisterForGameActionTaskChange((_: number, __: string, ___: string, what: string) => news.step(String(what))));
-  } catch { stop(); return null; }
-  const also = (f: () => any) => { try { hooks.push(f()); } catch { /* without it */ } };
-  also(() => apps.RegisterForGameActionShowUI?.(() => news.step('launch window')));
-  also(() => apps.RegisterForGameActionEnd?.(() => news.step('launch done')));
-  also(() => c.GameSessions?.RegisterForAppLifetimeNotifications?.((e: any) => { if (e) news.running(!!e.bRunning); }));
-  also(() => c.Input?.RegisterForControllerInputMessages?.((_: number, button: number, down: boolean) => { if (button === 1 && down) news.back(); }));
-  return stop;
-}
-
-let playing: ((g: SteamGame) => void) | null = null;
-/** Told just before a game of ours starts. */
-export const onPlay = (f: ((g: SteamGame) => void) | null): void => { playing = f; };
-
 let lastStart = 0;
 
 /** A: Steam starts the game, as from its own library (Proton, cloud saves and controller layout included). */
 export function play(g: SteamGame): void {
   if (Date.now() - lastStart < 1500) return; // one press can arrive as both a button and a click
   lastStart = Date.now();
-  try { playing?.(g); } catch (e) { console.error('[Game Atlas] splash', e); }
   try {
     steam().SteamClient.Apps.RunGame(gameId(g), '', -1, 100); // 100: from the library's game page
   } catch (e) {

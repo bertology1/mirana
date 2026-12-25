@@ -1,6 +1,6 @@
 # Game Atlas for SteamOS: what's in this build
 
-New, to try out: a launch splash, off until you switch it on. Fixed: the swipe between pages, and controls that overlapped in the settings panel. New: less space between the artworks. New: network, battery and time at the top right, one swipe between the pages, and the game's backdrop behind the Library. Fixed: the line above
+The launch splash test is gone. New: Store and Downloads in the sidebar, and the selected game stands out on Home. Fixed: the swipe between pages, and controls that overlapped in the settings panel. New: less space between the artworks. New: network, battery and time at the top right, one swipe between the pages, and the game's backdrop behind the Library. Fixed: the line above
 Steam's bottom bar. Fixed: SteamGridDB's change artwork choice is in the ☰ menu. New: no Play and Game page buttons on Home, and a sidebar that stays narrow. ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
 or 1.5m. Steam games only.
 
@@ -24,7 +24,12 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build:
+Changed in this build:
+
+- **No launch splash.** The test is over: Steam's own launch screen came up over ours, so you'd see two. The switch is gone from For testing.
+  Start a game from Home, the Library and For You: only Steam's screen shows, and closing the game brings you back to the same game.
+
+New in 0.3.21:
 
 - **Downloads shows the game.** Start two downloads and look at the sidebar on Home: in place of the download sign is the icon of the game
   that's downloading, with the number of downloads, the one downloading and those queued. When the next one starts, its icon takes over. Pause
@@ -35,14 +40,6 @@ Fixed in 0.3.20:
 - **Steam's time over ours.** Lock the device and unlock it on Home: while Steam's own bar shows at the top, our network, battery and time are
   gone; when Steam's goes, ours come back. Never both on top of each other, no flicker. Try it on the Library and For You too, after sleep, and
   when you come back from a game or from the STEAM menu. If you do see both, send us a screenshot.
-- **Launch splash, second try, still a test.** … › Decky › Game Atlas › For testing: turn on **Launch splash**, then press A on a game on Home.
-  Its name should now stay up with "Starting…" until the game's window comes, or for 30 seconds at the latest. We believe the first try gave
-  way to steps that every start goes through; we couldn't check that on a device. **Whatever you see, please send us the "Last start" line
-  under the switch:** it now also tells whether something of Steam lies over the splash, and what. Then also try:
-  1. B on the splash: it closes and the game keeps loading.
-  2. A game that asks something first (launch options, a licence agreement, a cloud save conflict): the splash is gone and you can answer.
-     **If it covers a question, press B, turn the switch off and tell us which one: then we drop the splash.**
-  3. A game with its own launcher, and one that fails to start (such as online only in flight mode).
 
 New in 0.3.20:
 

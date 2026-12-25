@@ -6,7 +6,6 @@ import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { barFound, failsLeft, makeFail, useSettings } from './parts';
 import { LAYOUTS, settings } from './settings';
-import { canSplash, splashLog } from './Splash';
 import { missingParts, panelReady } from './steam';
 import { addStyle } from './style';
 import { swipeReport } from './swipe';
@@ -51,20 +50,6 @@ function CopyLink({ link }: { link: string }) {
     <PanelSectionRow>
       <ButtonItem layout="below" onClick={() => void press()} description={<span ref={el} className="ga-words">{note || 'The link to the newest build'}</span>}>Copy download link</ButtonItem>
     </PanelSectionRow>
-  );
-}
-
-/** #408. The log answers on a device what Steam tells while a game starts. */
-function SplashTest() {
-  const { splash } = useSettings();
-  const log = useSyncExternalStore(splashLog.subscribe, splashLog.get);
-  return (
-    <>
-      <PanelSectionRow>
-        <ToggleField label="Launch splash" description="Shows while a game starts from our pages. B closes it" checked={splash} onChange={(on: boolean) => settings.set({ splash: on })} />
-      </PanelSectionRow>
-      {log && <PanelSectionRow><div role="status" style={small}>Last start: {log}</div></PanelSectionRow>}
-    </>
   );
 }
 
@@ -139,7 +124,6 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
       <UpdateRows updates={updates} />
       {beta && (
         <PanelSection title="For testing">
-          {canSplash() && <SplashTest />}
           <PanelSectionRow><ButtonItem layout="below" onClick={() => fail('Home', 1)}>Make Home fail once</ButtonItem></PanelSectionRow>
           <PanelSectionRow><ButtonItem layout="below" onClick={() => fail('Home', 2)}>Make Home fail twice</ButtonItem></PanelSectionRow>
           <PanelSectionRow>
