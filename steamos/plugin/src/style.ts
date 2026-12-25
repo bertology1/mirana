@@ -97,25 +97,33 @@ export const css = `
 .ga-about { position: absolute; left: calc(var(--u) * 240); width: calc(var(--u) * 900 * (.6 + .4 * var(--t))); display: flex; flex-direction: column; gap: calc(var(--u) * 24 * (1.6 - .6 * var(--t))); }
 .ga-shelf .ga-about { top: calc(var(--u) * 564); }
 .ga-footlights .ga-about { top: calc(var(--u) * 170); }
-/* From below the status bar to the sidebar's lower edge; the text gets what the panels leave. */
 .ga-stage .ga-about { top: calc(var(--u) * 164); bottom: calc(var(--foot) + var(--u) * 56); width: calc(var(--u) * 531); }
 .ga-stage .ga-about > * { flex: none; }
-.ga-stage .ga-room { flex: 1 1 0; min-height: 0; overflow: hidden; }
-.ga-infos { display: flex; flex-direction: column; gap: calc(var(--u) * 24); }
-.ga-infos.ga-alone { margin-bottom: calc(var(--u) * 244 * (.5 + .5 * var(--t))); }
-.ga-info { box-sizing: border-box; background: rgba(14,17,25,.82); border-radius: calc(var(--u) * 14); padding: calc(var(--u) * 22) calc(var(--u) * 28); display: flex; flex-direction: column;
-  gap: calc(var(--u) * 10); font-size: calc(var(--u) * 28 * (.5 + .5 * var(--t))); line-height: 1.3; color: #e3e8ee; }
-.ga-info header { display: flex; justify-content: space-between; gap: 1em; color: #c9d2dc; white-space: nowrap; }
-.ga-about .ga-info .ga-title { font-size: 1.28em; line-height: 1.3; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ga-info p { margin: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.ga-progress { flex: none; height: calc(var(--u) * 10); border-radius: calc(var(--u) * 5); background: #2a3242; overflow: hidden; }
+/* Lines, then the week; at large text the bars give way. */
+.ga-stage .ga-about > .ga-infos { --gap: calc(1.6 - .6 * var(--t)); flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 16 * var(--gap)); margin-top: calc(var(--u) * 14 * var(--gap)); }
+.ga-info { flex: none; display: flex; align-items: center; gap: calc(var(--u) * 16); min-height: calc(var(--u) * 48); line-height: 1.4; color: #e3e8ee; white-space: nowrap; }
+.ga-info > * { flex: none; }
+.ga-info svg { width: 1.1em; height: 1.1em; color: #aeb9c6; }
+.ga-info .ga-cut { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ga-soft-text { color: #aeb9c6; }
+.ga-progress { flex: 1 1 0 !important; height: calc(var(--u) * 10); border-radius: calc(var(--u) * 5); background: #2a3242; overflow: hidden; }
 .ga-progress i { display: block; height: 100%; border-radius: inherit; background: #7fc0ea; }
-.ga-latest { display: flex; gap: .35em; margin-top: calc(var(--u) * 8); white-space: nowrap; }
-.ga-latest b { color: #f4f7fa; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.ga-latest span { flex: none; }
+.ga-week { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: calc(var(--u) * 20 * var(--gap)); }
+.ga-week .ga-info { justify-content: space-between; min-height: 0; line-height: 1.3; }
+.ga-days { flex: 0 1 auto; min-height: 0; height: calc(var(--u) * (150 + 86 * var(--t))); display: flex; }
+.ga-day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: calc(var(--u) * 28 * var(--t)); line-height: 1.3; color: #aeb9c6; }
+.ga-column { flex: 1 1 0; min-height: 0; padding-top: 1.4em; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; white-space: nowrap; }
+.ga-column span { color: #e3e8ee; height: 0; display: flex; align-items: flex-end; width: 0; justify-content: center; padding-bottom: calc(var(--u) * 4); }
+.ga-column i { flex: none; width: calc(var(--u) * 42); border-radius: calc(var(--u) * 6) calc(var(--u) * 6) 0 0; background: #4f86ad; }
+.ga-column .ga-nought { height: max(1px, var(--u) * 3); border-radius: 1px; background: #3a4354; }
+.ga-day b { flex: none; font-weight: 400; margin-top: calc(var(--u) * 8); }
+.ga-today i:not(.ga-nought) { background: #7fc0ea; }
+.ga-today b { color: #f4f7fa; }
 .ga-tag { position: absolute; z-index: 1; left: calc(var(--u) * 12); top: calc(var(--u) * 12); display: flex; align-items: center; gap: calc(var(--u) * 8); height: calc(var(--u) * 48 * (.6 + .4 * var(--t))); padding: 0 calc(var(--u) * 14);
   border-radius: 99px; background: #f4f7fa; color: #0b0f14; font-size: calc(var(--u) * 28 * (.6 + .4 * var(--t))); line-height: 1; white-space: nowrap; box-shadow: 0 calc(var(--u) * 4) calc(var(--u) * 12) rgba(0,0,0,.45); }
-.ga-tag svg { width: .86em; height: .86em; flex: none; }
+.ga-tag.ga-round { width: calc(var(--u) * 52 * (.6 + .4 * var(--t))); height: calc(var(--u) * 52 * (.6 + .4 * var(--t))); padding: 0; justify-content: center; }
+.ga-tag.ga-round svg { width: 58%; height: 58%; }
+.ga-tag:not(.ga-round) svg { width: .86em; height: .86em; flex: none; }
 .ga-about .ga-title { font-size: calc(var(--u) * 88 * (.7 + .3 * var(--t))); line-height: 1.16; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; }
 .ga-footlights .ga-about .ga-title { font-size: calc(var(--u) * 104 * (.7 + .3 * var(--t))); }
 .ga-stage .ga-name .ga-title { -webkit-line-clamp: 2; overflow-wrap: break-word; font-size: calc(var(--u) * 80 * (.8 + .2 * var(--t))); }
@@ -131,7 +139,7 @@ export const css = `
 .ga-facts b { font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ga-facts svg { width: 1.1em; height: 1.1em; flex: none; color: #aeb9c6; }
 .ga-text { margin: 0; color: #e3e8ee; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 2.8em; }
-.ga-stage .ga-text { -webkit-line-clamp: 7; min-height: 0; }
+.ga-stage .ga-text { -webkit-line-clamp: 2; }
 .ga-panel [role=status], .ga-panel .ga-words { overflow-wrap: anywhere; }
 .ga-strip { position: absolute; left: calc(var(--u) * 240); right: calc(var(--u) * 504); top: calc(var(--u) * 70); color: #c9d2dc; line-height: 1.25; }
 .ga-strip > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -1,11 +1,11 @@
 import { Focusable } from '@decky/ui';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
 import { Backdrop } from './Backdrop';
 import { description, keptDescription } from './details';
 import { focusIndex, type SteamGame } from './games';
 import { FOUR, Grid, SIX, type GridShape } from './Grid';
 import type { Health } from './health';
-import { Panels } from './Panels';
+import { Infos } from './Infos';
 import { toInstall } from './recommend';
 import type { Layout, NotForMe } from './settings';
 import { mostlySquare } from './shapes';
@@ -34,31 +34,7 @@ export function useRested<T>(value: T): T {
   return rested;
 }
 
-/** As many lines as there's room for between the facts and the panels below, never part of one. */
-function useLines(on: boolean) {
-  const el = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const room = el.current;
-    const text = room?.firstElementChild as HTMLElement | null;
-    const win = room?.ownerDocument.defaultView as any;
-    if (!on || !room || !text || !win) return;
-    const look = () => {
-      const line = parseFloat(win.getComputedStyle(text).lineHeight);
-      if (!room.clientHeight || !line) return;
-      const lines = Math.min(7, Math.floor((room.clientHeight + 1) / line));
-      text.style.setProperty('-webkit-line-clamp', String(Math.max(1, lines)));
-      text.style.visibility = lines ? '' : 'hidden';
-    };
-    look();
-    const watch = win.ResizeObserver ? new win.ResizeObserver(look) : null;
-    watch?.observe(room);
-    return () => watch?.disconnect();
-  }, [on]);
-  return el;
-}
-
-function About({ game, panels = false }: { game: SteamGame; panels?: boolean }) {
-  const room = useLines(panels);
+function About({ game, more = false }: { game: SteamGame; more?: boolean }) {
   const rested = useRested(game);
   const [text, setText] = useState({ appid: 0, text: '' });
   useEffect(() => {
@@ -70,8 +46,8 @@ function About({ game, panels = false }: { game: SteamGame; panels?: boolean }) 
     <>
       <Name game={game} />
       <Facts game={game} />
-      <div ref={room} className="ga-room"><p className="ga-text">{text.appid === game.appid ? text.text : keptDescription(game.appid)}</p></div>
-      {panels && <Panels game={game} />}
+      <p className="ga-text">{text.appid === game.appid ? text.text : keptDescription(game.appid)}</p>
+      {more && <Infos game={game} />}
     </>
   );
 }
@@ -117,14 +93,14 @@ function Games({ games, more, layout, square, health }: { games: SteamGame[]; /*
   }, [layout]);
   const leave = () => setInTiles(false);
   const row = <Row games={games} start={start} now={game} on={inTiles} onFocus={focus} onLeave={leave} />;
-  const about = <div className="ga-about"><About game={game} panels={layout === 'stage'} /></div>;
+  const about = <div className="ga-about"><About game={game} more={layout === 'stage'} /></div>;
   const { apps: coming } = useLive(downloads);
   const isMore = (g: SteamGame) => more.includes(g);
   const isComing = (g: SteamGame) => coming.includes(g.appid);
   const press = (g: SteamGame) => (!isMore(g) ? play(g) : isComing(g) ? openDownloads() : install(g));
   const grid = (shape: GridShape) => (
     <Grid games={games} shape={shape} square={square && layout === 'stage'} start={start} grab empty="" label={(g) => (!isMore(g) ? 'Play' : isComing(g) ? 'Downloads' : 'Install')}
-      tag={(g) => (isMore(g) ? (isComing(g) ? 'Installing' : 'Install') : undefined)} onFocusGame={focus} onA={press} onX={openGamePage} />
+      tag={(g) => (isMore(g) ? (isComing(g) ? 'Installing' : '') : undefined)} onFocusGame={focus} onA={press} onX={openGamePage} />
   );
   const page = {
     shelf: () => <div className="ga-page">{row}{about}</div>,

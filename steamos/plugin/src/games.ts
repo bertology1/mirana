@@ -72,6 +72,13 @@ export function when(at: number, now = Date.now()): string {
   return `in ${date.toLocaleDateString(undefined, { month: 'long', ...(days > 330 ? { year: 'numeric' } : {}) })}`;
 }
 
+/** "today", "2d", "5mo", "3y". */
+export function age(at: number, now = Date.now()): string {
+  const day = (ms: number) => { const d = new Date(ms); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86_400_000; };
+  const days = day(now) - day(at);
+  return days <= 0 ? 'today' : days < 30 ? `${days}d` : days < 365 ? `${Math.floor(days / 30.5) || 1}mo` : `${Math.floor(days / 365)}y`;
+}
+
 // Steam's most common tags that say what kind of game it is, rather than how it's played or who made it.
 const GENRES = new Set([19, 21, 122, 9, 599, 701, 699, 1664, 1667, 597, 1625, 1743, 1774, 1716, 1662, 3799, 42804, 4231, 1677, 113 /* Free to Play */]);
 /** The first of a game's tags that is a genre. */

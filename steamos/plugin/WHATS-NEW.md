@@ -26,20 +26,23 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 
 New in this build, all in the Stage Left layout (… › Decky › Game Atlas › Home layout); please try first:
 
-- **Game update.** Rest on a game for a second: under its description is its latest update, with how long ago, the title and two lines of text. Try
-  a game that's updated often. Without an update, or offline, there's no such panel. Move quickly through the games: never another game's update.
-  Start an update of the selected game: the panel shows how far it is instead, then the update again. The news is in English.
-- **Achievements.** Below that: how many of the game's achievements you have, a bar, and the latest one. The numbers are the same as on the game's
-  page (X). A game without achievements has no such panel. With no update to show, it sits in the update's place.
-- **Games to install.** With fewer than 12 games installed (16 with square artwork), the empty spots show games of yours that aren't installed, each with
-  an Install tag. Those For You would suggest come first. The bar at the bottom says A Install, and A opens Steam's own question: say no once, and check
-  that nothing downloads. Then say yes to a small one: the tag says Installing, and once it's done the game joins the installed ones without a tag, a few
-  seconds later. Then use the D-pad: it still works. Games borrowed through Family Sharing aren't offered.
-- **The D-pad** goes through the games as before: neither panel can be selected. Try this with large text too: nothing overlaps.
+- **Fewer words.** The two panels are gone. Under the game's description, now two lines at most, is one line with its latest update and how old it is
+  (2d, 5mo), and one with a trophy, a bar and your achievements (18/40, the same numbers as on the game's page, X). A line with nothing to show isn't
+  there. Rest on a game for a second to see them. Move quickly through the games: never another game's lines. While the selected game downloads, the
+  first line says Updating or Installing with the percentage.
+- **Games that aren't installed** have a round download badge instead of the word Install; one that's downloading says Installing. The bar at the bottom
+  still says A Install, and A opens Steam's own question: say no once, and check that nothing downloads. They show with fewer than 12 games installed (16
+  with square artwork). After an install, the game joins the installed ones and the D-pad still works.
+- **Last 7 days.** Play a game for five minutes or more and close it: within a minute its page on Home has a chart, with today the brightest, the week's
+  total on top and a value on the best day. Restart Steam: it's still there. It starts empty, as it only knows what's played on this device from now on.
+- **Please check the chart for us:** play a game, put the device to sleep in it for ten minutes or more, wake it, play on and close it. Wait a minute, open
+  … › Decky › Game Atlas and send us the line "For a bug report" at the bottom, the part "last session". It has the minutes by the clock and by Steam's
+  counter: the second should be without the sleep.
+- **The D-pad** goes through the games as before: none of the lines can be selected. Try this with large text too: nothing overlaps.
 
-If the update panel never shows, open … › Decky › Game Atlas and send us the line "For a bug report" at the bottom, the part "news".
+If the update line never shows, send us the part "news" of that same line.
 
-Not visible: for the update, Steam's public news is asked with the game's number only, nothing about you.
+Not visible: for the update, Steam's public news is asked with the game's number only, nothing about you. The play history stays on the device.
 
 Changed in 0.3.27:
 

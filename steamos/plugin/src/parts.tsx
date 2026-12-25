@@ -142,7 +142,7 @@ export interface TileProps {
   grab: boolean;
   away?: boolean;
   aLabel: string;
-  /** On the artwork, for a game that isn't installed. */
+  /** On the artwork, for a game that isn't installed: a download sign, with these words if there are any. */
   tag?: string;
   left?: number;
   width?: number;
@@ -205,8 +205,8 @@ export const Tile = memo(function Tile(p: TileProps) {
       onMenuActionDescription="Menu"
     >
       <Picture key={g.appid} urls={urls} onShape={(w, h) => setSquare(sawShape(g.appid, w, h))} otherwise={<div className="ga-made"><div className="ga-title">{g.display_name}</div></div>} />
-      {p.tag && (
-        <div className="ga-tag">
+      {p.tag !== undefined && (
+        <div className={p.tag ? 'ga-tag' : 'ga-tag ga-round'}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14" /></svg>
           {p.tag}
         </div>

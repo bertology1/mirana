@@ -197,7 +197,7 @@ export async function latestAchievement(games: SteamGame[]): Promise<Earned | nu
   return latest;
 }
 
-export interface Achievements { earned: number; total: number; latest: { name: string; at: number } | null }
+export interface Achievements { earned: number; total: number }
 const known = new Map<number, Achievements | null>();
 export const keptAchievements = (appid: number): Achievements | null => known.get(appid) ?? null;
 /** #420: null for a game without achievements. The numbers are Steam's own where it gives them, as on its page for the game. */
@@ -209,8 +209,7 @@ export async function achievements(appid: number): Promise<Achievements | null> 
   const own = tryIt(() => w.appDetailsStore.GetAchievements(appid), null as any);
   const got = list.filter((a) => a?.bAchieved);
   const total = own?.nTotal || list.length;
-  const last = got.filter((a) => a.strName && a.rtUnlocked).sort((a, b) => b.rtUnlocked - a.rtUnlocked)[0];
-  const now = total ? { earned: Math.min(total, own?.nTotal ? own.nAchieved ?? got.length : got.length), total, latest: last ? { name: last.strName, at: last.rtUnlocked * 1000 } : null } : null;
+  const now = total ? { earned: Math.min(total, own?.nTotal ? own.nAchieved ?? got.length : got.length), total } : null;
   known.set(appid, now);
   return now;
 }
@@ -301,6 +300,21 @@ export function onGameClosed(callback: () => void): () => void {
     });
   } catch { /* the order is right again the next time Home opens */ }
   return () => { clearTimeout(timer); try { hook?.unregister?.(); } catch { /* already gone */ } };
+}
+
+/** Tells of every Steam game that starts or closes. Returns how to stop. */
+export function onGameLife(tell: (appid: number, runs: boolean) => void): () => void {
+  const hook = tryIt(() => steam().SteamClient.GameSessions.RegisterForAppLifetimeNotifications((e: any) => {
+    if (e?.unAppID > 0 && tryIt(() => isGame(steam().appStore.GetAppOverviewByAppID(e.unAppID)), false)) tell(e.unAppID, !!e.bRunning);
+  }), null as any);
+  return () => tryIt(() => hook?.unregister?.(), undefined);
+}
+/** Steam's own count of the minutes a game was played in all; the higher of its two places, as either can be behind. Null: not known. */
+export async function playtime(appid: number): Promise<number | null> {
+  const counts = [tryIt(() => { const g = steam().appStore.GetAppOverviewByAppID(appid); return g ? g.minutes_playtime_forever ?? 0 : null; }, null as any)];
+  try { counts.push((await steam().SteamClient.Apps.GetPlaytime(appid))?.nPlaytimeForever); } catch { /* the one above */ }
+  const known = counts.filter((n) => typeof n === 'number');
+  return known.length ? Math.max(...known) : null;
 }
 
 let lastStart = 0;

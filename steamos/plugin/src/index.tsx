@@ -9,6 +9,7 @@ import { Library, status as libraryStatus } from './Library';
 import { locked, type ScreenProps, type Watch } from './standIn';
 import { Panel, type ScreenSwitch } from './Panel';
 import { ourPages, type PageId } from './Rail';
+import { followSessions } from './sessions';
 import { settings, storage } from './settings';
 import { FOR_YOU, followSteam, gameRunning, missingParts } from './steam';
 import { removeStyle } from './style';
@@ -57,6 +58,7 @@ function replace(path: string, name: string, Ours: ComponentType<ScreenProps>, s
 
 export default definePlugin(() => {
   const unfollow = followSteam();
+  const unrecord = followSessions(gameRunning.get);
   const screens = [replace('/library/home', 'Home', Home, homeStatus), replace('/library', 'Library', Library, libraryStatus)];
   // For You has a page of its own, there while either of the others is ours.
   const forYou = new Health({ read: () => null, write() {} }, 'For You');
@@ -79,6 +81,7 @@ export default definePlugin(() => {
     onDismount() {
       clearTimeout(first);
       letGo();
+      unrecord();
       unfollow();
       forYou.unload();
       screens.forEach((s) => s.unload());

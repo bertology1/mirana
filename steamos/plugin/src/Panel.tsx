@@ -1,11 +1,12 @@
-import { newsReport } from './news';
 import { ButtonItem, PanelSection, PanelSectionRow, ToggleField } from '@decky/ui';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
 import { copy } from './clipboard';
 import { menuReport } from './gameMenu';
 import type { Health } from './health';
-import { barFound, failsLeft, makeFail, useSettings } from './parts';
+import { barFound, failsLeft, makeFail, useLive, useSettings } from './parts';
+import { newsReport } from './news';
+import { played, sessionsReport } from './sessions';
 import { LAYOUTS, settings } from './settings';
 import { downloadsReport, missingParts, panelReady } from './steam';
 import { addStyle } from './style';
@@ -84,6 +85,7 @@ function UpdateRows({ updates }: { updates: Updates }) {
 
 /** #389: the Game Atlas panel in Quick Access. */
 export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; forYou: Health; updates: Updates }) {
+  useLive(played); // the line for a bug report
   const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
   useSyncExternalStore(updates.subscribe, updates.get); // the report line
   const { motion, font, text, layout, square, hidden } = useSettings();
@@ -136,7 +138,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         </PanelSection>
       )}
       <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}
-        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; swipe: ${swipeReport()}; downloads: ${downloadsReport()}`}</>}
+        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; swipe: ${swipeReport()}; downloads: ${downloadsReport()}`}</>}
       </div></PanelSectionRow></PanelSection>
     </div>
   );
