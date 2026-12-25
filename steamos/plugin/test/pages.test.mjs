@@ -262,8 +262,9 @@ test("the last game's backdrop stays behind the Library while moving through it"
     plugin = await start();
     await openHome();
     await act(() => tiles()[1].focus());
-    await wait(600);
     const picture = () => $('.ga-picture:last-of-type img')?.getAttribute('src');
+    // In short steps: what happens during a wait is only drawn at its end, and the picture starts loading after that.
+    for (let i = 0; i < 100 && !/\/2\//.test(picture()); i++) await wait(20);
     const was = picture();
     assert.match(was, /\/2\//);
     await leaveHome();
