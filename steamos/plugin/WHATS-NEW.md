@@ -24,7 +24,13 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-Changed in this build:
+Fixed in this build, please try first:
+
+- **The Downloads icon.** Start two downloads and look at the sidebar on Home: within a few seconds the icon of the game that's downloading is
+  there with a 2 on it, also when the downloads were running before you opened Home. Pause: the sign is back, with the number. If the sign
+  doesn't change, open … › Decky › Game Atlas while they download and send us the line "For a bug report" at the bottom, from "downloads:" on.
+
+Changed in 0.3.22:
 
 - **No launch splash.** The test is over: Steam's own launch screen came up over ours, so you'd see two. The switch is gone from For testing.
   Start a game from Home, the Library and For You: only Steam's screen shows, and closing the game brings you back to the same game.

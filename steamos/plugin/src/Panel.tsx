@@ -6,7 +6,7 @@ import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { barFound, failsLeft, makeFail, useSettings } from './parts';
 import { LAYOUTS, settings } from './settings';
-import { missingParts, panelReady } from './steam';
+import { downloadsReport, missingParts, panelReady } from './steam';
 import { addStyle } from './style';
 import { swipeReport } from './swipe';
 import { BETA_LINK, type Updates } from './updates';
@@ -135,7 +135,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         </PanelSection>
       )}
       <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}
-        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; swipe: ${swipeReport()}`}</>}
+        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; swipe: ${swipeReport()}; downloads: ${downloadsReport()}`}</>}
       </div></PanelSectionRow></PanelSection>
     </div>
   );

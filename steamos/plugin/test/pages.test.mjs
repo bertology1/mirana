@@ -94,6 +94,24 @@ test('the Downloads badge counts what is downloading or queued, and is gone at z
   assert.equal(badge(), null);
 });
 
+test("without a list Steam's own statuses give the number and the icon", async () => {
+  const at = (appid, display_status) => app(appid, appid, { local_per_client_data: { installed: false, display_status } });
+  resetSteam([app(1, 1), at(2, 23), at(3, 7), at(4, 20)]); // queued, downloading, an update that isn't planned
+  Object.assign(window.appStore, { GetAppOverviewByAppID: (id) => ({ appid: id }), GetIconURLForApp: (g) => `/assets/${g.appid}/icon.jpg` });
+  plugin = await start();
+  await openHome();
+  const seen = () => [$('.ga-count')?.textContent ?? null, $('.ga-item[aria-label^="Downloads"] img')?.getAttribute('src').match(/\d+(?=\/icon)/)[0] ?? null];
+  assert.deepEqual(seen(), ['2', '3']);
+  await say('downloads', new Uint8Array(4)); // packed: nothing we can read
+  assert.deepEqual(seen(), ['2', '3']);
+  await say('loading', { update_appid: 2, update_state: 'Updating', paused: false });
+  assert.deepEqual(seen(), ['2', '2']);
+  await say('loading', { update_appid: 0, update_state: 'None', paused: false });
+  for (const g of window.appStore.allApps) g.local_per_client_data.display_status = 11;
+  await wait(2100);
+  assert.deepEqual(seen(), [null, null]);
+});
+
 test("our time and battery go while Steam's own header lies over them, whenever it comes (#416)", async () => {
   resetSteam(many(3));
   plugin = await start();

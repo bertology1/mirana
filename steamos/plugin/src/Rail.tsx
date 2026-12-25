@@ -1,6 +1,6 @@
 import { Focusable } from '@decky/ui';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { downloads, Live, loadPhoto, openForYou, openHome, openLibrary, openDownloads, openProfile, openStore, openSteamSettings, photo } from './steam';
+import { downloads, Live, loadPhoto, lookAtDownloads, openForYou, openHome, openLibrary, openDownloads, openProfile, openStore, openSteamSettings, photo } from './steam';
 import { arrive, leaveFor } from './swipe';
 
 export type PageId = 'home' | 'library' | 'foryou';
@@ -77,7 +77,12 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
   const ours = useSyncExternalStore(ourPages.subscribe, ourPages.get);
   const face = useSyncExternalStore(photo.subscribe, photo.get);
   const loading = useSyncExternalStore(downloads.subscribe, downloads.get);
-  useEffect(() => { loadPhoto(); }, []);
+  useEffect(() => {
+    loadPhoto();
+    lookAtDownloads(); // Steam doesn't tell when a game's status changes
+    const timer = setInterval(lookAtDownloads, 2000);
+    return () => clearInterval(timer);
+  }, []);
   const inRail = useRef(false);
   const content = useRef<HTMLDivElement>(null);
   const leaving = useRef<HTMLDivElement>(null);
