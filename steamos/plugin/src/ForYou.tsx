@@ -3,7 +3,7 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExterna
 import { Backdrop } from './Backdrop';
 import { hours, when, type SteamGame } from './games';
 import { askDevice, type Device } from './device';
-import { YourDevice } from './YourDevice';
+import { DeviceHealth, PowerByGame } from './YourDevice';
 import type { Health } from './health';
 import { useRested } from './Home';
 import { Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings, Veil } from './parts';
@@ -126,8 +126,9 @@ function Page({ health }: { health: Health }) {
           <div className="ga-few"><h1 className="ga-title">Not enough to go by yet</h1>
             <p>Suggestions show here once you've played {MIN_QUALIFYING} games for 2 hours or more, or marked them as favourites.</p></div>
         )}
+        {device && <DeviceHealth device={device} />}
         <Cards played={played} grab={!all.length} onFocused={up} />
-        <div ref={pages} className="ga-below">{device && <YourDevice device={device} onFocused={down} />}</div>
+        <div ref={pages} className="ga-below">{device && <PowerByGame device={device} onFocused={down} />}</div>
       </Focusable>
     </Root>
   );

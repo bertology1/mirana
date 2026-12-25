@@ -11,49 +11,51 @@ const Bar = ({ share }: { share: number }) => <div className="ga-progress"><i st
 function Figure({ name, value, more, share }: { name: string; value: ReactNode; more?: string | false; share?: number }) {
   return (
     <div className="ga-figure">
-      <span>{name}</span><b className="ga-title">{value}</b>{more && <p>{more}</p>}{share !== undefined && <Bar share={share} />}
+      <span>{name}</span><div><b className="ga-title">{value}</b>{more && <span>{more}</span>}</div>{share !== undefined && <Bar share={share} />}
     </div>
   );
 }
 const Room = ({ name, space }: { name: string; space: Space | null }) =>
-  space && <Figure name={name} value={`${size(space.free)} free`} more={`of ${size(space.total)}`} share={1 - space.free / space.total} />;
+  space && <Figure name={name} value={size(space.free)} more={`free of ${size(space.total)}`} share={1 - space.free / space.total} />;
 
-/** #425, #426: below the cards. Only the games take the focus; without any, their panel does, so the D-pad still gets here. */
-export function YourDevice({ device: d, onFocused }: { device: Device; onFocused(): void }) {
-  const games = d.games.flatMap((g) => { const game = gameNamed(g.appid); return game ? [{ ...g, game }] : []; }).slice(0, MOST);
-  const b = d.battery;
-  const heading = <><h2>Power by game</h2><p className="ga-soft-text">Whole device while playing, on battery, last 30 days</p></>;
+/** #426: on the first screen, beside why a game is suggested. To be read only. */
+export function DeviceHealth({ device: { battery: b, internal, sd } }: { device: Device }) {
+  if (!b?.health && !b?.cycles && !internal && !sd) return null;
+  const wh = (n: number) => +n.toFixed(b!.design! < 60 ? 1 : 0);
+  return (
+    <div className="ga-health" role="group" aria-label="Device health">
+      {b?.health && <Figure name="Battery health" value={`${Math.round(b.health * 100)}%`} share={b.health} more={!!b.full && !!b.design && `${wh(b.full)} of ${wh(b.design)} Wh`} />}
+      {b?.cycles && <Figure name="Charge cycles" value={b.cycles} />}
+      <Room name="Internal storage" space={internal} />
+      <Room name="SD card" space={sd} />
+    </div>
+  );
+}
+
+/** #425: below the cards. The games take the focus; without any, their panel does, so the D-pad still gets here. */
+export function PowerByGame({ device: { games: told, battery: b }, onFocused }: { device: Device; onFocused(): void }) {
+  const games = told.flatMap((g) => { const game = gameNamed(g.appid); return game ? [{ ...g, game }] : []; }).slice(0, MOST);
+  if (!b && !games.length) return null; // nothing to record
+  const note = <p className="ga-soft-text">Whole device while playing, on battery, last 30 days</p>;
   return (
     <div className="ga-device">
-      <h1 className="ga-title">Your device</h1>
-      <div className="ga-panels">
-        {games.length > 0 ? (
-          <Focusable className="ga-sheet" flow-children="column">
-            {heading}
-            {games.map((g) => (
-              <Press key={g.appid} game={g.game} className="ga-watts" label="Game page" onPress={() => openGamePage(g.game)} onFocused={onFocused}>
-                <div><span>{g.game.display_name}</span><span>{watts(g.watts)}</span>{b?.full && <span>{lasts(b.full, g.watts)}</span>}</div>
-                <Bar share={g.watts / games[0].watts} />
-              </Press>
-            ))}
-          </Focusable>
-        ) : (
-          <Press className="ga-sheet ga-empty-sheet" onPress={() => {}} onFocused={onFocused}>
-            {heading}
-            <p>{b ? 'Nothing here yet. Play a game on battery for 30 minutes in all, and it shows here.' : "This device doesn't report a battery, so there's nothing to record."}</p>
-          </Press>
-        )}
-        {(b?.health || b?.cycles || d.internal || d.sd) && (
-          <div className="ga-sheet">
-            <h2>Device health</h2>
-            {b?.health && <Figure name="Battery health" value={`${Math.round(b.health * 100)}%`} share={b.health}
-              more={!!b.full && !!b.design && `Holds ${+b.full.toFixed(b.design < 60 ? 1 : 0)} of its original ${+b.design.toFixed(b.design < 60 ? 1 : 0)} Wh`} />}
-            {b?.cycles && <Figure name="Charge cycles" value={b.cycles} more="Full charges so far" />}
-            <Room name="Internal storage" space={d.internal} />
-            <Room name="SD card" space={d.sd} />
-          </div>
-        )}
-      </div>
+      <h1 className="ga-title">Power by game</h1>
+      {games.length > 0 ? (
+        <Focusable className="ga-sheet" flow-children="column">
+          {note}
+          {games.map((g) => (
+            <Press key={g.appid} game={g.game} className="ga-watts" label="Game page" onPress={() => openGamePage(g.game)} onFocused={onFocused}>
+              <div><span>{g.game.display_name}</span><span>{watts(g.watts)}</span>{b?.full && <span>{lasts(b.full, g.watts)}</span>}</div>
+              <Bar share={g.watts / games[0].watts} />
+            </Press>
+          ))}
+        </Focusable>
+      ) : (
+        <Press className="ga-sheet ga-empty-sheet" onPress={() => {}} onFocused={onFocused}>
+          {note}
+          <p>Nothing here yet. Play a game on battery for 30 minutes in all, and it shows here.</p>
+        </Press>
+      )}
     </div>
   );
 }

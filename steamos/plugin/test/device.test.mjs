@@ -26,8 +26,9 @@ test('games by power and the state of the device; A opens the game page', async 
   await open();
   assert.deepEqual(text('.ga-watts'), ['Game 224 Wabout 3.1 h', 'Game 112 Wabout 6.3 h']); // 99 isn't known to Steam
   assert.deepEqual([...document.querySelectorAll('.ga-watts .ga-progress i')].map((e) => Math.round(parseFloat(e.style.width))), [100, 50]);
-  assert.deepEqual(text('.ga-figure'), ['Battery health94%Holds 75 of its original 80 Wh', 'Charge cycles112Full charges so far', 'Internal storage212 GB freeof 1 TB', 'SD card431 GB freeof 512 GB']);
-  assert.equal(document.querySelectorAll('.ga-figure [tabindex], .ga-figure[tabindex]').length, 0);
+  assert.deepEqual(text('.ga-figure'), ['Battery health94%75 of 80 Wh', 'Charge cycles112', 'Internal storage212 GBfree of 1 TB', 'SD card431 GBfree of 512 GB']);
+  assert.equal(document.querySelectorAll('.ga-health [tabindex], .ga-health[tabindex]').length, 0);
+  assert.ok(!$('.ga-below .ga-health')); // on the first screen
   assert.match(text('.ga-sheet')[0], /Whole device while playing, on battery, last 30 days/);
   await act(() => $('.ga-watts').focus());
   assert.ok($('.ga-watts').classList.contains('ga-on'));
@@ -39,14 +40,14 @@ test('games by power and the state of the device; A opens the game page', async 
 test('figures the device does not report are not there', async () => {
   told = { ...full, games: [], battery: { full: null, design: null, health: 0.9, cycles: null }, sd: null };
   await open();
-  assert.deepEqual(text('.ga-figure'), ['Battery health90%', 'Internal storage212 GB freeof 1 TB']);
+  assert.deepEqual(text('.ga-figure'), ['Battery health90%', 'Internal storage212 GBfree of 1 TB']);
   assert.match($('.ga-empty-sheet').textContent, /Nothing here yet/);
   assert.equal($('.ga-empty-sheet').tabIndex, 0); // the D-pad gets here
   told = { ...told, battery: null, internal: null };
   await stop(plugin);
   await open();
   assert.equal(document.querySelectorAll('.ga-figure').length, 0);
-  assert.match($('.ga-empty-sheet').textContent, /doesn't report a battery/);
+  assert.ok(!$('.ga-health') && !$('.ga-device'));
 });
 
 test('without an answer from the Python part the rest of For You is as before', async () => {
