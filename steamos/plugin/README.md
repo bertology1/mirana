@@ -15,8 +15,11 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
 - `src/games.ts` holds the rules: order, categories, what counts as beaten. `src/recommend.ts` holds
   For You's (#390); nothing about play leaves the device. `src/fonts.ts` is generated: Latin subsets of the
   Windows app's Bitcount and Inter files, as base64.
-- No Python part and no root. The only site it contacts is GitHub, to look for a newer version (`src/updates.ts`): at most
-  once a day by itself, never while a game runs. Decky does the installing, after asking.
+- `main.py` is the Python part, for what only the system can tell (#425, #426): the battery's readings and health, and free space. It reads
+  `/sys/class/power_supply`, on battery and while a game runs only, every 30 seconds, and keeps 30 days in Decky's settings folder for this
+  plugin (`power.json`). `src/device.ts` talks to it, `src/YourDevice.tsx` shows it. `src/sessions.ts` keeps the play time by day (#423).
+- No root. It contacts GitHub, to look for a newer version (`src/updates.ts`): at most once a day by itself, never while a game runs; Decky
+  does the installing, after asking. And Steam's public news (`src/news.ts`), with a game's number only.
 
 ```bash
 npm ci
@@ -25,7 +28,7 @@ npm run build
 npm test
 ```
 
-`npm test` runs the built plugin in a small stand-in for Steam (`test/steam.mjs`). It can't show how Steam's own controller
+`npm test` needs Python 3 too, for `main.py`. It runs the built plugin in a small stand-in for Steam (`test/steam.mjs`). It can't show how Steam's own controller
 focus behaves, or sleep and wake: only a device can.
 
 The "SteamOS plugin" workflow sets the version (`<major>.<minor>` from `package.json`, then the run number) and puts the

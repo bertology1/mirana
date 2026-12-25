@@ -24,7 +24,24 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build, all in the Stage Left layout (… › Decky › Game Atlas › Home layout); please try first:
+New in this build; please try first:
+
+- **For You, your device.** Open For You (the star) and press down from the cards at the bottom: the page moves to "Your device". Up goes back to the
+  cards, and B still goes Home.
+- **Device health**, on the right: battery health, charge cycles, and free space on the internal storage and the SD card. Compare the space with
+  Steam's Settings › Storage. A figure your device doesn't report isn't shown, so tell us which of them are missing.
+- **Power by game**, on the left, starts empty, with a line that says so. Play one game on battery for 30 minutes in all (more than one go is fine), then
+  open For You again: it's listed, with its average watts and how long a full charge lasts. Compare the watts with Steam's performance overlay (… ›
+  Performance, level 2 or higher) while you play. A on a game opens its page. Nothing is recorded on the charger, asleep, or without a game.
+- **Please send us** the part "power" of the line "For a bug report" (… › Decky › Game Atlas, at the bottom) after playing on battery for a minute or two.
+  It has what your battery tells and the last reading.
+- **Stage Left: game logos start level with the top of the tiles**, tall or wide, and so do names in text. Move through the games: the play time and
+  the text below stay where they are. Look for a logo that still sits lower than the tiles, and tell us which game.
+
+Not visible: the plugin now has a small Python part that reads the battery and the storage. It needs no root, does nothing while no game runs, and
+what it records stays on the device.
+
+New in 0.3.29, all in the Stage Left layout (… › Decky › Game Atlas › Home layout):
 
 - **Fewer words.** The two panels are gone. Under the game's description, now two lines at most, is one line with its latest update and how old it is
   (2d, 5mo), and one with a trophy, a bar and your achievements (18/40, the same numbers as on the game's page, X). A line with nothing to show isn't

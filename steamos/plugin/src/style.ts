@@ -79,6 +79,8 @@ export const css = `
 @keyframes ga-drift { from { transform: scale(1.02); } to { transform: scale(1.09) translate(-1.2%, -1%); } }
 
 .ga-home, .ga-foryou { position: absolute; inset: 0; }
+.ga-foryou { overflow: hidden auto; scrollbar-width: none; }
+.ga-foryou::-webkit-scrollbar { display: none; }
 .ga-root:has(.ga-wall) .ga-shade { opacity: .75; }
 .ga-wall { background: rgba(8,11,16,.3); }
 .ga-stage { background: rgba(8,11,16,.15); }
@@ -130,7 +132,10 @@ export const css = `
 .ga-name { --h: calc(var(--u) * 150 * (.7 + .3 * var(--t))); margin: 0; font: inherit; min-height: var(--h); display: flex; align-items: flex-end; max-width: 100%; }
 .ga-name img { display: block; width: auto; height: auto; max-width: min(100%, var(--u) * 640); max-height: var(--h); object-fit: contain; object-position: 0 100%;
   filter: drop-shadow(0 0 calc(var(--u) * 10) rgba(0,0,0,.6)); }
-.ga-stage .ga-name { --h: calc(var(--u) * 190); }
+.ga-stage .ga-name { --h: calc(var(--u) * 190 * (.8 + .2 * var(--t))); height: var(--h); align-items: flex-start; }
+.ga-stage .ga-name img { object-position: 0 0; object-view-box: var(--ink, none); }
+/* The letters, not their line, start level with the tiles. */
+.ga-stage .ga-name .ga-title { margin-top: -.2em; }
 .ga-strip .ga-name { --h: calc(var(--u) * 92); margin-bottom: calc(var(--u) * 10); }
 .ga-why .ga-name { --h: calc(var(--u) * 100); }
 .ga-facts { display: flex; min-width: 0; gap: 0 calc(var(--u) * 32); color: #e3e8ee; }
@@ -187,6 +192,31 @@ export const css = `
 .ga-bar > i { grid-column: 1 / 3; }
 .ga-bar i { display: block; height: calc(var(--u) * 8); border-radius: 99px; background: #2a3342; }
 .ga-bar i i { background: #7fbee6; }
+/* The second screen of For You; the end of the cards stays in sight above it. */
+.ga-below { position: absolute; left: 0; right: 0; top: calc(100% - var(--u) * 116); }
+.ga-device { position: relative; height: 100vh; box-sizing: border-box; padding: calc(var(--u) * 136) calc(var(--u) * 64) calc(var(--foot) + var(--u) * 56) calc(var(--u) * 240); display: flex; flex-direction: column; gap: calc(var(--u) * 48);
+  --s: calc(.5 + .5 * var(--t)); }
+.ga-device > .ga-title { font-size: calc(var(--u) * 64); line-height: 1; flex: none; }
+.ga-panels { flex: 1 1 0; min-height: 0; display: flex; align-items: flex-start; gap: calc(var(--u) * 24); }
+.ga-sheet { flex: 608 1 0; min-width: 0; max-height: 100%; background: rgba(20,26,34,.9); border-radius: calc(var(--u) * 14); padding: calc(var(--u) * 24) calc(var(--u) * 32); box-sizing: border-box; outline: none;
+  display: flex; flex-direction: column; font-size: calc(var(--u) * 28 * var(--s)); line-height: 1.25; }
+.ga-sheet:first-child { flex-grow: 1000; }
+.ga-sheet h2 { font: inherit; font-size: calc(var(--u) * 32 * var(--s)); margin: 0; color: #c9d2dc; }
+.ga-sheet p { margin: 0; }
+.ga-sheet .ga-progress { flex: none !important; height: calc(var(--u) * 12); border-radius: calc(var(--u) * 6); }
+.ga-empty-sheet { gap: calc(var(--u) * 12); }
+.ga-empty-sheet.ga-on, .ga-watts.ga-on { box-shadow: 0 0 0 max(2px, var(--u) * 4) #fff; }
+.ga-watts { flex: none; margin: calc(var(--u) * 8) calc(var(--u) * -20) 0; padding: calc(var(--u) * 18) calc(var(--u) * 24); border-radius: calc(var(--u) * 14); outline: none; font-size: calc(var(--u) * 32 * var(--s)); }
+p + .ga-watts { margin-top: calc(var(--u) * 18); }
+.ga-watts.ga-on { background: rgba(244,247,250,.08); }
+.ga-watts > div:first-child { display: flex; gap: calc(var(--u) * 32); margin-bottom: calc(var(--u) * 14); white-space: nowrap; }
+.ga-watts span { flex: none; min-width: 4em; text-align: right; }
+.ga-watts span:first-child { flex: 1 1 0; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; }
+.ga-watts span:nth-child(3) { min-width: 7.5em; color: #e3e8ee; }
+.ga-figure { flex: none; margin-top: calc(var(--u) * (32 - 16 * var(--s))); color: #e3e8ee; white-space: nowrap; }
+.ga-figure > span { color: #aeb9c6; display: block; }
+.ga-figure .ga-title { display: block; font-size: calc(var(--u) * 44 * var(--s)); line-height: 1.25; color: #f4f7fa; }
+.ga-figure .ga-progress { margin-top: calc(var(--u) * 10); }
 @media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-art, .ga-picture { animation: none; } }
 `;
 

@@ -2,6 +2,7 @@ import { definePlugin, routerHook } from '@decky/api';
 import { isValidElement, type ComponentType } from 'react';
 import pkg from '../package.json';
 import { keepDetails } from './details';
+import { followPlaying } from './device';
 import { ForYou } from './ForYou';
 import { Health } from './health';
 import { Home, status as homeStatus } from './Home';
@@ -59,6 +60,7 @@ function replace(path: string, name: string, Ours: ComponentType<ScreenProps>, s
 export default definePlugin(() => {
   const unfollow = followSteam();
   const unrecord = followSessions(gameRunning.get);
+  const untell = followPlaying();
   const screens = [replace('/library/home', 'Home', Home, homeStatus), replace('/library', 'Library', Library, libraryStatus)];
   // For You has a page of its own, there while either of the others is ours.
   const forYou = new Health({ read: () => null, write() {} }, 'For You');
@@ -82,6 +84,7 @@ export default definePlugin(() => {
       clearTimeout(first);
       letGo();
       unrecord();
+      untell();
       unfollow();
       forYou.unload();
       screens.forEach((s) => s.unload());

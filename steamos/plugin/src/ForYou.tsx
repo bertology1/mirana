@@ -1,7 +1,9 @@
 import { Focusable } from '@decky/ui';
-import { memo, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Backdrop } from './Backdrop';
 import { hours, when, type SteamGame } from './games';
+import { askDevice, type Device } from './device';
+import { YourDevice } from './YourDevice';
 import type { Health } from './health';
 import { useRested } from './Home';
 import { Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings, Veil } from './parts';
@@ -50,7 +52,7 @@ function Suggestions({ all, onPicked }: { all: Suggestion[]; onPicked(g: SteamGa
   );
 }
 
-function Cards({ played, grab }: { played: Played; grab: boolean }) {
+function Cards({ played, grab, onFocused }: { played: Played; grab: boolean; onFocused(): void }) {
   const [earned, setEarned] = useState<Earned | null | undefined>(undefined); // undefined: still asking Steam
   const again = useMemo(() => pickUpAgain(played), [played]);
   const most = useMemo(() => mostPlayed(played.games), [played]);
@@ -63,13 +65,13 @@ function Cards({ played, grab }: { played: Played; grab: boolean }) {
   const top = most[0]?.minutes_playtime_last_two_weeks ?? 1;
   const cards = [
     again && (
-      <Press key="again" game={again} className="ga-card" label="Play" grab={grab} onPress={() => play(again)} onX={() => openGamePage(again)}>
+      <Press key="again" game={again} className="ga-card" label="Play" grab={grab} onFocused={onFocused} onPress={() => play(again)} onX={() => openGamePage(again)}>
         <h2>Pick up again</h2><div className="ga-title">{again.display_name}</div>
         <p>{hours(again.minutes_playtime_forever ?? 0)} played, last {when(again.rt_last_time_played! * 1000)}</p>
       </Press>
     ),
     most.length > 0 && (
-      <Press key="most" game={most[0]} className="ga-card" label="Game page" grab={grab && !again} onPress={() => openGamePage(most[0])}>
+      <Press key="most" game={most[0]} className="ga-card" label="Game page" grab={grab && !again} onFocused={onFocused} onPress={() => openGamePage(most[0])}>
         <h2>Most played, last 2 weeks</h2>
         {most.map((g) => (
           <div key={g.appid} className="ga-bar">
@@ -80,14 +82,14 @@ function Cards({ played, grab }: { played: Played; grab: boolean }) {
       </Press>
     ),
     earned && (
-      <Press key="earned" game={earned.game} className="ga-card" label="Game page" grab={grab && !again && !most.length} onPress={() => openGamePage(earned.game)}>
+      <Press key="earned" game={earned.game} className="ga-card" label="Game page" grab={grab && !again && !most.length} onFocused={onFocused} onPress={() => openGamePage(earned.game)}>
         <h2>Latest achievement</h2><div className="ga-title">{earned.name}</div>
         <p>{earned.game.display_name}, {when(earned.at)}</p>
       </Press>
     ),
   ].filter(Boolean);
   // Nothing at all to show: there's still something to focus, and a way on.
-  if (!cards.length && grab && earned === null) return <div className="ga-cards"><Press className="ga-button" label="Open" grab onPress={openLibrary}>Open Library</Press></div>;
+  if (!cards.length && grab && earned === null) return <div className="ga-cards"><Press className="ga-button" label="Open" grab onFocused={onFocused} onPress={openLibrary}>Open Library</Press></div>;
   if (!cards.length) return null;
   return <Focusable className="ga-cards" flow-children="row">{cards}</Focusable>;
 }
@@ -101,16 +103,31 @@ function Page({ health }: { health: Health }) {
   const all = useMemo(() => suggest(played), [played]);
   const [picked, setPicked] = useState<SteamGame | null>(null);
   const rested = useRested(picked);
+  const [device, setDevice] = useState<Device | null>(null);
+  useEffect(() => {
+    let here = true;
+    void askDevice().then((d) => { if (here) setDevice(d); });
+    return () => { here = false; };
+  }, [again]);
+  // The page is two screens: the suggestions, and the device below them.
+  const pages = useRef<HTMLDivElement>(null);
+  const [up, down] = useMemo(() => [false, true].map((low) => () => {
+    const all = pages.current?.parentElement;
+    const to = low ? pages.current!.offsetTop : 0;
+    if (all && Math.abs(all.scrollTop - to) > 1) all.scrollTo?.({ top: to, behavior: 'smooth' });
+  }), []);
+  const pick = useCallback((g: SteamGame) => { setPicked(g); up(); }, []);
   const few = qualifying(played).length < MIN_QUALIFYING;
   return (
     <Root health={health} page="foryou" behind={rested && all.length > 0 && <Backdrop game={rested} />}>
       <Focusable className="ga-foryou" flow-children="column" onCancelButton={() => goTo('foryou', 'home')} onCancelActionDescription="Home">
-        {all.length > 0 && <Suggestions key={all.map((s) => s.game.appid).join()} all={all} onPicked={setPicked} />}
+        {all.length > 0 && <Suggestions key={all.map((s) => s.game.appid).join()} all={all} onPicked={pick} />}
         {few && (
           <div className="ga-few"><h1 className="ga-title">Not enough to go by yet</h1>
             <p>Suggestions show here once you've played {MIN_QUALIFYING} games for 2 hours or more, or marked them as favourites.</p></div>
         )}
-        <Cards played={played} grab={!all.length} />
+        <Cards played={played} grab={!all.length} onFocused={up} />
+        <div ref={pages} className="ga-below">{device && <YourDevice device={device} onFocused={down} />}</div>
       </Focusable>
     </Root>
   );

@@ -302,6 +302,10 @@ export function onGameClosed(callback: () => void): () => void {
   return () => { clearTimeout(timer); try { hook?.unregister?.(); } catch { /* already gone */ } };
 }
 
+/** The Steam game that runs already, for when this plugin is loaded during one; else 0. */
+export const runningGame = (): number => tryIt(() => { const g = steam().SteamUIStore.MainRunningApp; return g && isGame(g) ? g.appid : 0; }, 0);
+/** A game Steam knows, installed or not. */
+export const gameNamed = (appid: number): SteamGame | null => tryIt(() => { const g = steam().appStore.GetAppOverviewByAppID(appid); return g?.display_name ? g : null; }, null as any);
 /** Tells of every Steam game that starts or closes. Returns how to stop. */
 export function onGameLife(tell: (appid: number, runs: boolean) => void): () => void {
   const hook = tryIt(() => steam().SteamClient.GameSessions.RegisterForAppLifetimeNotifications((e: any) => {

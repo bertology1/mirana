@@ -95,6 +95,7 @@ window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIIn
   connect: () => ({
     _version: 3,
     fetchNoCors: (url) => steam.deckyFetch(url),
+    call: async (name, ...args) => { if (!steam.backend) throw new Error('no Python part'); return steam.backend(name, ...args); },
     routerHook: {
       addRoute: (path, c) => { routes.set(path, c); }, removeRoute: (path) => { routes.delete(path); },
       addPatch: (path, p) => { patches.get(path).add(p); draw(); return p; },

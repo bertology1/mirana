@@ -2,6 +2,7 @@ import { ButtonItem, PanelSection, PanelSectionRow, ToggleField } from '@decky/u
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
 import { copy } from './clipboard';
+import { askDevice, deviceReport } from './device';
 import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { barFound, failsLeft, makeFail, useLive, useSettings } from './parts';
@@ -86,6 +87,8 @@ function UpdateRows({ updates }: { updates: Updates }) {
 /** #389: the Game Atlas panel in Quick Access. */
 export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; forYou: Health; updates: Updates }) {
   useLive(played); // the line for a bug report
+  const [, asked] = useState(0);
+  useEffect(() => { void askDevice().then(() => asked(1)); }, []);
   const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
   useSyncExternalStore(updates.subscribe, updates.get); // the report line
   const { motion, font, text, layout, square, hidden } = useSettings();
@@ -138,7 +141,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         </PanelSection>
       )}
       <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}
-        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; swipe: ${swipeReport()}; downloads: ${downloadsReport()}`}</>}
+        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; downloads: ${downloadsReport()}`}</>}
       </div></PanelSectionRow></PanelSection>
     </div>
   );

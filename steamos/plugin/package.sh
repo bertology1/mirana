@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rm -rf out
 mkdir -p out/GameAtlas/dist out/GameAtlas/licenses
-cp plugin.json package.json LICENSE README.md THIRD-PARTY.md WHATS-NEW.md out/GameAtlas/
+cp main.py plugin.json package.json LICENSE README.md THIRD-PARTY.md WHATS-NEW.md out/GameAtlas/
 cp dist/index.js out/GameAtlas/dist/
 cp node_modules/@decky/api/LICENSE out/GameAtlas/licenses/decky-api.txt
 fonts=../../src/GameAtlas.App/Assets/Fonts
