@@ -75,6 +75,19 @@ test('the Downloads badge counts what is downloading or queued, and is gone at z
   await say('downloads', true, [at(0, { active: true }), at(1), at(-1), at(-1, { completed: true })]);
   assert.equal(badge(), '2');
   assert.equal($('.ga-item[aria-label="Downloads, 2"]').dataset.a, 'Open Downloads');
+  // The one downloading shows its own icon; the sign is back when its picture fails, it's paused, or nothing is left.
+  const picture = () => $('.ga-item[aria-label^="Downloads"] img')?.getAttribute('src') ?? null;
+  Object.assign(window.appStore, { GetAppOverviewByAppID: (id) => ({ appid: id }), GetIconURLForApp: (g) => `/assets/${g.appid}/icon.jpg` });
+  await say('downloads', true, [at(1), at(0, { appid: 2, active: true })]);
+  assert.equal(picture(), 'https://steamloopback.host/assets/2/icon.jpg');
+  assert.equal(badge(), '2');
+  for (let i = 0; i < 5 && picture(); i++) await act(() => $('.ga-item[aria-label^="Downloads"] img').dispatchEvent(new window.Event('error')));
+  assert.equal(picture(), null);
+  assert.ok($('.ga-item[aria-label^="Downloads"] svg'));
+  await say('downloads', true, [at(0, { appid: 3, active: true })]);
+  assert.match(picture(), /\/3\/icon/);
+  await say('downloads', false, [at(0, { appid: 3, active: true, paused: true })]);
+  assert.deepEqual([picture(), badge()], [null, '1']);
   await say('downloads', false, [at(-1, { completed: true })]);
   assert.equal(badge(), null);
   await say('downloads', false, undefined);

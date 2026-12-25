@@ -1,6 +1,6 @@
 import { Focusable } from '@decky/ui';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { Live, loadPhoto, openForYou, openHome, openLibrary, openDownloads, openProfile, openStore, openSteamSettings, photo, waitingDownloads } from './steam';
+import { downloads, Live, loadPhoto, openForYou, openHome, openLibrary, openDownloads, openProfile, openStore, openSteamSettings, photo } from './steam';
 import { arrive, leaveFor } from './swipe';
 
 export type PageId = 'home' | 'library' | 'foryou';
@@ -30,7 +30,7 @@ const PAGES: { id: PageId; name: string; open(): void }[] = [
   { id: 'foryou', name: 'For You', open: openForYou },
 ];
 
-/** The player's photo; the drawn figure until there's one, or when none loads. */
+/** A picture in place of a sign, such as the player's photo; the drawn sign until there's one, or when none loads. */
 function Photo({ urls, otherwise }: { urls: readonly string[]; otherwise: ReactNode }) {
   const [at, setAt] = useState(0);
   return at < urls.length ? <img className="ga-photo" src={urls[at]} alt="" onError={() => setAt(at + 1)} /> : otherwise;
@@ -76,7 +76,7 @@ function Item({ icon, name, urls, now, count = 0, onFocused, onPress }: {
 export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: EventTarget | null): void; children: ReactNode }) {
   const ours = useSyncExternalStore(ourPages.subscribe, ourPages.get);
   const face = useSyncExternalStore(photo.subscribe, photo.get);
-  const waiting = useSyncExternalStore(waitingDownloads.subscribe, waitingDownloads.get);
+  const loading = useSyncExternalStore(downloads.subscribe, downloads.get);
   useEffect(() => { loadPhoto(); }, []);
   const inRail = useRef(false);
   const content = useRef<HTMLDivElement>(null);
@@ -130,7 +130,7 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
         ))}
         <div className="ga-divider" />
         <Item icon="store" name="Store" onFocused={inside} onPress={openStore} />
-        <Item icon="downloads" name="Downloads" count={waiting} onFocused={inside} onPress={openDownloads} />
+        <Item icon="downloads" name="Downloads" urls={loading.icon} count={loading.count} onFocused={inside} onPress={openDownloads} />
         <div className="ga-space" />
         <Item icon="settings" name="Settings" onFocused={inside} onPress={openSteamSettings} />
         <Item icon="profile" name="Profile" urls={face} onFocused={inside} onPress={openProfile} />

@@ -24,7 +24,13 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-Fixed in this build, please try first:
+New in this build:
+
+- **Downloads shows the game.** Start two downloads and look at the sidebar on Home: in place of the download sign is the icon of the game
+  that's downloading, with the number of downloads, the one downloading and those queued. When the next one starts, its icon takes over. Pause
+  it: the download sign is back, still with the number. When all are done, only the sign is left.
+
+Fixed in 0.3.20:
 
 - **Steam's time over ours.** Lock the device and unlock it on Home: while Steam's own bar shows at the top, our network, battery and time are
   gone; when Steam's goes, ours come back. Never both on top of each other, no flicker. Try it on the Library and For You too, after sleep, and
@@ -38,7 +44,7 @@ Fixed in this build, please try first:
      **If it covers a question, press B, turn the switch off and tell us which one: then we drop the splash.**
   3. A game with its own launcher, and one that fails to start (such as online only in flight mode).
 
-New in this build:
+New in 0.3.20:
 
 - **The selected game stands out.** On Home the other games are darker. Go along the tiles in all four layouts, and with square artwork: the
   light goes with the focus, smoothly. Go to the sidebar: all games are dark. The Library and For You stay fully lit. Tell us if dark covers

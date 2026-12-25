@@ -67,8 +67,10 @@ export function followSteam(): () => void {
     gameRunning.set(running.size > 0);
   }));
   follow(() => c?.Downloads?.RegisterForDownloadItems?.((_: boolean, items: any) => {
-    const n = [...(items ?? [])].filter((i) => i && !i.completed && (i.active || i.queue_index >= 0)).length;
-    if (n !== waitingDownloads.get()) waitingDownloads.set(n);
+    const waiting = [...(items ?? [])].filter((i) => i && !i.completed && (i.active || i.queue_index >= 0));
+    const busy = waiting.find((i) => i.active && !i.paused);
+    const now = { count: waiting.length, icon: busy ? icons(busy.appid) : [] };
+    if (JSON.stringify(now) !== JSON.stringify(downloads.get())) downloads.set(now);
   }));
   follow(() => c?.System?.RegisterForBatteryStateChanges?.((b: any) => {
     const onPower = b?.eACState === 2 || b?.eACState === 3;
@@ -212,6 +214,12 @@ export function posters(g: SteamGame): string[] {
   ]);
 }
 
+/** A game's small square icon, or else its poster. Also for what isn't a game, such as Proton. */
+function icons(appid: number): string[] {
+  const g = tryIt(() => steam().appStore.GetAppOverviewByAppID(appid), null as any);
+  return g ? addresses([() => steam().appStore.GetIconURLForApp?.(g), () => (g.icon_hash ? `/assets/${appid}/${g.icon_hash}.jpg` : ''), () => posters(g)]) : [];
+}
+
 /** Wide pictures for behind Home, from this device only: Steam's last address is on the web. */
 export function heroes(g: SteamGame): string[] {
   return addresses([
@@ -335,7 +343,7 @@ export const openSteamSettings = (): void => openSteam('Settings', '/settings');
 export const openDownloads = (): void => openSteam('Downloads', '/downloads');
 export const openStore = (): void => Navigation.NavigateToSteamWeb?.('https://store.steampowered.com/');
 /** Downloading or in the queue. What's only planned for later has no place in the queue. */
-export const waitingDownloads = new Live(0);
+export const downloads = new Live<{ count: number; /** Addresses to try for the icon of the one downloading now. */ icon: readonly string[] }>({ count: 0, icon: [] });
 /** The player's Steam profile. Steam knows who "my" is. */
 export const openProfile = (): void => Navigation.NavigateToSteamWeb?.('https://steamcommunity.com/my/profile');
 
