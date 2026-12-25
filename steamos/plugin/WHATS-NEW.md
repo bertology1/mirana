@@ -24,7 +24,16 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-Fixed in this build, please try first:
+Changed in this build, please try first:
+
+- **The black fog is gone.** There is no smoke or dark band at the bottom any more, on any page. The backdrop runs on to the bottom edge of the
+  screen, behind Steam's button names. Look at Home in all four layouts, the Library and For You; then go to Steam's Settings and back, open a
+  game's page and back, and put the device to sleep and wake it: it looks the same every time. The names of the buttons can still be read.
+  Tiles in the Library, Wall of Fame and Stage Left still fade out just above the button names; that's the tiles themselves, not a dark layer.
+- **Coming back from Settings.** Steam's own bar could turn black after Settings and stay so. If a black strip is there now, open … › Decky ›
+  Game Atlas right then and send us the line "For a bug report" at the bottom, the part "bottom bar".
+
+Fixed in 0.3.26:
 
 - **Black smoke after waking.** On Home, put the device to sleep and wake it, with and without a lock screen, a few times: the page still runs
   on behind Steam's button names, as before. Give it up to five seconds. The same on the Library and For You, and after a game. If it's black

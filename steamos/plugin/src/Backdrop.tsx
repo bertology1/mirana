@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ATLAS, matrix, pairFor, type Pair } from './duotone';
 import type { SteamGame } from './games';
 import { useLive, useSettings } from './parts';
-import { smoke } from './smoke';
 import { gameRunning, heroes, pluggedIn, posters } from './steam';
 
 interface Art { appid: number; url: string; colours: string; poster: boolean; /** Was already behind the page before this one. */ there?: boolean }
@@ -10,7 +9,7 @@ interface Art { appid: number; url: string; colours: string; poster: boolean; /*
 /** What was behind our last page and how far it had drifted, so the next page goes on from there. */
 let kept: { game: SteamGame; art: Art | null; times: (number | null)[] } | null = null;
 export const lastShown = (): SteamGame | null => kept?.game ?? null;
-const drifts = (el: HTMLElement) => ['.ga-art', '.ga-smoke i'].map((q) => el.querySelector<HTMLElement>(q)?.getAnimations?.()[0]);
+const drifts = (el: HTMLElement) => [el.querySelector<HTMLElement>('.ga-art')?.getAnimations?.()[0]];
 
 /** The first of these that loads. */
 function load(page: Window, urls: string[]): Promise<HTMLImageElement | null> {
@@ -56,8 +55,8 @@ function grainTile(doc: Document): string {
 
 /**
  * The Windows app's backdrop: the game's wide picture in two of its own colours, a little out of focus and with film grain, or its poster
- * blurred when it has none; shaded behind the text, and running into Steam's bottom bar through a band of smoke. The picture and the
- * smoke drift when plugged in, and stand still where they are otherwise. Only the drift is work for the GPU: the rest is drawn once.
+ * blurred when it has none; shaded behind the text, and running on under Steam's bottom bar. The picture
+ * drifts when plugged in, and stands still where it is otherwise. Only the drift is work for the GPU: the rest is drawn once.
  */
 export function Backdrop({ game, still }: { game: SteamGame; /** Dimmed, and nothing moves: behind the Library. */ still?: boolean }) {
   const { motion } = useSettings();
@@ -104,8 +103,6 @@ export function Backdrop({ game, still }: { game: SteamGame; /** Dimmed, and not
         {specks && arts.length > 0 && <div className="ga-grain" style={{ backgroundImage: `url(${specks})` }} />}
       </div>
       <div className="ga-shade" />
-      <div className="ga-fade" />
-      <div className="ga-smoke"><i style={{ maskImage: `url(${smoke})`, WebkitMaskImage: `url(${smoke})` }} /></div>
     </div>
   );
 }

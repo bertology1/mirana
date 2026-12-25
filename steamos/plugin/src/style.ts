@@ -58,8 +58,7 @@ export const css = `
 .ga-button.ga-main { background: #f4f7fa; color: #0b0f14; font-weight: 700; padding: calc(var(--u) * 10) calc(var(--u) * 44); }
 .ga-button.ga-on, .ga-chip.ga-on { box-shadow: 0 0 0 2px #10131c, 0 0 0 max(4px, var(--u) * 7) #fff; }
 
-.ga-foot { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--foot) + 2px); background: var(--bar); }
-.ga-back { position: absolute; inset: 0 0 var(--foot); overflow: hidden; }
+.ga-back { position: absolute; inset: 0; overflow: hidden; }
 .ga-art, .ga-picture, .ga-grain, .ga-shade { position: absolute; inset: 0; }
 .ga-art { transform: scale(1.02); will-change: transform; animation: ga-drift 36s ease-in-out infinite alternate paused; }
 .ga-picture { --blur: calc(var(--u) * 3.3); animation: ga-in .45s ease-out; }
@@ -70,24 +69,12 @@ export const css = `
 .ga-shade { background: radial-gradient(62% 80% at 70% 46%, transparent 40%, rgba(0,0,0,.6)),
   linear-gradient(180deg, rgba(4,5,7,.6), rgba(4,5,7,.55) 12%, rgba(4,5,7,.47) 27%, rgba(4,5,7,.36) 37%, rgba(4,5,7,.22) 45%, rgba(4,5,7,.09) 53%, rgba(4,5,7,0) 60%),
   linear-gradient(90deg, rgba(11,15,20,.98), rgba(11,15,20,.96) 33%, rgba(11,15,20,.7) 44%, rgba(11,15,20,.2) 58%, rgba(11,15,20,0) 70%); }
-.ga-fade { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 130); }
-.ga-fade, .ga-wall::after, .ga-stage::after, .ga-lib::after { background: var(--bar); -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,0.000) 0%, rgba(0,0,0,0.009) 10%, rgba(0,0,0,0.058) 20%, rgba(0,0,0,0.163) 30%, rgba(0,0,0,0.317) 40%, rgba(0,0,0,0.500) 50%, rgba(0,0,0,0.683) 60%, rgba(0,0,0,0.837) 70%, rgba(0,0,0,0.942) 80%, rgba(0,0,0,0.991) 90%, rgba(0,0,0,1.000) 100%); mask-image: linear-gradient(180deg, rgba(0,0,0,0.000) 0%, rgba(0,0,0,0.009) 10%, rgba(0,0,0,0.058) 20%, rgba(0,0,0,0.163) 30%, rgba(0,0,0,0.317) 40%, rgba(0,0,0,0.500) 50%, rgba(0,0,0,0.683) 60%, rgba(0,0,0,0.837) 70%, rgba(0,0,0,0.942) 80%, rgba(0,0,0,0.991) 90%, rgba(0,0,0,1.000) 100%); }
-.ga-wall::after, .ga-stage::after, .ga-lib::after { content: ''; position: absolute; left: 0; right: 0; bottom: var(--foot); height: calc(var(--u) * 90); z-index: 1; pointer-events: none; }
-.ga-smoke { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--u) * 140); overflow: hidden; }
-.ga-smoke i { --tile: calc(var(--u) * 2000); position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% + var(--tile)); background: var(--bar); will-change: transform;
-  -webkit-mask-size: var(--tile) 100%; mask-size: var(--tile) 100%; -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x; animation: ga-smoke 40s linear infinite paused; }
-.ga-moving .ga-art, .ga-moving .ga-smoke i { animation-play-state: running; }
-.ga-clear { --bar: #101218; }
-.ga-clear .ga-foot, .ga-clear .ga-wall::after, .ga-clear .ga-stage::after, .ga-clear .ga-lib::after { display: none; }
-.ga-clear .ga-back { bottom: 0; }
-.ga-clear .ga-fade { height: calc(var(--u) * 260); opacity: .8; }
-.ga-clear .ga-smoke { opacity: .6; }
+.ga-moving .ga-art { animation-play-state: running; }
 .ga-still::after { content: ''; position: absolute; inset: 0; background: rgba(8,11,16,.55); }
 .ga-picture.ga-there { animation: none; }
-.ga-clear .ga-grid { -webkit-mask-image: linear-gradient(0deg, transparent, #000 calc(var(--u) * 70)); mask-image: linear-gradient(0deg, transparent, #000 calc(var(--u) * 70)); }
+.ga-grid { -webkit-mask-image: linear-gradient(0deg, transparent, #000 calc(var(--u) * 70)); mask-image: linear-gradient(0deg, transparent, #000 calc(var(--u) * 70)); }
 [data-ga-clear], [data-ga-clear]::before, [data-ga-clear]::after { background: transparent !important; box-shadow: none !important; border-color: transparent !important; outline-color: transparent !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-@keyframes ga-smoke { to { transform: translateX(calc(var(--tile) * -1)); } }
 @keyframes ga-in { from { opacity: 0; } }
 @keyframes ga-drift { from { transform: scale(1.02); } to { transform: scale(1.09) translate(-1.2%, -1%); } }
 
@@ -175,7 +162,7 @@ export const css = `
 .ga-bar > i { grid-column: 1 / 3; }
 .ga-bar i { display: block; height: calc(var(--u) * 8); border-radius: 99px; background: #2a3342; }
 .ga-bar i i { background: #7fbee6; }
-@media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-art, .ga-picture, .ga-smoke i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-art, .ga-picture { animation: none; } }
 `;
 
 const ID = 'game-atlas-style';
@@ -307,6 +294,7 @@ export function findBar(root: HTMLElement): Bar | null {
       const set = (v?: string) => !!v && v !== 'none';
       return parseFloat(s.borderTopWidth) > 0 || parseFloat(s.borderBottomWidth) > 0 || set(s.boxShadow) || set(s.backdropFilter) || set((s as any).webkitBackdropFilter);
     });
+    // What reaches below the window isn't the bar: a list's row, or a page of Steam's that's on its way out.
     const edges: Element[] = [];
     let bar: Bar | null = null; // the last one found is on top
     const parts: Element[] = [];
@@ -315,7 +303,7 @@ export function findBar(root: HTMLElement): Bar | null {
     for (const el of page.body.getElementsByTagName('*')) {
       if (root.contains(el)) continue;
       const at = el.getBoundingClientRect();
-      if (at.top < height * 0.85 || at.top > height || at.width < width * 0.85) continue;
+      if (at.top < height * 0.85 || at.bottom > height + 2 || at.width < width * 0.85) continue;
       const colour = colourOf(el, '::after') ?? colourOf(el, '::before') ?? colourOf(el);
       // #402: thin lines and edges at the top of the bar, which stay to be seen when only its colour goes.
       if (at.height < 8 || at.bottom < height - 2 || !colour) { if (colour ? at.height > 0 : hasEdge(el)) edges.push(el); continue; }

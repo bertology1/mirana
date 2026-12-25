@@ -43,21 +43,16 @@ export function Root({ health, page, behind, onSame, children }: {
   // Steam's bottom bar may not be drawn yet when we are, and it can be drawn anew. Before the first paint, so it doesn't flash between our pages.
   useLayoutEffect(() => {
     const page = el.current!.ownerDocument;
-    let doubt = true; // a page's first look counts at once
     // What was found and made see-through stays as it is; a further part of the bar can still turn up.
     const look = () => {
       if (page.visibilityState === 'hidden' || !el.current) return;
       const b = findBar(el.current);
-      // Steam draws its bar anew, such as on waking, and on the way it can be missing or out of place: that alone changes nothing.
-      const worse = lastBar.clear && (b ? !b.clear : !barIsClear(page));
-      if (worse && !doubt) { doubt = true; return; }
-      doubt = false;
       if (b) setBar(lastBar = b);
-      else if (worse) setBar(lastBar = { ...lastBar, clear: false });
+      else if (!barIsClear(page)) lastBar = { ...lastBar, clear: false }; // for a bug report
     };
     look();
     // Never given up: whatever went wrong once, the next look puts it right.
-    const watch = setInterval(() => { if (!lastBar.clear || doubt || !barIsClear(page)) look(); }, 2000);
+    const watch = setInterval(() => { if (!barIsClear(page)) look(); }, 2000);
     const timers = [600, 2500].map((ms) => setTimeout(look, ms));
     const unwatch = watchSteamPage(el.current!, look, () => !barIsClear(page));
     return () => { timers.forEach(clearTimeout); clearInterval(watch); unwatch(); restoreBar(page); };
@@ -68,10 +63,9 @@ export function Root({ health, page, behind, onSame, children }: {
     const timer = setTimeout(() => health.settled(), SETTLED_MS);
     return () => { clearTimeout(timer); health.left(); };
   }, []);
-  const names = ['ga-root', font === 'bitcount' && 'ga-bitcount', text > 100 && 'ga-big', bar.clear && 'ga-clear'].filter(Boolean).join(' ');
+  const names = ['ga-root', font === 'bitcount' && 'ga-bitcount', text > 100 && 'ga-big'].filter(Boolean).join(' ');
   return (
-    <div ref={el} className={names} style={{ '--t': text / 100, ...(!bar.clear && { '--bar': bar.colour }), ...(bar.height !== null && { '--foot': `${bar.height}px` }) } as object}>
-      <div className="ga-foot" />
+    <div ref={el} className={names} style={{ '--t': text / 100, ...(bar.height !== null && { '--foot': `${bar.height}px` }) } as object}>
       {behind}
       <Rail page={page} onSame={onSame}>{children}</Rail>
       {!twice && <Status />}
