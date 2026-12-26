@@ -5,6 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-26 | SteamOS beta, build not given (latest published: 0.3.33) | For You: Steam's top bar shows over the page, which looks awkward. | noted; not investigated |
 | 2026-12-26 | SteamOS beta 0.3.31 | Stage Left: the text in the play-time graph doesn't use the selected font. | fixed in the next beta (0.3.32), to confirm on the device: Steam's own style for that kind of element could win over ours; now all our text follows the chosen font |
 | 2026-12-25 | SteamOS plugin 0.3.26 | The black fog is back after going to Steam's Settings. The user no longer wants the fog at all. | fog removed in the next beta (0.3.27); also a wide row reaching below the window no longer keeps Steam's bar black, to confirm on the device |
 | 2026-12-25 | SteamOS plugin 0.3.25 (to confirm) | After waking the device the black smoke at the bottom is back. Not known yet: whether Steam's bottom bar turns black too, whether it stays or goes away by itself, on which pages, and what the "bottom bar" part of the bug report line says then. Later: it stays. | fixed in the next beta (0.3.26), to confirm on the device: once our page lost the see-through bar it never looked for it again |
