@@ -5,11 +5,10 @@ import type { NotForMe } from './settings';
  * #390: For You's rules, those of the Windows app (GameAtlas.Core/ForYou/Recommender.cs), on what Steam knows: store tags, play time and
  * when. Everything is worked out here; nothing about play leaves the device.
  * - Only games played for 2 hours or more, beaten or marked as a favourite shape the suggestions. Merely installed ones never do.
- * - Suggested are installed games that haven't been played. "Not for me" hides a game and counts against games like it.
+ * - Suggested are games that haven't been played. "Not for me" hides a game and counts against games like it.
  * - With fewer than 3 games to go by there are no suggestions.
  */
 export const MIN_QUALIFYING = 3;
-export const MAX_SUGGESTIONS = 6;
 const HALF_LIFE_DAYS = 180;
 
 export interface Played {
@@ -49,7 +48,7 @@ export function taste(p: Played, now: number): (list: number[]) => number {
   return (list) => tags(list).reduce((s, t) => s + (likes.get(t) ?? 0) / total, 0);
 }
 
-export function suggest(p: Played, now = Date.now(), max = MAX_SUGGESTIONS): Suggestion[] {
+export function suggest(p: Played, now: number, max: number): Suggestion[] {
   const basis = qualifying(p);
   if (basis.length < MIN_QUALIFYING) return [];
   const weights = new Map(basis.map((g) => [g, weight(g, p, now)]));
@@ -85,6 +84,13 @@ export function suggest(p: Played, now = Date.now(), max = MAX_SUGGESTIONS): Sug
     if (picked.length === max) break;
   }
   return picked;
+}
+
+/** #438: the player's own games without any time played, the one bought last first. */
+export function notPlayedYet(p: Played, own: SteamGame[], max = 20): SteamGame[] {
+  const hidden = new Set(p.hidden.map((h) => h.appid));
+  return own.filter((g) => !isPlayed(g) && !hidden.has(g.appid) && !p.isBeaten(g))
+    .sort((a, b) => (b.rt_purchased_time ?? 0) - (a.rt_purchased_time ?? 0) || b.appid - a.appid).slice(0, max);
 }
 
 /** #421: games to install, at most this many: For You's choice, then others that haven't been played, the best reviewed first. */

@@ -10,7 +10,7 @@ import { mostlySquare } from './shapes';
 import { goTo } from './Rail';
 import { Facts, Name, PREFERRED_CHILD, Press, Tile, useBehind, useLive, useSettings, Veil } from './parts';
 import {
-  downloads, install, installedApps, libraryLoaded, loadGames, loadPlayed, missingParts, onGameClosed, openDownloads, openGamePage, ownedGames, play,
+  downloads, gamesNotHere, install, installedApps, libraryLoaded, loadGames, loadPlayed, missingParts, onGameClosed, openDownloads, openGamePage, play,
 } from './steam';
 
 const LOAD_TRIES = 40; // 20 s
@@ -118,7 +118,7 @@ function Games({ games, more, layout, square }: { games: SteamGame[]; /** Not in
 function gamesToInstall(installed: number, rows: number, hidden: NotForMe[]): SteamGame[] {
   const free = FOUR.columns * rows - installed;
   if (!installed || free <= 0) return [];
-  try { return toInstall({ ...loadPlayed(), hidden }, ownedGames(), free); } catch (e) { console.error('[Game Atlas] games to install', e); return []; }
+  try { return toInstall({ ...loadPlayed(), hidden }, gamesNotHere(), free); } catch (e) { console.error('[Game Atlas] games to install', e); return []; }
 }
 
 /** Steam has no installed games. The page fills by itself: the next look finds them. */

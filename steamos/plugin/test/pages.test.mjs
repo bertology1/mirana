@@ -454,25 +454,34 @@ const library = () => [
 ];
 const forYou = async (apps, change) => { resetSteam(apps); change?.(); plugin = await start(); await openYou(); await wait(10); };
 
-test('suggests installed, unplayed games like those played, and says why', async () => {
-  await forYou(library());
-  assert.deepEqual(names(), ['Glass', 'Cloud']);
-  assert.equal(focused(), 'Glass');
-  assert.match($('.ga-heading').textContent, /Like Skyward$/);
+test('Owned, not played yet: the one bought last first, installed or not, without any time played', async () => {
+  const day = 86_400, at = Math.floor(Date.now() / 1000);
+  const list = library();
+  Object.assign(list[3], { rt_purchased_time: at - 40 * day });
+  Object.assign(list[4], { rt_purchased_time: at - 3 * day });
+  Object.assign(list[6], { rt_purchased_time: at - 9 * day });
+  list.push(app(14, 0, { ...never, rt_purchased_time: at, display_name: 'Family', BIsBorrowed: () => true }), app(15, 0, { ...never, rt_purchased_time: at, minutes_playtime_forever: 1, display_name: 'Tried' }));
+  await forYou(list);
+  assert.deepEqual(names(), ['Cloud', 'Not here', 'Glass', 'Other']); // without a date it goes last
+  assert.equal(focused(), 'Cloud');
+  assert.equal($('.ga-heading').textContent, 'Owned, not played yetAdded 3 days ago');
+  assert.deepEqual(tiles().map((t) => !!t.querySelector('.ga-tag')), [false, true, false, false]);
   await act(() => tiles()[0].click());
-  assert.deepEqual(calls, [['run', '10', '', -1, 100]]);
+  assert.deepEqual(calls, [['run', '11', '', -1, 100]]);
 });
 
-test('games on a removed SD card are not suggested', async () => {
+test('A on an owned game that is not installed asks Steam to install it', async () => {
+  await forYou(library().filter((g) => g.appid !== 10 && g.appid !== 11 && g.appid !== 12));
+  assert.deepEqual(names(), ['Not here']);
+  await act(() => tiles()[0].click());
+  assert.deepEqual(calls, [['install', 13]]);
+});
+
+test('games on a removed SD card are left out; with none left it says so', async () => {
   steam.folders = [{ bIsMounted: false, vecApps: [{ nAppID: 10 }] }];
-  await forYou(library());
-  assert.deepEqual(names(), ['Cloud']);
-});
-
-test('favourites count without 2 hours', async () => {
-  const few = library(); few[1].minutes_playtime_forever = 30;
-  await forYou(few, () => { window.collectionStore.GetCollection = () => ({ visibleApps: [few[1]] }); });
-  assert.ok(names().includes('Glass'));
+  await forYou(library().slice(0, 4));
+  assert.deepEqual(names(), []);
+  assert.match($('.ga-own .ga-note').textContent, /played every game/);
 });
 
 test('Not for me hides a game, focuses its neighbour, and Quick Access brings it back', async () => {
@@ -481,18 +490,18 @@ test('Not for me hides a game, focuses its neighbour, and Quick Access brings it
   await act(() => tiles()[0].y({ currentTarget: null }));
   assert.deepEqual(steam.menu.map((m) => m.name), ['Not for me']);
   await act(() => steam.menu[0].pick());
-  assert.equal(names().includes('Glass'), false);
+  assert.deepEqual(names(), ['Other', 'Cloud', 'Glass']);
+  assert.equal(focused(), 'Other');
   await act(() => button('1 hidden').click());
-  assert.deepEqual(names(), ['Glass', 'Cloud']);
+  assert.deepEqual(names(), ['Not here', 'Other', 'Cloud', 'Glass']);
   assert.equal(button('hidden'), undefined);
 });
 
-test('fewer than 3 games to go by: no suggestions, it says so, the cards stay', async () => {
+test('fewer than 3 games to go by: what you own still shows, and You might like says what it needs', async () => {
   await forYou(library().filter((g) => g.appid !== 3));
-  assert.equal(tiles().length, 0);
-  assert.match($('.ga-few').textContent, /3 games for 2 hours/);
+  assert.ok(names().includes('Glass'));
+  assert.match($('.ga-likes .ga-note').textContent, /played 3 for 2 hours/);
   assert.ok($('.ga-card'));
-  assert.equal(document.activeElement, $('.ga-card'));
 });
 
 test('the cards: A plays Pick up again and opens the page on the other two', async () => {
@@ -532,8 +541,8 @@ test('with both screens off, For You leaves too', async () => {
 });
 
 test('with nothing to show at all there is still something to focus', async () => {
-  await forYou([app(1, 0, never)]);
-  assert.ok($('.ga-few'));
+  await forYou([app(1, 1)]);
+  assert.equal(document.querySelectorAll('.ga-you .ga-note').length, 2);
   assert.equal(document.activeElement.textContent, 'Open Library');
 });
 

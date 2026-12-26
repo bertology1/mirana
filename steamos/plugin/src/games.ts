@@ -8,6 +8,7 @@ export interface SteamGame {
   installed?: boolean;
   rt_last_time_played?: number;
   rt_last_time_played_or_installed?: number;
+  /** When it was bought or added to the library; in seconds. */ rt_purchased_time?: number;
   minutes_playtime_forever?: number;
   minutes_playtime_last_two_weeks?: number;
   metacritic_score?: number;

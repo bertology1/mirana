@@ -366,5 +366,5 @@ test("too little played to go by: the charts are there, and You says why there's
   assert.equal(ranks()[1].length, 4);
   await tab('You');
   assert.equal(from('likes').length, 0);
-  assert.match($('.ga-few').textContent, /3 games for 2 hours/);
+  assert.match($('.ga-likes .ga-note').textContent, /played 3 for 2 hours/);
 });

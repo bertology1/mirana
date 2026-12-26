@@ -173,12 +173,14 @@ export function loadPlayed(): { games: SteamGame[]; isBeaten: (g: SteamGame) => 
   return { games: list('all'), isBeaten, favourites: new Set(list('favourites').map((g) => g.appid)) };
 }
 
-/** #421: games of the player's own that aren't installed, for the empty spots of Stage Left. Not the family's, nor any on an SD card that's out. */
+/** The player's own games, installed or not. Not the family's, nor any on an SD card that's out. */
 export function ownedGames(): SteamGame[] {
   const w = steam();
   const borrowed = (g: any) => tryIt(() => g.BIsBorrowed?.() === true, false) || tryIt(() => w.appStore.GetAppOverviewByAppID(g.appid).BIsBorrowed?.() === true, false);
-  return tryIt(() => visibleGames().filter((g) => isGame(g) && !isInstalled(g) && !removedGames.get().has(g.appid) && !borrowed(g)), []);
+  return tryIt(() => visibleGames().filter((g) => isGame(g) && !removedGames.get().has(g.appid) && !borrowed(g)), []);
 }
+/** #421: those to install, for the empty spots of Stage Left. */
+export const gamesNotHere = (): SteamGame[] => ownedGames().filter((g) => !isInstalled(g));
 
 /** Installed, and on storage that's there now. */
 export const canPlay = (g: SteamGame): boolean => isInstalled(g) && !removedGames.get().has(g.appid);

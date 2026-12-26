@@ -13,6 +13,7 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
   prices and charts for 6 hours, the popular games "You might like" picks from for a week (their prices for 6 hours too), pictures up to about 100 MB; what's kept shows first.
 - Buzz's charts (#441) are Steam's own, asked for directly: it gives them without a key, so no service of ours is in between. Most played and Top sellers come with their
   places of a week ago. Steam has no list of what's rising: Trending is what climbed most since then among the 100 played most.
+- You's "Owned, not played yet" (#438) lists the player's own games without any time played, installed or not, by Steam's `rt_purchased_time`, the last one first.
 - `src/SaleBanner.tsx` and `src/sales.ts` show Steam's big sales (#437) and what's coming up (#439). Their dates are in `../sales.json`: built in, and asked once a day from the
   `steamos-beta` release. To add one, edit that file on the working branch; the workflow puts it there. Big sales go in `sales`, with `look`
   winter, spring, summer or autumn; themed fests in `fests`, with violet, amber, teal or rose. The dates come from Steamworks'
