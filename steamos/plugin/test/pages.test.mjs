@@ -173,6 +173,20 @@ test('a row fades out before the sidebar, up to the selected game and no further
   }
 });
 
+test('a row fades out at the right edge while there is more to come (#429)', async () => {
+  resetSteam(many(12));
+  plugin = await start();
+  await openHome();
+  const row = $('.ga-row');
+  const u = Math.min(window.innerWidth / 1920, window.innerHeight / 1200);
+  Object.defineProperties(row, { scrollWidth: { value: 3000 }, clientWidth: { value: 1000 } });
+  for (const [left, fade] of [[0, 160 * u], [1950, 50], [2000, 0]]) {
+    row.scrollLeft = left;
+    await act(() => row.dispatchEvent(new window.Event('scroll')));
+    assert.ok(Math.abs(parseFloat($('.ga-veil').style.getPropertyValue('--cut')) - fade) <= 1, `${left}`);
+  }
+});
+
 // ---- Status (#399)
 const net = () => $('.ga-status svg').getAttribute('aria-label');
 const power = () => $('.ga-battery')?.getAttribute('aria-label') ?? null;

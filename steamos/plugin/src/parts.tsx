@@ -63,7 +63,7 @@ export function Root({ health, page, behind, onSame, children }: {
     const timer = setTimeout(() => health.settled(), SETTLED_MS);
     return () => { clearTimeout(timer); health.left(); };
   }, []);
-  const names = ['ga-root', font === 'bitcount' && 'ga-bitcount', text > 100 && 'ga-big'].filter(Boolean).join(' ');
+  const names = ['ga-root', font === 'bitcount' && 'ga-bitcount', text > 100 && 'ga-big', text >= 150 && 'ga-large'].filter(Boolean).join(' ');
   return (
     <div ref={el} className={names} style={{ '--t': text / 100, ...(bar.height !== null && { '--foot': `${bar.height}px` }) } as object}>
       {behind}
@@ -186,7 +186,10 @@ export interface TileProps {
   yLabel?: string;
 }
 
-/** Around a row that scrolls sideways: it fades out before the sidebar, as softly as the place of the selected game allows. */
+/**
+ * Around a row that scrolls sideways: it fades out before the sidebar, as softly as the place of the selected game allows, and at the
+ * right edge for as long as there's more to come (#429).
+ */
 export function Veil({ children }: { children: ReactNode }) {
   const el = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -198,11 +201,18 @@ export function Veil({ children }: { children: ReactNode }) {
       const u = Math.min(win.innerWidth / 1920, win.innerHeight / 1200);
       const left = tile ? tile.getBoundingClientRect().left - 12 * u : 0;
       here.style.setProperty('--veil', `${Math.round(Math.min(400 * u, Math.max(228 * u, left)))}px`);
+      const row = here.firstElementChild;
+      const rest = row ? row.scrollWidth - row.clientWidth - row.scrollLeft : 0;
+      here.style.setProperty('--cut', `${Math.round(Math.min(160 * u, Math.max(0, rest)))}px`);
     };
     const focused = (e: Event) => { tile = (e.target as Element).closest?.('.ga-tile') ?? tile; win.requestAnimationFrame?.(set); };
     here.addEventListener('scroll', set, { capture: true, passive: true });
     here.addEventListener('focusin', focused);
-    return () => { here.removeEventListener('scroll', set, { capture: true }); here.removeEventListener('focusin', focused); };
+    // Our styles come after this the first time, and the screen can change.
+    const Watch = (win as any).ResizeObserver;
+    const watch = Watch ? new Watch(set) : null;
+    if (here.firstElementChild) watch?.observe(here.firstElementChild);
+    return () => { watch?.disconnect(); here.removeEventListener('scroll', set, { capture: true }); here.removeEventListener('focusin', focused); };
   }, []);
   return <div ref={el} className="ga-veil">{children}</div>;
 }

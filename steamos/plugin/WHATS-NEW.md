@@ -24,7 +24,19 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-Fixed in this build; please try first:
+New in this build; please try first (Stage Left: … › Decky › Game Atlas › Home layout):
+
+- **Stage Left, info column:** the description has three lines (two with Text size at 150%), and the days under the chart end level with the bottom of
+  the sidebar. Try Text size at 100, 125 and 150%: nothing should overlap.
+- **Stage Left, no play to show:** a game without play in the last 7 days shows dashed outlines and why: "Play to see your play time" when it was never
+  played, "No play in the last 7 days", or "Nothing recorded here" when Steam knows of recent play that this plugin didn't see, such as on another
+  device or before 0.3.29. Play one of them for a few minutes: real bars should take their place.
+- **Faded edges:** scroll down in Stage Left, Wall of Fame and the Library: tiles fade out at the top and the bottom where they're cut off. The first
+  row is whole before you scroll, and the last one at the end. In Top Shelf and Footlights the row fades out at the right edge until you reach the
+  last game. The selected game should never be faded. Hold a direction too: scrolling should be as smooth as before.
+- **Stage Left, games to install:** they fill the screen and stop there: no row that shows for less than half. Try with Square artwork on and off.
+
+Fixed in 0.3.32:
 
 - **Stage Left, last 7 days:** the text in the chart uses the font you chose. Look at the day letters under the bars with … › Decky › Game Atlas › Text
   font on each of its choices: they should match the text above the chart. The same goes for all other text on Home, Library and For You.

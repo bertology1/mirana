@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type F
 import { Backdrop } from './Backdrop';
 import { description, keptDescription } from './details';
 import { focusIndex, type SteamGame } from './games';
-import { FOUR, Grid, SIX, type GridShape } from './Grid';
+import { FOUR, Grid, rowsSeen, SIX, type GridShape } from './Grid';
 import type { Health } from './health';
 import { Infos } from './Infos';
 import { toInstall } from './recommend';
@@ -120,10 +120,9 @@ function Games({ games, more, layout, square, health }: { games: SteamGame[]; /*
   );
 }
 
-/** #421: the tiles on Stage Left's first screen, rows that show in part included: three rows of posters, four of squares. */
-const screenful = (square: boolean) => FOUR.columns * (square ? 4 : 3);
-function gamesToInstall(installed: number, square: boolean, hidden: NotForMe[]): SteamGame[] {
-  const free = screenful(square) - installed;
+/** #421, #430: as many as there are free places in the rows that show for half or more. */
+function gamesToInstall(installed: number, rows: number, hidden: NotForMe[]): SteamGame[] {
+  const free = FOUR.columns * rows - installed;
   if (!installed || free <= 0) return [];
   try { return toInstall({ ...loadPlayed(), hidden }, ownedGames(), free); } catch (e) { console.error('[Game Atlas] games to install', e); return []; }
 }
@@ -164,6 +163,7 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
   const active = useSyncExternalStore(health.subscribe, () => health.active);
   const { layout, square, hidden } = useSettings();
   const most = useLive(mostlySquare);
+  const rows = useLive(rowsSeen) || (square || most ? 4 : 3); // a handheld's, until the page has been measured
   const [again, look] = useState(0);
   const apps = useLive(installedApps); // a game was installed or uninstalled
   // Steam's folders list a game from the start of its download; that it's done shows as the queue changes, with the mark a moment later.
@@ -175,7 +175,7 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
   }, [queue]);
   // Read together with the layout, so a layout is never drawn with another one's games.
   const games = useMemo(() => (active ? read(layout) ?? [] : []), [active, layout, again, apps]);
-  const more = useMemo(() => (layout === 'stage' ? gamesToInstall(games.length, square || most, hidden) : []), [games, layout, square || most, hidden]);
+  const more = useMemo(() => (layout === 'stage' ? gamesToInstall(games.length, rows, hidden) : []), [games, layout, rows, hidden]);
   // With games to install on it, the page starts anew when one has been: its tile moves, and the focus with it.
   const turn = `${layout} ${more.length ? games.length : 'full'}`;
   const [none, setNone] = useState(false);

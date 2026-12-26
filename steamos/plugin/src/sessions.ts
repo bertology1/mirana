@@ -115,13 +115,12 @@ export function followSessions(running: () => boolean): () => void {
 }
 
 export interface Day { minutes: number; letter: string }
-/** The last seven days, today last; null when the game wasn't played in them. A session past midnight is shared out by the clock. */
-export function week(appid: number, now = Date.now()): Day[] | null {
+/** The last seven days, today last. A session past midnight is shared out by the clock. */
+export function week(appid: number, now = Date.now()): Day[] {
   const mine = all().done.filter((s) => s.appid === appid);
-  if (!mine.length) return null;
   const today = new Date(now);
   const day = (back: number) => new Date(today.getFullYear(), today.getMonth(), today.getDate() - back); // also right when the clocks change
-  const days = [6, 5, 4, 3, 2, 1, 0].map((back) => {
+  return [6, 5, 4, 3, 2, 1, 0].map((back) => {
     const [from, to] = [day(back).getTime(), day(back - 1).getTime()];
     const minutes = mine.reduce((sum, s) => {
       const share = Math.min(to, s.to) - Math.max(from, s.from);
@@ -129,5 +128,4 @@ export function week(appid: number, now = Date.now()): Day[] | null {
     }, 0);
     return { minutes: Math.round(minutes), letter: day(back).toLocaleDateString(undefined, { weekday: 'narrow' }) };
   });
-  return days.some((d) => d.minutes) ? days : null;
 }

@@ -4,6 +4,10 @@ import { afterEach, beforeEach, test } from 'node:test';
 import { $, act, app, calls, leaveHome, openHome, resetSteam, say, start, steam, stop, tiles, wait } from './steam.mjs';
 
 let plugin = null;
+/** A handheld's screen: the grid's box is what's left of 1280 × 800. */
+let box = 693;
+Object.assign(window, { innerWidth: 1280, innerHeight: 800 });
+Object.defineProperty(window.HTMLElement.prototype, 'clientHeight', { configurable: true, get() { return this.classList.contains('ga-grid') ? box : 0; } });
 let asked = [];
 const onError = console.error;
 const DAY = 86_400;
@@ -14,7 +18,8 @@ beforeEach(() => {
   localStorage.clear();
   localStorage.setItem('game-atlas.update-check', String(Date.now()));
   localStorage.setItem('game-atlas.settings', '{"layout":"stage"}');
-  asked = []; news = {};
+  asked = []; news = {}; box = 693;
+  Object.assign(window, { innerWidth: 1280, innerHeight: 800 });
   Object.assign(steam, { folders: [], earned: {}, menu: null, deckyFetch: async (url) => {
     const id = new URL(url).searchParams.get('appid');
     asked.push(Number(id));
@@ -23,7 +28,7 @@ beforeEach(() => {
   console.error = () => {};
 });
 afterEach(async () => { if (plugin) await stop(plugin); plugin = null; steam.deckyFetch = undefined; console.error = onError; });
-const infos = () => [...document.querySelectorAll('.ga-info')].map((e) => e.textContent);
+const infos = () => [...document.querySelectorAll('.ga-infos > .ga-info')].map((e) => e.textContent);
 const names = () => tiles().map((t) => t.getAttribute('aria-label'));
 const tags = () => tiles().map((t) => { const e = t.querySelector('.ga-tag'); return e ? e.textContent || 'badge' : ''; });
 const many = (n, from = 1, more) => Array.from({ length: n }, (_, i) => app(i + from, i + 1, more));
@@ -146,6 +151,7 @@ const realNow = Date.now;
 const clock = (back, hour) => { const d = new Date(realNow()); const at = new Date(d.getFullYear(), d.getMonth(), d.getDate() - back, hour).getTime() - realNow(); Date.now = () => realNow() + at; };
 const days = () => [...document.querySelectorAll('.ga-day')].map((d) => d.querySelector('i').style.height);
 const best = () => [...document.querySelectorAll('.ga-column span')].map((e) => e.textContent);
+const hint = () => $('.ga-blank .ga-hint')?.textContent;
 const life = (appid, bRunning) => say('life', { unAppID: appid, bRunning });
 
 test('a session counts by Steam\'s counter, on its own days, and outlives a restart', async () => {
@@ -159,24 +165,28 @@ test('a session counts by Steam\'s counter, on its own days, and outlives a rest
     await life(1, false);
     apps[0].minutes_playtime_forever = 660; // a moment behind
     await openHome();
-    assert.ok(!$('.ga-week'));
+    assert.equal(hint(), 'Nothing recorded here'); // Steam says it was played today
     await wait(1700);
+    assert.equal(hint(), undefined);
     assert.equal($('.ga-week .ga-info').textContent, 'Last 7 days1 h');
     assert.deepEqual(days(), ['', '', '', '', '', '100%', '100%']);
     assert.deepEqual(best(), ['30 min']); // one day has a value
     assert.ok($('.ga-day:last-child').classList.contains('ga-today'));
     assert.match($('#panel').textContent, /last session: 1: 120 min by the clock, 60 by the counter/);
     await act(() => tiles()[1].focus());
-    assert.ok(!$('.ga-week')); // not played
+    assert.equal(hint(), 'Nothing recorded here');
+    assert.equal(document.querySelectorAll('.ga-day').length, 7);
+    assert.deepEqual(best(), []);
     await stop(plugin);
     plugin = await start();
     await openHome();
     await act(() => tiles()[0].focus());
     assert.equal($('.ga-week .ga-info').textContent, 'Last 7 days1 h');
     Date.now = () => realNow() + 8 * DAY * 1000;
+    apps[0].rt_last_time_played = now;
     await leaveHome();
     await openHome();
-    assert.ok(!$('.ga-week')); // too long ago
+    assert.equal(hint(), 'No play in the last 7 days');
   } finally { Date.now = realNow; }
 });
 
@@ -224,7 +234,7 @@ test('a damaged history starts anew, and Home still opens', async () => {
   plugin = await start();
   await openHome();
   assert.equal(tiles().length, 12);
-  assert.ok(!$('.ga-week'));
+  assert.ok(hint());
 });
 
 // jsdom can't work out our styles; that every text on every page follows was looked at in Chromium.
@@ -237,4 +247,57 @@ test('all text follows the chosen font, whatever Steam\'s styles say of an eleme
   // Nothing on our pages names a font of its own, apart from the page itself.
   const named = [...ours.matchAll(/^([^@\n{]*)\{[^}]*font(?:-family)?:[^;}]*'/gm)].map((m) => m[1].trim());
   assert.deepEqual(named, ['.ga-root', '.ga-bitcount, .ga-panel.ga-bitcount *']);
+});
+
+test('without play in the last seven days there are outlines, and why; nothing that reads as hours (#428)', async () => {
+  const long = { minutes_playtime_forever: 90, minutes_playtime_last_two_weeks: 0 };
+  resetSteam([
+    app(1, 0, { minutes_playtime_forever: 0, rt_last_time_played: 0 }), app(2, 0, { ...long, rt_last_time_played: now - 30 * DAY }),
+    app(3, 0, { ...long, rt_last_time_played: now - DAY }), app(4, 0, { ...long, rt_last_time_played: 0 }), app(5, 0, { ...long, minutes_playtime_last_two_weeks: 5, rt_last_time_played: 0 }),
+  ]);
+  plugin = await start();
+  await openHome();
+  const said = {};
+  for (const t of tiles()) { await act(() => t.focus()); said[t.getAttribute('aria-label')] = hint(); }
+  assert.deepEqual(said, {
+    'Game 1': 'Play to see your play time', 'Game 2': 'No play in the last 7 days', 'Game 3': 'Nothing recorded here', 'Game 4': 'No play in the last 7 days', 'Game 5': 'Nothing recorded here',
+  });
+  assert.equal($('.ga-blank .ga-info').textContent, 'Last 7 days');
+  assert.ok(!$('.ga-blank [tabindex]') && days().every((h) => parseInt(h) > 0));
+});
+
+test('games to install go as far as the last row that shows for half or more (#430)', async () => {
+  const count = async (width, height, tall, installed, settings) => {
+    box = tall;
+    Object.assign(window, { innerWidth: width, innerHeight: height });
+    localStorage.setItem('game-atlas.settings', JSON.stringify({ layout: 'stage', ...settings }));
+    resetSteam([...many(installed), ...away(40, 100)]);
+    plugin = await start();
+    await openHome();
+    const n = tiles().length;
+    await leaveHome();
+    await stop(plugin);
+    plugin = null;
+    return n;
+  };
+  assert.equal(await count(1280, 800, 693, 5), 12);
+  assert.equal(await count(1280, 800, 693, 5, { square: true }), 16);
+  assert.equal(await count(1920, 1080, 950, 5), 8); // wider tiles: two rows
+  assert.equal(await count(1920, 1080, 950, 5, { square: true }), 12);
+  assert.equal(await count(1920, 1080, 950, 9), 9); // enough of their own
+  assert.equal(await count(1280, 800, 693, 1, { text: 150 }), 12);
+});
+
+test('tiles fade only where more follow: not above the first row, nor below the last (#429)', async () => {
+  resetSteam(many(40));
+  plugin = await start();
+  await openHome();
+  Object.defineProperty($('.ga-grid'), 'scrollHeight', { value: 2693 });
+  const cut = () => ['--cut', '--end'].map((n) => $('.ga-grid').style.getPropertyValue(n));
+  assert.equal(cut()[0], '0px');
+  for (const [top, fade] of [[10, ['10px', '64px']], [400, ['37px', '64px']], [1990, ['37px', '10px']], [2000, ['37px', '0px']], [0, ['0px', '64px']]]) {
+    $('.ga-grid').scrollTop = top;
+    await act(() => $('.ga-grid').dispatchEvent(new window.Event('scroll')));
+    assert.deepEqual(cut(), fade);
+  }
 });

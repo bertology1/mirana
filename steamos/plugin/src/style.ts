@@ -74,7 +74,8 @@ export const css = `
 .ga-moving .ga-art { animation-play-state: running; }
 .ga-still::after { content: ''; position: absolute; inset: 0; background: rgba(8,11,16,.55); }
 .ga-picture.ga-there { animation: none; }
-.ga-grid { -webkit-mask-image: linear-gradient(0deg, transparent, #000 calc(var(--u) * 70)); mask-image: linear-gradient(0deg, transparent, #000 calc(var(--u) * 70)); }
+/* #429: tiles fade out where they are cut off; only while there's more on that side. */
+.ga-grid { --cut: 0px; --end: calc(var(--u) * 96); -webkit-mask-image: linear-gradient(180deg, transparent, #000 var(--cut), #000 calc(100% - var(--end)), transparent); mask-image: linear-gradient(180deg, transparent, #000 var(--cut), #000 calc(100% - var(--end)), transparent); }
 [data-ga-clear], [data-ga-clear]::before, [data-ga-clear]::after { background: transparent !important; box-shadow: none !important; border-color: transparent !important; outline-color: transparent !important;
   -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 @keyframes ga-in { from { opacity: 0; } }
@@ -87,11 +88,12 @@ export const css = `
 .ga-wall { background: rgba(8,11,16,.3); }
 .ga-stage { background: rgba(8,11,16,.15); }
 .ga-row { position: absolute; left: 0; right: 0; display: flex; gap: calc(var(--u) * 24); padding: calc(var(--u) * 40) calc(var(--u) * 64) calc(var(--u) * 40) calc(var(--u) * 240);
-  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding: 0 calc(var(--u) * 80) 0 calc(var(--u) * 240); }
+  overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding: 0 calc(var(--u) * 200) 0 calc(var(--u) * 240); }
 /* What scrolls sideways is gone before it reaches the sidebar. How gradually follows from the room beside the selected game: that one stays whole. */
 @property --veil { syntax: '<length>'; inherits: true; initial-value: 0px; }
-.ga-veil { --veil: calc(var(--u) * 228); transition: --veil .15s; }
-.ga-row { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + var(--veil) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + var(--veil) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + var(--veil) * 0.75), #000 var(--veil)); mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + var(--veil) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + var(--veil) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + var(--veil) * 0.75), #000 var(--veil)); }
+@property --cut { syntax: '<length>'; inherits: true; initial-value: 0px; }
+.ga-veil { --veil: calc(var(--u) * 228); --cut: calc(var(--u) * 160); transition: --veil .15s, --cut .15s; }
+.ga-row { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + var(--veil) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + var(--veil) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + var(--veil) * 0.75), #000 var(--veil), #000 calc(100% - var(--cut)), transparent); mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + var(--veil) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + var(--veil) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + var(--veil) * 0.75), #000 var(--veil), #000 calc(100% - var(--cut)), transparent); }
 .ga-chips { -webkit-mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + (var(--u) * 230) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + (var(--u) * 230) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + (var(--u) * 230) * 0.75), #000 (var(--u) * 230)); mask-image: linear-gradient(90deg, transparent calc(var(--u) * 184), rgba(0,0,0,0.156) calc(var(--u) * 184 * 0.75 + (var(--u) * 230) * 0.25), rgba(0,0,0,0.5) calc(var(--u) * 184 * 0.5 + (var(--u) * 230) * 0.5), rgba(0,0,0,0.844) calc(var(--u) * 184 * 0.25 + (var(--u) * 230) * 0.75), #000 (var(--u) * 230)); }
 .ga-row::-webkit-scrollbar { display: none; }
 .ga-row .ga-tile { width: calc(var(--u) * 224); height: calc(var(--u) * 336); }
@@ -103,8 +105,8 @@ export const css = `
 .ga-footlights .ga-about { top: calc(var(--u) * 170); }
 .ga-stage .ga-about { top: calc(var(--u) * 164); bottom: calc(var(--foot) + var(--u) * 56); width: calc(var(--u) * 531); }
 .ga-stage .ga-about > * { flex: none; }
-/* Lines, then the week; at large text the bars give way. */
-.ga-stage .ga-about > .ga-infos { --gap: calc(1.6 - .6 * var(--t)); flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 16 * var(--gap)); margin-top: calc(var(--u) * 14 * var(--gap)); }
+/* Lines, then the week down to the sidebar's lower edge (#427): the bars take the height that's left. */
+.ga-stage .ga-about > .ga-infos { --gap: calc(1.6 - .6 * var(--t)); flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 16 * var(--gap)); margin-top: calc(var(--u) * 14 * var(--gap)); }
 .ga-info { flex: none; display: flex; align-items: center; gap: calc(var(--u) * 16); min-height: calc(var(--u) * 48); line-height: 1.4; color: #e3e8ee; white-space: nowrap; }
 .ga-info > * { flex: none; }
 .ga-info svg { width: 1.1em; height: 1.1em; color: #aeb9c6; }
@@ -112,15 +114,23 @@ export const css = `
 .ga-soft-text { color: #aeb9c6; }
 .ga-progress { flex: 1 1 0 !important; height: calc(var(--u) * 10); border-radius: calc(var(--u) * 5); background: #2a3242; overflow: hidden; }
 .ga-progress i { display: block; height: 100%; border-radius: inherit; background: #7fc0ea; }
-.ga-week { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; margin-top: calc(var(--u) * 20 * var(--gap)); }
+.ga-week { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; margin-top: calc(var(--u) * 20 * var(--gap)); }
 .ga-week .ga-info { justify-content: space-between; min-height: 0; line-height: 1.3; }
-.ga-days { flex: 0 1 auto; min-height: 0; height: calc(var(--u) * (150 + 86 * var(--t))); display: flex; }
+.ga-days { flex: 3 1 0; min-height: 0; display: flex; }
+/* #428: outlines in place of bars, so they can't be taken for play. */
+.ga-blank::before { content: ''; order: 1; flex: 1 1 0; }
+.ga-blank .ga-hint { order: 2; flex: none; text-align: center; text-wrap: balance; line-height: 1.25; font-size: calc(var(--u) * 32 * (.5 + .5 * var(--t))); margin-bottom: calc(var(--u) * 14); }
+.ga-blank .ga-days { order: 3; }
+.ga-blank .ga-column { padding-top: 0; }
+.ga-blank .ga-column i { box-sizing: border-box; background: none; border: max(2px, var(--u) * 3) dashed #6b7a90; border-bottom: none; }
+.ga-blank .ga-day { color: #7d8999; }
 .ga-day { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; font-size: calc(var(--u) * 28 * var(--t)); line-height: 1.3; color: #aeb9c6; }
 .ga-column { flex: 1 1 0; min-height: 0; padding-top: 1.4em; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; white-space: nowrap; }
 .ga-column span { color: #e3e8ee; height: 0; display: flex; align-items: flex-end; width: 0; justify-content: center; padding-bottom: calc(var(--u) * 4); }
 .ga-column i { flex: none; width: calc(var(--u) * 42); border-radius: calc(var(--u) * 6) calc(var(--u) * 6) 0 0; background: #4f86ad; }
 .ga-column .ga-nought { height: max(1px, var(--u) * 3); border-radius: 1px; background: #3a4354; }
-.ga-day b { flex: none; font: inherit; margin-top: calc(var(--u) * 8); }
+/* The letters themselves end level with the sidebar, not the empty part of their line. */
+.ga-day b { flex: none; font: inherit; margin: calc(var(--u) * 8) 0 -.42em; }
 .ga-today i:not(.ga-nought) { background: #7fc0ea; }
 .ga-today b { color: #f4f7fa; }
 .ga-tag { position: absolute; z-index: 1; left: calc(var(--u) * 12); top: calc(var(--u) * 12); display: flex; align-items: center; gap: calc(var(--u) * 8); height: calc(var(--u) * 48 * (.6 + .4 * var(--t))); padding: 0 calc(var(--u) * 14);
@@ -146,7 +156,8 @@ export const css = `
 .ga-facts b { font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ga-facts svg { width: 1.1em; height: 1.1em; flex: none; color: #aeb9c6; }
 .ga-text { margin: 0; color: #e3e8ee; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; min-height: 2.8em; }
-.ga-stage .ga-text { -webkit-line-clamp: 2; }
+.ga-stage .ga-text { min-height: 4.2em; }
+.ga-large .ga-stage .ga-text { -webkit-line-clamp: 2; min-height: 2.8em; }
 .ga-panel [role=status], .ga-panel .ga-words { overflow-wrap: anywhere; }
 .ga-strip { position: absolute; left: calc(var(--u) * 240); right: calc(var(--u) * 504); top: calc(var(--u) * 70); color: #c9d2dc; line-height: 1.25; }
 .ga-strip > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

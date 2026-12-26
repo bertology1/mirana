@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { age, hours, type SteamGame } from './games';
 import { gameNews, keptNews, type News } from './news';
 import { useLive } from './parts';
+import { isPlayed } from './recommend';
 import { played, week } from './sessions';
 import { achievements, keptAchievements, loading, onGameClosed, type Achievements } from './steam';
 
@@ -24,12 +25,32 @@ const Sign = ({ path }: { path: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={path} /></svg>
 );
 
+/** #428: the outlines' heights. They stand for nothing, so they are the same for every game. */
+const OUTLINES = [44, 69, 56, 88, 62, 100, 75];
+/** Why there's nothing to show. Steam also knows of play before this was kept, or on another device. */
+function why(g: SteamGame, now = new Date(Date.now())): string {
+  if (!isPlayed(g)) return 'Play to see your play time';
+  const from = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).getTime() / 1000;
+  return (g.rt_last_time_played ?? 0) >= from || (g.minutes_playtime_last_two_weeks && !g.rt_last_time_played) ? 'Nothing recorded here' : 'No play in the last 7 days';
+}
+
 /** #423: the last seven days. */
-function Week({ appid }: { appid: number }) {
+function Week({ game }: { game: SteamGame }) {
+  const { appid } = game;
   const turn = useLive(played);
   const days = useMemo(() => week(appid), [appid, turn]);
-  if (!days) return null;
   const most = Math.max(...days.map((d) => d.minutes));
+  if (!most) {
+    return (
+      <div className="ga-week ga-blank">
+        <div className="ga-info"><span className="ga-soft-text">Last 7 days</span></div>
+        <div className="ga-hint">{why(game)}</div>
+        <div className="ga-days" aria-hidden="true">
+          {days.map((d, i) => <div key={i} className="ga-day"><div className="ga-column"><i style={{ height: `${OUTLINES[i]}%` }} /></div><b>{d.letter}</b></div>)}
+        </div>
+      </div>
+    );
+  }
   const best = days.findIndex((d) => d.minutes === most);
   return (
     <div className="ga-week">
@@ -50,7 +71,8 @@ function Week({ appid }: { appid: number }) {
 }
 
 /** #422: under Stage Left's game info, a line for the latest update or the download, and one for the achievements. To be read only: nothing takes the focus. */
-export function Infos({ game: { appid } }: { game: SteamGame }) {
+export function Infos({ game }: { game: SteamGame }) {
+  const { appid } = game;
   const news = useAsked<News>(appid, keptNews, gameNews);
   const [again, look] = useState(0);
   useEffect(() => onGameClosed(() => look((n) => n + 1)), []);
@@ -75,7 +97,7 @@ export function Infos({ game: { appid } }: { game: SteamGame }) {
           <span>{all.earned}/{all.total}</span>
         </div>
       )}
-      <Week appid={appid} />
+      <Week game={game} />
     </div>
   );
 }
