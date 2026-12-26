@@ -24,7 +24,12 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-Changed in this build; please try first:
+Fixed in this build; please try first:
+
+- **Stage Left, last 7 days:** the text in the chart uses the font you chose. Look at the day letters under the bars with … › Decky › Game Atlas › Text
+  font on each of its choices: they should match the text above the chart. The same goes for all other text on Home, Library and For You.
+
+Changed in 0.3.31:
 
 - **Device health is on the first page of For You**, right of the suggested game: battery health, charge cycles, and free space on the internal storage
   and the SD card. It can't be selected. Try it with large text too: nothing overlaps.

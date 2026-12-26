@@ -7,6 +7,8 @@ export const css = `
 .ga-root { --u: min(100vw / 1920, 100vh / 1200); --foot: var(--gamepadui-current-footer-height, 40px); position: absolute; top: 0; left: 0; width: 100%; height: 100vh; box-sizing: border-box;
   overflow: hidden; overflow: clip; background: #10131c; color: #f4f7fa; font: 500 calc(var(--u) * 30 * var(--t)) / 1.4 'GA Inter', 'Motiva Sans', sans-serif; }
 .ga-bitcount, .ga-panel.ga-bitcount * { font-family: 'GA Bitcount', 'GA Inter', 'Motiva Sans', sans-serif; }
+/* Steam has fonts of its own for some elements, such as <b>. */
+.ga-root * { font-family: inherit; }
 .ga-title { font: inherit; font-weight: 700; line-height: 1; margin: 0; }
 .ga-frame { position: absolute; inset: 0; }
 .ga-content { position: absolute; inset: 0; }
@@ -118,7 +120,7 @@ export const css = `
 .ga-column span { color: #e3e8ee; height: 0; display: flex; align-items: flex-end; width: 0; justify-content: center; padding-bottom: calc(var(--u) * 4); }
 .ga-column i { flex: none; width: calc(var(--u) * 42); border-radius: calc(var(--u) * 6) calc(var(--u) * 6) 0 0; background: #4f86ad; }
 .ga-column .ga-nought { height: max(1px, var(--u) * 3); border-radius: 1px; background: #3a4354; }
-.ga-day b { flex: none; font-weight: 400; margin-top: calc(var(--u) * 8); }
+.ga-day b { flex: none; font: inherit; margin-top: calc(var(--u) * 8); }
 .ga-today i:not(.ga-nought) { background: #7fc0ea; }
 .ga-today b { color: #f4f7fa; }
 .ga-tag { position: absolute; z-index: 1; left: calc(var(--u) * 12); top: calc(var(--u) * 12); display: flex; align-items: center; gap: calc(var(--u) * 8); height: calc(var(--u) * 48 * (.6 + .4 * var(--t))); padding: 0 calc(var(--u) * 14);

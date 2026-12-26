@@ -226,3 +226,15 @@ test('a damaged history starts anew, and Home still opens', async () => {
   assert.equal(tiles().length, 12);
   assert.ok(!$('.ga-week'));
 });
+
+// jsdom can't work out our styles; that every text on every page follows was looked at in Chromium.
+test('all text follows the chosen font, whatever Steam\'s styles say of an element such as <b>', async () => {
+  resetSteam(many(12));
+  plugin = await start();
+  await openHome();
+  const ours = [...document.querySelectorAll('style')].map((e) => e.textContent).find((t) => t.includes('.ga-day b'));
+  assert.match(ours, /^\.ga-root \* \{ font-family: inherit; \}$/m);
+  // Nothing on our pages names a font of its own, apart from the page itself.
+  const named = [...ours.matchAll(/^([^@\n{]*)\{[^}]*font(?:-family)?:[^;}]*'/gm)].map((m) => m[1].trim());
+  assert.deepEqual(named, ['.ga-root', '.ga-bitcount, .ga-panel.ga-bitcount *']);
+});
