@@ -10,6 +10,9 @@ const INDEX = 'game-atlas.art';
 export const MOST_BYTES = 100e6;
 const UNUSED = 14 * 86_400_000;
 const HOSTS = ['https://shared.akamai.steamstatic.com/store_item_assets/', 'https://shared.fastly.steamstatic.com/store_item_assets/'];
+/** #437: the pictures of Steam's own announcements: `images/…`. */
+const CLAN_HOSTS = ['https://clan.akamai.steamstatic.com/', 'https://clan.fastly.steamstatic.com/'];
+const hostsOf = (path: string) => (path.startsWith('images/') ? CLAN_HOSTS : HOSTS);
 
 type Index = Record<string, { size: number; at: number }>;
 const here = new Map<string, string>();
@@ -29,7 +32,7 @@ const save = () => { try { localStorage.setItem(INDEX, JSON.stringify(all())); }
 export const artPath = (assets: any): string =>
   (typeof assets?.asset_url_format === 'string' && assets.library_capsule ? assets.asset_url_format.replace('${FILENAME}', assets.library_capsule) : '');
 /** Addresses to try: the kept one, then Steam's. */
-export const artOf = (path: string): string[] => (path ? [...(here.has(path) ? [here.get(path)!] : []), ...HOSTS.map((h) => h + path)] : []);
+export const artOf = (path: string): string[] => (path ? [...(here.has(path) ? [here.get(path)!] : []), ...hostsOf(path).map((h) => h + path)] : []);
 
 const hold = (path: string, blob: Blob) => { if (!here.has(path)) here.set(path, URL.createObjectURL(blob)); };
 const key = (path: string) => `https://steamloopback.host/game-atlas/art/${encodeURIComponent(path)}`;
@@ -55,7 +58,7 @@ export async function keepArt(paths: string[], over: () => boolean): Promise<voi
   for (const p of paths) {
     if (over()) return;
     if (all()[p]) { all()[p].at = Date.now(); continue; }
-    for (const host of HOSTS) {
+    for (const host of hostsOf(p)) {
       try {
         const blob = await ask(host + p, async (r) => (r.ok && !/^(text|application)\//.test(r.headers.get('content-type') ?? '') ? r.blob() : null));
         if (!blob?.size) continue;

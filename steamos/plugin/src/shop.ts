@@ -1,7 +1,7 @@
 import { artPath, dropArt, keepArt, readArt } from './art';
 import { Kept } from './kept';
 import { qualifying, MIN_QUALIFYING, taste, type Played } from './recommend';
-import { askCalendar, calendarIsOld } from './sales';
+import { artOfSale, askCalendar, askSaleArt, bigSale, calendarIsOld, comingUp, saleArtIsOld } from './sales';
 import { canPlay, country, gameRunning, Live, loadPlayed, network, steamID } from './steam';
 import type { SteamGame } from './games';
 import { settings } from './settings';
@@ -12,8 +12,9 @@ import { askSteam } from './web';
  * the number of their account, prices for their country, what's played most and what's popular. Taste is worked out here and never sent.
  * Kept on the device (#432): asked again only when it's old, in the background, and never while a game runs.
  */
-export interface Sale { appid: number; name: string; art: string; off: number; price: string; was: string; /** Seconds; null when Steam doesn't tell. */ ends: number | null }
-export interface Trend { appid: number; name: string; art: string; tags: number[]; /** Its place among the most played of the last day; 0 for one that isn't out yet. */ rank: number; /** When it comes out, in words, and in seconds where that's known. */ out: string; at: number | null }
+export interface Price { off: number; price: string; was: string; /** Seconds; null when Steam doesn't tell. */ ends: number | null }
+export interface Sale extends Price { appid: number; name: string; art: string }
+export interface Trend { appid: number; name: string; art: string; tags: number[]; /** Its place among the most played of the last day; 0 for one that isn't out yet. */ rank: number; /** When it comes out, in words, and in seconds where that's known. */ out: string; at: number | null; /** The same, short enough for a badge. */ short?: string }
 
 /** One of the popular games to choose suggestions from; `good`: how many in a hundred reviews are good. */
 export interface Like { appid: number; name: string; art: string; tags: number[]; good: number }
@@ -37,11 +38,12 @@ const POPULAR_PAGE = 200;
 const POPULAR_PAGES = 4;
 
 const list = (fits: (x: any) => boolean) => (v: any) => Array.isArray(v) && v.every((x) => Number.isInteger(x?.appid) && typeof x.name === 'string' && typeof x.art === 'string' && fits(x));
+const isPrice = (s: any) => s?.off > 0 && typeof s.price === 'string' && typeof s.was === 'string' && (s.ends === null || typeof s.ends === 'number');
 const salesOf = new Map<string, Kept<Sale[]>>();
 /** Each account has its own. */
 function sales(id = steamID()): Kept<Sale[]> | null {
   if (!id) return null;
-  if (!salesOf.has(id)) salesOf.set(id, new Kept(`game-atlas.sales.${id}`, list((s) => s.off > 0 && typeof s.price === 'string' && typeof s.was === 'string' && (s.ends === null || typeof s.ends === 'number'))));
+  if (!salesOf.has(id)) salesOf.set(id, new Kept(`game-atlas.sales.${id}`, list(isPrice)));
   return salesOf.get(id)!;
 }
 const isTrend = list((t) => Array.isArray(t.tags) && typeof t.rank === 'number' && typeof t.out === 'string');
@@ -49,20 +51,30 @@ const trends = new Kept<{ playing: Trend[]; coming: Trend[] }>('game-atlas.trend
 
 const popular = new Kept<Like[]>('game-atlas.popular', list((l) => Array.isArray(l.tags) && typeof l.good === 'number'));
 
+/** What the popular games that are on sale cost, by number. */
+const prices = new Kept<Record<string, Price>>('game-atlas.prices', (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Object.values(v).every(isPrice));
+
 /** Changes when Steam has been asked something. */
 export const arrived = new Live(0);
 /** False: Steam shares no wishlist of this account: it's private, or there's nothing on it. Null: not asked yet. */
 export const wishlistShared = new Live<boolean | null>(null);
-const last = { sales: 'not asked', trends: 'not asked', popular: 'not asked', calendar: 'not asked' };
+const last = { sales: 'not asked', trends: 'not asked', popular: 'not asked', prices: 'not asked', calendar: 'not asked', art: 'not asked' };
 /** For a bug report. */
-export const shopReport = (): string => `wishlist ${last.sales}; trending ${last.trends}; popular ${last.popular}; calendar ${last.calendar}`;
+export const shopReport = (): string => `wishlist ${last.sales}; trending ${last.trends}; popular ${last.popular}; prices ${last.prices}; sale art ${last.art}; calendar ${last.calendar}`;
 
 const hour = () => Date.now() / 1000;
 /** Those still on sale; one that ended is gone, also offline. */
 export function salesNow(): Sale[] {
   const kept = sales()?.get();
   if (!kept) return [];
-  return kept.value.filter((s) => (s.ends !== null ? s.ends > hour() : Date.now() - kept.at < UNSURE));
+  return kept.value.filter((s) => stillOn(s, kept.at));
+}
+const stillOn = (s: Price, asked: number) => (s.ends !== null ? s.ends > hour() : Date.now() - asked < UNSURE);
+/** #434: what one of the popular games costs, while it's on sale. */
+export function priceNow(appid: number): Price | undefined {
+  const kept = prices.get();
+  const p = kept?.value[appid];
+  return p && stillOn(p, kept!.at) ? p : undefined;
 }
 
 const notThese = (p: Played) => new Set([...p.games.map((g) => g.appid), ...p.hidden.map((h) => h.appid)]);
@@ -117,13 +129,23 @@ const played = (): Played => ({ ...loadPlayed(), canPlay, hidden: settings.get()
 const pictures = (): string[] => {
   let picked: { art: string }[] = [];
   try { const now = trendsFor(played()); picked = [...now, ...likesFor(played(), now).likes]; } catch { /* Steam is still loading its list */ }
-  return [...salesNow(), ...picked].map((x) => x.art).filter(Boolean);
+  const banner = artOfSale(bigSale()?.sale ?? null);
+  const events = [banner?.wide, banner?.plain, ...comingUp().map((s) => artOfSale(s)?.plain)];
+  return [...events, ...[...salesNow(), ...picked].map((x) => x.art)].filter((p): p is string => !!p);
 };
 
 const GAME = 0;
 const ADULT = new Set([3, 4]); // content descriptors: adults only, and frequent sexual content
 const fit = (i: any) => i?.success === 1 && i.visible && i.type === GAME && !!i.name && !(i.content_descriptorids ?? []).some((d: number) => ADULT.has(d));
 const place = (where: string) => ({ language: 'english', country_code: where });
+
+/** Null when it isn't on sale. */
+function priceOf(item: any): Price | null {
+  const b = item?.best_purchase_option;
+  if (!(b?.discount_pct > 0) || b.hide_discount_pct_for_compliance || !b.formatted_final_price) return null;
+  const ends = (b.active_discounts ?? []).map((d: any) => Number(d?.discount_end_date)).filter((n: number) => n > 0);
+  return { off: b.discount_pct, price: b.formatted_final_price, was: b.formatted_original_price ?? '', ends: ends.length ? Math.min(...ends) : null };
+}
 
 async function askSales(id: string): Promise<string> {
   const where = await home();
@@ -139,10 +161,8 @@ async function askSales(id: string): Promise<string> {
     const answer = await askSteam('IStoreBrowseService/GetItems', { ids: ids.slice(i, i + BATCH).map((appid) => ({ appid })), context: place(where), data_request: {} });
     for (const s of answer.store_items ?? []) {
       told++;
-      const b = s?.best_purchase_option;
-      if (s?.success !== 1 || !s.visible || !s.name || !(b?.discount_pct > 0) || b.hide_discount_pct_for_compliance || !b.formatted_final_price) continue;
-      const ends = (b.active_discounts ?? []).map((d: any) => Number(d?.discount_end_date)).filter((n: number) => n > 0);
-      found.push({ appid: s.appid, name: s.name, art: '', off: b.discount_pct, price: b.formatted_final_price, was: b.formatted_original_price ?? '', ends: ends.length ? Math.min(...ends) : null });
+      const p = s?.success === 1 && s.visible && s.name ? priceOf(s) : null;
+      if (p) found.push({ appid: s.appid, name: s.name, art: '', ...p });
     }
   }
   if (!told) throw new Error('no prices told');
@@ -156,16 +176,17 @@ async function askSales(id: string): Promise<string> {
 }
 
 /** "14 Jan", "March 2027", "Q2 2027", "2027", or that it's coming. */
-export function comesOut(release: any): { out: string; at: number | null } {
+export function comesOut(release: any): { out: string; at: number | null; short: string } {
   const at = Number(release?.steam_release_date) || null;
   const how = release?.coming_soon_display;
-  if (!at || !/^date_/.test(how ?? '')) return { out: 'Coming soon', at: null };
+  if (!at || !/^date_/.test(how ?? '')) return { out: 'Coming soon', at: null, short: 'Soon' };
   const d = new Date(at * 1000);
   const year = d.getFullYear() !== new Date(Date.now()).getFullYear();
   const out = how === 'date_full' ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(year && { year: 'numeric' }) })
     : how === 'date_month' ? d.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
       : how === 'date_quarter' ? `Q${Math.floor(d.getMonth() / 3) + 1} ${d.getFullYear()}` : String(d.getFullYear());
-  return { out, at };
+  const short = how === 'date_full' ? d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : how === 'date_month' ? d.toLocaleDateString(undefined, { month: 'short' }) : out;
+  return { out, at, short };
 }
 
 async function askTrends(): Promise<string> {
@@ -176,37 +197,49 @@ async function askTrends(): Promise<string> {
     // Steam's own order of what's popular among the games to come.
     askSteam('IStoreQueryService/Query', { query: { start: 0, count: 50, sort: 12, filters: { coming_soon_only: true, type_filters: { include_games: true } } }, context: place(where), data_request: want }),
   ]);
-  const trend = (i: any, rank: number, out = '', at: number | null = null): Trend => ({ appid: i.appid, name: i.name.trim(), art: artPath(i.assets), tags: i.tagids ?? [], rank, out, at });
+  const trend = (i: any, rank: number, when: Pick<Trend, 'out' | 'at' | 'short'> = { out: '', at: null }): Trend => ({ appid: i.appid, name: i.name.trim(), art: artPath(i.assets), tags: i.tagids ?? [], rank, ...when });
   const playing = most.status === 'fulfilled' ? (most.value.ranks ?? []).filter((r: any) => fit(r?.item) && r.rank > 0).sort((a: any, b: any) => a.rank - b.rank).map((r: any) => trend(r.item, r.rank)) : [];
-  const coming = next.status === 'fulfilled' ? (next.value.store_items ?? []).filter(fit).map((i: any) => { const { out, at } = comesOut(i.release); return trend(i, 0, out, at); }) : [];
+  const coming = next.status === 'fulfilled' ? (next.value.store_items ?? []).filter(fit).map((i: any) => trend(i, 0, comesOut(i.release))) : [];
   if (!playing.length && !coming.length) throw new Error(most.status === 'rejected' ? String(most.reason?.message ?? most.reason) : 'nothing told');
   const old = trends.get()?.value;
   trends.set({ playing: playing.length ? playing : old?.playing ?? [], coming: coming.length ? coming : old?.coming ?? [] });
   return `${playing.length} played, ${coming.length} to come`;
 }
 
-/** The same popular games for everyone; which of them fit is worked out here, so Steam isn't told what we look for. */
-async function askPopular(): Promise<string> {
+/** The same popular games for everyone, a page at a time; which of them fit is worked out here, so Steam isn't told what we look for. */
+async function eachPopular(data_request: object, see: (item: any) => void): Promise<void> {
   const where = await home();
-  const found = new Map<number, Like>();
   for (let page = 0; page < POPULAR_PAGES; page++) {
     if (over()) throw new Error('stopped: a game runs');
     const answer = await askSteam('IStoreQueryService/Query', { query: { start: page * POPULAR_PAGE, count: POPULAR_PAGE, sort: 11, filters: { released_only: true, type_filters: { include_games: true } } },
-      context: place(where), data_request: { include_assets: true, include_tag_count: 12, include_reviews: true } });
-    for (const i of answer.store_items ?? []) {
-      const r = i?.reviews?.summary_filtered;
-      if (fit(i) && r?.review_count >= 200 && r.percent_positive >= 75) found.set(i.appid, { appid: i.appid, name: i.name.trim(), art: artPath(i.assets), tags: i.tagids ?? [], good: r.percent_positive });
-    }
+      context: place(where), data_request });
+    (answer.store_items ?? []).forEach(see);
   }
+}
+async function askPopular(): Promise<string> {
+  const found = new Map<number, Like>();
+  await eachPopular({ include_assets: true, include_tag_count: 12, include_reviews: true }, (i) => {
+    const r = i?.reviews?.summary_filtered;
+    if (fit(i) && r?.review_count >= 200 && r.percent_positive >= 75) found.set(i.appid, { appid: i.appid, name: i.name.trim(), art: artPath(i.assets), tags: i.tagids ?? [], good: r.percent_positive });
+  });
   if (!found.size) throw new Error('nothing told');
   popular.set([...found.values()]);
   return `${found.size} games`;
+}
+/** The names and tags hardly change, the prices do. */
+async function askPrices(): Promise<string> {
+  const found: Record<string, Price> = {};
+  let told = 0;
+  await eachPopular({}, (i) => { told++; const p = priceOf(i); if (p) found[i.appid] = p; });
+  if (!told) throw new Error('no prices told');
+  prices.set(found);
+  return `${Object.keys(found).length} on sale`;
 }
 
 let stopped = true;
 let isOn = () => false;
 let busy: Promise<void> | null = null;
-const waits = { sales: 0, trends: 0, popular: 0, calendar: 0 };
+const waits = { sales: 0, trends: 0, popular: 0, prices: 0, calendar: 0, art: 0 };
 /** The player's country: a price in another currency would be wrong. */
 async function home(): Promise<string> { const where = await country(); if (!where) throw new Error('no country'); return where; }
 const over = () => stopped || gameRunning.get();
@@ -218,9 +251,11 @@ export function look(): Promise<void> {
     const id = steamID();
     const jobs = [
       ['calendar', calendarIsOld, askCalendar],
+      ['art', () => saleArtIsOld(), askSaleArt],
       ['sales', () => !!id && sales(id)!.isOld(SALES_OLD), () => askSales(id)],
       ['trends', () => trends.isOld(TRENDS_OLD), askTrends],
       ['popular', () => popular.isOld(POPULAR_OLD), askPopular],
+      ['prices', () => prices.isOld(SALES_OLD), askPrices],
     ] as const;
     if (!id) last.sales = 'no account number';
     for (const [name, old, ask] of jobs) {

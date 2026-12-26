@@ -8,7 +8,7 @@ const ID = '76561197960287930';
 const realNow = Date.now;
 const onError = console.error;
 let plugin = null;
-let asked, wishes, store, most, soon, popular, calendar, broken;
+let feed, asked, wishes, store, most, soon, popular, calendar, broken;
 const cache = new Map();
 globalThis.caches = window.caches = { open: async (name) => ({
   put: async (k, r) => { cache.set(`${name} ${k.url ?? k}`, await r.blob()); }, delete: async (k) => cache.delete(`${name} ${k.url ?? k}`),
@@ -33,10 +33,11 @@ beforeEach(() => {
   most = [game(1, [RPG]), game(70, [RPG]), game(71, [PUZZLE]), game(72, [RPG], { type: 6 }), game(73, [RPG], { content_descriptorids: [3] })];
   soon = [game(80, [RPG], { release: { coming_soon_display: 'text_tba' } })];
   popular = [game(1, [RPG, 21, 9]), game(90, [RPG, 21, 9]), game(91, [RPG, 21]), game(92, [PUZZLE, 21, 9])].map((g) => ({ ...g, reviews: { summary_filtered: { review_count: 900, percent_positive: 90 } } }));
-  calendar = null;
+  calendar = null; feed = null;
   steam.deckyFetch = async (url) => {
     const u = new URL(url);
     if (u.pathname.endsWith('/sales.json')) { asked.push(['calendar']); return calendar && !broken ? new Response(JSON.stringify(calendar)) : new Response('', { status: 404 }); }
+    if (u.pathname.startsWith('/events/')) { asked.push(['feed']); return feed && !broken ? new Response(JSON.stringify(feed)) : new Response('', { status: 500 }); }
     if (!u.pathname.includes('Service')) return u.host.includes('steamstatic') && !broken ? new Response(new Blob(['x'.repeat(50)], { type: 'image/jpeg' })) : new Response('', { status: 404 });
     const input = JSON.parse(u.searchParams.get('input_json'));
     const name = u.pathname.split('/')[2];
@@ -58,7 +59,7 @@ const restart = async () => { await stop(plugin); await begin(); await settle();
 const HOUR = 3_600_000;
 
 const sold = () => from('sales');
-const askedFor = () => asked.map(([n]) => n).filter((n) => n !== 'calendar');
+const askedFor = () => asked.map(([n]) => n).filter((n) => n !== 'calendar' && n !== 'feed');
 const focused = () => document.activeElement.getAttribute('aria-label') ?? document.activeElement.className;
 const redraw = () => act(() => [...document.querySelectorAll('#panel button')].find((b) => /Bitcount|Inter/.test(b.textContent)).click());
 const L2 = 7, R2 = 8;
@@ -71,7 +72,7 @@ test("wishlist sales in the player's currency, the largest first; A opens the st
   assert.deepEqual(sold(), ['Wish 50, 80% off, ₱65.80', 'Wish 51, 25% off, ₱65.80']);
   assert.equal($('.ga-sales .ga-tag').textContent, '-80%');
   assert.equal($('.ga-said').textContent, '₱65.80₱329');
-  assert.match($('.ga-sale').textContent, /2 games on your wishlist are on sale/);
+  assert.match($('.ga-sale').textContent, /2 wishlist games on sale/);
   assert.ok(asked.filter(([n]) => n === 'GetItems').every(([, i]) => i.context.country_code === 'PH'));
   assert.deepEqual(asked.filter(([n]) => n === 'GetItems').map(([, i]) => [i.ids.map((x) => x.appid), !!i.data_request.include_assets]), [[[51, 50, 52], false], [[50, 51], true]]); // pictures for discounted ones only
   await act(() => $('.ga-offer').click());
@@ -137,7 +138,7 @@ test('the banner: the sale that is on, the next one, or none; dates come from th
   await begin();
   await openForYou();
   await settle();
-  assert.match(await banner(), /Live now · 3 days leftTest SaleUntil .*Browse the sale/);
+  assert.match(await banner(), /Test SaleUntil .* · 3 days left2 wishlist games on sale.*Browse the sale/);
   await act(() => $('.ga-sale').click());
   assert.deepEqual(calls, [['web', 'https://store.steampowered.com/']]);
   asked = []; broken = true;
@@ -145,9 +146,76 @@ test('the banner: the sale that is on, the next one, or none; dates come from th
   assert.match(await banner(), /Test Sale/); // kept
   assert.ok(!asked.some(([n]) => n === 'calendar'));
   later(4 * 24 * HOUR);
-  assert.match(await banner(), /Next sale · in 26 daysLater Sale.* to .*Browse today/);
+  assert.match(await banner(), /Later SaleNext sale in 26 days · .*–.*Browse today/);
   later(50 * 24 * HOUR);
   assert.match(await banner(), /No big sale announced yet/);
+});
+
+const days = (n) => new Date(realNow() + n * 24 * HOUR).toISOString();
+const deals = async () => { await openHome(); await openForYou(); await tab('Deals'); };
+const cards = () => [...document.querySelectorAll('.ga-event')].map((e) => [e.querySelector('h2').textContent, e.querySelector('p span').textContent, e.classList.contains('ga-first')]);
+
+test('Coming up: the next big sale large, the nearest fests, the big sale after; what is over is gone, and nothing takes the focus (#439)', async () => {
+  const event = (name, look, a, b) => ({ name, look, starts: days(a), ends: days(b) });
+  calendar = { sales: [event('Sale A', 'winter', -5, 3), event('Sale B', 'spring', 80, 87), event('Sale C', 'summer', 180, 194)],
+    fests: [event('Fest 4', 'teal', 60, 64), event('Fest 0', 'rose', -9, -2), event('Fest 1', 'violet', -1, 4), event('Fest 2', 'amber', 1, 8), event('Fest 3', 'teal', 30, 34)] };
+  await begin();
+  await openForYou();
+  await settle();
+  await deals();
+  assert.deepEqual(cards(), [['Sale B', 'In 80 days', true], ['Fest 1', 'On now', false], ['Fest 2', 'Tomorrow', false], ['Sale C', 'In 180 days', false]]);
+  assert.equal(document.querySelectorAll('.ga-coming [tabindex], .ga-coming button').length, 0);
+  later(5 * 24 * HOUR);
+  await deals();
+  assert.match($('.ga-sale').textContent, /Sale BNext sale in 75 days/);
+  assert.deepEqual(cards().map(([n]) => n), ['Sale C', 'Fest 2', 'Fest 3', 'Fest 4']); // no sale after it: one more fest
+});
+
+test("the sale's art is Steam's own, kept on the device; without it, or when it doesn't load, there's ours with the name (#437)", async () => {
+  const [wide, plain, old] = ['a', 'b', 'c'].map((c) => `${c.repeat(40)}.jpg`);
+  const told = (event_name, day, w, p) => ({ event_name, clan_steamid: '103582791457287600', rtime32_start_time: (realNow() + day * 24 * HOUR) / 1000, jsondata: JSON.stringify({ localized_capsule_image: [w, null], localized_title_image: [p, null] }) });
+  feed = { success: 1, events: [told('Something else', 0, old, old), told('The Steam Test Sale is here!', -5, wide, plain), told('Steam Test Sale', -365, old, old), told('Steam Bad Fest', -1, '../../evil.js', 5), { event_name: 'Bad Fest' }, null] };
+  calendar = { sales: [{ name: 'Test Sale', look: 'winter', starts: days(-5), ends: days(3) }], fests: [{ name: 'Bad Fest', look: 'rose', starts: days(-1), ends: days(2) }] };
+  await begin();
+  await openForYou();
+  await settle();
+  await deals();
+  assert.deepEqual(Object.values(JSON.parse(localStorage.getItem('game-atlas.sale-art')).value), [{ wide: `images/27766192/${wide}`, plain: `images/27766192/${plain}` }]);
+  const img = () => $('.ga-sale img');
+  assert.match(img().getAttribute('src'), /^blob:/);
+  assert.equal(!!$('.ga-sale .ga-hidden'), false); // ours until it's there
+  await act(() => img().dispatchEvent(new window.Event('load')));
+  assert.equal($('.ga-hidden').textContent, 'Test Sale'); // the art has the name
+  assert.equal(document.querySelectorAll('.ga-event img').length, 0);
+  asked = []; broken = true;
+  await restart();
+  await deals();
+  assert.match(img().getAttribute('src'), /^blob:/);
+  assert.ok(!asked.some(([n]) => n === 'feed'));
+  for (let i = 0; i < 4 && img(); i++) await act(() => img().dispatchEvent(new window.Event('error')));
+  assert.equal(!!img() || !!$('.ga-sale .ga-hidden'), false);
+  assert.match($('.ga-sale').textContent, /Test Sale/);
+});
+
+test('Discover: badges for the place, genre and discount; the selected game and its genre beside the title (#434)', async () => {
+  popular[1] = { ...popular[1], ...sale(90, 40), tagids: [RPG, 21, 9], type: 0, name: 'Hit 90' };
+  await begin();
+  await openForYou();
+  await settle();
+  await tab('Discover');
+  const badges = (row) => [...document.querySelectorAll(`.ga-${row} .ga-offer`)].map((e) => [...e.querySelectorAll('.ga-tag')].map((t) => t.textContent || !!t.querySelector('svg')));
+  assert.deepEqual(badges('trends'), [['#2', true], ['Soon', true]]);
+  assert.deepEqual(badges('likes'), [['-40%', true]]);
+  assert.equal(!!$('.ga-trends .ga-said'), false);
+  assert.equal($('.ga-likes .ga-said').textContent, '₱65.80₱329');
+  assert.deepEqual(from('likes'), ['Hit 90, tag122, 40% off, ₱65.80']);
+  const beside = (row) => $(`.ga-${row} .ga-heading span`)?.textContent;
+  assert.equal(beside('trends'), 'Hit 70 · tag122');
+  await act(() => $('.ga-likes .ga-offer').focus());
+  assert.deepEqual([beside('trends'), beside('likes')], [undefined, 'Hit 90 · tag122']);
+  later(3 * HOUR); // the discount ended
+  await tab('Deals'); await tab('Discover');
+  assert.deepEqual(badges('likes'), [[true]]);
 });
 
 test('what is kept shows at once after a restart, offline too, with its picture; nothing is asked before it is old', async () => {
@@ -170,7 +238,7 @@ test('what is kept shows at once after a restart, offline too, with its picture;
   await restart();
   await openForYou(); await tab('Deals');
   await settle();
-  assert.deepEqual(askedFor(), ['GetWishlist']);
+  assert.deepEqual(askedFor(), ['GetWishlist', 'Query']); // the wishlist's, and those of the popular games
   assert.equal(sold().length, 0); // both sales ended meanwhile
   assert.match($('.ga-note').textContent, /Steam didn't answer/);
 });

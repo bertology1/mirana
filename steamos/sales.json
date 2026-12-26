@@ -3,5 +3,19 @@
     { "name": "Winter Sale", "look": "winter", "starts": "2026-12-17T18:00:00Z", "ends": "2027-01-04T18:00:00Z" },
     { "name": "Spring Sale", "look": "spring", "starts": "2027-03-18T17:00:00Z", "ends": "2027-03-25T17:00:00Z" },
     { "name": "Summer Sale", "look": "summer", "starts": "2027-06-24T17:00:00Z", "ends": "2027-07-08T17:00:00Z" }
+  ],
+  "fests": [
+    { "name": "Desktop Companion Fest", "look": "violet", "starts": "2027-01-14T18:00:00Z", "ends": "2027-01-18T18:00:00Z" },
+    { "name": "Shop Keeper Fest", "look": "amber", "starts": "2027-01-25T18:00:00Z", "ends": "2027-02-01T18:00:00Z" },
+    { "name": "Sheep Fest", "look": "teal", "starts": "2027-02-04T18:00:00Z", "ends": "2027-02-08T18:00:00Z" },
+    { "name": "Couch Co-Op Fest", "look": "rose", "starts": "2027-02-08T18:00:00Z", "ends": "2027-02-15T18:00:00Z" },
+    { "name": "Rhythm Fest", "look": "violet", "starts": "2027-03-08T18:00:00Z", "ends": "2027-03-15T17:00:00Z" },
+    { "name": "Dinos vs. Robots Fest", "look": "teal", "starts": "2027-03-29T17:00:00Z", "ends": "2027-04-05T17:00:00Z" },
+    { "name": "Racing Fest", "look": "rose", "starts": "2027-04-12T17:00:00Z", "ends": "2027-04-19T17:00:00Z" },
+    { "name": "Witch Fest", "look": "violet", "starts": "2027-04-22T17:00:00Z", "ends": "2027-04-26T17:00:00Z" },
+    { "name": "Fighting Fest", "look": "amber", "starts": "2027-04-26T17:00:00Z", "ends": "2027-05-03T17:00:00Z" },
+    { "name": "Real-Time Strategy Fest", "look": "teal", "starts": "2027-05-10T17:00:00Z", "ends": "2027-05-17T17:00:00Z" },
+    { "name": "Mountaineering Fest", "look": "rose", "starts": "2027-05-31T17:00:00Z", "ends": "2027-06-03T17:00:00Z" },
+    { "name": "Steam Next Fest", "look": "violet", "starts": "2027-06-14T17:00:00Z", "ends": "2027-06-21T17:00:00Z" }
   ]
 }

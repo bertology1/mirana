@@ -3,13 +3,13 @@ import { bitcount, inter } from './fonts';
 // Sizes are those of the 1920 × 1200 mockup times --u: a Steam Deck is that mockup at two thirds. --t is the text size.
 export const css = `
 @font-face { font-family: 'GA Bitcount'; src: url(data:font/woff2;base64,${bitcount}) format('woff2'); }
-@font-face { font-family: 'GA Inter'; font-weight: 100 900; src: url(data:font/woff2;base64,${inter}) format('woff2'); }
+@font-face { font-family: 'GA Inter'; src: url(data:font/woff2;base64,${inter}) format('woff2'); }
 .ga-root { --u: min(100vw / 1920, 100vh / 1200); --foot: var(--gamepadui-current-footer-height, 40px); position: absolute; top: 0; left: 0; width: 100%; height: 100vh; box-sizing: border-box;
-  overflow: hidden; overflow: clip; background: #10131c; color: #f4f7fa; font: 500 calc(var(--u) * 30 * var(--t)) / 1.4 'GA Inter', 'Motiva Sans', sans-serif; }
+  overflow: hidden; overflow: clip; background: #10131c; color: #f4f7fa; font: 400 calc(var(--u) * 30 * var(--t)) / 1.4 'GA Inter', 'Motiva Sans', sans-serif; }
 .ga-bitcount, .ga-panel.ga-bitcount * { font-family: 'GA Bitcount', 'GA Inter', 'Motiva Sans', sans-serif; }
 /* Steam has fonts of its own for some elements, such as <b>. */
-.ga-root * { font-family: inherit; }
-.ga-title { font: inherit; font-weight: 700; line-height: 1; margin: 0; }
+.ga-root * { font-family: inherit; font-weight: inherit; }
+.ga-title { font: inherit; line-height: 1; margin: 0; }
 .ga-frame { position: absolute; inset: 0; }
 .ga-content { position: absolute; inset: 0; }
 .ga-moves, .ga-leaving { position: absolute; inset: 0; }
@@ -26,7 +26,7 @@ export const css = `
   width: calc(var(--u) * 128); box-sizing: border-box; border-radius: calc(var(--u) * 22); background: #0e1119; display: flex; flex-direction: column; align-items: center;
   gap: calc(var(--u) * 12); padding: calc(var(--u) * 18) calc(var(--u) * 16); }
 .ga-item { flex: none; display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 24); width: 100%; height: calc(var(--u) * 96); box-sizing: border-box;
-  border-radius: calc(var(--u) * 18); outline: none; color: #aeb8c4; font-size: calc(var(--u) * 32 * var(--t)); font-weight: 600; }
+  border-radius: calc(var(--u) * 18); outline: none; color: #aeb8c4; font-size: calc(var(--u) * 32 * var(--t)); }
 .ga-item svg { flex: none; width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
 .ga-item img { flex: none; width: calc(var(--u) * 72); height: calc(var(--u) * 72); margin: 0 calc(var(--u) * -16); border-radius: calc(var(--u) * 16); object-fit: cover; }
 .ga-item.ga-now { background: #7a5cff; color: #fff; }
@@ -35,12 +35,12 @@ export const css = `
 .ga-divider { flex: none; width: calc(var(--u) * 72); height: max(1px, var(--u) * 2); margin: calc(var(--u) * 6) 0; background: #3a4354; }
 .ga-item { position: relative; }
 .ga-count { position: absolute; right: calc(var(--u) * 6); top: calc(var(--u) * 6); min-width: calc(var(--u) * 42); height: calc(var(--u) * 42); padding: 0 calc(var(--u) * 8); box-sizing: border-box;
-  border-radius: calc(var(--u) * 21); background: #7a5cff; color: #fff; font-size: calc(var(--u) * 28); font-weight: 700; line-height: 1; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 calc(var(--u) * 3) #0e1119; }
+  border-radius: calc(var(--u) * 21); background: #7a5cff; color: #fff; font-size: calc(var(--u) * 28); line-height: 1; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 calc(var(--u) * 3) #0e1119; }
 /* Both fonts sit high on their line, and Bitcount's digits have their space on the right. */
 .ga-count { padding-top: .18em; }
 .ga-bitcount .ga-count { padding-top: .27em; padding-left: calc(var(--u) * 8 + .16em); }
 .ga-key { flex: none; padding: 0 calc(var(--u) * 10); min-width: calc(var(--u) * 36); box-sizing: border-box; border-radius: calc(var(--u) * 8); background: #e3e8ee; color: #0b0e13;
-  font-size: max(12px, var(--u) * 22 * (.5 + .5 * var(--t))); font-weight: 700; line-height: 1.6; text-align: center; }
+  font-size: max(12px, var(--u) * 22 * (.5 + .5 * var(--t))); line-height: 1.6; text-align: center; }
 
 .ga-tile { flex: none; border-radius: calc(var(--u) * 14); background: #1c2330; position: relative; outline: none; transition: transform .16s ease-out;
   box-shadow: 0 calc(var(--u) * 8) calc(var(--u) * 24) rgba(0,0,0,.5); }
@@ -57,7 +57,7 @@ export const css = `
   background: rgba(8,11,16,.85); border-radius: 0 0 calc(var(--u) * 14) calc(var(--u) * 14); }
 .ga-button { box-sizing: border-box; display: flex; align-items: center; justify-content: center; border-radius: calc(var(--u) * 14); outline: none; white-space: nowrap;
   min-height: calc(var(--u) * 76); padding: calc(var(--u) * 10) calc(var(--u) * 36); background: rgba(20,26,34,.9); color: #f4f7fa; }
-.ga-button.ga-main { background: #f4f7fa; color: #0b0f14; font-weight: 700; padding: calc(var(--u) * 10) calc(var(--u) * 44); }
+.ga-button.ga-main { background: #f4f7fa; color: #0b0f14; padding: calc(var(--u) * 10) calc(var(--u) * 44); }
 .ga-button.ga-on, .ga-chip.ga-on { box-shadow: 0 0 0 2px #10131c, 0 0 0 max(4px, var(--u) * 7) #fff; }
 
 .ga-back { position: absolute; inset: 0; overflow: hidden; }
@@ -184,7 +184,7 @@ export const css = `
 .ga-foryou { --s: calc(.7 + .3 * var(--t)); --m: calc(.5 + .5 * var(--t)); }
 .ga-tabs { position: absolute; z-index: 2; left: calc(var(--u) * 240); top: calc(var(--u) * 40); height: calc(var(--u) * 64); display: flex; align-items: center; gap: calc(var(--u) * 16); font-size: calc(var(--u) * 36 * var(--s)); line-height: 1; white-space: nowrap; }
 .ga-tab { height: 100%; box-sizing: border-box; display: flex; align-items: center; padding: 0 calc(var(--u) * 30); border-radius: calc(var(--u) * 12); color: #c4cad6; }
-.ga-tab.ga-picked { background: #f4f7fa; color: #0b0e13; font-weight: 700; }
+.ga-tab.ga-picked { background: #f4f7fa; color: #0b0e13; }
 .ga-deals, .ga-discover, .ga-you { position: absolute; inset: 0; }
 .ga-heading { position: relative; display: flex; align-items: baseline; gap: 0 calc(var(--u) * 24); padding: 0 calc(var(--u) * 64) 0 calc(var(--u) * 240); white-space: nowrap; font-size: calc(var(--u) * 28 * var(--s)); line-height: calc(var(--u) * 48); color: #c4cad6; }
 .ga-heading .ga-title { font-size: calc(var(--u) * 36 * var(--s)); line-height: inherit; color: #f4f7fa; flex: none; }
@@ -194,23 +194,49 @@ export const css = `
 .ga-offers, .ga-you { --y: 0px; }
 .ga-offers { position: absolute; left: 0; right: 0; }
 .ga-offer { flex: none; outline: none; width: calc(var(--u) * 224); }
-.ga-sales { top: calc(var(--u) * 664 - var(--less)); } .ga-trends { top: calc(var(--u) * 132); } .ga-likes { top: calc(var(--u) * 594); }
+.ga-sales { right: calc(var(--u) * 584); top: calc(var(--u) * 664 - var(--less)); } .ga-trends { top: calc(var(--u) * 132); } .ga-likes { top: calc(var(--u) * 594); }
 .ga-deals { --less: calc(var(--u) * 24); } .ga-large .ga-deals { --less: calc(var(--u) * 56); }
-.ga-off { border-radius: calc(var(--u) * 8); background: #b8f25c; color: #0b0e13; font-weight: 700; }
+.ga-foryou .ga-offers .ga-row { padding-bottom: calc(var(--u) * 36); }
+.ga-sales .ga-row { padding-right: calc(var(--u) * 16); }
+.ga-sales .ga-note { margin-right: calc(var(--u) * 16); }
+.ga-dark { border-radius: calc(var(--u) * 10); background: rgba(8,11,16,.88); color: #f4f7fa; padding: 0 calc(var(--u) * 12); }
+.ga-dark:not(.ga-genre) { display: block; box-sizing: border-box; max-width: calc(100% - var(--u) * 84); overflow: hidden; text-overflow: ellipsis; line-height: calc(var(--u) * 48 * (.6 + .4 * var(--t))); }
+.ga-genre { left: auto; right: calc(var(--u) * 12); padding: 0 calc(var(--u) * 8); }
+.ga-tag.ga-genre svg { width: calc(var(--u) * 32 * (.6 + .4 * var(--t))); height: calc(var(--u) * 32 * (.6 + .4 * var(--t))); }
+.ga-off { border-radius: calc(var(--u) * 8); background: #b8f25c; color: #0b0e13; }
 .ga-said { margin-top: calc(var(--u) * 14); font-size: calc(var(--u) * 28 * var(--m)); line-height: 1.2; color: #e3e8ee; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .4em; white-space: nowrap; height: 1.2em; overflow: hidden; }
-.ga-sales .ga-said { flex-direction: column; flex-wrap: nowrap; height: 2.4em; }
+.ga-said { flex-direction: column; flex-wrap: nowrap; height: 2.4em; }
 .ga-said span { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.ga-said b { font: inherit; font-weight: 700; color: #f4f7fa; } .ga-said s { font-size: .86em; color: #c4cad6; }
+.ga-said b { color: #f4f7fa; } .ga-said s { font-size: .86em; color: #c4cad6; }
 .ga-note { margin: calc(var(--u) * 24) calc(var(--u) * 64) 0 calc(var(--u) * 240); padding: calc(var(--u) * 32) calc(var(--u) * 40); border-radius: calc(var(--u) * 14); background: rgba(20,26,34,.9); color: #e3e8ee; line-height: 1.35; max-width: calc(var(--u) * 1200); }
-.ga-note b { font-weight: 700; color: #f4f7fa; } .ga-note p { margin: 0; } .ga-note b + p { margin-top: calc(var(--u) * 12); }
-.ga-sale { position: absolute; left: calc(var(--u) * 240); right: calc(var(--u) * 64); top: calc(var(--u) * 136); height: calc(var(--u) * 504 - var(--less)); box-sizing: border-box; border-radius: calc(var(--u) * 14); outline: none;
-  display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: calc(var(--u) * 24 * (1.5 - .5 * var(--t))); padding: 0 calc(var(--u) * 56); font-size: calc(var(--u) * 34 * var(--m)); line-height: 1.2; color: #fff; }
+.ga-note b { color: #f4f7fa; } .ga-note p { margin: 0; } .ga-note b + p { margin-top: calc(var(--u) * 12); }
+.ga-sale { position: absolute; left: calc(var(--u) * 240); right: calc(var(--u) * 600); top: calc(var(--u) * 136); height: calc(var(--u) * 504 - var(--less)); box-sizing: border-box; border-radius: calc(var(--u) * 14); outline: none; color: #fff; }
 .ga-sale.ga-on { box-shadow: 0 0 0 max(2px, var(--u) * 4) #fff, 0 0 calc(var(--u) * 28) calc(var(--u) * 6) rgba(127,190,230,.75); }
-.ga-sale > * { position: relative; max-width: 60%; } .ga-sale > .ga-title { font-size: calc(var(--u) * 112); }
-.ga-large .ga-sale > .ga-title { font-size: calc(var(--u) * 92); }
-.ga-sale > .ga-scene { max-width: none; position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
-.ga-scene svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ga-browse { margin-top: calc(var(--u) * 12); padding: calc(var(--u) * 16) calc(var(--u) * 36); border-radius: calc(var(--u) * 12); background: #f4f7fa; color: #0b0e13; font-weight: 700; line-height: 1; }
+.ga-sale .ga-title { position: absolute; left: 0; right: 0; top: calc(var(--u) * 116 - var(--less) * .5); text-align: center; font-size: calc(var(--u) * 116); text-shadow: 0 calc(var(--u) * 3) calc(var(--u) * 14) rgba(0,0,0,.45); }
+.ga-scene { position: absolute; inset: 0; border-radius: inherit; overflow: hidden; }
+.ga-scene svg, .ga-scene img { position: absolute; inset: 0; width: 100%; height: 100%; } .ga-scene img { object-fit: cover; opacity: 0; } .ga-scene img.ga-loaded { opacity: 1; } .ga-hidden { opacity: 0; }
+/* Steam's art is 16:9 with the title drawn in: never larger than on a 16:10 screen, or the title is cut off; its last 70 are the dates, which the strip has. A wider screen has the same art, blurred, beside it. */
+.ga-sale img.ga-loaded { --fade: clamp(0px, 100vw - var(--u) * 1920, var(--u) * 120); left: calc(50% - var(--u) * 540); width: calc(var(--u) * 1080); object-position: 50% calc(100% + var(--u) * 70);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
+.ga-scene img.ga-sides { inset: -5%; width: 110%; height: 110%; opacity: 1; filter: blur(calc(var(--u) * 28)); }
+/* #437: in a strip along the bottom, as Steam's art has its own title. */
+.ga-foot { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: calc(var(--u) * 64) calc(var(--u) * 32) calc(var(--u) * 26) calc(var(--u) * 40); border-radius: 0 0 calc(var(--u) * 14) calc(var(--u) * 14); display: flex; align-items: flex-end; justify-content: space-between; gap: calc(var(--u) * 32);
+  background: linear-gradient(180deg, rgba(6,9,14,0), rgba(6,9,14,.9) 42%, rgba(6,9,14,.96)); font-size: calc(var(--u) * 32 * var(--s)); line-height: 1.3; white-space: nowrap; }
+.ga-foot > div { min-width: 0; } .ga-foot > div > span { display: block; overflow: hidden; text-overflow: ellipsis; }
+.ga-browse { flex: none; padding: calc(var(--u) * 16) calc(var(--u) * 32); border-radius: calc(var(--u) * 12); background: #f4f7fa; color: #0b0e13; line-height: 1; }
+/* #439 */
+.ga-coming { position: absolute; right: calc(var(--u) * 64); width: calc(var(--u) * 480); top: calc(var(--u) * 132); bottom: calc(var(--foot) + var(--u) * 36); display: flex; flex-direction: column; gap: calc(var(--u) * 16); }
+.ga-coming > .ga-title { flex: none; font-size: calc(var(--u) * 36 * var(--s)); line-height: calc(var(--u) * 48); }
+.ga-event { --in: calc(var(--u) * 24); flex: 9 1 0; min-height: 0; max-height: calc(var(--u) * 190); display: flex; flex-direction: column; border-radius: calc(var(--u) * 14); overflow: hidden; background: #10141c; box-shadow: 0 calc(var(--u) * 8) calc(var(--u) * 24) rgba(0,0,0,.5); }
+.ga-event.ga-first { flex-grow: 16; max-height: calc(var(--u) * 312); }
+.ga-event > div { position: relative; flex: 1 1 0; min-height: 0; }
+.ga-event > div > .ga-scene::after { content: ''; position: absolute; inset: 30% 0 0; background: linear-gradient(180deg, rgba(8,11,16,0), rgba(8,11,16,.6)); }
+.ga-event > div > .ga-scene:has(.ga-loaded)::after { inset: 0; background: linear-gradient(180deg, rgba(8,11,16,.1), rgba(8,11,16,.85)); }
+.ga-event:not(.ga-first) .ga-scene g { display: none; }
+.ga-event .ga-title { z-index: 1; position: absolute; left: var(--in); right: var(--in); bottom: calc(var(--u) * 14); font-size: calc(var(--u) * 32 * (.9 + .1 * var(--t))); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.15; text-shadow: 0 calc(var(--u) * 2) calc(var(--u) * 8) rgba(0,0,0,.75); }
+.ga-event.ga-first .ga-title { font-size: calc(var(--u) * 56); }
+.ga-event p { flex: none; margin: 0; padding: calc(var(--u) * 10) var(--in); display: flex; justify-content: space-between; gap: calc(var(--u) * 12); font-size: calc(var(--u) * 28 * (.8 + .2 * var(--t))); line-height: 1.3; white-space: nowrap; }
+.ga-event p span + span { color: #c4cad6; }
 .ga-you > .ga-heading { top: calc(var(--u) * 128); }
 .ga-you > .ga-veil { top: calc(var(--u) * 132); }
 .ga-you .ga-row { padding-bottom: calc(var(--u) * 36); }

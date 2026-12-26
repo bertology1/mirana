@@ -83,6 +83,9 @@ export function age(at: number, now = Date.now()): string {
 const GENRES = new Set([19, 21, 122, 9, 599, 701, 699, 1664, 1667, 597, 1625, 1743, 1774, 1716, 1662, 3799, 42804, 4231, 1677, 113 /* Free to Play */]);
 /** The first of a game's tags that is a genre. */
 export const genreOf = (tags: number[] | undefined): number | undefined => tags?.find((t) => GENRES.has(t) && t !== 113);
+const [STORY_RICH, EXPLORATION] = [1742, 3834];
+/** #434: for a badge. Without a genre, what else says something about a game. */
+export const badgeOf = (tags: number[] | undefined): number | undefined => genreOf(tags) ?? tags?.find((t) => t === STORY_RICH || t === EXPLORATION) ?? tags?.[0];
 export const genreTag = (g: SteamGame): number | undefined => genreOf(g.store_tag);
 
 /** Steam's short description as plain text. */

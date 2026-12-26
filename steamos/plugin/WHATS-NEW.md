@@ -22,26 +22,39 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build; please try first (all on For You):
+New in this build; please try first (on For You, unless it says otherwise):
+
+- **Deals, Coming up:** the column on the right lists Steam's next big sale (large), the two nearest themed fests and the big sale after that, with the days
+  until each starts and its dates. It's only to look at: with the D-pad you should never get into it, nor get stuck beside it.
+- **Deals, the banner:** it's narrower now and has Steam's own Winter Sale picture. The days left and how many wishlist games are on sale are in the strip along the
+  bottom. It can take up to a minute the first time; until then there's a drawing of ours with the name. Is the sale's name whole, not cut off?
+- **Deals, the wishlist row:** it ends before Coming up. Press Right to the end and back: an edge fades only where there are more games, and the selected
+  game is never faded.
+- **Discover, Trending now:** the place ("#5") or the release date is on the picture, and an icon for the genre in the other corner. The selected game's name and
+  genre are beside the title.
+- **Discover, You might like:** the genre icon too, and for a game on sale the discount, with the new and old price under it. While one is
+  selected its name and genre replace "Because you play …".
+- **Everywhere, one weight of text:** nothing is bold any more. Look at Home, Library and For You, in both fonts (… › Decky › Game Atlas ›
+  Text font): titles, the chosen tab and the selected item should still stand out.
+- Not visible: the fests' dates are in the same small file as the sales, so they change without an update. Steam's art is kept on the device. Prices for You
+  might like are asked for all popular games at once, so Steam still isn't told what you like. Nothing is asked while a game runs.
+
+New in 0.3.35:
 
 - **Three tabs:** open For You and press R2 and L2: Deals, Discover, You, and round again. Each fits one screen, nothing scrolls down. L1 and R1 still go
   between Home, Library and For You, and B goes Home. Select something halfway a row, go to another tab and come back: it should still be selected.
   Then go everywhere with the D-pad, the sidebar too: you should never get stuck.
-- **Deals, the banner:** the Steam Winter Sale with the days left, "Until January 4", and how many games on your wishlist are on sale. A opens the sale in Steam's
-  store. After January 4 it shows the next sale, the Spring Sale, with its dates, and A opens today's deals.
-- **Deals, On sale from your wishlist:** the discount, the new price and the old one, in your currency, the largest discount first. Press Right past the sixth: the row moves along.
-  A opens the store page. The first time it can take up to a minute. A message takes the row's place when Steam shares no wishlist, it's empty, or nothing is on sale.
-- **Discover, Trending now:** popular games like yours that you don't have. "#5" is the place in Steam's most played list, a date is when it comes out.
-- **Discover, You might like:** well-reviewed games like two you play a lot, named beside the title. Tell us if the suggestions make sense. It needs 3 games
-  played for 2 hours or more. On both rows Y is Not for me: the game goes for good and the next one is selected. … › Decky › Game Atlas ›
-  Hidden suggestions brings them back.
+- **Deals:** A on the banner opens the sale in Steam's store. After January 4 it shows the Spring Sale with its dates, and A opens today's deals. The row has
+  what's on sale from your wishlist, in your currency, the largest discount first; A opens the store page. A message takes the row's place when Steam
+  shares no wishlist, it's empty, or nothing is on sale.
+- **Discover:** popular games like yours that you don't have, and well-reviewed games like two you play a lot. Tell us if the suggestions make sense. It
+  needs 3 games played for 2 hours or more. On both rows Y is Not for me: the game goes for good and the next one is selected. … › Decky ›
+  Game Atlas › Hidden suggestions brings them back.
 - **You:** installed games you haven't played, with the reason beside the title; Pick up again, Most played and Latest achievement; and Power by game and
-  Device health side by side at the bottom. Nothing was dropped, only moved here.
+  Device health side by side at the bottom.
 - **Text size:** set it to 150% and look at the three tabs: nothing should overlap or run off the screen.
 - **Opens at once, also offline:** open each tab once, restart Steam, turn Wi-Fi off and look again: rows and pictures should be there. New prices and games
   show the next time you open For You.
-- Not visible: the sale dates come from a small file beside this download, so new dates reach you without an update. Steam isn't told which kinds of game you
-  like: the plugin gets the popular games and picks on the device. Nothing is asked while a game runs.
 
 New in 0.3.34:
 

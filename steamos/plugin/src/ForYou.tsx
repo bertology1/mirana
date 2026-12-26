@@ -4,7 +4,7 @@ import { askDevice, keptDevice, type Device } from './device';
 import { Press, triggers, useLive, useSettings } from './parts';
 import { goTo } from './Rail';
 import { MIN_QUALIFYING, qualifying, type Played } from './recommend';
-import { SaleBanner } from './SaleBanner';
+import { ComingUp, SaleBanner } from './SaleBanner';
 import { settings } from './settings';
 import { arrived, likesFor, look as lookAtStore, MOST_LIKES, MOST_TRENDS, salesNow, storeSays, trendsFor, wishlistSays, type Like, type Sale, type Trend } from './shop';
 import { leaveSpot, useSpots } from './spots';
@@ -31,6 +31,7 @@ function Deals({ store }: { store: Store }) {
     <Focusable className="ga-deals" flow-children="column">
       <SaleBanner wishes={store.sales.length} grab={spots.start === 'banner:it'} onFocused={() => spots.seen('banner:it')} />
       <OnSale all={store.sales} spots={spots} otherwise={<><b>{title}</b><p>{text}</p></>} />
+      <ComingUp />
     </Focusable>
   );
 }

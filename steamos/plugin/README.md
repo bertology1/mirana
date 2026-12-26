@@ -9,10 +9,13 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
   `src/Grid.tsx`, `src/parts.tsx` and `src/style.ts`; `src/Panel.tsx` is the Quick Access panel.
 - `src/details.ts` keeps the installed games' descriptions (localStorage) and logos (Cache API).
 - For You has three tabs on L2/R2 (#436): Deals and Discover in `src/ForYou.tsx`, You in `src/You.tsx` (#438). `src/spots.ts` remembers what was selected
-  in each. `src/shop.ts` asks Steam's store (#433, #434), `src/StoreRows.tsx` draws the rows. `src/kept.ts` and `src/art.ts` keep it all on the device (#432):
-  prices for 6 hours, charts for a day, the popular games "You might like" picks from for a week, pictures up to about 100 MB; what's kept shows first.
-- `src/SaleBanner.tsx` and `src/sales.ts` show Steam's big sales (#437). Their dates are in `../sales.json`: built in, and asked once a day from the
-  `steamos-beta` release. To add a sale, edit that file on the working branch; the workflow puts it there. `look` is winter, spring, summer or autumn.
+  in each. `src/shop.ts` asks Steam's store (#433, #434), `src/StoreRows.tsx` draws the rows, `src/genres.tsx` the genre icons. `src/kept.ts` and `src/art.ts` keep it all on the device (#432):
+  prices for 6 hours, charts for a day, the popular games "You might like" picks from for a week (their prices for 6 hours too), pictures up to about 100 MB; what's kept shows first.
+- `src/SaleBanner.tsx` and `src/sales.ts` show Steam's big sales (#437) and what's coming up (#439). Their dates are in `../sales.json`: built in, and asked once a day from the
+  `steamos-beta` release. To add one, edit that file on the working branch; the workflow puts it there. Big sales go in `sales`, with `look`
+  winter, spring, summer or autumn; themed fests in `fests`, with violet, amber, teal or rose. The dates come from Steamworks'
+  [upcoming events](https://partner.steamgames.com/doc/marketing/upcoming_events). While something's on, its art comes from Steam's announcement of it, through the store's
+  events feed. That isn't documented; when it changes, our own drawings stay.
 - `src/Backdrop.tsx` and `src/duotone.ts` are the Windows app's backdrop. `src/shapes.ts` follows square artwork. `src/standIn.tsx` keeps
   other plugins from changing our screens; when one tries, `src/index.tsx` moves our patch behind it.
 - `src/Status.tsx` shows network, battery and time (#399). `src/swipe.ts` moves from one view to the next (#400).
@@ -20,7 +23,7 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
 - `src/gameMenu.tsx` opens Steam's own game menu on ☰, found by what its code looks like; without it, a short one of ours.
 - `src/games.ts` holds the rules: order, categories, what counts as beaten. `src/recommend.ts` holds
   For You's (#390); nothing about play leaves the device. `src/fonts.ts` is generated: Latin subsets of the
-  Windows app's Bitcount and Inter files, as base64.
+  Windows app's Bitcount and Inter files, as base64, regular weight only (#440).
 - `main.py` is the Python part, for what only the system can tell (#425, #426): the battery's readings and health, and free space. It reads
   `/sys/class/power_supply`, on battery and while a game runs only, every 30 seconds, and keeps 30 days in Decky's settings folder for this
   plugin (`power.json`). `src/device.ts` talks to it, `src/YourDevice.tsx` shows it. `src/sessions.ts` keeps the play time by day (#423).
