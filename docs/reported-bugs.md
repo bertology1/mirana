@@ -5,6 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-26 | SteamOS beta 0.3.31 | Stage Left: the text in the play-time graph doesn't use the selected font. | noted; not investigated |
 | 2026-12-25 | SteamOS plugin 0.3.26 | The black fog is back after going to Steam's Settings. The user no longer wants the fog at all. | fog removed in the next beta (0.3.27); also a wide row reaching below the window no longer keeps Steam's bar black, to confirm on the device |
 | 2026-12-25 | SteamOS plugin 0.3.25 (to confirm) | After waking the device the black smoke at the bottom is back. Not known yet: whether Steam's bottom bar turns black too, whether it stays or goes away by itself, on which pages, and what the "bottom bar" part of the bug report line says then. Later: it stays. | fixed in the next beta (0.3.26), to confirm on the device: once our page lost the see-through bar it never looked for it again |
 | 2026-12-25 | SteamOS plugin 0.3.23 (to confirm) | The number on the Downloads icon isn't centred. In Top Shelf and Footlights the tiles are seen under the sidebar, and the vignette doesn't hide them seamlessly: the sidebar should be on top, then the vignette, with nothing seen beneath. The Footlights tiles are too close to Steam's bottom bar. | fixed in the next beta (0.3.24), to confirm on the device |
