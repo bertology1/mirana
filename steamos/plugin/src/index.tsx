@@ -3,16 +3,17 @@ import { isValidElement, type ComponentType } from 'react';
 import pkg from '../package.json';
 import { keepDetails } from './details';
 import { followPlaying } from './device';
-import { ForYou } from './ForYou';
+import { healths, Home, Library } from './Atlas';
 import { Health } from './health';
-import { Home, status as homeStatus } from './Home';
-import { Library, status as libraryStatus } from './Library';
+import { status as homeStatus } from './Home';
+import { status as libraryStatus } from './Library';
 import { locked, type ScreenProps, type Watch } from './standIn';
+import { keepShop } from './shop';
 import { Panel, type ScreenSwitch } from './Panel';
 import { ourPages, type PageId } from './Rail';
 import { followSessions } from './sessions';
 import { settings, storage } from './settings';
-import { FOR_YOU, followSteam, gameRunning, missingParts } from './steam';
+import { followSteam, gameRunning, missingParts } from './steam';
 import { removeStyle } from './style';
 import { Updates } from './updates';
 
@@ -62,18 +63,18 @@ export default definePlugin(() => {
   const unrecord = followSessions(gameRunning.get);
   const untell = followPlaying();
   const screens = [replace('/library/home', 'Home', Home, homeStatus), replace('/library', 'Library', Library, libraryStatus)];
-  // For You has a page of its own, there while either of the others is ours.
+  // For You has no page of Steam's: it's a view of the others, there while either of them is ours.
   const forYou = new Health({ read: () => null, write() {} }, 'For You');
   const forYouOn = () => forYou.active && screens.some((s) => s.health.active);
-  let added = false;
-  try { routerHook.addRoute(FOR_YOU, () => <ForYou health={forYou} isOn={forYouOn} />, { exact: true }); added = true; } catch (e) { console.error('[Game Atlas] For You', e); }
+  Object.assign(healths, { home: screens[0].health, library: screens[1].health, foryou: forYou });
   const pages = () => ourPages.set(new Set<PageId>([
-    ...(screens[0].health.active ? ['home' as const] : []), ...(screens[1].health.active ? ['library' as const] : []), ...(added && forYouOn() ? ['foryou' as const] : []),
+    ...(screens[0].health.active ? ['home' as const] : []), ...(screens[1].health.active ? ['library' as const] : []), ...(forYouOn() ? ['foryou' as const] : []),
   ]));
   pages();
   const unwatch = [forYou, ...screens.map((s) => s.health)].map((h) => h.subscribe(pages));
   const updates = new Updates(pkg.version, storage('game-atlas.update-check'), gameRunning.get);
   const letGo = keepDetails(() => screens.some((s) => s.health.active));
+  const close = keepShop(forYouOn);
   const first = setTimeout(() => void updates.daily(settings.get().beta), 60_000); // Steam has enough to do as it starts
 
   return {
@@ -83,13 +84,13 @@ export default definePlugin(() => {
     onDismount() {
       clearTimeout(first);
       letGo();
+      close();
       unrecord();
       untell();
       unfollow();
       forYou.unload();
       screens.forEach((s) => s.unload());
       unwatch.forEach((stop) => stop());
-      if (added) routerHook.removeRoute(FOR_YOU);
       removeStyle();
     },
   };

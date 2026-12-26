@@ -35,7 +35,7 @@ export const keptDescription = (appid: number): string => all()[appid]?.text ?? 
 /** From what's kept, else from Steam; an installed game's is then kept. */
 export async function description(g: SteamGame): Promise<string> {
   const kept = all()[g.appid];
-  if (kept && Date.now() - kept.at < OLD) return kept.text;
+  if (kept && (Date.now() - kept.at < OLD || gameRunning.get())) return kept.text;
   const text = await askDescription(g.appid);
   if (!text) return kept?.text ?? ''; // offline
   all()[g.appid] = { text, at: Date.now() };
@@ -49,6 +49,7 @@ export function logoAddresses(g: SteamGame): string[] {
   return kept ? [kept.url, ...logos(g)] : logos(g);
 }
 
+export const logosSize = (): number => [...pictures.values()].reduce((n, p) => n + p.size, 0);
 function hold(appid: number, blob: Blob): void {
   const before = pictures.get(appid);
   pictures.set(appid, { url: URL.createObjectURL(blob), size: blob.size });
@@ -57,7 +58,7 @@ function hold(appid: number, blob: Blob): void {
 
 /** Looks whether the logo is still the kept one: the player can choose another. True when what was kept has been replaced. */
 export async function refreshLogo(g: SteamGame): Promise<boolean> {
-  if (typeof caches === 'undefined') return false;
+  if (typeof caches === 'undefined' || gameRunning.get()) return false;
   for (const url of logos(g)) {
     try {
       const answer = await fetch(url);

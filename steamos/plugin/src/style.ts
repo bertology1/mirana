@@ -72,7 +72,8 @@ export const css = `
   linear-gradient(180deg, rgba(4,5,7,.6), rgba(4,5,7,.55) 12%, rgba(4,5,7,.47) 27%, rgba(4,5,7,.36) 37%, rgba(4,5,7,.22) 45%, rgba(4,5,7,.09) 53%, rgba(4,5,7,0) 60%),
   linear-gradient(90deg, rgba(11,15,20,.98), rgba(11,15,20,.96) 33%, rgba(11,15,20,.7) 44%, rgba(11,15,20,.2) 58%, rgba(11,15,20,0) 70%); }
 .ga-moving .ga-art { animation-play-state: running; }
-.ga-still::after { content: ''; position: absolute; inset: 0; background: rgba(8,11,16,.55); }
+.ga-back::after { content: ''; position: absolute; inset: 0; background: rgba(8,11,16,.55); opacity: 0; transition: opacity .22s; }
+.ga-back.ga-still::after { opacity: 1; }
 .ga-picture.ga-there { animation: none; }
 /* #429: tiles fade out where they are cut off; only while there's more on that side. */
 .ga-grid { --cut: 0px; --end: calc(var(--u) * 96); -webkit-mask-image: linear-gradient(180deg, transparent, #000 var(--cut), #000 calc(100% - var(--end)), transparent); mask-image: linear-gradient(180deg, transparent, #000 var(--cut), #000 calc(100% - var(--end)), transparent); }
@@ -205,6 +206,21 @@ export const css = `
 .ga-bar > i { grid-column: 1 / 3; }
 .ga-bar i { display: block; height: calc(var(--u) * 8); border-radius: 99px; background: #2a3342; }
 .ga-bar i i { background: #7fbee6; }
+/* #433, #434: two rows of Steam's store fill a screen. */
+.ga-shop { position: relative; margin-top: calc(var(--u) * 36); padding-top: calc(var(--u) * 92); }
+.ga-shop:last-child, .ga-shop:has(+ div:empty) { min-height: 100vh; box-sizing: border-box; }
+.ga-offers { --c: calc(var(--u) * 26 * (.5 + .5 * var(--t))); --h: calc((100vh - var(--foot) - var(--u) * 100) / 2); height: var(--h); position: relative; }
+.ga-offers > .ga-title { font-size: calc(var(--u) * 48); line-height: 1.2; padding-left: calc(var(--u) * 240); white-space: nowrap; }
+.ga-foryou .ga-offers .ga-row { top: calc(var(--u) * 54); bottom: 0; padding-top: calc(var(--u) * 26); padding-bottom: 0; }
+.ga-offer { flex: none; outline: none; width: calc(var(--th) * 2 / 3); --th: calc(var(--h) - var(--u) * 116 - var(--c) * 2.7); }
+.ga-offers .ga-row .ga-tile { width: 100%; height: var(--th); }
+.ga-offers .ga-tag { font-size: calc(var(--u) * 28 * (.8 + .2 * var(--t))); height: calc(var(--u) * 48 * (.8 + .2 * var(--t))); }
+.ga-said { margin-top: calc(var(--u) * 12); font-size: var(--c); line-height: 1.3; color: #aeb9c6; }
+.ga-said span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ga-said span:first-child { color: #f4f7fa; }
+/* The old price goes to a line that isn't seen when it doesn't fit. */
+.ga-said span:last-child { display: flex; flex-wrap: wrap; gap: 0 .5em; height: 1.3em; }
+.ga-said s { opacity: .75; }
 /* The second screen of For You; the end of the cards stays in sight above it. */
 .ga-below { position: absolute; left: 0; right: 0; top: calc(100% - var(--u) * 116); }
 .ga-device { position: relative; height: 100vh; box-sizing: border-box; padding: calc(var(--u) * 136) calc(var(--u) * 64) calc(var(--foot) + var(--u) * 56) calc(var(--u) * 240); display: flex; flex-direction: column; gap: calc(var(--u) * 48);
@@ -232,7 +248,7 @@ p + .ga-watts { margin-top: calc(var(--u) * 18); }
 .ga-figure .ga-title { font-size: calc(var(--u) * 40 * var(--s)); line-height: 1.2; color: #f4f7fa; }
 .ga-figure div > span { font-size: calc(var(--u) * 24 * var(--s)); }
 .ga-figure .ga-progress { margin-top: calc(var(--u) * 6); height: calc(var(--u) * 10); }
-@media (prefers-reduced-motion: reduce) { .ga-tile { transition: none; } .ga-art, .ga-picture { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ga-tile, .ga-back::after { transition: none; } .ga-art, .ga-picture { animation: none; } }
 `;
 
 const ID = 'game-atlas-style';

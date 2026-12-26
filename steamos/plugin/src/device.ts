@@ -1,4 +1,5 @@
 import { call } from '@decky/api';
+import { Kept } from './kept';
 import { onGameLife, runningGame } from './steam';
 
 /** What main.py tells. Null: the device doesn't report it. */
@@ -13,6 +14,9 @@ export interface Device {
   report: string;
 }
 
+/** #432: what it told last, to show at once. */
+const kept = new Kept<Device>('game-atlas.device', (v) => Array.isArray(v?.games));
+export const keptDevice = (): Device | null => kept.get()?.value ?? null;
 let report = 'not asked';
 export const deviceReport = (): string => report;
 
@@ -22,6 +26,7 @@ export async function askDevice(): Promise<Device | null> {
     const told = await call<[], Device>('device');
     if (!Array.isArray(told?.games)) throw new Error('no answer');
     report = told.report;
+    kept.set(told);
     return told;
   } catch (e: any) {
     report = `failed: ${e?.message ?? e}`;

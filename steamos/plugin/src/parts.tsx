@@ -1,8 +1,9 @@
 import { Focusable } from '@decky/ui';
 import {
-  Component, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode,
+  Component, createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode,
 } from 'react';
 import { timePlayed, type SteamGame } from './games';
+import { Backdrop } from './Backdrop';
 import { openGameMenu } from './gameMenu';
 import type { Health } from './health';
 import { settings } from './settings';
@@ -30,13 +31,39 @@ let lastBar: Bar = { colour: '#000', height: null };
 /** For a bug report: what we found of it. */
 export const barFound = (): string => (lastBar.height === null ? 'not found' : `${lastBar.colour} ${Math.round(lastBar.height)} px${lastBar.clear ? ', see-through' : ''}`);
 
-/** The outside of our screens: styles, text size and font, the sidebar, and the word to Health that it's up. */
-export function Root({ health, page, behind, onSame, children }: {
-  health: Health; page: PageId; behind?: ReactNode; onSame?(from: EventTarget | null): void; children: ReactNode;
-}) {
+interface Shell { behind(game: SteamGame | null, still: boolean): void; same: { current: ((from: EventTarget | null) => void) | null } }
+const ShellOf = createContext<Shell>({ behind() {}, same: { current: null } });
+/** The game behind this view. Without one, what's there stays. */
+export function useBehind(game: SteamGame | null, still = false): void {
+  const { behind } = useContext(ShellOf);
+  useLayoutEffect(() => behind(game, still), [game, still]);
+}
+/** What A on this view's own item in the sidebar does. */
+export function useSame(f: (from: EventTarget | null) => void): void {
+  const { same } = useContext(ShellOf);
+  useLayoutEffect(() => { same.current = f; return () => { if (same.current === f) same.current = null; }; });
+}
+
+/** Tells Health that a view is up. */
+export function Up({ health, children }: { health: Health; children: ReactNode }) {
+  if (failsLeft(health.screen) > 0) throw new Error(`Test: the Game Atlas ${health.screen} was asked to fail.`);
+  useEffect(() => {
+    health.begin();
+    const timer = setTimeout(() => health.settled(), SETTLED_MS);
+    return () => { clearTimeout(timer); health.left(); };
+  }, []);
+  return children;
+}
+
+/** What stays while the views change (#431): styles, text size and font, the backdrop, the sidebar and the status. */
+export function Root({ page, rooted, children }: { page: PageId; rooted: boolean; children: ReactNode }) {
+  const [behind, setBehind] = useState<{ game: SteamGame; still: boolean } | null>(null);
+  const shell = useMemo<Shell>(() => ({
+    behind: (game, still) => setBehind((old) => (game ? { game, still } : old && { ...old, still })),
+    same: { current: null },
+  }), []);
   const { text, font } = useSettings();
   const el = useRef<HTMLDivElement>(null);
-  if (failsLeft(health.screen) > 0) throw new Error(`Test: the Game Atlas ${health.screen} was asked to fail.`);
   const [bar, setBar] = useState(lastBar);
   const [twice, setTwice] = useState(false);
   useLayoutEffect(() => { if (el.current) addStyle(el.current.ownerDocument); }, []);
@@ -58,16 +85,13 @@ export function Root({ health, page, behind, onSame, children }: {
     return () => { timers.forEach(clearTimeout); clearInterval(watch); unwatch(); restoreBar(page); };
   }, []);
   useLayoutEffect(() => watchSteamTime(el.current!, setTwice), []);
-  useEffect(() => {
-    health.begin();
-    const timer = setTimeout(() => health.settled(), SETTLED_MS);
-    return () => { clearTimeout(timer); health.left(); };
-  }, []);
   const names = ['ga-root', font === 'bitcount' && 'ga-bitcount', text > 100 && 'ga-big', text >= 150 && 'ga-large'].filter(Boolean).join(' ');
   return (
     <div ref={el} className={names} style={{ '--t': text / 100, ...(bar.height !== null && { '--foot': `${bar.height}px` }) } as object}>
-      {behind}
-      <Rail page={page} onSame={onSame}>{children}</Rail>
+      {behind && <Backdrop game={behind.game} still={behind.still} />}
+      <Rail page={page} rooted={rooted} onSame={(from) => { shell.same.current?.(from); return !!shell.same.current; }}>
+        <ShellOf.Provider value={shell}>{children}</ShellOf.Provider>
+      </Rail>
       {!twice && <Status />}
     </div>
   );

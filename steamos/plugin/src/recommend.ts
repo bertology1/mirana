@@ -40,6 +40,15 @@ export function weight(g: SteamGame, p: Played, now: number): number {
   return w * (0.35 + 0.65 * 0.5 ** (age / HALF_LIFE_DAYS));
 }
 
+/** How well a game's tags fit what was played; the same measure as below. */
+export function taste(p: Played, now: number): (list: number[]) => number {
+  const likes = new Map<number, number>();
+  qualifying(p).forEach((g) => { const w = weight(g, p, now); tags(g.store_tag).forEach((t) => likes.set(t, (likes.get(t) ?? 0) + w)); });
+  p.hidden.forEach((h) => tags(h.tags).forEach((t) => likes.set(t, (likes.get(t) ?? 0) - 1.2)));
+  const total = Math.max(1, ...likes.values());
+  return (list) => tags(list).reduce((s, t) => s + (likes.get(t) ?? 0) / total, 0);
+}
+
 export function suggest(p: Played, now = Date.now(), max = MAX_SUGGESTIONS): Suggestion[] {
   const basis = qualifying(p);
   if (basis.length < MIN_QUALIFYING) return [];

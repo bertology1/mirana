@@ -1,6 +1,8 @@
 import { ButtonItem, PanelSection, PanelSectionRow, ToggleField } from '@decky/ui';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import pkg from '../package.json';
+import { artReport } from './art';
+import { viewReport } from './Atlas';
 import { copy } from './clipboard';
 import { askDevice, deviceReport } from './device';
 import { menuReport } from './gameMenu';
@@ -9,6 +11,7 @@ import { barFound, failsLeft, makeFail, useLive, useSettings } from './parts';
 import { newsReport } from './news';
 import { played, sessionsReport } from './sessions';
 import { LAYOUTS, settings } from './settings';
+import { shopReport, wishlistShared } from './shop';
 import { downloadsReport, missingParts, panelReady } from './steam';
 import { addStyle } from './style';
 import { swipeReport } from './swipe';
@@ -89,6 +92,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   useLive(played); // the line for a bug report
   const [, asked] = useState(0);
   useEffect(() => { void askDevice().then(() => asked(1)); }, []);
+  const shared = useLive(wishlistShared);
   const lost = useSyncExternalStore(forYou.subscribe, () => forYou.reason);
   useSyncExternalStore(updates.subscribe, updates.get); // the report line
   const { motion, font, text, layout, square, hidden } = useSettings();
@@ -111,6 +115,9 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
           <PanelSectionRow>
             <ToggleField label="Square artwork" description="For Stage Left. Tall posters are cut to fit" checked={square} onChange={(on: boolean) => settings.set({ square: on })} />
           </PanelSectionRow>
+        )}
+        {shared === false && !lost && (
+          <PanelSectionRow><div style={small}>For You can show what's on sale from your wishlist, but Steam shares none for your account. If yours isn't empty, set your Steam profile › Edit Profile › Privacy Settings › Game details to Public.</div></PanelSectionRow>
         )}
         {hidden.length > 0 && (
           <PanelSectionRow>
@@ -141,7 +148,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         </PanelSection>
       )}
       <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}
-        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; downloads: ${downloadsReport()}`}</>}
+        {beta && <><br />{`For a bug report: bottom bar ${barFound()}; changed by other plugins: ${screens.map((s) => `${s.health.screen} ${s.status.others ?? 0}`).join(', ')}; update check: ${updates.report}; game menu: ${menuReport}; news: ${newsReport()}; last session: ${sessionsReport()}; power: ${deviceReport()}; swipe: ${swipeReport()}; views: ${viewReport()}; store: ${shopReport()}; kept: ${artReport()}; downloads: ${downloadsReport()}`}</>}
       </div></PanelSectionRow></PanelSection>
     </div>
   );

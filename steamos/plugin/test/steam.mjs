@@ -46,6 +46,7 @@ export function resetSteam(apps) {
   calls.length = 0;
   Object.assign(window, {
     SteamClient: {
+      User: { GetIPCountry: async () => steam.country ?? 'US' },
       Apps: { RunGame: (...a) => calls.push(['run', ...a]), GetMyAchievementsForApp: async (id) => ({ data: { rgAchievements: steam.earned?.[id] ?? [] } }) },
       GameSessions: { RegisterForAppLifetimeNotifications: (f) => { const all = hooks.lives ??= new Set(); all.add(f); hooks.life = (e) => all.forEach((x) => x(e)); return { unregister: () => all.delete(f) }; } },
       System: { RegisterForBatteryStateChanges: hook('power'), GetSystemInfo: async () => ({ sCPUName: steam.cpu }),
@@ -79,7 +80,6 @@ let draw = () => {};
 function Page({ path }) {
   const [, tick] = React.useReducer((n) => n + 1, 0);
   draw = tick;
-  if (routes.has(path)) return h(routes.get(path));
   let route = { path, children: h(SteamScreen) };
   for (const p of patches.get(path) ?? []) {
     if (steam.deckyWraps) { // each patch gets the page behind a plain function of Decky's own
@@ -91,6 +91,13 @@ function Page({ path }) {
   }
   return route.children;
 }
+/** Steam's history, as its router has it: a new key for each step, the old one on the way back. */
+const Router = React.createContext(null);
+const heard = new Set();
+let steps = [];
+let nth = 0;
+export const history = { get location() { return steps[steps.length - 1]; }, listen(f) { heard.add(f); return () => heard.delete(f); } };
+const step = (path) => { steps.push({ pathname: path, key: `k${nth++}` }); heard.forEach((f) => f()); };
 window.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit = {
   connect: () => ({
     _version: 3,
@@ -112,9 +119,19 @@ export const $ = (q) => document.querySelector(q);
 export const tiles = () => [...document.querySelectorAll('.ga-tile')];
 export const wait = (ms) => act(() => new Promise((r) => setTimeout(r, ms)));
 
-export const open = (path) => act(async () => { page = createRoot($('#page'), { onCaughtError() {} }); page.render(h(Page, { path })); });
+const mount = (path) => { page = createRoot($('#page'), { onCaughtError() {} }); page.render(h(Router.Provider, { value: steam.noHistory ? {} : { history } }, h(Page, { path }))); };
+export const open = async (path) => { if (page) await leaveHome(); await act(async () => { step(path); mount(path); }); };
+/** Steam's button for the page it's already on. */
+export const again = (path) => act(async () => { step(path); });
+/** To another page of Steam's and back with B. */
+export const awayAndBack = async (path = '/library/app/1') => {
+  await act(async () => { step(path); }); await leaveHome();
+  await act(async () => { steps.pop(); heard.forEach((f) => f()); mount(history.location.pathname); });
+};
 export const openHome = () => open('/library/home');
-export const openForYou = () => open('/game-atlas/for-you');
+/** #431: a view of the page that's up, or of Steam's Home. */
+export const show = (name) => act(() => $(`.ga-item[aria-label="${name}"]`).click());
+export const openForYou = async () => { if (!page || !$('.ga-rail')) await openHome(); await show('For You'); };
 export const openLibrary = () => open('/library');
 export const leaveHome = () => act(() => { page?.unmount(); page = null; });
 

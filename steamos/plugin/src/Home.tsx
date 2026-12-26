@@ -1,18 +1,16 @@
 import { Focusable } from '@decky/ui';
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type FocusEvent, type ReactNode } from 'react';
-import { Backdrop } from './Backdrop';
+import { useCallback, useEffect, useMemo, useState, type FocusEvent } from 'react';
 import { description, keptDescription } from './details';
 import { focusIndex, type SteamGame } from './games';
 import { FOUR, Grid, rowsSeen, SIX, type GridShape } from './Grid';
-import type { Health } from './health';
 import { Infos } from './Infos';
 import { toInstall } from './recommend';
 import type { Layout, NotForMe } from './settings';
 import { mostlySquare } from './shapes';
-import { standIn } from './standIn';
-import { Facts, Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings, Veil } from './parts';
+import { goTo } from './Rail';
+import { Facts, Name, PREFERRED_CHILD, Press, Tile, useBehind, useLive, useSettings, Veil } from './parts';
 import {
-  downloads, install, installedApps, libraryLoaded, loadGames, loadPlayed, missingParts, onGameClosed, openDownloads, openGamePage, openLibrary, ownedGames, play,
+  downloads, install, installedApps, libraryLoaded, loadGames, loadPlayed, missingParts, onGameClosed, openDownloads, openGamePage, ownedGames, play,
 } from './steam';
 
 const LOAD_TRIES = 40; // 20 s
@@ -77,7 +75,7 @@ function Row({ games, start, now, on, onFocus, onLeave }: {
 }
 
 /** #397: the four layouts. The same game and details, arranged in another way. */
-function Games({ games, more, layout, square, health }: { games: SteamGame[]; /** Not installed. */ more: SteamGame[]; layout: Layout; square: boolean; health: Health }) {
+function Games({ games, more, layout, square }: { games: SteamGame[]; /** Not installed. */ more: SteamGame[]; layout: Layout; square: boolean }) {
   const [start] = useState(() => { // focus is taken once, on opening
     const at = games.findIndex((g) => g.appid === lastApp);
     return at >= 0 ? at : focusIndex(games, places[layout] ?? null);
@@ -85,7 +83,7 @@ function Games({ games, more, layout, square, health }: { games: SteamGame[]; /*
   const [picked, setPicked] = useState(games[start].appid);
   const [inTiles, setInTiles] = useState(true);
   const game = games.find((g) => g.appid === picked) ?? games[0];
-  const rested = useRested(game);
+  useBehind(useRested(game));
   const focus = useCallback((g: SteamGame) => {
     lastApp = places[layout] = g.appid;
     setPicked(g.appid);
@@ -113,11 +111,7 @@ function Games({ games, more, layout, square, health }: { games: SteamGame[]; /*
     ),
     stage: () => <div className="ga-page">{about}<div className="ga-side">{grid(FOUR)}</div></div>,
   }[layout];
-  return (
-    <Root health={health} page="home" behind={<Backdrop game={rested} />}>
-      <div className={`ga-home ga-${layout}`}>{page()}</div>
-    </Root>
-  );
+  return <div className={`ga-home ga-${layout}`}>{page()}</div>;
 }
 
 /** #421, #430: as many as there are free places in the rows that show for half or more. */
@@ -133,7 +127,7 @@ function None() {
     <Focusable className="ga-none">
       <h1 className="ga-title">No games installed</h1>
       <div>Install a game from your library and it shows here.</div>
-      <Press className="ga-button ga-main" label="Open" grab onPress={openLibrary}>Open Library</Press>
+      <Press className="ga-button ga-main" label="Open" grab onPress={() => goTo('home', 'library')}>Open Library</Press>
     </Focusable>
   );
 }
@@ -155,12 +149,11 @@ function read(layout: Layout): SteamGame[] | null {
   }
 }
 
-/**
- * Stands where Steam's Home was. Steam's is drawn exactly as Steam made it while ours is off, broken or not ready;
- * while ours is up Steam's isn't loaded at all, so the controller can't reach it.
- */
-function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health }) {
-  const active = useSyncExternalStore(health.subscribe, () => health.active);
+export interface HomeGames { games: SteamGame[]; more: SteamGame[]; turn: string; layout: Layout; square: boolean }
+
+/** Home's games, while it's `active`. Null while ours isn't ready: Steam's own shows then, drawn exactly as Steam made it, and it isn't
+ * loaded at all while ours is up, so the controller can't reach it. */
+export function useHome(active: boolean): HomeGames | null {
   const { layout, square, hidden } = useSettings();
   const most = useLive(mostlySquare);
   const rows = useLive(rowsSeen) || (square || most ? 4 : 3); // a handheld's, until the page has been measured
@@ -179,7 +172,7 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
   // With games to install on it, the page starts anew when one has been: its tile moves, and the focus with it.
   const turn = `${layout} ${more.length ? games.length : 'full'}`;
   const [none, setNone] = useState(false);
-  status.seen = true;
+  if (active) status.seen = true;
 
   // Right after Steam starts its library isn't loaded yet: look again for a while. Only a loaded library can be empty.
   useEffect(() => {
@@ -197,11 +190,9 @@ function Gate({ steamScreen, health }: { steamScreen: ReactNode; health: Health 
   // A game that just closed moves to the front.
   useEffect(() => (active ? onGameClosed(() => look((n) => n + 1)) : undefined), [active]);
 
-  if (!active || (!games.length && !none)) return <>{steamScreen}</>;
-  return (
-    <Guard steamScreen={steamScreen} health={health}>
-      {games.length ? <Games key={turn} games={more.length ? [...games, ...more] : games} more={more} layout={layout} square={square} health={health} /> : <Root health={health} page="home"><None /></Root>}
-    </Guard>
-  );
+  if (!active || (!games.length && !none)) return null;
+  return { games, more, turn, layout, square };
 }
-export const Home = standIn(Gate);
+
+export const HomeView = ({ home: { games, more, turn, layout, square } }: { home: HomeGames }) =>
+  (games.length ? <Games key={turn} games={more.length ? [...games, ...more] : games} more={more} layout={layout} square={square} /> : <None />);

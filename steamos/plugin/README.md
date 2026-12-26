@@ -3,13 +3,16 @@
 A [Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader) plugin that puts Game Atlas's Home and Library in place of
 Steam's, for Steam games. It adds a For You page, and settings in its Quick Access panel.
 
-- `src/index.tsx` replaces the `/library/home` and `/library` pages; `src/Home.tsx` (four layouts, #397) and
-  `src/Library.tsx` are ours, and `src/ForYou.tsx` is a page of its own. They're built from `src/Rail.tsx` (the sidebar, #396),
+- `src/index.tsx` replaces the `/library/home` and `/library` pages with one screen, `src/Atlas.tsx` (#431): the sidebar, status and backdrop
+  stay, and the view changes inside it without leaving Steam's page. The views are `src/Home.tsx` (four layouts, #397), `src/Library.tsx`
+  and `src/ForYou.tsx`. They're built from `src/Rail.tsx` (the sidebar, #396),
   `src/Grid.tsx`, `src/parts.tsx` and `src/style.ts`; `src/Panel.tsx` is the Quick Access panel.
 - `src/details.ts` keeps the installed games' descriptions (localStorage) and logos (Cache API).
+- `src/shop.ts` asks Steam's store for For You's rows (#433, #434), `src/StoreRows.tsx` draws them. `src/kept.ts` and `src/art.ts` keep it all on
+  the device (#432): prices for 6 hours, charts for a day, pictures up to about 100 MB; what's kept shows first.
 - `src/Backdrop.tsx` and `src/duotone.ts` are the Windows app's backdrop. `src/shapes.ts` follows square artwork. `src/standIn.tsx` keeps
   other plugins from changing our screens; when one tries, `src/index.tsx` moves our patch behind it.
-- `src/Status.tsx` shows network, battery and time (#399). `src/swipe.ts` moves from one of our pages to the next (#400).
+- `src/Status.tsx` shows network, battery and time (#399). `src/swipe.ts` moves from one view to the next (#400).
 - `src/health.ts` decides when to stand aside for Steam's own screen (#386). `src/steam.ts` is the only file that reads Steam.
 - `src/gameMenu.tsx` opens Steam's own game menu on ☰, found by what its code looks like; without it, a short one of ours.
 - `src/games.ts` holds the rules: order, categories, what counts as beaten. `src/recommend.ts` holds
@@ -20,6 +23,8 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
   plugin (`power.json`). `src/device.ts` talks to it, `src/YourDevice.tsx` shows it. `src/sessions.ts` keeps the play time by day (#423).
 - No root. It contacts GitHub, to look for a newer version (`src/updates.ts`): at most once a day by itself, never while a game runs; Decky
   does the installing, after asking. And Steam's public news (`src/news.ts`), with a game's number only.
+  And Steam's open web API (`src/shop.ts`), without a key: the account's number for its public wishlist, and the country for prices. The store's
+  pictures come from Steam's picture servers.
 
 ```bash
 npm ci

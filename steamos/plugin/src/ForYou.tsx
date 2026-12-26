@@ -1,18 +1,26 @@
 import { Focusable } from '@decky/ui';
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { Backdrop } from './Backdrop';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { hours, when, type SteamGame } from './games';
-import { askDevice, type Device } from './device';
+import { askDevice, keptDevice, type Device } from './device';
 import { DeviceHealth, PowerByGame } from './YourDevice';
-import type { Health } from './health';
 import { useRested } from './Home';
-import { Guard, Name, PREFERRED_CHILD, Press, Root, Tile, useLive, useSettings, Veil } from './parts';
-import { goTo, ourPages } from './Rail';
+import { Name, PREFERRED_CHILD, Press, Tile, useBehind, useLive, useSettings, Veil } from './parts';
+import { goTo } from './Rail';
 import { mostPlayed, MIN_QUALIFYING, pickUpAgain, qualifying, suggest, type Played, type Suggestion } from './recommend';
 import { settings } from './settings';
-import { canPlay, latestAchievement, loadPlayed, menu, onGameClosed, openGamePage, openHome, openLibrary, play, removedGames, tagName, type Earned } from './steam';
+import { arrived, look as lookAtStore, salesNow, trendsFor } from './shop';
+import { OnSale, Trending } from './StoreRows';
+import { Kept } from './kept';
+import { canPlay, gameNamed, latestAchievement, loadPlayed, menu, onGameClosed, openGamePage, play, removedGames, tagName, type Earned } from './steam';
 
 let lastApp: number | null = null;
+/** #432: the latest achievement, to show at once. */
+const lastEarned = new Kept<{ name: string; at: number; appid: number }>('game-atlas.earned', (v) => typeof v?.name === 'string' && typeof v.at === 'number' && v.appid > 0);
+function earnedBefore(): Earned | undefined {
+  const e = lastEarned.get()?.value;
+  const game = e && gameNamed(e.appid);
+  return game ? { name: e.name, at: e.at, game } : undefined;
+}
 
 const list = (words: string[]) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
 
@@ -53,13 +61,16 @@ function Suggestions({ all, onPicked }: { all: Suggestion[]; onPicked(g: SteamGa
 }
 
 function Cards({ played, grab, onFocused }: { played: Played; grab: boolean; onFocused(): void }) {
-  const [earned, setEarned] = useState<Earned | null | undefined>(undefined); // undefined: still asking Steam
+  const [earned, setEarned] = useState<Earned | null | undefined>(earnedBefore); // undefined: still asking Steam
   const again = useMemo(() => pickUpAgain(played), [played]);
   const most = useMemo(() => mostPlayed(played.games), [played]);
   useEffect(() => {
     let here = true;
     const recent = played.games.filter((g) => g.rt_last_time_played).sort((a, b) => b.rt_last_time_played! - a.rt_last_time_played!).slice(0, 5);
-    latestAchievement(recent).then((e) => { if (here) setEarned(e); });
+    latestAchievement(recent).then((e) => {
+      if (e) lastEarned.set({ name: e.name, at: e.at, appid: e.game.appid });
+      if (here) setEarned((old) => e ?? old ?? null);
+    });
     return () => { here = false; };
   }, [played]);
   const top = most[0]?.minutes_playtime_last_two_weeks ?? 1;
@@ -89,12 +100,13 @@ function Cards({ played, grab, onFocused }: { played: Played; grab: boolean; onF
     ),
   ].filter(Boolean);
   // Nothing at all to show: there's still something to focus, and a way on.
-  if (!cards.length && grab && earned === null) return <div className="ga-cards"><Press className="ga-button" label="Open" grab onFocused={onFocused} onPress={openLibrary}>Open Library</Press></div>;
+  if (!cards.length && grab && earned === null) return <div className="ga-cards"><Press className="ga-button" label="Open" grab onFocused={onFocused} onPress={() => goTo('foryou', 'library')}>Open Library</Press></div>;
   if (!cards.length) return null;
   return <Focusable className="ga-cards" flow-children="row">{cards}</Focusable>;
 }
 
-function Page({ health }: { health: Health }) {
+/** #390. Only built when it's opened, so it costs Home nothing. */
+export function ForYou() {
   const { hidden } = useSettings();
   const removed = useLive(removedGames);
   const [again, look] = useState(0);
@@ -102,24 +114,32 @@ function Page({ health }: { health: Health }) {
   const played: Played = useMemo(() => ({ ...loadPlayed(), canPlay, hidden }), [hidden, removed, again]);
   const all = useMemo(() => suggest(played), [played]);
   const [picked, setPicked] = useState<SteamGame | null>(null);
-  const rested = useRested(picked);
-  const [device, setDevice] = useState<Device | null>(null);
+  useBehind(useRested(picked));
+  const [device, setDevice] = useState<Device | null>(keptDevice);
   useEffect(() => {
     let here = true;
-    void askDevice().then((d) => { if (here) setDevice(d); });
+    void askDevice().then((d) => { if (here && d) setDevice((old) => (old && !again ? { ...d, games: old.games } : d)); }); // the list keeps its order while it's in use
     return () => { here = false; };
   }, [again]);
-  // The page is two screens: the suggestions, and the device below them.
+  // What the store told is taken once, on opening, so nothing moves while it's in use; only what was never there comes in when it does.
+  const news = useLive(arrived);
+  const [store, setStore] = useState(() => ({ sales: salesNow(), trends: trendsFor(played) }));
+  useEffect(() => { void lookAtStore(); }, []);
+  useEffect(() => {
+    if (news) setStore((old) => ({ sales: old.sales.length ? old.sales : salesNow(), trends: old.trends.length ? old.trends : trendsFor(played) }));
+  }, [news]);
+  // Up to three screens: the suggestions, then the store's rows, then the power by game.
   const pages = useRef<HTMLDivElement>(null);
-  const [up, down] = useMemo(() => [false, true].map((low) => () => {
+  const shop = useRef<HTMLDivElement>(null);
+  const power = useRef<HTMLDivElement>(null);
+  const [up, toShop, toPower] = useMemo(() => [null, shop, power].map((part) => () => {
     const all = pages.current?.parentElement;
-    const to = low ? pages.current!.offsetTop : 0;
+    const to = part?.current ? pages.current!.offsetTop + part.current.offsetTop : 0;
     if (all && Math.abs(all.scrollTop - to) > 1) all.scrollTo?.({ top: to, behavior: 'smooth' });
   }), []);
   const pick = useCallback((g: SteamGame) => { setPicked(g); up(); }, []);
   const few = qualifying(played).length < MIN_QUALIFYING;
   return (
-    <Root health={health} page="foryou" behind={rested && all.length > 0 && <Backdrop game={rested} />}>
       <Focusable className="ga-foryou" flow-children="column" onCancelButton={() => goTo('foryou', 'home')} onCancelActionDescription="Home">
         {all.length > 0 && <Suggestions key={all.map((s) => s.game.appid).join()} all={all} onPicked={pick} />}
         {few && (
@@ -128,21 +148,15 @@ function Page({ health }: { health: Health }) {
         )}
         {device && <DeviceHealth device={device} />}
         <Cards played={played} grab={!all.length} onFocused={up} />
-        <div ref={pages} className="ga-below">{device && <PowerByGame device={device} onFocused={down} />}</div>
+        <div ref={pages} className="ga-below">
+          {(store.sales.length > 0 || store.trends.length > 0) && (
+            <div ref={shop} className="ga-shop">
+              {store.sales.length > 0 && <OnSale all={store.sales} onFocused={toShop} />}
+              {store.trends.length > 0 && <Trending all={store.trends} onFocused={toShop} />}
+            </div>
+          )}
+          <div ref={power}>{device && <PowerByGame device={device} onFocused={toPower} />}</div>
+        </div>
       </Focusable>
-    </Root>
   );
 }
-
-/** This page is ours alone, so there's no Steam screen to fall back on: after an error, or with it off, Home takes over. */
-function Leave() {
-  useEffect(() => { openHome(); }, []);
-  return null;
-}
-
-/** #390. Only built when it's opened, so it costs Home nothing. */
-export const ForYou = memo(function ForYou({ health, isOn }: { health: Health; isOn(): boolean }) {
-  const active = useSyncExternalStore(ourPages.subscribe, isOn);
-  if (!active) return <Leave />;
-  return <Guard steamScreen={null} health={health}><Page health={health} /></Guard>;
-});

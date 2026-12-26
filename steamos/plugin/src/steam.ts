@@ -1,6 +1,7 @@
 import { routerHook } from '@decky/api';
 import { ButtonItem, findModuleExport, Focusable, Menu, MenuItem, Navigation, PanelSection, PanelSectionRow, showContextMenu, ToggleField } from '@decky/ui';
 import { createElement } from 'react';
+import { KeptByGame } from './kept';
 import { beatenGames, categories, gameId, genreTag, goByFolders, isGame, isInstalled, plain, recentGames, wallGames, type Collection, type SteamGame } from './games';
 
 /** Steam's own objects. Read when needed: they can be missing, or change with a Steam update. */
@@ -198,18 +199,20 @@ export async function latestAchievement(games: SteamGame[]): Promise<Earned | nu
 }
 
 export interface Achievements { earned: number; total: number }
-const known = new Map<number, Achievements | null>();
-export const keptAchievements = (appid: number): Achievements | null => known.get(appid) ?? null;
+const known = new KeptByGame<Achievements | null>('game-atlas.achievements', (v) => v === null || (typeof v?.earned === 'number' && v.total > 0));
+export const keptAchievements = (appid: number): Achievements | null => known.get(appid)?.value ?? null;
 /** #420: null for a game without achievements. The numbers are Steam's own where it gives them, as on its page for the game. */
 export async function achievements(appid: number): Promise<Achievements | null> {
   const w = steam();
   let list: any[] = [];
-  try { list = (await w.SteamClient.Apps.GetMyAchievementsForApp(String(appid)))?.data?.rgAchievements ?? []; } catch { /* the store below may know */ }
+  let failed = false;
+  try { list = (await w.SteamClient.Apps.GetMyAchievementsForApp(String(appid)))?.data?.rgAchievements ?? []; } catch { failed = true; /* the store below may know */ }
   try { await w.appDetailsStore?.RequestAchievements?.(appid); } catch { /* the list alone, then */ }
   const own = tryIt(() => w.appDetailsStore.GetAchievements(appid), null as any);
   const got = list.filter((a) => a?.bAchieved);
   const total = own?.nTotal || list.length;
   const now = total ? { earned: Math.min(total, own?.nTotal ? own.nAchieved ?? got.length : got.length), total } : null;
+  if (!now && (failed || !network.get().online)) return keptAchievements(appid); // no answer never replaces one
   known.set(appid, now);
   return now;
 }
@@ -360,8 +363,6 @@ export const onLibraryPage = (): boolean => tryIt(() => {
 
 export const openHome = (): void => Navigation.Navigate('/library/home');
 export const openLibrary = (): void => Navigation.Navigate('/library');
-export const FOR_YOU = '/game-atlas/for-you';
-export const openForYou = (): void => Navigation.Navigate(FOR_YOU);
 
 /** One of Steam's own pages, by Steam's own way there, or else by its address. */
 function openSteam(page: 'Settings' | 'Downloads', path: string): void {
@@ -375,6 +376,18 @@ function openSteam(page: 'Settings' | 'Downloads', path: string): void {
 export const openSteamSettings = (): void => openSteam('Settings', '/settings');
 export const openDownloads = (): void => openSteam('Downloads', '/downloads');
 export const openStore = (): void => Navigation.NavigateToSteamWeb?.('https://store.steampowered.com/');
+/** A game's page in the store. */
+export const openStorePage = (appid: number): void => Navigation.NavigateToSteamWeb?.(`https://store.steampowered.com/app/${appid}`);
+/** The number of the player's account, as Steam's open web API wants it. Empty when it isn't known. */
+export function steamID(): string {
+  const w = steam();
+  const all = [() => w.App.m_CurrentUser.strSteamID, () => w.friendStore.currentUserSteamID.ConvertTo64BitString()].map((f) => String(tryIt(f, '')));
+  return all.find((id) => /^7656119\d{10}$/.test(id)) ?? '';
+}
+/** Two letters, for prices in the player's currency. Empty when Steam doesn't tell. */
+export async function country(): Promise<string> {
+  try { const c = await steam().SteamClient.User.GetIPCountry(); return /^[A-Z]{2}$/i.test(c) ? c.toUpperCase() : ''; } catch { return ''; }
+}
 export const downloads = new Live<{ count: number; /** Addresses to try for the icon of the one downloading now. */ icon: readonly string[]; apps: readonly number[] }>({ count: 0, icon: [], apps: [] });
 function nothingTold() { return { list: null as any[] | null, current: 0, paused: false, now: 'nothing told', shape: 'nothing told' }; }
 let told = nothingTold();

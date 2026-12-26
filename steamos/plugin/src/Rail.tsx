@@ -1,6 +1,6 @@
 import { Focusable } from '@decky/ui';
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { downloads, Live, loadPhoto, lookAtDownloads, openForYou, openHome, openLibrary, openDownloads, openProfile, openStore, openSteamSettings, photo } from './steam';
+import { downloads, Live, loadPhoto, lookAtDownloads, openHome, openLibrary, openDownloads, openProfile, openStore, openSteamSettings, photo } from './steam';
 import { arrive, leaveFor } from './swipe';
 
 export type PageId = 'home' | 'library' | 'foryou';
@@ -24,11 +24,16 @@ const ICONS = {
   settings: 'M19.41 10.29 L21.90 10.61 L21.90 13.39 L19.41 13.71 L18.45 16.03 L19.99 18.02 L18.02 19.99 L16.03 18.45 L13.71 19.41 L13.39 21.90 L10.61 21.90 L10.29 19.41 L7.97 18.45 L5.98 19.99 L4.01 18.02 L5.55 16.03 L4.59 13.71 L2.10 13.39 L2.10 10.61 L4.59 10.29 L5.55 7.97 L4.01 5.98 L5.98 4.01 L7.97 5.55 L10.29 4.59 L10.61 2.10 L13.39 2.10 L13.71 4.59 L16.03 5.55 L18.02 4.01 L19.99 5.98 L18.45 7.97ZM12 8.8a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 0 0 0-6.4z',
   profile: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6',
 };
-const PAGES: { id: PageId; name: string; open(): void }[] = [
-  { id: 'home', name: 'Home', open: openHome },
-  { id: 'library', name: 'Library', open: openLibrary },
-  { id: 'foryou', name: 'For You', open: openForYou },
-];
+const PAGES: { id: PageId; name: string }[] = [{ id: 'home', name: 'Home' }, { id: 'library', name: 'Library' }, { id: 'foryou', name: 'For You' }];
+/** The page of Steam's that has this view's name; For You has none. */
+export const openPage = (id: PageId): void => (id === 'library' ? openLibrary() : openHome());
+
+let change: ((to: PageId) => void) | null = null;
+/** Tells the screen that's up which view is asked for. Returns how to stop. */
+export function followView(f: (to: PageId) => void): () => void {
+  change = f;
+  return () => { if (change === f) change = null; };
+}
 
 /** A picture in place of a sign, such as the player's photo; the drawn sign until there's one, or when none loads. */
 function Photo({ urls, otherwise }: { urls: readonly string[]; otherwise: ReactNode }) {
@@ -36,11 +41,11 @@ function Photo({ urls, otherwise }: { urls: readonly string[]; otherwise: ReactN
   return at < urls.length ? <img className="ga-photo" src={urls[at]} alt="" onError={() => setAt(at + 1)} /> : otherwise;
 }
 
-/** To another page of ours, as one swipe in the sidebar's order. */
+/** To another view, as one swipe in the sidebar's order (#431). One that isn't ours now is Steam's own page. */
 export function goTo(from: PageId, to: PageId): void {
   const at = (id: PageId) => PAGES.findIndex((p) => p.id === id);
   leaveFor(to, at(to) > at(from));
-  PAGES[at(to)].open();
+  if (change && ourPages.get().has(to)) change(to); else openPage(to);
 }
 
 function Item({ icon, name, urls, now, count = 0, onFocused, onPress }: {
@@ -73,7 +78,9 @@ function Item({ icon, name, urls, now, count = 0, onFocused, onPress }: {
  * #396: the sidebar, and the page beside it. The two are neighbours in one row, so Left from the first column goes to the sidebar and
  * Right or B comes back. Icons only: Steam's bar names the one in focus.
  */
-export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: EventTarget | null): void; children: ReactNode }) {
+export function Rail({ page, rooted, onSame, children }: {
+  page: PageId; /** On Steam's Home page. */ rooted: boolean; /** The marked item was pressed; false when there's nothing to do for it. */ onSame(from: EventTarget | null): boolean; children: ReactNode;
+}) {
   const ours = useSyncExternalStore(ourPages.subscribe, ourPages.get);
   const face = useSyncExternalStore(photo.subscribe, photo.get);
   const loading = useSyncExternalStore(downloads.subscribe, downloads.get);
@@ -86,9 +93,7 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
   const inRail = useRef(false);
   const content = useRef<HTMLDivElement>(null);
   const leaving = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    return arrive(page, content.current!, leaving.current!);
-  }, []);
+  useLayoutEffect(() => arrive(page, content.current!, leaving.current!), [page]);
   /** Where the focus was on the page. */
   const was = useRef<HTMLElement | null>(null);
   const moved = useRef(0);
@@ -101,8 +106,7 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
   };
   const go = (id: PageId) => (from: EventTarget | null) => {
     if (id !== page) goTo(page, id);
-    else if (onSame) onSame(from);
-    else back();
+    else if (!onSame(from)) back();
   };
   const onButton = (e: any) => {
     const b = e?.detail?.button;
@@ -122,7 +126,8 @@ export function Rail({ page, onSame, children }: { page: PageId; onSame?(from: E
     else inRail.current = true;
   };
   return (
-    <Focusable className="ga-frame" flow-children="row" onButtonDown={onButton} navEntryPreferPosition={PREFERRED_CHILD}>
+    <Focusable className="ga-frame" flow-children="row" onButtonDown={onButton} navEntryPreferPosition={PREFERRED_CHILD}
+      {...(page === 'home' && !rooted && { onCancelButton: () => {} })} /* B on Home ends there, also when it's shown on the Library's page */>
       <Focusable
         className="ga-rail"
         flow-children="column"

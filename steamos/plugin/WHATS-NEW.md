@@ -24,7 +24,24 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build; please try first (Stage Left: … › Decky › Game Atlas › Home layout):
+New in this build; please try first:
+
+- **One screen:** press L1 and R1 between Home, Library and For You, also a few times fast. The sidebar, the time and the backdrop stay where they are;
+  only the middle moves. No loading screen or flash, and each view comes back to the game you had selected.
+- **B and Steam's buttons:** go to the Library with R1, press X on a game, then B: you should be back in the Library on that game. Then press the Steam
+  button and choose Home, and once more with Library: each should open the view it's named after. Please try Home while the Library view is open too.
+- **Fixed, Steam's top bar on For You:** open For You with L1/R1 and from the sidebar, and come back to it from a game's page. Steam's own bar at the top
+  should not show.
+- **On sale from your wishlist:** For You, down past the three cards. Games from your Steam wishlist with the discount, and the price in your currency; A opens the
+  store page. The first time it can take up to a minute. No row? … › Decky › Game Atlas says so when Steam shares no wishlist: set Steam profile › Edit
+  Profile › Privacy Settings › Game details to Public. There's also no row when nothing on it is on sale.
+- **Trending for you:** below it. Popular games like the ones you play, that you don't have: "Peak 46.7k" is the most players at once in the last day, a date
+  is when it comes out. Needs 3 games played for 2 hours or more. Power by game is now below these rows.
+- **Opens at once, also offline:** open For You once, restart Steam, turn Wi-Fi off, and open it again: the rows and their pictures should be there.
+  Prices are asked again after 6 hours and trending after a day, never while a game runs; new ones show the next time you open For You.
+- Not visible: everything kept on the device stays under about 100 MB. The bug report line has "views", "store" and "kept".
+
+New in 0.3.33 (Stage Left: … › Decky › Game Atlas › Home layout):
 
 - **Stage Left, info column:** the description has three lines (two with Text size at 150%), and the days under the chart end level with the bottom of
   the sidebar. Try Text size at 100, 125 and 150%: nothing should overlap.

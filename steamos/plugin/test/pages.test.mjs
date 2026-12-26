@@ -1,7 +1,7 @@
 // The sidebar, Home's layouts and For You of the built plugin, in a stand-in for Steam.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, calls, leaveHome, openForYou, openHome, openLibrary, otherPlugin, resetSteam, say, start, steam, stop, tiles, wait } from './steam.mjs';
+import { $, act, app, calls, leaveHome, openForYou, openHome, openLibrary, otherPlugin, resetSteam, say, show, start, steam, stop, tiles, wait } from './steam.mjs';
 
 let plugin = null;
 const onError = console.error;
@@ -56,11 +56,11 @@ test('sidebar items open their pages', async () => {
   resetSteam(many(3));
   plugin = await start();
   await openHome();
-  for (const n of ['Library', 'For You', 'Store', 'Downloads', 'Settings', 'Profile']) await act(() => item(n).click());
+  for (const n of ['Store', 'Downloads', 'Settings', 'Profile']) await act(() => item(n).click());
   window.SteamUIStore = { GetFocusedWindowInstance: () => ({ Navigator: { Settings: () => calls.push(['settings']), Downloads: () => calls.push(['downloads']) } }) };
   for (const n of ['Downloads', 'Settings']) await act(() => item(n).click()); // Steam's own way there, where it has one
   delete window.SteamUIStore;
-  assert.deepEqual(calls, [['page', '/library'], ['page', '/game-atlas/for-you'], ['web', 'https://store.steampowered.com/'], ['page', '/downloads'], ['page', '/settings'],
+  assert.deepEqual(calls, [['web', 'https://store.steampowered.com/'], ['page', '/downloads'], ['page', '/settings'],
     ['web', 'https://steamcommunity.com/my/profile'], ['downloads'], ['settings']]);
   assert.deepEqual(['Store', 'Settings'].map((n) => item(n).dataset.a), ['Open Store', 'Open Settings']);
 });
@@ -149,14 +149,14 @@ test('L1 and R1 switch between our pages only, and once per press', async () => 
   plugin = await start();
   await openHome();
   await press(L1); await press(R1); await press(R1, { is_repeat: true });
-  assert.deepEqual(calls, [['page', '/library']]);
+  assert.ok($('.ga-lib'));
+  await press(L1);
   await toggle('Game Atlas Library');
   await press(R1);
-  assert.deepEqual(calls[1], ['page', '/game-atlas/for-you']);
-  await leaveHome();
-  await openForYou();
+  assert.ok($('.ga-foryou'));
   await press(L1);
-  assert.deepEqual(calls[2], ['page', '/library/home']);
+  assert.ok($('.ga-home'));
+  assert.deepEqual(calls, []);
 });
 
 test('a row fades out before the sidebar, up to the selected game and no further', async () => {
@@ -515,9 +515,7 @@ test('the cards: A plays Pick up again and opens the page on the other two', asy
 test('an error in For You goes Home, removes it from the sidebar and says why; Home stays ours', async () => {
   localStorage.setItem('game-atlas.fail.For You', '1');
   await forYou(library());
-  assert.deepEqual(calls, [['page', '/library/home']]);
-  await leaveHome();
-  await openHome();
+  assert.deepEqual(calls, []);
   assert.ok($('.ga-shelf'));
   assert.equal(item('For You'), undefined);
   assert.match($('#panel').textContent, /For You is off until Steam restarts/);
@@ -526,10 +524,14 @@ test('an error in For You goes Home, removes it from the sidebar and says why; H
 test('with both screens off, For You leaves too', async () => {
   await forYou(library());
   await toggle('Game Atlas Home');
+  assert.ok($('#steam-screen')); // the page is Steam's Home, and that's what the switch is about
+  await openLibrary();
+  await show('For You');
   assert.ok($('.ga-foryou'));
   await toggle('Game Atlas Library');
   assert.equal($('.ga-foryou'), null);
-  assert.deepEqual(calls, [['page', '/library/home']]);
+  assert.ok($('#steam-screen'));
+  assert.deepEqual(calls, []);
 });
 
 test('with nothing to show at all there is still something to focus', async () => {

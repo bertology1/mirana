@@ -88,8 +88,9 @@ test('A plays an installed game and opens the page of one that is not; B goes Ho
   assert.deepEqual(tiles().map((t) => t.dataset.a), ['Play', 'Game page']);
   await act(() => tiles()[1].click());
   await act(() => tiles()[0].click());
-  $('.ga-lib').back();
-  assert.deepEqual(calls, [['page', '/library/app/2'], ['run', '1', '', -1, 100], ['page', '/library/home']]);
+  await act(() => $('.ga-lib').back());
+  assert.ok($('.ga-home'));
+  assert.deepEqual(calls, [['page', '/library/app/2'], ['run', '1', '', -1, 100]]);
 });
 
 test('games on a removed SD card stay, dimmed', async () => {

@@ -1,15 +1,16 @@
-import { fetchNoCors } from '@decky/api';
 import { plain } from './games';
-import { network } from './steam';
+import { KeptByGame } from './kept';
+import { gameRunning, network } from './steam';
+import { ask } from './web';
 
 /**
- * #419: a game's latest update, from Steam's own public news. Only the game's number is sent, nothing about the player. Kept for an hour while
- * Steam runs; what couldn't be asked is asked again the next time.
+ * #419: a game's latest update, from Steam's own public news. Only the game's number is sent, nothing about the player. Kept on the
+ * device (#432): what's kept shows at once, and is asked again in the background when it's old, for the next time.
  */
 export interface News { title: string; at: number }
-const OLD = 3_600_000;
+const OLD = 6 * 3_600_000;
 const TIMEOUT = 10_000;
-const kept = new Map<number, { news: News | null; at: number }>();
+const kept = new KeptByGame<News | null>('game-atlas.news', (v) => v === null || (typeof v?.title === 'string' && typeof v.at === 'number'));
 let last = 'not asked';
 /** For a bug report. */
 export const newsReport = (): string => last;
@@ -30,24 +31,29 @@ export function latestUpdate(answer: any): News | null {
   return n ? { title: plain(n.title), at: n.date * 1000 } : null;
 }
 
-export const keptNews = (appid: number): News | null => kept.get(appid)?.news ?? null;
+export const keptNews = (appid: number): News | null => kept.get(appid)?.value ?? null;
 
-export async function gameNews(appid: number): Promise<News | null> {
-  const before = kept.get(appid);
-  if ((before && Date.now() - before.at < OLD) || !network.get().online) return before?.news ?? null;
-  let timer: ReturnType<typeof setTimeout> | undefined;
+async function askNews(appid: number): Promise<News | null> {
   try {
-    const answer = await Promise.race([
-      (async () => { const r = await fetchNoCors(address(appid)); if (r.status === 403) return { appnews: { newsitems: [] } }; // Steam has no news of this game
-        if (!r.ok) throw new Error(`Steam answered ${r.status}`); return r.json(); })(),
-      new Promise<never>((_, no) => { timer = setTimeout(() => no(new Error('no answer in time')), TIMEOUT); }),
-    ]);
+    const answer = await ask(address(appid), async (r) => {
+      if (r.status === 403) return { appnews: { newsitems: [] } }; // Steam has no news of this game
+      if (!r.ok) throw new Error(`Steam answered ${r.status}`);
+      return r.json();
+    }, TIMEOUT);
     const news = latestUpdate(answer);
-    kept.set(appid, { news, at: Date.now() });
+    kept.set(appid, news);
     last = `${appid} ${answer.appnews.newsitems.length} told, ${news ? 'one shown' : 'none an update'}`;
     return news;
   } catch (e: any) {
     last = `${appid} failed: ${e?.message ?? e}`;
-    return before?.news ?? null;
-  } finally { clearTimeout(timer); }
+    return keptNews(appid);
+  }
+}
+
+export async function gameNews(appid: number): Promise<News | null> {
+  const before = kept.get(appid);
+  const old = !before || Date.now() - before.at >= OLD;
+  if (!old || !network.get().online || gameRunning.get()) return before?.value ?? null;
+  const asked = askNews(appid);
+  return before ? before.value : asked;
 }
