@@ -22,6 +22,9 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
 - `src/Backdrop.tsx` and `src/duotone.ts` are the Windows app's backdrop. `src/shapes.ts` follows square artwork. `src/standIn.tsx` keeps
   other plugins from changing our screens; when one tries, `src/index.tsx` moves our patch behind it.
 - `src/Status.tsx` shows network, battery and time (#399). `src/swipe.ts` moves from one view to the next (#400).
+- `WHATS-NEW.md` has the release notes (#443). `src/Notes.tsx` shows them in the panel (#442), and the release pages have them above `ABOUT.md`; `notes.mjs` reads the file for both.
+  Add a line under `## Next` with every change: `- New:`, `- Better:` or `- Fixed:`, in words for players, or `- Inside:` for what nobody can see, which isn't shown. The build puts
+  its version and date in place of `Next`. Once a build is out, name those lines after it before adding the next ones: `node notes.mjs next 1.0.41`. The build fails without a new line.
 - `src/health.ts` decides when to stand aside for Steam's own screen (#386). `src/steam.ts` is the only file that reads Steam.
 - `src/gameMenu.tsx` opens Steam's own game menu on ☰, found by what its code looks like; without it, a short one of ours.
 - `src/games.ts` holds the rules: order, categories, what counts as beaten. `src/recommend.ts` holds
@@ -47,7 +50,7 @@ npm test
 focus behaves, or sleep and wake: only a device can.
 
 The "SteamOS plugin" workflow sets the version (`<major>.<minor>` from `package.json`, then the run number) and puts the
-newest beta ZIP at one fixed link, in the `steamos-beta` pre-release. How to install and what to test: `WHATS-NEW.md`.
+newest beta ZIP at one fixed link, in the `steamos-beta` pre-release. How to install: `ABOUT.md`.
 
 ## A stable release
 

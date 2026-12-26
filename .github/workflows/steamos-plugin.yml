@@ -35,15 +35,24 @@ jobs:
         working-directory: steamos/plugin
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none # the history without old files; what's needed is fetched
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
+      # #443: the tag is on the commit of the last beta.
+      - name: The notes say what changed
+        run: |
+          if git rev-parse -q --verify "refs/tags/steamos-beta^{commit}" > /dev/null; then node notes.mjs check steamos-beta
+          else echo "No earlier build to compare with."; fi
       - name: Stamp the build version
         run: |
           version="$(node -p "require('./package.json').version.split('.').slice(0, 2).join('.')").${{ github.run_number }}"
           npm version "$version" --no-git-tag-version --allow-same-version > /dev/null
-          sed -i "1s/\$/ ($version)/" WHATS-NEW.md
+          node notes.mjs stamp "$version"
+          [ "${{ inputs.stable }}" = true ] || npm pkg set beta=true --json
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "Build version: $version"
       - run: npm run check
@@ -61,8 +70,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          node notes.mjs page > notes.md
           gh release create "steamos-v$VERSION" out/GameAtlas-SteamOS.zip --latest=false --target ${{ github.sha }} \
-            --title "Game Atlas for SteamOS $VERSION" --notes-file WHATS-NEW.md
+            --title "Game Atlas for SteamOS $VERSION" --notes-file notes.md
 
       - name: Replace the beta
         if: github.event_name == 'push'
@@ -71,7 +81,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           title="Game Atlas for SteamOS, beta $VERSION"
-          { cat WHATS-NEW.md; echo; echo "Built from ${{ github.sha }} (${{ github.ref_name }})."; } > notes.md
+          { node notes.mjs page; echo; echo "Built from ${{ github.sha }} (${{ github.ref_name }})."; } > notes.md
           if gh release view steamos-beta > /dev/null 2>&1; then
             gh release upload steamos-beta out/GameAtlas-SteamOS.zip --clobber
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/steamos-beta" -f sha=${{ github.sha }} -F force=true > /dev/null \

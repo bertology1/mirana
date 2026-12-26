@@ -8,6 +8,7 @@ import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { barFound, useLive, useSettings } from './parts';
 import { newsReport } from './news';
+import { WhatsNew } from './Notes';
 import { played, sessionsReport } from './sessions';
 import { LAYOUTS, settings } from './settings';
 import { shopReport, wishlistShared } from './shop';
@@ -80,7 +81,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
   useSyncExternalStore(updates.subscribe, updates.get); // for the diagnostics
   const { motion, font, text, layout, square, hidden } = useSettings();
   const styled = useCallback((el: HTMLElement | null) => { if (el) addStyle(el.ownerDocument); }, []);
-  const version = `Game Atlas ${pkg.version}`;
+  const version = `Game Atlas ${pkg.version}${(pkg as { beta?: boolean }).beta ? ' · Beta' : ''}`;
   // For us, not for the player: in Steam's console, when something changes.
   const logged = useRef('');
   useEffect(() => {
@@ -120,8 +121,10 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
         </PanelSectionRow>
       </PanelSection>
       <UpdateRows updates={updates} />
-      <PanelSection><PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}
-      </div></PanelSectionRow></PanelSection>
+      <PanelSection title="About">
+        <WhatsNew />
+        <PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}</div></PanelSectionRow>
+      </PanelSection>
     </div>
   );
 }

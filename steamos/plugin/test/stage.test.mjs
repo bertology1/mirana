@@ -243,12 +243,12 @@ test('all text follows the chosen font, whatever Steam\'s styles say of an eleme
   plugin = await start();
   await openHome();
   const ours = [...document.querySelectorAll('style')].map((e) => e.textContent).find((t) => t.includes('.ga-day b'));
-  assert.match(ours, /^\.ga-root \* \{ font-family: inherit; font-weight: inherit; \}$/m);
+  assert.match(ours, /^\.ga-root \*, \.ga-notes \* \{ font-family: inherit; font-weight: inherit; \}$/m);
   // #440: one weight. Nothing asks for another.
   assert.deepEqual([...ours.matchAll(/font(?:-weight)?:[^;}]*?\b([5-9]00|bold)\b/g)].map((m) => m[0]), []);
   // Nothing on our pages names a font of its own, apart from the page itself.
   const named = [...ours.matchAll(/^([^@\n{]*)\{[^}]*font(?:-family)?:[^;}]*'/gm)].map((m) => m[1].trim());
-  assert.deepEqual(named, ['.ga-root', '.ga-bitcount, .ga-panel.ga-bitcount *']);
+  assert.deepEqual(named, ['.ga-root', '.ga-bitcount, .ga-panel.ga-bitcount *', '.ga-notes', '.ga-notes.ga-bitcount']);
 });
 
 test('without play in the last seven days there are outlines, and why; nothing that reads as hours (#428)', async () => {
