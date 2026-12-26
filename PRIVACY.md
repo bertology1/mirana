@@ -1,8 +1,9 @@
 # Game Atlas privacy policy
 
-*Last updated: 9 December 2026*
+*Last updated: 26 December 2026*
 
-Game Atlas is a game launcher that runs entirely on your device.
+Game Atlas is a game launcher that runs entirely on your device. There are two versions: the app for Windows, which the
+next three sections are about, and the plugin for SteamOS, which has [a section of its own](#game-atlas-for-steamos).
 
 ## What Game Atlas reads
 
@@ -87,6 +88,47 @@ The only network requests it makes are:
   your Windows diagnostic data settings.
 
 These services have their own privacy policies (Valve, SteamGridDB, the Wikimedia Foundation, IGDB and Twitch, Cloudflare, Sentry and Microsoft).
+
+## Game Atlas for SteamOS
+
+The SteamOS version is a plugin for Decky Loader that runs inside Steam. It has no account, no analytics, no ads, no
+tracking and no crash reporting. It never asks for a password, and doesn't use your Steam sign-in for its own requests.
+
+### What it reads and keeps on your device
+
+- **From Steam on your device:** your game library, with play times, achievements, artwork, collections and what is
+  downloading; your profile picture; your Steam account number; and the country Steam has for your connection, for prices.
+- **Play sessions:** when you played which game on this device and for how long, for the last 60 days.
+- **Power and battery:** while a game runs on battery, how much power the whole device draws, every 30 seconds. Totals per
+  game and day are kept for 30 days. It also reads the battery's health and charge cycles, and the free space on the
+  internal storage and SD card.
+- **Your choices:** the settings, and the games you marked "Not for me".
+- **Copies, so pages show at once and offline:** game descriptions, logos and store artwork (at most about 100 MB), game
+  updates, prices, charts, the sale dates, and what on your wishlist is on sale.
+
+All of it stays on this device, in Steam's own storage and in Decky's settings folder. Suggestions are worked out on the
+device; your play times and what you like aren't sent anywhere. If you remove the plugin, it stops reading and
+connecting. What it kept may stay behind in those two places on your device.
+
+### What it connects to
+
+Like every internet connection, these show your IP address to the service that answers. The plugin makes them itself, but
+not while a game runs, unless you check for updates yourself:
+
+- **Steam's public web API** (`api.steampowered.com`), without a key or your sign-in:
+  - your public wishlist, asked by your Steam account number, and then the prices of the games on it, by their app IDs;
+  - Steam's charts and popular games, which are the same for everyone. These and the prices are asked for your country;
+  - the latest update of a game you select on Home in the Stage Left layout, by its app ID.
+- **Steam's store** (`store.steampowered.com`): the public announcement of a sale that is on, for its picture.
+- **Steam's image servers** (`shared.akamai.steamstatic.com`, `clan.akamai.steamstatic.com` and the same on
+  `fastly.steamstatic.com`): the pictures of games and sales. Steam itself may also load artwork, or your profile picture,
+  that Game Atlas shows.
+- **GitHub** (`github.com`, and `api.github.com` if that doesn't answer): the list of Game Atlas builds, at most once a day by itself or when
+  you check for updates, and a public list of Steam's sale dates. Nothing about you or your games is in these requests.
+  When you choose to update, Decky Loader downloads the new version from GitHub.
+
+Links you open, such as a store page, your Steam profile or this policy, open in Steam's own browser, and those sites'
+own policies apply. So do Decky Loader's and Steam's for what they do themselves.
 
 ## Children
 
