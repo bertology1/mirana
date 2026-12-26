@@ -26,6 +26,16 @@ const failKey = (screen: string) => `game-atlas.fail.${screen}`;
 export const failsLeft = (screen: string): number => Number(localStorage.getItem(failKey(screen))) || 0;
 export const makeFail = (screen: string, times: number): void => localStorage.setItem(failKey(screen), String(times));
 
+const TRIGGER_LEFT = 7; // GamepadButton
+const TRIGGER_RIGHT = 8;
+/** L2 and R2 step through what a view is divided in. */
+export const triggers = (step: (by: 1 | -1) => void) => (e: any): void => {
+  const b = e?.detail?.button;
+  if ((b !== TRIGGER_LEFT && b !== TRIGGER_RIGHT) || e.detail.is_repeat) return;
+  e.stopPropagation?.();
+  step(b === TRIGGER_LEFT ? -1 : 1);
+};
+
 /** Steam's bottom bar, as last seen. */
 let lastBar: Bar = { colour: '#000', height: null };
 /** For a bug report: what we found of it. */

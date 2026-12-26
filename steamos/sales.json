@@ -1,0 +1,7 @@
+{
+  "sales": [
+    { "name": "Winter Sale", "look": "winter", "starts": "2026-12-17T18:00:00Z", "ends": "2027-01-04T18:00:00Z" },
+    { "name": "Spring Sale", "look": "spring", "starts": "2027-03-18T17:00:00Z", "ends": "2027-03-25T17:00:00Z" },
+    { "name": "Summer Sale", "look": "summer", "starts": "2027-06-24T17:00:00Z", "ends": "2027-07-08T17:00:00Z" }
+  ]
+}

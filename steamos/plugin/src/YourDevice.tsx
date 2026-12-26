@@ -1,10 +1,10 @@
 import { Focusable } from '@decky/ui';
 import type { ReactNode } from 'react';
 import { lasts, size, watts, type Device, type Space } from './device';
-import { Press } from './parts';
+import { PREFERRED_CHILD, Press } from './parts';
+import type { Spots } from './spots';
 import { gameNamed, openGamePage } from './steam';
 
-const MOST = 5;
 const Bar = ({ share }: { share: number }) => <div className="ga-progress"><i style={{ width: `${Math.min(100, Math.max(1, share * 100))}%` }} /></div>;
 
 /** #426: a figure the device doesn't report isn't there. */
@@ -18,7 +18,7 @@ function Figure({ name, value, more, share }: { name: string; value: ReactNode; 
 const Room = ({ name, space }: { name: string; space: Space | null }) =>
   space && <Figure name={name} value={size(space.free)} more={`free of ${size(space.total)}`} share={1 - space.free / space.total} />;
 
-/** #426: on the first screen, beside why a game is suggested. To be read only. */
+/** #426: to be read only. */
 export function DeviceHealth({ device: { battery: b, internal, sd } }: { device: Device }) {
   if (!b?.health && !b?.cycles && !internal && !sd) return null;
   const wh = (n: number) => +n.toFixed(b!.design! < 60 ? 1 : 0);
@@ -32,30 +32,24 @@ export function DeviceHealth({ device: { battery: b, internal, sd } }: { device:
   );
 }
 
-/** #425: below the cards. The games take the focus; without any, their panel does, so the D-pad still gets here. */
-export function PowerByGame({ device: { games: told, battery: b }, onFocused }: { device: Device; onFocused(): void }) {
-  const games = told.flatMap((g) => { const game = gameNamed(g.appid); return game ? [{ ...g, game }] : []; }).slice(0, MOST);
+/** #425: the heaviest first; only games Steam knows. */
+export const powerGames = (device: Device, most: number) =>
+  device.games.flatMap((g) => { const game = gameNamed(g.appid); return game ? [{ ...g, game }] : []; }).slice(0, most);
+
+/** #425, #438: the games take the focus. Without any there's a line to read, and nothing to focus. */
+export function PowerByGame({ device: { battery: b }, games, spots }: { device: Device; games: ReturnType<typeof powerGames>; spots: Spots }) {
   if (!b && !games.length) return null; // nothing to record
-  const note = <p className="ga-soft-text">Whole device while playing, on battery, last 30 days</p>;
   return (
-    <div className="ga-device">
-      <h1 className="ga-title">Power by game</h1>
-      {games.length > 0 ? (
-        <Focusable className="ga-sheet" flow-children="column">
-          {note}
-          {games.map((g) => (
-            <Press key={g.appid} game={g.game} className="ga-watts" label="Game page" onPress={() => openGamePage(g.game)} onFocused={onFocused}>
-              <div><span>{g.game.display_name}</span><span>{watts(g.watts)}</span>{b?.full && <span>{lasts(b.full, g.watts)}</span>}</div>
-              <Bar share={g.watts / games[0].watts} />
-            </Press>
-          ))}
-        </Focusable>
-      ) : (
-        <Press className="ga-sheet ga-empty-sheet" onPress={() => {}} onFocused={onFocused}>
-          {note}
-          <p>Nothing here yet. Play a game on battery for 30 minutes in all, and it shows here.</p>
+    <Focusable className="ga-sheet" flow-children="column" navEntryPreferPosition={PREFERRED_CHILD} role="group" aria-label="Power by game">
+      <div className="ga-top"><h1 className="ga-title">Power by game</h1><span>Whole device, on battery, 30 days</span></div>
+      {games.map((g) => (
+        <Press key={g.appid} game={g.game} className="ga-watts" label="Game page" grab={spots.start === `power:${g.appid}`} preferred={spots.inRow('power', []) === String(g.appid)}
+          onPress={() => openGamePage(g.game)} onFocused={() => spots.seen(`power:${g.appid}`)}>
+          <div><span>{g.game.display_name}</span><span>{watts(g.watts)}</span>{b?.full && <span>{lasts(b.full, g.watts)}</span>}</div>
+          <Bar share={g.watts / games[0].watts} />
         </Press>
-      )}
-    </div>
+      ))}
+      {!games.length && <p>Nothing here yet. Play a game on battery for 30 minutes in all, and it shows here.</p>}
+    </Focusable>
   );
 }

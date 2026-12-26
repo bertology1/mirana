@@ -1,7 +1,7 @@
 // The sidebar, Home's layouts and For You of the built plugin, in a stand-in for Steam.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, calls, leaveHome, openForYou, openHome, openLibrary, otherPlugin, resetSteam, say, show, start, steam, stop, tiles, wait } from './steam.mjs';
+import { $, act, app, calls, leaveHome, openForYou, openHome, openLibrary, openYou, otherPlugin, resetSteam, say, show, start, steam, stop, tiles, wait } from './steam.mjs';
 
 let plugin = null;
 const onError = console.error;
@@ -452,13 +452,13 @@ const library = () => [
   app(12, 0, { ...never, store_tag: [SOLO, PUZZLE], display_name: 'Other' }),
   app(13, 0, { ...never, store_tag: [SOLO, RPG], local_per_client_data: { installed: false }, display_name: 'Not here' }),
 ];
-const forYou = async (apps, change) => { resetSteam(apps); change?.(); plugin = await start(); await openForYou(); await wait(10); };
+const forYou = async (apps, change) => { resetSteam(apps); change?.(); plugin = await start(); await openYou(); await wait(10); };
 
 test('suggests installed, unplayed games like those played, and says why', async () => {
   await forYou(library());
   assert.deepEqual(names(), ['Glass', 'Cloud']);
   assert.equal(focused(), 'Glass');
-  assert.match($('.ga-why').textContent, /^Like Skyward, 41 h playedBoth are tag122 and tag21/);
+  assert.match($('.ga-heading').textContent, /Glass: Like Skyward, 41 h played. Both are tag122 and tag21/);
   await act(() => tiles()[0].click());
   assert.deepEqual(calls, [['run', '10', '', -1, 100]]);
 });
@@ -471,7 +471,7 @@ test('games on a removed SD card are not suggested', async () => {
 
 test('a beaten game gives the reason; favourites count without 2 hours', async () => {
   await forYou(library(), () => { window.collectionStore.userCollections = [{ id: 'b', displayName: 'Beaten', visibleApps: [window.appStore.allApps[0]] }]; });
-  assert.match($('.ga-why').textContent, /Because you beat Skyward/);
+  assert.match($('.ga-heading').textContent, /Because you beat Skyward/);
   await stop(plugin);
   const few = library(); few[1].minutes_playtime_forever = 30;
   await forYou(few, () => { window.collectionStore.GetCollection = () => ({ visibleApps: [few[1]] }); });

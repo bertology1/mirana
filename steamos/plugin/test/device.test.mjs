@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, calls, openForYou, resetSteam, say, start, steam, stop, wait } from './steam.mjs';
+import { $, act, app, calls, openYou, resetSteam, say, start, steam, stop, wait } from './steam.mjs';
 
 let plugin = null;
 let told = null;
@@ -18,7 +18,7 @@ beforeEach(() => {
 });
 afterEach(async () => { if (plugin) await stop(plugin); plugin = null; steam.backend = null; console.error = onError; });
 const text = (q) => [...document.querySelectorAll(q)].map((e) => e.textContent);
-const open = async () => { plugin = await start(); await openForYou(); await wait(20); };
+const open = async () => { plugin = await start(); await openYou(); await wait(20); };
 
 test('the Python part', () => { execFileSync('python3', [new URL('./backend.py', import.meta.url).pathname], { stdio: 'pipe' }); });
 
@@ -28,8 +28,7 @@ test('games by power and the state of the device; A opens the game page', async 
   assert.deepEqual([...document.querySelectorAll('.ga-watts .ga-progress i')].map((e) => Math.round(parseFloat(e.style.width))), [100, 50]);
   assert.deepEqual(text('.ga-figure'), ['Battery health94%75 of 80 Wh', 'Charge cycles112', 'Internal storage212 GBfree of 1 TB', 'SD card431 GBfree of 512 GB']);
   assert.equal(document.querySelectorAll('.ga-health [tabindex], .ga-health[tabindex]').length, 0);
-  assert.ok(!$('.ga-below .ga-health')); // on the first screen
-  assert.match(text('.ga-sheet')[0], /Whole device while playing, on battery, last 30 days/);
+  assert.match(text('.ga-sheet')[0], /Whole device, on battery, 30 days/);
   await act(() => $('.ga-watts').focus());
   assert.ok($('.ga-watts').classList.contains('ga-on'));
   await act(() => $('.ga-watts').click());
@@ -41,19 +40,18 @@ test('figures the device does not report are not there', async () => {
   told = { ...full, games: [], battery: { full: null, design: null, health: 0.9, cycles: null }, sd: null };
   await open();
   assert.deepEqual(text('.ga-figure'), ['Battery health90%', 'Internal storage212 GBfree of 1 TB']);
-  assert.match($('.ga-empty-sheet').textContent, /Nothing here yet/);
-  assert.equal($('.ga-empty-sheet').tabIndex, 0); // the D-pad gets here
+  assert.match($('.ga-sheet').textContent, /Nothing here yet/);
   told = { ...told, battery: null, internal: null };
   await stop(plugin);
   await open();
   assert.equal(document.querySelectorAll('.ga-figure').length, 0);
-  assert.ok(!$('.ga-health') && !$('.ga-device'));
+  assert.ok(!$('.ga-health') && !$('.ga-sheet'));
 });
 
 test('without an answer from the Python part the rest of For You is as before', async () => {
   told = null;
   await open();
-  assert.ok($('.ga-foryou'));
+  assert.ok($('.ga-you'));
   assert.ok(!$('.ga-device'));
   assert.match($('#panel').textContent, /power: failed: no such plugin/);
 });

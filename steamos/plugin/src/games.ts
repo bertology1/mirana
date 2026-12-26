@@ -82,7 +82,8 @@ export function age(at: number, now = Date.now()): string {
 // Steam's most common tags that say what kind of game it is, rather than how it's played or who made it.
 const GENRES = new Set([19, 21, 122, 9, 599, 701, 699, 1664, 1667, 597, 1625, 1743, 1774, 1716, 1662, 3799, 42804, 4231, 1677, 113 /* Free to Play */]);
 /** The first of a game's tags that is a genre. */
-export const genreTag = (g: SteamGame): number | undefined => g.store_tag?.find((t) => GENRES.has(t) && t !== 113);
+export const genreOf = (tags: number[] | undefined): number | undefined => tags?.find((t) => GENRES.has(t) && t !== 113);
+export const genreTag = (g: SteamGame): number | undefined => genreOf(g.store_tag);
 
 /** Steam's short description as plain text. */
 export function plain(text: string | null | undefined): string {

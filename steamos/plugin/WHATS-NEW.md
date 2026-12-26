@@ -1,8 +1,6 @@
 # Game Atlas for SteamOS: what's in this build
 
-The launch splash test is gone. New: Store and Downloads in the sidebar, and the selected game stands out on Home. Fixed: the swipe between pages, and controls that overlapped in the settings panel. New: less space between the artworks. New: network, battery and time at the top right, one swipe between the pages, and the game's backdrop behind the Library. Fixed: the line above
-Steam's bottom bar. Fixed: SteamGridDB's change artwork choice is in the ☰ menu. New: no Play and Game page buttons on Home, and a sidebar that stays narrow. ☰ opens Steam's menu for a game, your Steam photo is in the sidebar, and Steam's bottom bar is see-through on our pages. Fixed: the update check no longer runs into GitHub's request limit. New: square artwork in Stage Left, less smoke, and shorter details: the time played and the genre on one line, with large numbers as 1.2k
-or 1.5m. Steam games only.
+For You now has three tabs: Deals, Discover and You. Steam games only.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)
 
@@ -24,7 +22,28 @@ The button names below are the Steam Deck's. On a ROG Ally, L1, R1, L2 and R2 ar
 1. **Version.** … › Decky › Game Atlas: the last line shows this build's version and "Beta". An older one means the
    install didn't take.
 
-New in this build; please try first:
+New in this build; please try first (all on For You):
+
+- **Three tabs:** open For You and press R2 and L2: Deals, Discover, You, and round again. Each fits one screen, nothing scrolls down. L1 and R1 still go
+  between Home, Library and For You, and B goes Home. Select something halfway a row, go to another tab and come back: it should still be selected.
+  Then go everywhere with the D-pad, the sidebar too: you should never get stuck.
+- **Deals, the banner:** the Steam Winter Sale with the days left, "Until January 4", and how many games on your wishlist are on sale. A opens the sale in Steam's
+  store. After January 4 it shows the next sale, the Spring Sale, with its dates, and A opens today's deals.
+- **Deals, On sale from your wishlist:** the discount, the new price and the old one, in your currency, the largest discount first. Press Right past the sixth: the row moves along.
+  A opens the store page. The first time it can take up to a minute. A message takes the row's place when Steam shares no wishlist, it's empty, or nothing is on sale.
+- **Discover, Trending now:** popular games like yours that you don't have. "#5" is the place in Steam's most played list, a date is when it comes out.
+- **Discover, You might like:** well-reviewed games like two you play a lot, named beside the title. Tell us if the suggestions make sense. It needs 3 games
+  played for 2 hours or more. On both rows Y is Not for me: the game goes for good and the next one is selected. … › Decky › Game Atlas ›
+  Hidden suggestions brings them back.
+- **You:** installed games you haven't played, with the reason beside the title; Pick up again, Most played and Latest achievement; and Power by game and
+  Device health side by side at the bottom. Nothing was dropped, only moved here.
+- **Text size:** set it to 150% and look at the three tabs: nothing should overlap or run off the screen.
+- **Opens at once, also offline:** open each tab once, restart Steam, turn Wi-Fi off and look again: rows and pictures should be there. New prices and games
+  show the next time you open For You.
+- Not visible: the sale dates come from a small file beside this download, so new dates reach you without an update. Steam isn't told which kinds of game you
+  like: the plugin gets the popular games and picks on the device. Nothing is asked while a game runs.
+
+New in 0.3.34:
 
 - **One screen:** press L1 and R1 between Home, Library and For You, also a few times fast. The sidebar, the time and the backdrop stay where they are;
   only the middle moves. No loading screen or flash, and each view comes back to the game you had selected.
@@ -32,13 +51,6 @@ New in this build; please try first:
   button and choose Home, and once more with Library: each should open the view it's named after. Please try Home while the Library view is open too.
 - **Fixed, Steam's top bar on For You:** open For You with L1/R1 and from the sidebar, and come back to it from a game's page. Steam's own bar at the top
   should not show.
-- **On sale from your wishlist:** For You, down past the three cards. Games from your Steam wishlist with the discount, and the price in your currency; A opens the
-  store page. The first time it can take up to a minute. No row? … › Decky › Game Atlas says so when Steam shares no wishlist: set Steam profile › Edit
-  Profile › Privacy Settings › Game details to Public. There's also no row when nothing on it is on sale.
-- **Trending for you:** below it. Popular games like the ones you play, that you don't have: "Peak 46.7k" is the most players at once in the last day, a date
-  is when it comes out. Needs 3 games played for 2 hours or more. Power by game is now below these rows.
-- **Opens at once, also offline:** open For You once, restart Steam, turn Wi-Fi off, and open it again: the rows and their pictures should be there.
-  Prices are asked again after 6 hours and trending after a day, never while a game runs; new ones show the next time you open For You.
 - Not visible: everything kept on the device stays under about 100 MB. The bug report line has "views", "store" and "kept".
 
 New in 0.3.33 (Stage Left: … › Decky › Game Atlas › Home layout):
@@ -60,10 +72,8 @@ Fixed in 0.3.32:
 
 Changed in 0.3.31:
 
-- **Device health is on the first page of For You**, right of the suggested game: battery health, charge cycles, and free space on the internal storage
-  and the SD card. It can't be selected. Try it with large text too: nothing overlaps.
-- **Power by game** has the second page to itself: press down from the cards at the bottom. Up goes back to the cards, and B still goes Home. It starts
-  empty; play one game on battery for 30 minutes in all, then open For You again.
+- **Device health** is on For You, in the tab You: battery health, charge cycles, and free space on the internal storage and the SD card.
+- **Power by game** is in the same tab. It starts empty; play one game on battery for 30 minutes in all, then open For You again.
 
 New in 0.3.30:
 
@@ -299,7 +309,7 @@ New since 0.2:
    around; A plays; X opens the game's page, and after B the same game is focused. Also after the device has slept.
 6. **Text.** Read the names, facts and description at 100 % and at 150 % (panel › **Text size**). Press **Text font** for Inter and
    again for Bitcount. The panel changes too, except perhaps Steam's own rows: tell us which text there doesn't change.
-7. **For You.** Up to six installed games you haven't played, with the reason under the row. A plays, X opens the game's page.
+7. **For You › You.** Up to six installed games you haven't played, with the reason beside the title. A plays, X opens the game's page.
    With fewer than 3 games played for 2 hours or more, beaten or marked as favourites, it says so instead. With nothing left to
    suggest, only the cards show.
 8. **Not for me.** On a suggestion press Y and choose **Not for me**: it goes, and the one next to it is focused. In the panel,

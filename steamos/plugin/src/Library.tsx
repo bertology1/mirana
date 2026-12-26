@@ -3,12 +3,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { lastShown } from './Backdrop';
 import { CHIPS, isInstalled, matches, short, type Chip, type SteamGame } from './games';
 import { Grid, SIX } from './Grid';
-import { PREFERRED_CHILD, Press, useBehind, useLive, useSame } from './parts';
+import { PREFERRED_CHILD, Press, triggers, useBehind, useLive, useSame } from './parts';
 import { goTo } from './Rail';
 import { buttons, loadLibrary, menu, missingParts, onGameClosed, openGamePage, play, removedGames, type Library as Loaded } from './steam';
-
-const TRIGGER_LEFT = 7; // GamepadButton
-const TRIGGER_RIGHT = 8;
 
 /** Where the player was, for coming back from a game or its page. */
 const last = { category: 'all', chip: 'all' as Chip, appid: null as number | null };
@@ -44,15 +41,9 @@ export function LibraryView({ library, removed }: { library: Loaded; removed: Re
   const press = useCallback((g: SteamGame) => (canStart(g) ? play(g) : openGamePage(g)), [canStart]);
   const focused = useCallback((g: SteamGame) => { last.appid = g.appid; }, []);
   const pick = (c: Chip) => { last.chip = c; last.appid = null; setChip(c); setGrabs(0); };
-  const onButton = (e: any) => {
-    const b = e?.detail?.button;
-    if ((b !== TRIGGER_LEFT && b !== TRIGGER_RIGHT) || e.detail.is_repeat) return;
-    e.stopPropagation?.();
-    step(b === TRIGGER_LEFT ? -1 : 1);
-  };
   const many = (n: number) => `${short(n)} ${n === 1 ? 'game' : 'games'}`;
   return (
-    <Focusable className="ga-lib" flow-children="column" onButtonDown={onButton} onCancelButton={() => goTo('library', 'home')} onCancelActionDescription="Home">
+    <Focusable className="ga-lib" flow-children="column" onButtonDown={triggers(step)} onCancelButton={() => goTo('library', 'home')} onCancelActionDescription="Home">
       <div className="ga-head">
         <b className="ga-key">{names.l2}</b><h1 className="ga-title">{now.name}</h1><span>{many(games.length)}</span><b className="ga-key">{names.r2}</b>
       </div>

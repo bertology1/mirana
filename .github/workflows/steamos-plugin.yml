@@ -98,3 +98,5 @@ jobs:
           cat updates.json
           grep -q "$VERSION" updates.json
           gh release upload steamos-beta updates.json --clobber
+          # #437: when Steam's sales are. The plugin reads this file, so new dates reach everyone without an update.
+          gh release upload steamos-beta ../sales.json --clobber

@@ -132,6 +132,9 @@ export const openHome = () => open('/library/home');
 /** #431: a view of the page that's up, or of Steam's Home. */
 export const show = (name) => act(() => $(`.ga-item[aria-label="${name}"]`).click());
 export const openForYou = async () => { if (!page || !$('.ga-rail')) await openHome(); await show('For You'); };
+/** #436: a tab of For You, with R2. */
+export const tab = async (name) => { for (let i = 0; i < 3 && $('.ga-foryou') && $('.ga-tab.ga-picked')?.textContent !== name; i++) await act(() => $('.ga-foryou').press({ detail: { button: 8 }, stopPropagation() {} })); };
+export const openYou = async () => { await openForYou(); await tab('You'); };
 export const openLibrary = () => open('/library');
 export const leaveHome = () => act(() => { page?.unmount(); page = null; });
 

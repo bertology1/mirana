@@ -8,8 +8,11 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
   and `src/ForYou.tsx`. They're built from `src/Rail.tsx` (the sidebar, #396),
   `src/Grid.tsx`, `src/parts.tsx` and `src/style.ts`; `src/Panel.tsx` is the Quick Access panel.
 - `src/details.ts` keeps the installed games' descriptions (localStorage) and logos (Cache API).
-- `src/shop.ts` asks Steam's store for For You's rows (#433, #434), `src/StoreRows.tsx` draws them. `src/kept.ts` and `src/art.ts` keep it all on
-  the device (#432): prices for 6 hours, charts for a day, pictures up to about 100 MB; what's kept shows first.
+- For You has three tabs on L2/R2 (#436): Deals and Discover in `src/ForYou.tsx`, You in `src/You.tsx` (#438). `src/spots.ts` remembers what was selected
+  in each. `src/shop.ts` asks Steam's store (#433, #434), `src/StoreRows.tsx` draws the rows. `src/kept.ts` and `src/art.ts` keep it all on the device (#432):
+  prices for 6 hours, charts for a day, the popular games "You might like" picks from for a week, pictures up to about 100 MB; what's kept shows first.
+- `src/SaleBanner.tsx` and `src/sales.ts` show Steam's big sales (#437). Their dates are in `../sales.json`: built in, and asked once a day from the
+  `steamos-beta` release. To add a sale, edit that file on the working branch; the workflow puts it there. `look` is winter, spring, summer or autumn.
 - `src/Backdrop.tsx` and `src/duotone.ts` are the Windows app's backdrop. `src/shapes.ts` follows square artwork. `src/standIn.tsx` keeps
   other plugins from changing our screens; when one tries, `src/index.tsx` moves our patch behind it.
 - `src/Status.tsx` shows network, battery and time (#399). `src/swipe.ts` moves from one view to the next (#400).
@@ -23,7 +26,8 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
   plugin (`power.json`). `src/device.ts` talks to it, `src/YourDevice.tsx` shows it. `src/sessions.ts` keeps the play time by day (#423).
 - No root. It contacts GitHub, to look for a newer version (`src/updates.ts`): at most once a day by itself, never while a game runs; Decky
   does the installing, after asking. And Steam's public news (`src/news.ts`), with a game's number only.
-  And Steam's open web API (`src/shop.ts`), without a key: the account's number for its public wishlist, and the country for prices. The store's
+  And Steam's open web API (`src/shop.ts`), without a key: the account's number for its public wishlist, and the country for prices,
+  never what the player likes. The store's
   pictures come from Steam's picture servers.
 
 ```bash
