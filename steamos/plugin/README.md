@@ -25,6 +25,8 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
 - `WHATS-NEW.md` has the release notes (#443). `src/Notes.tsx` shows them in the panel (#442), and the release pages have them above `ABOUT.md`; `notes.mjs` reads the file for both.
   Add a line under `## Next` with every change: `- New:`, `- Better:` or `- Fixed:`, in words for players, or `- Inside:` for what nobody can see, which isn't shown. The build puts
   its version and date in place of `Next`. Once a build is out, name those lines after it before adding the next ones: `node notes.mjs next 1.0.41`. The build fails without a new line.
+- The Privacy row (#445, `src/Notes.tsx`) and the SteamOS part of `PRIVACY.md` (#446) say what's kept and who is contacted. `test/notes.test.mjs` lists those places
+  and fails when the code has another: then both texts change in the same build.
 - `src/health.ts` decides when to stand aside for Steam's own screen (#386). `src/steam.ts` is the only file that reads Steam.
 - `src/gameMenu.tsx` opens Steam's own game menu on ☰, found by what its code looks like; without it, a short one of ours.
 - `src/games.ts` holds the rules: order, categories, what counts as beaten. `src/recommend.ts` holds

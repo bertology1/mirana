@@ -8,7 +8,7 @@ import { menuReport } from './gameMenu';
 import type { Health } from './health';
 import { barFound, useLive, useSettings } from './parts';
 import { newsReport } from './news';
-import { WhatsNew } from './Notes';
+import { Privacy, WhatsNew } from './Notes';
 import { played, sessionsReport } from './sessions';
 import { LAYOUTS, settings } from './settings';
 import { shopReport, wishlistShared } from './shop';
@@ -123,6 +123,7 @@ export function Panel({ screens, forYou, updates }: { screens: ScreenSwitch[]; f
       <UpdateRows updates={updates} />
       <PanelSection title="About">
         <WhatsNew />
+        <Privacy />
         <PanelSectionRow><div style={{ ...small, opacity: 0.7 }}>{version}</div></PanelSectionRow>
       </PanelSection>
     </div>

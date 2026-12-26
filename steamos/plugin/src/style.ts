@@ -164,6 +164,7 @@ export const css = `
 .ga-note-cards::-webkit-scrollbar { display: none; }
 .ga-note-card { flex: none; border-radius: calc(var(--u) * 14); padding: calc(var(--u) * 28) calc(var(--u) * 32); display: flex; flex-direction: column; gap: calc(var(--u) * 14); background: #151a26; outline: none; }
 .ga-note-card.ga-on { background: #1b2130; box-shadow: 0 0 0 max(2px, var(--u) * 3) #fff; }
+.ga-note-where { color: #aeb9c6; }
 .ga-note-head { display: flex; align-items: center; gap: calc(var(--u) * 20); } .ga-note-head span { color: #aeb9c6; }
 .ga-note-head .ga-note-here { font-size: calc(var(--u) * 24 * var(--t)); padding: calc(var(--u) * 4) calc(var(--u) * 14); border-radius: calc(var(--u) * 8); background: #b8f25c; color: #0b0e13; line-height: 1.2; }
 .ga-note-line { display: flex; gap: calc(var(--u) * 16); } .ga-note-line span:first-child { flex: none; width: calc(var(--u) * 104 * var(--t)); color: #7fc0ea; } .ga-note-line .ga-up:first-child { color: #b8f25c; }

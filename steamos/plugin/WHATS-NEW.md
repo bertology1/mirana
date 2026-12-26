@@ -1,6 +1,9 @@
 <!-- What players can see changed, for the panel (#442) and the release pages (#443). README.md says how to add to it. -->
 
 ## Next
+- New: Privacy in the Game Atlas panel says what stays on your device and what Game Atlas connects to
+
+## 1.0.41 · 2026-12-26
 - New: What's new in the Game Atlas panel shows what changed in each version
 - Better: The You tab has more room between the row titles and the games
 

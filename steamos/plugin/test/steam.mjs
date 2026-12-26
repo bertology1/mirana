@@ -37,14 +37,14 @@ const Focusable = ({ children, onActivate, onSecondaryButton, preferredFocus, au
 const box = ({ title, children }) => h('section', null, title, children);
 globalThis.DFL = {
   Focusable, PanelSection: box, PanelSectionRow: box,
-  Navigation: { Navigate: (p) => calls.push(['page', p]), OpenQuickAccessMenu: (t) => calls.push(['quick', t]), NavigateToSteamWeb: (u) => calls.push(['web', u]) },
+  Navigation: { Navigate: (p) => calls.push(['page', p]), CloseSideMenus: () => calls.push(['menus closed']), OpenQuickAccessMenu: (t) => calls.push(['quick', t]), NavigateToSteamWeb: (u) => calls.push(['web', u]) },
   Menu: ({ children }) => h('menu', null, children), MenuItem: ({ children, onSelected }) => h('button', { onClick: onSelected }, children),
   findModuleExport: (fits) => steam.modules?.flatMap((m) => Object.values(m)).find((e) => fits(e)),
   findModuleByExport: (fits) => steam.modules?.find((m) => Object.values(m).some((e) => fits(e))),
   fakeRenderComponent: (f) => { steam.hooksGone = true; const r = f({}); steam.hooksGone = false; return r; }, // as Decky's: an error leaves them gone
   showContextMenu: (m) => { steam.shown = m; steam.menu = [m.props.children].flat().map((i) => ({ name: i.props.children, now: i.props.selected, pick: i.props.onSelected })); },
   ModalRoot: ({ children }) => h('div', { id: 'window' }, children),
-  showModal: (m) => { if (steam.noWindows) throw new Error('none'); const el = document.body.appendChild(document.createElement('div')); const root = createRoot(el); root.render(m); steam.close = () => act(() => { root.unmount(); el.remove(); }); },
+  showModal: (m) => { if (steam.noWindows) throw new Error('none'); const el = document.body.appendChild(document.createElement('div')); const root = createRoot(el); const close = () => { root.unmount(); el.remove(); }; steam.close = () => act(close); root.render(React.cloneElement(m, { closeModal: close })); },
   ToggleField: ({ label, checked, onChange }) => h('input', { type: 'checkbox', 'aria-label': label, checked, onChange: () => onChange(!checked) }),
   ButtonItem: ({ label, description, children, onClick, disabled, layout }) => h('div', { 'data-layout': layout ?? 'inline' }, label, h('button', { onClick, disabled }, children), description),
 };
