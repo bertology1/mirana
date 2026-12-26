@@ -203,15 +203,27 @@ function github(betaRelease, others, status = 200) {
 }
 const checkNow = async () => { await act(async () => button('Check for updates').click()); await wait(10); };
 
-test('only finished versions are offered, never a test build', async () => {
+test('beta updates are off at first: only finished versions are offered', async () => {
   resetSteam(many(3));
   plugin = await start();
-  github(beta('9.0.2'), [beta('9.0.2'), windows, stable('0.0.1')]);
+  github(beta('9.0.2'), [windows, stable('0.0.1')]);
   await checkNow();
   assert.match($('#panel').textContent, /Up to date/);
-  github(null, [beta('9.0.10'), windows, stable('9.0.1')]);
+  github(beta('9.0.2'), [windows, stable('9.0.1')]);
   await checkNow();
   assert.ok(button('Update to 9.0.1'));
+});
+
+test('following betas: the highest version wins, beta or finished', async () => {
+  resetSteam(many(3));
+  plugin = await start();
+  github(beta('9.0.10'), [stable('9.0.9')]);
+  await toggle('Beta updates');
+  await wait(10);
+  assert.ok(button('Update to 9.0.10 (Beta)'));
+  github(beta('9.0.10'), [stable('9.0.11')]);
+  await checkNow();
+  assert.ok(button('Update to 9.0.11'));
 });
 
 test('nothing installs until chosen; Decky gets the address, version and checksum', async () => {
@@ -265,6 +277,9 @@ test('the list next to the download comes first, through Decky; the API is only 
   steam.deckyFetch = async (url) => { assert.match(url, /steamos-beta\/updates\.json$/); return { ok: true, status: 200, json: async () => [beta('9.0.10'), stable('9.0.9')] }; };
   await checkNow();
   assert.ok(button('Update to 9.0.9'));
+  await toggle('Beta updates');
+  await wait(10);
+  assert.ok(button('Update to 9.0.10 (Beta)'));
   assert.equal(api.length, 0);
   steam.deckyFetch = undefined; // an older Decky
   await checkNow();
@@ -283,6 +298,6 @@ test('after a failed check it waits an hour before trying again by itself', asyn
   await wait(10);
   const before = api.length;
   assert.ok(before > 0);
-  await act(async () => plugin.content.props.updates.daily());
+  await act(async () => plugin.content.props.updates.daily(true));
   assert.equal(api.length, before);
 });

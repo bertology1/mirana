@@ -14,7 +14,7 @@ Game Atlas puts its own Home and Library in place of Steam's, for your Steam gam
 3. Open **Developer** and choose **Install Plugin from URL**. Enter the address of `GameAtlas-SteamOS.zip` from
    https://github.com/bertology1/mirana/releases
 
-Updates: … › Decky › Game Atlas › **Check for updates**.
+Updates: … › Decky › Game Atlas › **Check for updates**. Turn on **Beta updates** to get new features early.
 
 To go back to Steam's own screens: in the same panel, turn off **Game Atlas Home** or **Game Atlas Library**, or uninstall the
 plugin in Decky's settings.

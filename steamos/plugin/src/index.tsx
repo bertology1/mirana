@@ -12,7 +12,7 @@ import { keepShop } from './shop';
 import { Panel, type ScreenSwitch } from './Panel';
 import { ourPages, type PageId } from './Rail';
 import { followSessions } from './sessions';
-import { storage } from './settings';
+import { settings, storage } from './settings';
 import { followSteam, gameRunning, missingParts } from './steam';
 import { removeStyle } from './style';
 import { Updates } from './updates';
@@ -75,7 +75,7 @@ export default definePlugin(() => {
   const updates = new Updates(pkg.version, storage('game-atlas.update-check'), gameRunning.get);
   const letGo = keepDetails(() => screens.some((s) => s.health.active));
   const close = keepShop(forYouOn);
-  const first = setTimeout(() => void updates.daily(), 60_000); // Steam has enough to do as it starts
+  const first = setTimeout(() => void updates.daily(settings.get().beta), 60_000); // Steam has enough to do as it starts
 
   return {
     name: 'Game Atlas',

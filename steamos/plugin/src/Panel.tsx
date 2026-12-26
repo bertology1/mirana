@@ -44,22 +44,27 @@ function Switch({ screen: { health, status, change } }: { screen: ScreenSwitch }
 }
 
 function UpdateRows({ updates }: { updates: Updates }) {
+  const { beta } = useSettings();
   const s = useSyncExternalStore(updates.subscribe, updates.get);
-  useEffect(() => { void updates.daily(); }, []);
+  useEffect(() => { void updates.daily(beta); }, []);
   const text = { idle: '', checking: 'Checking…', current: 'Up to date', found: '', failed: s.note, asked: s.note }[s.step];
   return (
     <PanelSection title="Updates">
       {s.update && (
         <PanelSectionRow>
           <ButtonItem layout="below" onClick={() => void updates.install()} description={s.note}>
-            {`Update to ${s.update.version}`}
+            {`Update to ${s.update.version}${s.update.beta ? ' (Beta)' : ''}`}
           </ButtonItem>
         </PanelSectionRow>
       )}
       <PanelSectionRow>
-        <ButtonItem layout="below" disabled={s.step === 'checking'} onClick={() => void updates.check()} description={s.update ? undefined : text}>
+        <ButtonItem layout="below" disabled={s.step === 'checking'} onClick={() => void updates.check(beta)} description={s.update ? undefined : text}>
           Check for updates
         </ButtonItem>
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <ToggleField label="Beta updates" description="On gets early builds. Off waits for the next finished version." checked={beta}
+          onChange={(on: boolean) => { settings.set({ beta: on }); void updates.check(on); }} />
       </PanelSectionRow>
     </PanelSection>
   );
