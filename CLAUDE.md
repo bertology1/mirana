@@ -26,5 +26,8 @@
 ## SteamOS plugin
 - `steamos/plugin` is built only by `.github/workflows/steamos-plugin.yml`; it stamps its own version, so the rules above about
   the Windows package and its two links don't apply. Never remove its "Stamp the build version" step.
-- Keep `steamos/plugin/WHATS-NEW.md` current: it goes out with every beta. The test link never changes:
+- Every change players can see adds a line under `## Next` in `steamos/plugin/WHATS-NEW.md`, in plain words for players: `- New: …`,
+  `- Better: …` or `- Fixed: …`; `- Inside: …` for code changes nobody can see. It feeds the panel and the release pages, and the build
+  fails without one. After a build is out, first run `node notes.mjs next <its version>`. `ABOUT.md` is the text about the app and installing.
+- The test link never changes:
   https://github.com/bertology1/mirana/releases/download/steamos-beta/GameAtlas-SteamOS.zip
