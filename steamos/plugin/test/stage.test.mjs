@@ -1,7 +1,7 @@
 // Stage Left: the lines under the game info (#419, #420, #422), the week (#423) and games to install in the empty spots (#421).
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, calls, leaveHome, openHome, resetSteam, say, start, steam, stop, tiles, wait } from './steam.mjs';
+import { $, act, app, calls, leaveHome, openHome, resetSteam, say, start, steam, stop, tiles, wait, diagnostics } from './steam.mjs';
 
 let plugin = null;
 /** A handheld's screen: the grid's box is what's left of 1280 × 800. */
@@ -172,7 +172,7 @@ test('a session counts by Steam\'s counter, on its own days, and outlives a rest
     assert.deepEqual(days(), ['', '', '', '', '', '100%', '100%']);
     assert.deepEqual(best(), ['30 min']); // one day has a value
     assert.ok($('.ga-day:last-child').classList.contains('ga-today'));
-    assert.match($('#panel').textContent, /last session: 1: 120 min by the clock, 60 by the counter/);
+    assert.match(diagnostics(), /last session: 1: 120 min by the clock, 60 by the counter/);
     await act(() => tiles()[1].focus());
     assert.equal(hint(), 'Nothing recorded here');
     assert.equal(document.querySelectorAll('.ga-day').length, 7);

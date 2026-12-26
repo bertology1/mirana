@@ -19,6 +19,11 @@ export const app = (appid, days, more = {}) => ({
 });
 
 export const calls = [];
+// What the panel writes to Steam's console for us; kept here instead of printed.
+let told = '';
+export const diagnostics = () => told;
+const info = console.info;
+console.info = (...a) => { if (a[0] === '[Game Atlas]') told = String(a[1]); else info(...a); };
 const hooks = {};
 const hook = (name, now) => (f) => { hooks[name] = f; now?.(f); return { unregister: () => { delete hooks[name]; } }; };
 /** Steam telling the plugin something: life (a game), power, folders. */

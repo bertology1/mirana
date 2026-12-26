@@ -1,7 +1,7 @@
 // #431: Home, Library and For You as one screen, and what stays of it.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, again, app, awayAndBack, calls, leaveHome, openHome, openLibrary, resetSteam, show, start, steam, stop, tiles, wait } from './steam.mjs';
+import { $, act, again, app, awayAndBack, calls, leaveHome, openHome, openLibrary, resetSteam, show, start, steam, stop, tiles, wait, diagnostics } from './steam.mjs';
 
 let plugin = null;
 const onError = console.error;
@@ -82,7 +82,7 @@ test("without Steam's history the page's last view comes back", async () => {
   await awayAndBack();
   assert.equal(view(), 'lib');
   await act(() => [...document.querySelectorAll('#panel button')].find((b) => /Bitcount/.test(b.textContent)).click()); // draws the panel anew
-  assert.match($('#panel').textContent, /views: by page/);
+  assert.match(diagnostics(), /views: by page/);
 });
 
 test("an error in the Library, shown on Steam's Home page, opens Steam's Library; going back finds Home", async () => {

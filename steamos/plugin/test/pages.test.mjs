@@ -237,7 +237,7 @@ test('every button in the panel has its name above it, with every row showing (#
   localStorage.setItem('game-atlas.settings', JSON.stringify({ layout: 'stage', hidden: [{ appid: 1, tags: [] }] }));
   plugin = await start();
   const rows = [...document.querySelectorAll('#panel [data-layout]')];
-  assert.ok(['Home layout', 'Hidden suggestions', 'Text font', 'Text size', 'Check for updates', 'Copy download link', 'Make Home fail'].every((n) => rows.some((r) => r.textContent.includes(n))));
+  assert.ok(['Home layout', 'Hidden suggestions', 'Text font', 'Text size', 'Check for updates'].every((n) => rows.some((r) => r.textContent.includes(n))));
   assert.deepEqual([...new Set(rows.map((r) => r.dataset.layout))], ['below']);
 });
 

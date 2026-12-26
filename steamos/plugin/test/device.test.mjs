@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, calls, openYou, resetSteam, say, start, steam, stop, wait } from './steam.mjs';
+import { $, act, app, calls, openYou, resetSteam, say, start, steam, stop, wait, diagnostics } from './steam.mjs';
 
 let plugin = null;
 let told = null;
@@ -33,7 +33,7 @@ test('games by power and the state of the device; A opens the game page', async 
   assert.ok($('.ga-watts').classList.contains('ga-on'));
   await act(() => $('.ga-watts').click());
   assert.deepEqual(calls, [['page', '/library/app/2']]);
-  assert.match($('#panel').textContent, /power: BAT1 Discharging/);
+  assert.match(diagnostics(), /power: BAT1 Discharging/);
 });
 
 test('figures the device does not report are not there', async () => {
@@ -53,7 +53,7 @@ test('without an answer from the Python part the rest of For You is as before', 
   await open();
   assert.ok($('.ga-you'));
   assert.ok(!$('.ga-device'));
-  assert.match($('#panel').textContent, /power: failed: no such plugin/);
+  assert.match(diagnostics(), /power: failed: no such plugin/);
 });
 
 test('the Python part is told which game runs, also one that ran before us', async () => {

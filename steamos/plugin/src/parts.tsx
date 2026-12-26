@@ -24,7 +24,7 @@ export const useSettings = () => useSyncExternalStore(settings.subscribe, settin
 /** For testers: how many more times a screen fails when it's drawn (#386). Kept, so it can also fail after a restart. */
 const failKey = (screen: string) => `game-atlas.fail.${screen}`;
 export const failsLeft = (screen: string): number => Number(localStorage.getItem(failKey(screen))) || 0;
-export const makeFail = (screen: string, times: number): void => localStorage.setItem(failKey(screen), String(times));
+const makeFail = (screen: string, times: number): void => localStorage.setItem(failKey(screen), String(times));
 
 const TRIGGER_LEFT = 7; // GamepadButton
 const TRIGGER_RIGHT = 8;

@@ -89,7 +89,7 @@ test('removing the plugin brings Steam\'s Home back', async () => {
 test('an error in our Home shows Steam\'s, says why, and is retried at the next start', async () => {
   plugin = await start();
   await openHome();
-  await act(() => button('fail once').click());
+  localStorage.setItem('game-atlas.fail.Home', '1');
   await leaveHome();
   await openHome();
   steams();
@@ -103,7 +103,7 @@ test('an error in our Home shows Steam\'s, says why, and is retried at the next 
 test('two failed starts in a row turn it off until the player turns it on', async () => {
   for (let i = 0; i < 2; i++) {
     plugin = await start();
-    if (i === 0) await act(() => button('fail twice').click());
+    if (i === 0) localStorage.setItem('game-atlas.fail.Home', '2');
     await openHome();
     steams();
     await stop(plugin);

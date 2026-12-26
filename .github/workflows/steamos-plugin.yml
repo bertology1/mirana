@@ -46,9 +46,6 @@ jobs:
           sed -i "1s/\$/ ($version)/" WHATS-NEW.md
           echo "VERSION=$version" >> "$GITHUB_ENV"
           echo "Build version: $version"
-      - name: Mark a stable build
-        if: inputs.stable
-        run: npm pkg set channel=stable
       - run: npm run check
       - run: npm run build
       - run: npm test

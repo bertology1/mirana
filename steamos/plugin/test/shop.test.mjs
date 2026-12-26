@@ -1,7 +1,7 @@
 // #432, #433, #434, #436, #437: what For You shows of Steam's store, and how it's kept.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, calls, openForYou, openHome, tab, resetSteam, say, start, steam, stop, wait } from './steam.mjs';
+import { $, act, app, calls, openForYou, openHome, tab, resetSteam, say, start, steam, stop, wait, diagnostics } from './steam.mjs';
 
 const RPG = 122, PUZZLE = 1664;
 const ID = '76561197960287930';
@@ -306,7 +306,7 @@ test('a message in place of the wishlist: private, or nothing on sale; no countr
   await settle();
   assert.deepEqual(offers(), []);
   await redraw();
-  assert.match($('#panel').textContent, /no country/);
+  assert.match(diagnostics(), /no country/);
   assert.equal(document.activeElement.textContent, 'Open Library'); // still something to focus
 });
 

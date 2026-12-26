@@ -1,7 +1,7 @@
 // The Library, the settings and the updates of the built plugin, in a stand-in for Steam.
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
-import { $, act, app, calls, leaveHome, openHome, openLibrary, patchCount, resetSteam, say, start, steam, steamHome, stop, tiles, wait } from './steam.mjs';
+import { $, act, app, calls, leaveHome, openHome, openLibrary, patchCount, resetSteam, say, start, steam, steamHome, stop, tiles, wait, diagnostics } from './steam.mjs';
 
 let plugin = null;
 const onError = console.error;
@@ -129,7 +129,7 @@ test('button names match the device', async () => {
 
 test("an error in our Library shows Steam's and leaves our Home alone", async () => {
   await begin(many(3));
-  await act(() => button('Library fail').click());
+  localStorage.setItem('game-atlas.fail.Library', '1');
   await leaveHome();
   await openLibrary();
   assert.ok($('#steam-screen'));
@@ -203,27 +203,15 @@ function github(betaRelease, others, status = 200) {
 }
 const checkNow = async () => { await act(async () => button('Check for updates').click()); await wait(10); };
 
-test('beta updates are off at first: only finished versions are offered', async () => {
+test('only finished versions are offered, never a test build', async () => {
   resetSteam(many(3));
   plugin = await start();
-  github(beta('9.0.2'), [windows, stable('0.0.1')]);
+  github(beta('9.0.2'), [beta('9.0.2'), windows, stable('0.0.1')]);
   await checkNow();
   assert.match($('#panel').textContent, /Up to date/);
-  github(beta('9.0.2'), [windows, stable('9.0.1')]);
+  github(null, [beta('9.0.10'), windows, stable('9.0.1')]);
   await checkNow();
   assert.ok(button('Update to 9.0.1'));
-});
-
-test('following betas: the highest version wins, beta or finished', async () => {
-  resetSteam(many(3));
-  plugin = await start();
-  github(beta('9.0.10'), [stable('9.0.9')]);
-  await toggle('Beta updates');
-  await wait(10);
-  assert.ok(button('Update to 9.0.10 (Beta)'));
-  github(beta('9.0.10'), [stable('9.0.11')]);
-  await checkNow();
-  assert.ok(button('Update to 9.0.11'));
 });
 
 test('nothing installs until chosen; Decky gets the address, version and checksum', async () => {
@@ -277,14 +265,11 @@ test('the list next to the download comes first, through Decky; the API is only 
   steam.deckyFetch = async (url) => { assert.match(url, /steamos-beta\/updates\.json$/); return { ok: true, status: 200, json: async () => [beta('9.0.10'), stable('9.0.9')] }; };
   await checkNow();
   assert.ok(button('Update to 9.0.9'));
-  await toggle('Beta updates');
-  await wait(10);
-  assert.ok(button('Update to 9.0.10 (Beta)'));
   assert.equal(api.length, 0);
   steam.deckyFetch = undefined; // an older Decky
   await checkNow();
-  assert.match($('#panel').textContent, /too many requests from your network.*Copy download link/);
-  assert.match($('#panel').textContent, /update check: file: .*; API: GitHub answered 403/);
+  assert.match($('#panel').textContent, /too many requests from your network\. Try again in an hour\./);
+  assert.match(diagnostics(), /update check: file: .*; API: GitHub answered 403/);
   globalThis.fetch = steam.deckyFetch = async () => { throw new TypeError('Failed to fetch'); };
   await checkNow();
   assert.match($('#panel').textContent, /Couldn't reach GitHub/);
@@ -298,32 +283,6 @@ test('after a failed check it waits an hour before trying again by itself', asyn
   await wait(10);
   const before = api.length;
   assert.ok(before > 0);
-  await act(async () => plugin.content.props.updates.daily(true));
+  await act(async () => plugin.content.props.updates.daily());
   assert.equal(api.length, before);
-});
-
-const LINK = 'https://github.com/bertology1/mirana/releases/download/steamos-beta/GameAtlas-SteamOS.zip';
-const copyLink = () => act(async () => { button('Copy download link').click(); });
-test('Copy download link: by copy command, else the clipboard, else the link in text', async () => {
-  let copied = '';
-  const clipboard = (writeText) => Object.defineProperty(window.navigator, 'clipboard', { value: { writeText }, configurable: true });
-  document.execCommand = () => {
-    const e = new window.Event('copy', { bubbles: true, cancelable: true });
-    e.clipboardData = { setData: (_, text) => { copied = text; } };
-    document.dispatchEvent(e);
-    return true;
-  };
-  clipboard(async () => { throw new Error('refused'); });
-  plugin = await start();
-  await copyLink();
-  assert.equal(copied, LINK);
-  assert.match($('#panel').textContent, /Copied\. Paste it/);
-  copied = '';
-  document.execCommand = () => false;
-  clipboard(async (text) => { copied = text; });
-  await copyLink();
-  assert.equal(copied, LINK);
-  clipboard(async () => { throw new Error('refused'); });
-  await copyLink();
-  assert.ok($('#panel').textContent.includes(`Steam didn't allow copying. The link is ${LINK}`));
 });
