@@ -8,9 +8,11 @@ Steam's, for Steam games. It adds a For You page, and settings in its Quick Acce
   and `src/ForYou.tsx`. They're built from `src/Rail.tsx` (the sidebar, #396),
   `src/Grid.tsx`, `src/parts.tsx` and `src/style.ts`; `src/Panel.tsx` is the Quick Access panel.
 - `src/details.ts` keeps the installed games' descriptions (localStorage) and logos (Cache API).
-- For You has three tabs on L2/R2 (#436): Deals and Discover in `src/ForYou.tsx`, You in `src/You.tsx` (#438). `src/spots.ts` remembers what was selected
+- For You has three tabs on L2/R2 (#436): Deals in `src/ForYou.tsx`, Buzz in `src/Buzz.tsx` (#434), You in `src/You.tsx` (#438). `src/spots.ts` remembers what was selected
   in each. `src/shop.ts` asks Steam's store (#433, #434), `src/StoreRows.tsx` draws the rows, `src/genres.tsx` the genre icons. `src/kept.ts` and `src/art.ts` keep it all on the device (#432):
-  prices for 6 hours, charts for a day, the popular games "You might like" picks from for a week (their prices for 6 hours too), pictures up to about 100 MB; what's kept shows first.
+  prices and charts for 6 hours, the popular games "You might like" picks from for a week (their prices for 6 hours too), pictures up to about 100 MB; what's kept shows first.
+- Buzz's charts (#441) are Steam's own, asked for directly: it gives them without a key, so no service of ours is in between. Most played and Top sellers come with their
+  places of a week ago. Steam has no list of what's rising: Trending is what climbed most since then among the 100 played most.
 - `src/SaleBanner.tsx` and `src/sales.ts` show Steam's big sales (#437) and what's coming up (#439). Their dates are in `../sales.json`: built in, and asked once a day from the
   `steamos-beta` release. To add one, edit that file on the working branch; the workflow puts it there. Big sales go in `sales`, with `look`
   winter, spring, summer or autumn; themed fests in `fests`, with violet, amber, teal or rose. The dates come from Steamworks'

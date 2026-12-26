@@ -1,4 +1,4 @@
-import { hours, type SteamGame } from './games';
+import type { SteamGame } from './games';
 import type { NotForMe } from './settings';
 
 /**
@@ -19,7 +19,7 @@ export interface Played {
   canPlay(g: SteamGame): boolean;
   hidden: NotForMe[];
 }
-export interface Suggestion { game: SteamGame; reason: string; like: SteamGame; shared: number[] }
+export interface Suggestion { game: SteamGame; like: SteamGame; shared: number[] }
 
 // Tags that say nothing about taste: Singleplayer, Multiplayer, Great Soundtrack, Atmospheric, 2D, 3D, Controller, Early Access, Free to Play
 const GENERIC = new Set([4182, 3859, 1756, 4166, 3871, 4191, 7481, 493, 113]);
@@ -72,15 +72,15 @@ export function suggest(p: Played, now = Date.now(), max = MAX_SUGGESTIONS): Sug
     const both = (other: SteamGame) => own.filter((t) => other.store_tag?.includes(t));
     const like = basis.reduce((best, x) => (both(x).length * weights.get(x)! > both(best).length * weights.get(best)! ? x : best));
     const shared = both(like).sort((a, b) => taste.get(b)! - taste.get(a)!).slice(0, 3);
-    if (shared.length) found.push({ game: g, like, shared, score, reason: reason(like, p) });
+    if (shared.length) found.push({ game: g, like, shared, score });
   }
-  // Best first, without the same reason over and over while there's enough else.
+  // Best first, without the same game to go by over and over while there's enough else.
   const picked: Suggestion[] = [];
-  const used = new Map<string, number>();
+  const used = new Map<SteamGame, number>();
   for (const s of found.sort((a, b) => b.score - a.score)) {
-    const times = used.get(s.reason) ?? 0;
+    const times = used.get(s.like) ?? 0;
     if (times >= 2 && found.length > max * 2) continue;
-    used.set(s.reason, times + 1);
+    used.set(s.like, times + 1);
     picked.push(s);
     if (picked.length === max) break;
   }
@@ -96,12 +96,6 @@ export function toInstall(p: Omit<Played, 'canPlay'>, owned: SteamGame[], max: n
   const rest = owned.filter((g) => !isPlayed(g) && !hidden.has(g.appid) && !p.isBeaten(g) && !best.includes(g))
     .sort((a, b) => (b.metacritic_score ?? 0) - (a.metacritic_score ?? 0) || a.appid - b.appid);
   return [...best, ...rest].slice(0, max);
-}
-
-function reason(like: SteamGame, p: Played): string {
-  if (p.isBeaten(like)) return `Because you beat ${like.display_name}`;
-  if (p.favourites.has(like.appid)) return `Like ${like.display_name}, one of your favourites`;
-  return `Like ${like.display_name}, ${hours(like.minutes_playtime_forever ?? 0)} played`;
 }
 
 /** A game to go back to: played for an hour or more, not beaten, and left alone for two weeks. The last one played of those. */

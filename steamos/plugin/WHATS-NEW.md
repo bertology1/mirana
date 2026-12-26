@@ -4,7 +4,8 @@ Game Atlas puts its own Home and Library in place of Steam's, for your Steam gam
 
 - **Home** in four layouts, chosen in the Game Atlas panel.
 - **Library** with your games by their artwork.
-- **For You** with Deals, Discover and You: Steam's sales, games you might like, your play and your device's health.
+- **For You** with three tabs. **Deals**: Steam's sales and your wishlist. **Buzz**: what's trending, played most and selling best on
+  Steam. **You**: games to start, games you might like, your play and your device's health.
 - A sidebar to Home, Library, For You, the store, downloads, settings and your profile, with the network, battery and time on top.
 
 ## Install (SteamOS or Bazzite, with Decky Loader)

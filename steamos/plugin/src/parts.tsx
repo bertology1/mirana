@@ -14,7 +14,7 @@ import { Status } from './Status';
 import { isSquare, sawShape } from './shapes';
 import { addStyle, barIsClear, findBar, restoreBar, watchSteamPage, watchSteamTime, type Bar } from './style';
 
-export const PREFERRED_CHILD = 4; // NavEntryPositionPreferences
+export const [MAINTAIN_Y, PREFERRED_CHILD] = [3, 4]; // NavEntryPositionPreferences
 export const MAINTAIN_X = 2;
 const SETTLED_MS = 5000;
 
@@ -237,6 +237,7 @@ export function Veil({ children }: { children: ReactNode }) {
       here.style.setProperty('--veil', `${Math.round(Math.min(400 * u, Math.max(228 * u, left)))}px`);
       const row = here.firstElementChild;
       const rest = row ? row.scrollWidth - row.clientWidth - row.scrollLeft : 0;
+      here.style.setProperty('--lead', `${Math.round(Math.min(60 * u, row?.scrollLeft ?? 0))}px`);
       here.style.setProperty('--cut', `${Math.round(Math.min(160 * u, Math.max(0, rest)))}px`);
     };
     const focused = (e: Event) => { tile = (e.target as Element).closest?.('.ga-tile') ?? tile; win.requestAnimationFrame?.(set); };

@@ -28,9 +28,11 @@ function all(): Index {
 }
 const save = () => { try { localStorage.setItem(INDEX, JSON.stringify(all())); } catch { /* right for this session */ } };
 
-/** Where a poster is, as Steam's store tells it: `steam/apps/620/${FILENAME}?t=1`. */
-export const artPath = (assets: any): string =>
-  (typeof assets?.asset_url_format === 'string' && assets.library_capsule ? assets.asset_url_format.replace('${FILENAME}', assets.library_capsule) : '');
+/** Where a picture is, as Steam's store tells it: `steam/apps/620/${FILENAME}?t=1`. The first of these kinds it has; a poster, unless told otherwise. */
+export const artPath = (assets: any, ...kinds: string[]): string => {
+  const file = (kinds.length ? kinds : ['library_capsule']).map((k) => assets?.[k]).find(Boolean);
+  return typeof assets?.asset_url_format === 'string' && file ? assets.asset_url_format.replace('${FILENAME}', file) : '';
+};
 /** Addresses to try: the kept one, then Steam's. */
 export const artOf = (path: string): string[] => (path ? [...(here.has(path) ? [here.get(path)!] : []), ...hostsOf(path).map((h) => h + path)] : []);
 

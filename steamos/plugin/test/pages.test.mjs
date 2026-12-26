@@ -458,7 +458,7 @@ test('suggests installed, unplayed games like those played, and says why', async
   await forYou(library());
   assert.deepEqual(names(), ['Glass', 'Cloud']);
   assert.equal(focused(), 'Glass');
-  assert.match($('.ga-heading').textContent, /Glass: Like Skyward, 41 h played. Both are tag122 and tag21/);
+  assert.match($('.ga-heading').textContent, /Like Skyward$/);
   await act(() => tiles()[0].click());
   assert.deepEqual(calls, [['run', '10', '', -1, 100]]);
 });
@@ -469,10 +469,7 @@ test('games on a removed SD card are not suggested', async () => {
   assert.deepEqual(names(), ['Cloud']);
 });
 
-test('a beaten game gives the reason; favourites count without 2 hours', async () => {
-  await forYou(library(), () => { window.collectionStore.userCollections = [{ id: 'b', displayName: 'Beaten', visibleApps: [window.appStore.allApps[0]] }]; });
-  assert.match($('.ga-heading').textContent, /Because you beat Skyward/);
-  await stop(plugin);
+test('favourites count without 2 hours', async () => {
   const few = library(); few[1].minutes_playtime_forever = 30;
   await forYou(few, () => { window.collectionStore.GetCollection = () => ({ visibleApps: [few[1]] }); });
   assert.ok(names().includes('Glass'));
@@ -503,7 +500,7 @@ test('the cards: A plays Pick up again and opens the page on the other two', asy
   steam.earned = { 1: [{ bAchieved: true, strName: 'Storm Reader', rtUnlocked: at - 86_400 }, { bAchieved: false, strName: 'No', rtUnlocked: 0 }], 2: [{ bAchieved: true, strName: 'Old', rtUnlocked: 5 }] };
   await forYou(library());
   const cards = [...document.querySelectorAll('.ga-card')];
-  assert.match(cards[0].textContent, /Pick up againTidal9 h played, last in /);
+  assert.match(cards[0].textContent, /Pick up againTidal9 h playedLast played in /);
   assert.match(cards[1].textContent, /Skyward11 hGame 24 h/);
   assert.match(cards[2].textContent, /Storm ReaderSkyward, yesterday/);
   await act(() => cards[1].click());

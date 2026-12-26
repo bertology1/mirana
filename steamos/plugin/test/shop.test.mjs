@@ -8,7 +8,7 @@ const ID = '76561197960287930';
 const realNow = Date.now;
 const onError = console.error;
 let plugin = null;
-let feed, asked, wishes, store, most, soon, popular, calendar, broken;
+let feed, asked, wishes, store, most, sells, popular, calendar, broken;
 const cache = new Map();
 globalThis.caches = window.caches = { open: async (name) => ({
   put: async (k, r) => { cache.set(`${name} ${k.url ?? k}`, await r.blob()); }, delete: async (k) => cache.delete(`${name} ${k.url ?? k}`),
@@ -18,7 +18,7 @@ globalThis.caches = window.caches = { open: async (name) => ({
 globalThis.fetch = async () => new Response('', { status: 404 });
 
 const now = () => Math.floor(Date.now() / 1000);
-const assets = (id) => ({ asset_url_format: `steam/apps/${id}/\${FILENAME}?t=1`, library_capsule: 'p.jpg' });
+const assets = (id) => ({ asset_url_format: `steam/apps/${id}/\${FILENAME}?t=1`, library_capsule: 'p.jpg', library_hero: 'hero.jpg', header: 'header.jpg' });
 const sale = (appid, off, more = {}) => ({ appid, name: `Wish ${appid}`, success: 1, visible: true, type: 0, assets: assets(appid),
   best_purchase_option: { discount_pct: off, formatted_final_price: '₱65.80', formatted_original_price: '₱329.00', active_discounts: [{ discount_end_date: now() + 7200 }], ...more } });
 const game = (appid, tagids, more = {}) => ({ appid, name: `Hit ${appid}`, success: 1, visible: true, type: 0, tagids, assets: assets(appid), ...more });
@@ -30,8 +30,9 @@ beforeEach(() => {
   Object.assign(steam, { folders: [], earned: {}, country: 'PH' });
   wishes = [{ appid: 50, priority: 2 }, { appid: 51, priority: 1 }, { appid: 52, priority: 0 }];
   store = { 50: sale(50, 80), 51: sale(51, 25), 52: { ...sale(52, 0), best_purchase_option: { discount_pct: 0, formatted_final_price: '₱9' } } };
-  most = [game(1, [RPG]), game(70, [RPG]), game(71, [PUZZLE]), game(72, [RPG], { type: 6 }), game(73, [RPG], { content_descriptorids: [3] })];
-  soon = [game(80, [RPG], { release: { coming_soon_display: 'text_tba' } })];
+  const at = (item, rank, last_week_rank, peak_in_game) => ({ rank, last_week_rank, peak_in_game, item });
+  most = [at(game(71, [PUZZLE]), 3, 9, 44_100), at(game(1, [RPG]), 1, 1, 1_280_000), at(game(70, [RPG]), 2, 1, 912_000), at({ ...sale(5, 80), name: 'Game 5' }, 4, 6, 43_900), at(game(72, [RPG], { type: 6 }), 5, -1, 9), at(game(73, [RPG], { content_descriptorids: [3] }), 6, -1, 9)];
+  sells = [at(game(60, [], { type: 10 }), 1, 1), at(game(95, [RPG], { is_free: true }), 2), at(game(96, [RPG], { best_purchase_option: { formatted_final_price: '₱9.00' } }), 3, 4)];
   popular = [game(1, [RPG, 21, 9]), game(90, [RPG, 21, 9]), game(91, [RPG, 21]), game(92, [PUZZLE, 21, 9])].map((g) => ({ ...g, reviews: { summary_filtered: { review_count: 900, percent_positive: 90 } } }));
   calendar = null; feed = null;
   steam.deckyFetch = async (url) => {
@@ -44,7 +45,7 @@ beforeEach(() => {
     asked.push([name, input]);
     if (broken) throw new Error('offline');
     const response = { GetWishlist: () => (wishes ? { items: wishes } : {}), GetItems: () => ({ store_items: input.ids.map(({ appid }) => { const { assets: a, ...s } = store[appid]; return input.data_request.include_assets ? { ...s, assets: a } : s; }) }),
-      GetMostPlayedGames: () => ({ ranks: most.map((item, i) => ({ rank: i + 1, peak_in_game: 123456, item })) }), Query: () => ({ store_items: input.query.sort === 11 ? (input.query.start ? [] : popular) : soon }) }[name]();
+      GetMostPlayedGames: () => ({ ranks: most }), GetWeeklyTopSellers: () => ({ ranks: sells }), Query: () => ({ store_items: input.query.start ? [] : popular }) }[name]();
     return new Response(JSON.stringify({ response }));
   };
   console.error = () => {};
@@ -53,6 +54,7 @@ afterEach(async () => { if (plugin) await stop(plugin); plugin = null; Date.now 
 const begin = async (list = apps()) => { resetSteam(list); window.App = { m_CurrentUser: { strSteamID: ID } }; plugin = await start(); };
 const settle = async () => { for (let i = 0; i < 6; i++) await wait(10); };
 const from = (row) => [...document.querySelectorAll(`.ga-${row} .ga-offer`)].map((e) => e.getAttribute('aria-label'));
+const ranks = () => [...document.querySelectorAll('.ga-chart')].map((c) => [...c.querySelectorAll('.ga-entry')].map((e) => e.getAttribute('aria-label')));
 const offers = () => [...document.querySelectorAll('.ga-offer')].map((e) => e.getAttribute('aria-label'));
 const later = (ms) => { Date.now = () => realNow() + ms; };
 const restart = async () => { await stop(plugin); await begin(); await settle(); };
@@ -87,12 +89,12 @@ test('L2 and R2 step through the tabs, L1 and R1 through the pages; each tab kee
   assert.match(focused(), /ga-sale/); // the banner first
   await act(() => document.querySelectorAll('.ga-offer')[1].focus());
   await press(R2);
-  assert.equal(focused(), 'Hit 70, #2 · tag122');
-  await act(() => $('.ga-likes .ga-offer').focus());
+  assert.equal(focused(), '1. Hit 71, tag1664');
+  await act(() => document.querySelectorAll('.ga-entry')[3].focus());
   await press(R2);
   assert.equal($('.ga-tab.ga-picked').textContent, 'You');
   await press(L2);
-  assert.match(focused(), /Hit 9/);
+  assert.match(focused(), /Hit 70/);
   await press(L2);
   assert.match(focused(), /Wish 51/);
   await press(L2); await press(R2); // round the end and back
@@ -101,34 +103,75 @@ test('L2 and R2 step through the tabs, L1 and R1 through the pages; each tab kee
   assert.ok($('.ga-home'));
 });
 
-test("Discover: popular games like those played, by Steam's rank, and others like two that are named; owned ones never", async () => {
+test('Buzz: what climbs fastest, what is played most and what sells most, games only; A opens the store page (#434, #441)', async () => {
   await begin();
   await openForYou();
   await settle();
-  await tab('Discover');
-  assert.deepEqual(from('trends'), ['Hit 70, #2 · tag122', 'Hit 80, Coming soon · tag122']);
-  assert.deepEqual(from('likes'), ['Hit 90, tag122']); // 91 and 92 share too little
-  assert.match($('.ga-likes .ga-heading').textContent, /Because you play Game 1 and Game 2/);
-  assert.ok(asked.filter(([n]) => n === 'Query').every(([, i]) => !JSON.stringify(i).includes('tagids'))); // Steam isn't told what we look for
+  await tab('Buzz');
+  assert.deepEqual(ranks(), [
+    ['1. Hit 71, tag1664', '2. Game 5, ₱65.80 · -80%'], // from 9 to 3 is more than from 6 to 4; a game that fell isn't rising
+    ['1. Hit 1, 1.3M players, unchanged', '2. Hit 70, 912K players, down 1', '3. Hit 71, 44K players, up 6', '4. Game 5, 44K players, up 2'],
+    ['1. Hit 95, Free, new', '2. Hit 96, ₱9, up 1'],
+  ]);
+  assert.equal(focused(), '1. Hit 71, tag1664');
+  assert.deepEqual([...document.querySelectorAll('.ga-chart:nth-child(3) .ga-mark')].map((e) => e.textContent), ['New', '▲1']);
+  assert.match($('.ga-chart .ga-shot img').getAttribute('src'), /apps\/71\/hero|^blob:/);
+  const [played] = asked.filter(([n]) => n === 'GetMostPlayedGames');
+  assert.equal(played[1].context.country_code, 'PH');
+  await act(() => $('.ga-entry').click());
+  assert.deepEqual(calls, [['web', 'https://store.steampowered.com/app/71']]);
+  await act(() => $('.ga-entry').menu({ currentTarget: null }));
+  assert.deepEqual(steam.menu.map((m) => m.name), ['Store page']);
+  later(3 * HOUR); // the discount ended
+  await openHome(); await openForYou(); await tab('Buzz');
+  assert.match(ranks()[0][1], /^2. Game 5, ₱329/);
 });
 
-test('Not for me takes a game from Discover for good and focuses its neighbour', async () => {
-  most.push(game(74, [RPG]));
+test('one chart that fails says so, the others stay (#434)', async () => {
+  most = null;
   await begin();
   await openForYou();
   await settle();
-  await tab('Discover');
-  assert.equal(from('trends').length, 3);
-  await act(() => $('.ga-trends .ga-offer').focus());
-  await act(() => $('.ga-trends .ga-offer').y({ currentTarget: null }));
+  await tab('Buzz');
+  assert.deepEqual(ranks().map((c) => c.length), [0, 0, 2]);
+  assert.deepEqual([...document.querySelectorAll('.ga-chart .ga-note')].map((e) => /didn't answer/.test(e.textContent)), [true, true]);
+  assert.equal(focused(), '1. Hit 95, Free, new');
+});
+
+test('You might like: popular games like two that are played most, never owned ones, and what each is like (#438)', async () => {
+  popular[1] = { ...popular[1], ...sale(90, 40), tagids: [RPG, 21, 9], type: 0, name: 'Hit 90' };
+  await begin();
+  await openForYou();
+  await settle();
+  await tab('You');
+  assert.deepEqual(from('likes'), ['Hit 90, tag122, 40% off, ₱65.80']); // 91 and 92 share too little
+  assert.equal($('.ga-likes .ga-heading span').textContent, 'Like Game 1');
+  const badges = () => [...$('.ga-likes .ga-offer').querySelectorAll('.ga-tag')].map((t) => t.textContent || !!t.querySelector('svg'));
+  assert.deepEqual(badges(), ['-40%', true]);
+  assert.equal(!!$('.ga-likes .ga-said'), false);
+  assert.ok(asked.filter(([n]) => n === 'Query').every(([, i]) => !JSON.stringify(i).includes('tagids'))); // Steam isn't told what we look for
+  later(3 * HOUR); // the discount ended
+  await tab('Deals'); await tab('You');
+  assert.deepEqual(badges(), [true]);
+});
+
+test('Not for me takes a game from You might like for good and focuses its neighbour', async () => {
+  popular.push({ ...popular[1], appid: 94, name: 'Hit 94' });
+  await begin();
+  await openForYou();
+  await settle();
+  await tab('You');
+  assert.equal(from('likes').length, 2);
+  await act(() => $('.ga-likes .ga-offer').focus());
+  await act(() => $('.ga-likes .ga-offer').y({ currentTarget: null }));
   assert.deepEqual(steam.menu.map((m) => m.name), ['Not for me']);
   await act(() => steam.menu[0].pick());
-  assert.ok(!from('trends').some((o) => /Hit 70/.test(o)));
-  assert.match(focused(), /Hit 74/);
-  await act(() => $('.ga-trends .ga-offer').menu({ currentTarget: null }));
+  assert.deepEqual(from('likes'), ['Hit 94, tag122']);
+  assert.match(focused(), /Hit 94/);
+  await act(() => $('.ga-likes .ga-offer').menu({ currentTarget: null }));
   assert.deepEqual(steam.menu.map((m) => m.name), ['Store page', 'Not for me']);
-  await restart(); await openForYou(); await tab('Discover');
-  assert.ok(!from('trends').some((o) => /Hit 70/.test(o)));
+  await restart(); await openForYou(); await tab('You');
+  assert.deepEqual(from('likes'), ['Hit 94, tag122']);
 });
 
 test('the banner: the sale that is on, the next one, or none; dates come from the file without a new version', async () => {
@@ -197,27 +240,6 @@ test("the sale's art is Steam's own, kept on the device; without it, or when it 
   assert.match($('.ga-sale').textContent, /Test Sale/);
 });
 
-test('Discover: badges for the place, genre and discount; the selected game and its genre beside the title (#434)', async () => {
-  popular[1] = { ...popular[1], ...sale(90, 40), tagids: [RPG, 21, 9], type: 0, name: 'Hit 90' };
-  await begin();
-  await openForYou();
-  await settle();
-  await tab('Discover');
-  const badges = (row) => [...document.querySelectorAll(`.ga-${row} .ga-offer`)].map((e) => [...e.querySelectorAll('.ga-tag')].map((t) => t.textContent || !!t.querySelector('svg')));
-  assert.deepEqual(badges('trends'), [['#2', true], ['Soon', true]]);
-  assert.deepEqual(badges('likes'), [['-40%', true]]);
-  assert.equal(!!$('.ga-trends .ga-said'), false);
-  assert.equal($('.ga-likes .ga-said').textContent, '₱65.80₱329');
-  assert.deepEqual(from('likes'), ['Hit 90, tag122, 40% off, ₱65.80']);
-  const beside = (row) => $(`.ga-${row} .ga-heading span`)?.textContent;
-  assert.equal(beside('trends'), 'Hit 70 · tag122');
-  await act(() => $('.ga-likes .ga-offer').focus());
-  assert.deepEqual([beside('trends'), beside('likes')], [undefined, 'Hit 90 · tag122']);
-  later(3 * HOUR); // the discount ended
-  await tab('Deals'); await tab('Discover');
-  assert.deepEqual(badges('likes'), [[true]]);
-});
-
 test('what is kept shows at once after a restart, offline too, with its picture; nothing is asked before it is old', async () => {
   await begin();
   await openForYou();
@@ -228,17 +250,19 @@ test('what is kept shows at once after a restart, offline too, with its picture;
   await openForYou(); await tab('Deals');
   assert.equal(sold().length, 2); // at once
   assert.match($('.ga-offer img').getAttribute('src'), /^blob:/);
-  await tab('Discover');
-  assert.equal(offers().length, 3);
+  await tab('Buzz');
+  assert.deepEqual(ranks().map((c) => c.length), [2, 4, 2]);
+  assert.match($('.ga-entry img').getAttribute('src'), /^blob:/);
+  await tab('You');
   assert.match($('.ga-likes img').getAttribute('src'), /^blob:/);
   await settle();
   assert.deepEqual(askedFor(), []);
-  // After 7 hours prices are asked again, the charts aren't; a failure leaves what's kept.
+  // After 7 hours prices and charts are asked again, the popular games aren't; a failure leaves what's kept.
   later(7 * HOUR);
   await restart();
   await openForYou(); await tab('Deals');
   await settle();
-  assert.deepEqual(askedFor(), ['GetWishlist', 'Query']); // the wishlist's, and those of the popular games
+  assert.deepEqual(askedFor(), ['GetWishlist', 'GetMostPlayedGames', 'GetWeeklyTopSellers', 'Query']); // the wishlist's, and those of the popular games
   assert.equal(sold().length, 0); // both sales ended meanwhile
   assert.match($('.ga-note').textContent, /Steam didn't answer/);
 });
@@ -302,27 +326,27 @@ test('a message in place of the wishlist: private, or nothing on sale; no countr
   steam.country = '';
   localStorage.clear();
   await restart();
-  await openForYou(); await tab('Discover');
+  await openForYou(); await tab('Buzz');
   await settle();
-  assert.deepEqual(offers(), []);
+  assert.deepEqual(ranks(), []);
   await redraw();
   assert.match(diagnostics(), /no country/);
   assert.equal(document.activeElement.textContent, 'Open Library'); // still something to focus
 });
 
-test("Discover's games arriving take the focus from its button, but not from the sidebar", async () => {
+test("Buzz's games arriving take the focus from its button, but not from the sidebar", async () => {
   let go;
   const answer = steam.deckyFetch;
   steam.deckyFetch = async (u) => { await new Promise((r) => { go = [...(go ?? []), r]; }); return answer(u); };
   const free = async () => { steam.deckyFetch = answer; go.forEach((f) => f()); await settle(); };
   await begin();
-  await openForYou(); await tab('Discover');
+  await openForYou(); await tab('Buzz');
   assert.equal(document.activeElement.textContent, 'Open Library');
   await wait(400); // sooner than this the sidebar takes it for a held Left and sends the focus back
   await act(() => $('.ga-item[aria-label="Store"]').focus());
   assert.equal(focused(), 'Store');
   await free();
-  assert.ok(offers().length > 0);
+  assert.ok(ranks()[0].length > 0);
   assert.equal(focused(), 'Store');
 });
 
@@ -335,11 +359,12 @@ test('nothing is asked while a game runs', async () => {
   await say('life', { unAppID: 1, bRunning: false });
 });
 
-test("too little played to go by: trending is simply what's popular, and the other row says why it's empty", async () => {
+test("too little played to go by: the charts are there, and You says why there's nothing to like", async () => {
   await begin(apps().slice(0, 2));
-  await openForYou(); await tab('Discover');
+  await openForYou(); await tab('Buzz');
   await settle();
-  assert.deepEqual(from('trends').map((o) => o.split(',')[0]), ['Hit 70', 'Hit 71', 'Hit 80']);
+  assert.equal(ranks()[1].length, 4);
+  await tab('You');
   assert.equal(from('likes').length, 0);
-  assert.match($('.ga-likes .ga-note').textContent, /3 games for 2 hours/);
+  assert.match($('.ga-few').textContent, /3 games for 2 hours/);
 });

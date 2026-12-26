@@ -379,8 +379,6 @@ export const openStore = (): void => Navigation.NavigateToSteamWeb?.('https://st
 /** A page of the store in Steam's own browser. */
 export const openWeb = (url: string): void => Navigation.NavigateToSteamWeb?.(url);
 /** A game's page in the store. */
-/** "A, B and C" */
-export const listOf = (words: string[]): string => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`);
 export const openStorePage = (appid: number): void => Navigation.NavigateToSteamWeb?.(`https://store.steampowered.com/app/${appid}`);
 /** The number of the player's account, as Steam's open web API wants it. Empty when it isn't known. */
 export function steamID(): string {
