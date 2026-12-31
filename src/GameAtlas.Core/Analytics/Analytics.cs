@@ -14,7 +14,11 @@ public sealed record AnalyticsInput(
     IReadOnlySet<string> TrackAnyway,
     DateTimeOffset Now,
     ForYou.ForYouShelves? Shelves = null,
-    IReadOnlyList<ForYou.Reminder>? Reminders = null);
+    IReadOnlyList<ForYou.Reminder>? Reminders = null,
+    /// <summary>#453: minutes in the last two weeks by game id, from Steam's own totals: also for games started elsewhere.</summary>
+    IReadOnlyDictionary<string, int>? Recent = null,
+    /// <summary>#453: what the player owns besides <see cref="Games"/> (hidden, or not listed), so it's never suggested: game ids and <see cref="ForYou.InstallPicks.Key"/>s.</summary>
+    IReadOnlySet<string>? Owned = null);
 
 public sealed record MostPlayed(IReadOnlyList<(Game Game, double Hours)> Top, bool FromSessions);
 

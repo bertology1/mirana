@@ -22,15 +22,15 @@ public static class YouTab
 {
     public const int MostGames = 20, MostPower = 4;
 
-    /// <summary>A game to go back to: played for an hour or more, not beaten, and left alone for two weeks. The last one played of those.</summary>
+    /// <summary>A game to go back to: played for an hour or more, not beaten, and left alone for two weeks. The last one played of those that are installed; without one, of the others.</summary>
     public static Game? PickUpAgain(AnalyticsInput input, IReadOnlyList<GameProgress> progress)
     {
         var done = progress.Where(p => p.Status is PlayStatus.Beaten or PlayStatus.Completed or PlayStatus.Abandoned).Select(p => p.GameId).ToHashSet();
         var minutes = progress.GroupBy(p => p.GameId).ToDictionary(g => g.Key, g => g.First().Minutes);
         var last = LastPlayed(input);
-        return input.Games.Where(g => g.IsInstalled && !done.Contains(g.Id) && Math.Max(minutes.GetValueOrDefault(g.Id), g.PlaytimeMinutes ?? 0) >= 60
+        return input.Games.Where(g => (g.IsInstalled || g.Install == InstallState.NotInstalled) && !done.Contains(g.Id) && Math.Max(minutes.GetValueOrDefault(g.Id), g.PlaytimeMinutes ?? 0) >= 60
                 && last.GetValueOrDefault(g.Id) is { } at && at < input.Now.AddDays(-14))
-            .MaxBy(g => last[g.Id]);
+            .OrderByDescending(g => g.IsInstalled).ThenByDescending(g => last[g.Id]).FirstOrDefault();
     }
 
     /// <summary>By the store or by Game Atlas, whichever is later.</summary>
@@ -40,14 +40,20 @@ public static class YouTab
         return input.Games.DistinctBy(g => g.Id).ToDictionary(g => g.Id, g => new[] { g.LastPlayed, sessions.GetValueOrDefault(g.Id) }.Max());
     }
 
+    /// <summary>Hours in the last two weeks by game id: what Game Atlas recorded or what Steam counted, whichever is more.</summary>
+    public static IReadOnlyDictionary<string, double> RecentHours(AnalyticsInput input)
+    {
+        var since = input.Now.AddDays(-14);
+        var hours = input.Sessions.Where(s => s.End > since).GroupBy(s => s.GameId).ToDictionary(g => g.Key, g => g.Sum(s => (s.End - (s.Start > since ? s.Start : since)).TotalHours));
+        foreach (var (id, minutes) in input.Recent ?? new Dictionary<string, int>()) hours[id] = Math.Max(hours.GetValueOrDefault(id), minutes / 60.0);
+        return hours;
+    }
+
     /// <summary>The most played games of the last two weeks, at most two.</summary>
     public static IReadOnlyList<(Game Game, double Hours)> MostPlayed(AnalyticsInput input)
     {
-        var since = input.Now.AddDays(-14);
         var byGame = input.Games.DistinctBy(g => g.Id).ToDictionary(g => g.Id);
-        return [.. input.Sessions.Where(s => s.End > since && byGame.ContainsKey(s.GameId)).GroupBy(s => s.GameId)
-            .Select(g => (Game: byGame[g.Key], Hours: g.Sum(s => (s.End - (s.Start > since ? s.Start : since)).TotalHours)))
-            .Where(x => x.Hours > 1 / 60.0).OrderByDescending(x => x.Hours).Take(2)];
+        return [.. RecentHours(input).Where(x => byGame.ContainsKey(x.Key) && x.Value > 1 / 60.0).Select(x => (Game: byGame[x.Key], Hours: x.Value)).OrderByDescending(x => x.Hours).Take(2)];
     }
 
     /// <summary>The whole device's power per game over the last 30 days, the heaviest first. Needs 30 minutes on battery in all.</summary>

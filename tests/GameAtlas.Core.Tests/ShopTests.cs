@@ -36,6 +36,13 @@ public class ShopTests : IDisposable
                   {"success":1,"visible":true,"name":"Thirty","appid":30,"best_purchase_option":{"formatted_final_price":"₱500.00"}}]}}
                 """,
             ["GetMostPlayedGames"] = Chart(("One", 1, 1, ""), ("Riser", 5, 50, ""), ("New", 20, 0, ""), ("Faller", 6, 3, "")),
+            ["IStoreQueryService"] = """
+                {"response":{"store_items":[
+                  {"success":1,"visible":true,"type":0,"name":"Good","appid":70,"tagids":[19,21,122],"reviews":{"summary_filtered":{"review_count":200,"percent_positive":75}},"assets":{"asset_url_format":"steam/apps/70/${FILENAME}","library_capsule":"c.jpg"},"best_purchase_option":{"discount_pct":40,"formatted_final_price":"₱60.00","formatted_original_price":"₱100.00"}},
+                  {"success":1,"visible":true,"type":0,"name":"Few","appid":71,"reviews":{"summary_filtered":{"review_count":199,"percent_positive":99}}},
+                  {"success":1,"visible":true,"type":0,"name":"Bad","appid":72,"reviews":{"summary_filtered":{"review_count":9000,"percent_positive":74}}},
+                  {"success":1,"visible":true,"type":0,"name":"Unknown","appid":73}]}}
+                """,
             ["GetWeeklyTopSellers"] = Chart(("One", 1, 1, ""), ("Deck", 2, 2, "\"type\":10,"), ("Adult", 3, 3, "\"content_descriptorids\":[3],"), ("Four", 4, 6, "")),
         };
         public HttpStatusCode? Fails;
@@ -80,6 +87,32 @@ public class ShopTests : IDisposable
         _now = Start.AddHours(6);
         await again.LookAsync();
         Assert.Equal((2, 2, 2), (_steam.Times("GetWishlist"), _steam.Times("GetMostPlayedGames"), _steam.Times("GetWeeklyTopSellers")));
+    }
+
+    [Fact]
+    public async Task Popular_games_are_asked_once_a_week_and_their_prices_every_six_hours()
+    {
+        var shop = Make();
+        Assert.Equal("Asking Steam… This can take up to a minute.", shop.LikesSays());
+        await shop.LookAsync();
+        var shown = shop.Now();
+        var good = Assert.Single(shown.Popular); // enough reviews, and good ones
+        Assert.Equal((70, "Good", "steam/apps/70/c.jpg", 75), (good.AppId, good.Name, good.Art, good.Good));
+        Assert.Equal([19, 21, 122], good.Tags);
+        Assert.Equal(40, shown.Prices[70].Off);
+        Assert.Equal(8, _steam.Times("IStoreQueryService")); // four pages, each way
+        Assert.DoesNotContain(_steam.Asked, a => a.Contains("IStoreQueryService") && a.Contains("76561190000000001"));
+
+        _now = Start.AddDays(2);
+        var again = Make();
+        Assert.Equal("Suggestions updated 2 days ago", again.Now().LikesAge(_now));
+        Assert.Empty(again.Now().Prices); // no known end, and a day old
+        await again.LookAsync();
+        Assert.Equal(12, _steam.Times("IStoreQueryService"));
+        Assert.Equal("Nothing popular is like the games you play right now.", again.LikesSays());
+        _now = Start.AddDays(7);
+        await again.LookAsync();
+        Assert.Equal(20, _steam.Times("IStoreQueryService"));
     }
 
     [Fact]
@@ -150,10 +183,12 @@ public class ShopTests : IDisposable
     public void A_damaged_file_counts_as_empty(string text)
     {
         Directory.CreateDirectory(_folder);
-        foreach (var name in (string[])["wishlist-76561190000000001", "played", "sellers", "sale-dates", "sale-art"]) File.WriteAllText(Path.Combine(_folder, name + ".json"), text);
+        foreach (var name in (string[])["wishlist-76561190000000001", "played", "sellers", "popular", "prices", "sale-dates", "sale-art"]) File.WriteAllText(Path.Combine(_folder, name + ".json"), text);
         var shown = Make().Now();
         Assert.Empty(shown.Sales);
         Assert.All(shown.Charts.Values, Assert.Empty);
+        Assert.Empty(shown.Popular);
+        Assert.Empty(shown.Prices);
         Assert.Equal("Winter Sale", shown.Calendar.Big(_now)!.Name);
     }
 
@@ -174,7 +209,7 @@ public class ShopTests : IDisposable
     public void Requests_name_only_the_account_number_the_games_and_the_country()
     {
         Assert.Equal("""https://api.steampowered.com/IWishlistService/GetWishlist/v1/?input_json={"steamid":"765"}""", Uri.UnescapeDataString(SteamShop.WishlistUrl("765")));
-        foreach (var url in (string[])[SteamShop.ItemsUrl([1, 2], "PH", true), SteamShop.ItemsUrl([1], "PH", false), SteamShop.ChartUrl(SteamShop.MostPlayed, "PH"), SteamShop.ChartUrl(SteamShop.TopSellers, "PH")])
+        foreach (var url in (string[])[SteamShop.ItemsUrl([1, 2], "PH", true), SteamShop.ItemsUrl([1], "PH", false), SteamShop.ChartUrl(SteamShop.MostPlayed, "PH"), SteamShop.ChartUrl(SteamShop.TopSellers, "PH"), SteamShop.PopularUrl(1, "PH", false), SteamShop.PopularUrl(3, "PH", true)])
         {
             using var json = System.Text.Json.JsonDocument.Parse(Uri.UnescapeDataString(url[(url.IndexOf('=') + 1)..]));
             Assert.Equal("PH", json.RootElement.GetProperty("context").GetProperty("country_code").GetString());

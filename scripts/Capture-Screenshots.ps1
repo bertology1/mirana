@@ -435,9 +435,15 @@ Save-Screen '48-for-you-you'
 Assert-Chrome '48-for-you-you' @('Not for me', 'Game page')
 Send '/' 2500                    # Y (/): Not for me, the next game takes the focus
 Save-Screen '48b-for-you-not-for-me'
-Send '{DOWN}' 400
-Send '{DOWN}' 400
-Send '{RIGHT}' 800               # Device health
+1..4 | ForEach-Object { Send '{RIGHT}' 350 }   # over to You might like
+Start-Sleep 1
+Save-Screen '48c-for-you-might-like'
+Assert-Chrome '48c-for-you-might-like' @('Not for me', 'Store page')
+Send '/' 2500                    # Y (/): Not for me on a suggestion
+Save-Screen '48d-for-you-might-like-not-for-me'
+Send '{DOWN}' 500                # the card under it
+Save-Screen '48e-for-you-card'
+Send '{DOWN}' 800                # Device health
 Save-Screen '49-for-you-health'
 Send '~' 2500                    # A: Battery details (#79)
 Save-Screen '50-battery-details'
@@ -627,6 +633,21 @@ if ($process) {
     Start-Sleep 2
 }
 else { Write-Warning 'Game Atlas exited before the Stage Left screenshots' }
+
+# For You > You for someone who hasn't played yet: every card says what fills it (#453).
+Start-Sleep 2
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-new-player')
+Start-Sleep 20
+$process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+if ($process) {
+    [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    1..3 | ForEach-Object { Send 'e' 2500 }
+    Send 'z' 3500                    # LT: round to You
+    Save-Screen '139-for-you-new-player'
+    Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+}
+else { Write-Warning 'Game Atlas exited before 139-for-you-new-player' }
 
 # Stage Left at the other tile sizes: the covers and the details fill the sidebar's height.
 foreach ($shot in @(@('--demo-medium', '135-stage-left-medium'), @('--demo-small', '136-stage-left-small'), @('--demo-large --demo-big-text', '137-stage-left-text150'))) {

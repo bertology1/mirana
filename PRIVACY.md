@@ -27,7 +27,7 @@ own app (`steam://install/<appid>`).
 Your game list, the time you last played each game, your settings, downloaded artwork and a
 copy of your chosen profile picture are saved in Game Atlas's own app data folder on your device. So are your play
 sessions, the games you marked "Not for me", how much battery each game uses, and copies of what For You shows: what on
-your wishlist is on sale, prices, Steam's charts, sale dates and store pictures (at most about 100 MB). Uninstalling
+your wishlist is on sale, prices, Steam's charts and popular games, your play time per day for the last two weeks, sale dates and store pictures (at most about 100 MB). Uninstalling
 Game Atlas removes them. An API key you entered in an earlier version is deleted from Windows' Credential Locker the
 first time this version starts.
 
@@ -55,10 +55,12 @@ The only network requests it makes are:
   No key or sign-in is used, and nothing comes back unless your profile's game details are public.
 - **Game updates:** in Home's Stage Left layout, the latest update of a Steam game you rest on, from Steam's public news
   (`api.steampowered.com`). The request contains only the game's app ID. The answer is kept on your device for at least six hours.
-- **For You, Deals and Buzz:** while Game Atlas is open and no game is in front, a few times a day, without a key or a sign-in:
+- **For You:** while Game Atlas is open and no game is in front, a few times a day, without a key or a sign-in:
   - your public Steam wishlist (`api.steampowered.com`), asked by your public Steam account number, and then the prices of
     the games on it, by their app IDs and for your Windows region;
   - Steam's charts of trending, most played and top selling games, with their names and prices for your Windows region;
+  - Steam's most popular released games (`api.steampowered.com`), once a week, and their prices, for your Windows region. The question is the
+    same for everyone: which of them you might like is worked out on your device, and nothing about your games or play is sent;
   - the public announcement of a sale that is on or coming (`store.steampowered.com`), for its picture;
   - the pictures of these games and sales (`shared.akamai.steamstatic.com`, `clan.akamai.steamstatic.com` and the same on
     `fastly.steamstatic.com`);

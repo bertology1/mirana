@@ -29,10 +29,37 @@ public sealed class AnalyticsService
         _dataDir = dataDir;
         _forYou = new ForYouSource();
         Sessions = new SessionLog(Path.Combine(dataDir, "sessions.json"));
+        _totals = new PlayTotals(Path.Combine(dataDir, "foryou"));
         _achievements = new SteamAchievements(http, Path.Combine(dataDir, "achievements"));
     }
 
     public SessionLog Sessions { get; }
+
+    // ------------------------------------------------------------------ Steam's own play time (#453)
+
+    private readonly PlayTotals _totals;
+    private IReadOnlyDictionary<string, int> _recent = new Dictionary<string, int>();
+    private IReadOnlySet<string> _owned = new HashSet<string>();
+    private DateTimeOffset _playReadAt;
+
+    /// <summary>Steam's files on this device: the play time of the last two weeks, and which games are the player's. Every few hours, so each day's totals are kept. Not on the UI thread.</summary>
+    public void ReadSteamPlay(bool now = false)
+    {
+        if (Demo is not null || !now && DateTimeOffset.Now - _playReadAt < TimeSpan.FromHours(4)) return;
+        try
+        {
+            _playReadAt = DateTimeOffset.Now;
+            if (new SteamScanner(Registries.Default).FindSteamRoot() is not { } root || SteamAccount.CurrentUser(root) is not { AccountId.Length: > 0 } user) return;
+            var play = SteamAccount.LocalPlay(root, user);
+            if (play.Count == 0) return; // Steam is writing it, or nothing was played
+            var recent = _totals.Take(user.AccountId, play, DateTimeOffset.Now);
+            var owned = SteamOwnedSource.Ids(root, play).Select(id => $"steam:{id}").ToHashSet();
+            var same = recent.Count == _recent.Count && recent.All(r => _recent.GetValueOrDefault(r.Key) == r.Value) && owned.SetEquals(_owned);
+            (_recent, _owned) = (recent, owned);
+            if (!same) Updated?.Invoke();
+        }
+        catch (Exception ex) { CrashLog.Write("Steam play time", ex); }
+    }
 
     /// <summary>Frame-rate summaries per session (#98).</summary>
     public GameAtlas.Core.Tuning.FrameLogStore FrameLogs => _frameLogs ??= new(Path.Combine(_dataDir, "frame-log.json"));
@@ -78,7 +105,9 @@ public sealed class AnalyticsService
             settings.TrackAnyway.ToHashSet(),
             DateTimeOffset.Now,
             _shelves,
-            settings.ForYou.Reminders);
+            settings.ForYou.Reminders,
+            _recent,
+            _owned);
     }
 
     /// <summary>Battery report (once an hour) and Steam achievements for played games (each every 12 hours).</summary>
@@ -99,6 +128,7 @@ public sealed class AnalyticsService
                 _battery = await Task.Run(ReadBatteryReport, ct);
                 Updated?.Invoke();
             }
+            await Task.Run(() => ReadSteamPlay(now: true), ct);
             var root = new SteamScanner(Registries.Default).FindSteamRoot();
             var user = root is null ? null : SteamAccount.CurrentUser(root);
             if (user is null) { Problem = null; return; }

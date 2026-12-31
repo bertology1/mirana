@@ -228,13 +228,22 @@ Needs a public Steam wishlist (Steam › your profile › Edit profile › Priva
 2. **Left** and **Right** go to the same height in the next list. **A** opens the store page.
 3. **Check:** green arrows for games going up, "New" for new ones, and a small sign for the kind of game on Trending.
 
-### EL. You (#453)
-1. **Check:** a row of games you own and haven't played. **A** plays or installs, **X** opens the game page.
-2. **Y** on one. **Check:** it goes at once and the next one has the focus. Close Game Atlas and start it again. **Check:** it's still gone. **Settings › For You** brings it back.
-3. **Down**: Pick up again (**A** plays), Most played in the last 2 weeks and Latest achievement (**A** opens the game page). The achievement has its own picture.
-4. **Down**: Power by game, once you've played on battery for 30 minutes in all, and **Device health** beside it. **Check:** a microSD card shows as **SD card**. **A** on Device health opens
+### EL. You: all the cards, and You might like (#453, and your report)
+Needs three games played for 2 hours or more, and half a minute online after starting.
+1. **For You**, then **LT** once. **Check:** two rows side by side: **Owned, not played yet** and **You might like**. The top says how old the suggestions are.
+2. On the left row, **A** plays or installs and **X** opens the game page. **Right** past its last game goes to You might like.
+3. **You might like. Check:** beside the title it says **Like** and one of your own games, with its cover. Covers have a sign for the kind of game, and the discount when it's on sale. None is a game you own.
+   **A** opens the store page.
+4. **Y** on one. **Check:** it goes at once, the next one has the focus and the others keep their places. Do the same on the left row. Close Game Atlas and start it again.
+   **Check:** both are still gone. **Settings › For You** brings them back.
+5. With fewer than three such games. **Check:** a line says what it needs. Offline before the first time: a line says that.
+6. **Down**: three cards, always. **Pick up again**: **A** plays; with a download sign on the cover, **A** installs. **Most played, last 2 weeks**: play a game started from Steam itself
+   for 15 minutes or more, close it, and open For You again the next day. **Check:** it counts. **Latest achievement** has its own picture. **A** on those two opens the game page.
+7. A card without anything yet. **Check:** it keeps its title and says what fills it, and the focus skips it.
+8. **Down**: Power by game, once you've played on battery for 30 minutes in all, and **Device health** beside it. **Check:** a microSD card shows as **SD card**. **A** on Device health opens
    **Battery details**: health by month, this week, and the drain of every game. **X** sorts, **B** goes back.
-5. On a PC without a battery. **Check:** Device health has the drives only, and nothing says "unknown".
+9. On a PC without a battery. **Check:** Device health has the drives only, and nothing says "unknown".
+- **Not visible:** play time from Steam builds up from the first start of this build, unless your Steam already keeps a two-week figure. Suggestions are worked out on the device.
 
 ### EM. Where the old For You pages went (#450)
 1. Sidebar, down to your **profile picture**, **A**. **Check:** a small menu: Updates (only when some wait), **Expedition 2026** and Your profile. Expedition is the yearly recap; **Y** in it shares a card.
@@ -244,7 +253,7 @@ Needs a public Steam wishlist (Steam › your profile › Edit profile › Priva
 4. Games marked Not for me, set statuses and play sessions from before. **Check:** they're all still there.
 
 ### EN. Privacy window (#455)
-1. **Settings › System › About Game Atlas › Privacy.** **Check:** Steam's entry names your wishlist, charts and prices, and GitHub's the list of sale dates.
+1. **Settings › System › About Game Atlas › Privacy.** **Check:** Steam's entry names your wishlist, charts, popular games and prices, and GitHub's the list of sale dates.
 - **Not visible:** the store is asked a few times a day, and never while a game is in front.
 
 Older steps that say **Game options** now mean the **game page** (X). Older steps about For You's Highlights, Your games, Your handheld and Expedition no longer apply (see EM).

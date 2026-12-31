@@ -26,6 +26,7 @@ public sealed partial class MainWindow
         ForYou.BatteryRequested += () => Open(BatteryPage);
         ForYou.StoreRequested += (inSteam, onWeb) => _ = OpenStorePageAsync(inSteam, onWeb);
         ForYou.NotForMeRequested += game => _ = NotForMeAsync(game);
+        _services.Shop.Chosen = () => ForYou.LikesArt;
         ForYou.Drives = Drives;
         BatteryPage.BackRequested += GoBack;
         BatteryPage.Toast += t => ShowToast(t);
@@ -50,6 +51,7 @@ public sealed partial class MainWindow
 
     private void LookInStore() => _ = Task.Run(async () =>
     {
+        if (!_services.Shop.GameRuns()) _services.Analytics.ReadSteamPlay(); // #453: once a day at least, for the last two weeks
         try { await _services.Shop.LookAsync(); }
         catch (Exception ex) { CrashLog.Write("Store", ex); }
     });
@@ -89,6 +91,8 @@ public sealed partial class MainWindow
             // #462: a game hidden from Home isn't on For You either.
             var input = _services.Analytics.Input(games, _settings);
             var shown = _settings.HiddenFromHome.Count == 0 ? input : _services.Analytics.Input([.. games.Where(g => !_settings.HiddenFromHome.Contains(g.Id))], _settings);
+            // #453: never suggest a game the player has, hidden or not.
+            shown = shown with { Owned = games.Select(g => g.Id).Concat(games.Select(g => InstallPicks.Key(g.Title))).Concat(input.Owned ?? new HashSet<string>()).ToHashSet() };
             _analyticsInput = shown;
             _progress = AnalyticsCalculator.AllProgress(input).GroupBy(p => p.GameId).ToDictionary(g => g.Key, g => g.First());
             ForYou.SetData(shown);
@@ -106,12 +110,11 @@ public sealed partial class MainWindow
         ShowToast(toast);
     }
 
-    private Task NotForMeAsync(Game game) => ChangeAnalyticsAsync(s =>
+    private Task NotForMeAsync(NotForMe game) => ChangeAnalyticsAsync(s =>
     {
         var forYou = s.ForYou.Copy();
         var key = InstallPicks.Key(game.Title);
-        var steam = game.Store == StoreId.Steam && int.TryParse(game.StoreGameId, out var id) ? id : 0;
-        forYou.NotForMe = [.. forYou.NotForMe.Where(n => InstallPicks.Key(n.Title) != key), new NotForMe(steam, game.Title, [], [])];
+        forYou.NotForMe = [.. forYou.NotForMe.Where(n => InstallPicks.Key(n.Title) != key), game];
         return s with { ForYou = forYou };
     }, $"{game.Title} won't show here again");
 

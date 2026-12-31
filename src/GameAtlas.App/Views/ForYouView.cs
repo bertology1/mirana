@@ -69,7 +69,8 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
     public event Action? BackRequested;
     public event Action? BatteryRequested;
     public event Action? LibraryRequested;
-    public event Action<Game>? NotForMeRequested;
+    /// <summary>Its tags go with it, so games like it count less (#453).</summary>
+    public event Action<NotForMe>? NotForMeRequested;
     /// <summary>An address of the store: the page in Steam's app, and the one on the web.</summary>
     public event Action<string, string>? StoreRequested;
 
@@ -118,8 +119,9 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
         var filled = _store.Fill(Shop.Now());
         var same = ReferenceEquals(filled.Sales, _store.Sales) && filled.Charts.All(c => ReferenceEquals(c.Value, _store.Charts[c.Key]));
         // An empty row says why, and that can have changed.
-        var waiting = _tab == Tab.Deals ? filled.Sales.Count == 0 : _tab == Tab.Buzz && filled.Charts.Values.Any(c => c.Count == 0);
+        var waiting = _tab switch { Tab.Deals => filled.Sales.Count == 0, Tab.Buzz => filled.Charts.Values.Any(c => c.Count == 0), _ => _you is { Likes.Count: 0 } };
         _store = filled;
+        if (_you is { Likes.Count: 0 }) TakeYou(fresh: false); // #453: Steam's popular games came in
         if (!same || waiting) Build();
     }
 
@@ -134,7 +136,7 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
         _page.Children.Clear();
         _lines.Clear();
         _now = null;
-        _beside = null;
+        (_beside, _likeOf) = (null, null);
         DrawTabs();
         switch (_tab)
         {
@@ -164,7 +166,7 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
         }
         var name = Words(_tab.ToString(), 32, TypeScale.Primary, title: true);
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = K(24), Children = { name } };
-        var age = _tab switch { Tab.Deals => _store!.DealsAge(DateTimeOffset.Now), Tab.Buzz => _store!.ChartsAge(DateTimeOffset.Now), _ => "" };
+        var age = _tab switch { Tab.Deals => _store!.DealsAge(DateTimeOffset.Now), Tab.Buzz => _store!.ChartsAge(DateTimeOffset.Now), _ => _you is { Likes.Count: > 0 } ? _store!.LikesAge(DateTimeOffset.Now) : "" };
         if (age.Length > 0) row.Children.Add(Words(age, 28, Second));
         At(row, Left + Tabs.Length * 108 + 2, 40, h: 72);
     }
@@ -202,7 +204,7 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
     /// <summary>One that goes hands the focus to its neighbour: the next, or else the one before.</summary>
     private void HandOver(Spot gone)
     {
-        var row = _lines.First(l => l.Contains(gone));
+        var row = _lines.First(l => l.Contains(gone)).Where(s => s.Zone == gone.Zone).ToList();
         var i = row.IndexOf(gone);
         if ((row.ElementAtOrDefault(i + 1) ?? row.ElementAtOrDefault(i - 1)) is not { } next) return;
         _left[_tab] = (next.Zone, next.Key);
@@ -261,13 +263,14 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
             };
         }
         else if (_now!.Zone is "power" or "health") next = MoveInDevice(way, line, at);
+        else if (_tab == Tab.You) next = MoveInYou(way, line, at);
         else
             next = way switch
             {
                 GameAction.Left => _lines[line].ElementAtOrDefault(at - 1),
                 GameAction.Right => _lines[line].ElementAtOrDefault(at + 1),
                 GameAction.Up => line > 0 ? InRow(_lines[line - 1]) : null,
-                _ => line + 1 < _lines.Count ? (_lines[line + 1][0].Zone == "power" && _now.Key == "earned" ? _lines[line + 1].FirstOrDefault(s => s.Zone == "health") : null) ?? InRow(_lines[line + 1].Where(s => s.Zone == _lines[line + 1][0].Zone).ToList()) : null,
+                _ => line + 1 < _lines.Count ? InRow(_lines[line + 1]) : null,
             };
         if (next is null)
         {
@@ -373,10 +376,10 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
     }
 
     /// <summary>A row that scrolls sideways, with room around it for the ring and the glow of the focused one.</summary>
-    private void Row(IEnumerable<FrameworkElement> items, double x, double y, double w, double h, double gap)
+    private void Row(IEnumerable<FrameworkElement> items, double x, double y, double w, double h, double gap, double side = 36)
     {
         const double room = 36;
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = K(gap), Padding = new Thickness(K(room)) };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = K(gap), Padding = new Thickness(K(side), K(room), K(side), K(room)) };
         foreach (var i in items) row.Children.Add(i);
         var scroller = new ScrollViewer
         {
@@ -385,7 +388,7 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
         };
         EdgeFade.Attach(scroller, horizontal: true);
         // In a holder: the fades put the scroller in a grid of their own, which wouldn't keep its place on the canvas.
-        At(new Grid { Children = { scroller } }, x - room, y - room, w + 2 * room, h + 2 * room);
+        At(new Grid { Children = { scroller } }, x - side, y - room, w + 2 * side, h + 2 * room);
     }
 
     /// <summary>A picture of the store in <paramref name="box"/>, once it's here.</summary>

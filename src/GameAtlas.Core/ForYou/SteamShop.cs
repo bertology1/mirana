@@ -27,11 +27,14 @@ public sealed record PlayedCharts(List<RankedGame> Trending, List<RankedGame> Pl
 /// <summary>#451, #452, #441: the questions to Steam's open web API, without a key, and its answers.</summary>
 public static class SteamShop
 {
+    /// <summary>Popular games: this many pages, and what a game needs to be suggested.</summary>
+    public const int PopularPage = 200, PopularPages = 4, MinReviews = 200, MinGood = 75;
     public const int Batch = 50, MostWishes = 1000, MostSales = 50, MostRanked = 7;
     private const int GameType = 0, AdultsOnly = 3, FrequentSexualContent = 4;
 
     public const string Wishlist = "IWishlistService/GetWishlist", Items = "IStoreBrowseService/GetItems",
-        MostPlayed = "ISteamChartsService/GetMostPlayedGames", TopSellers = "IStoreTopSellersService/GetWeeklyTopSellers";
+        MostPlayed = "ISteamChartsService/GetMostPlayedGames", TopSellers = "IStoreTopSellersService/GetWeeklyTopSellers",
+        Popular = "IStoreQueryService/Query";
 
     private static string Url(string service, string input) => $"https://api.steampowered.com/{service}/v1/?input_json={Uri.EscapeDataString(input)}";
 
@@ -43,6 +46,13 @@ public static class SteamShop
 
     public static string ChartUrl(string chart, string country) =>
         Url(chart, $$"""{{{Context(country)}},"data_request":{"include_assets":true,"include_tag_count":12}{{(chart == TopSellers ? ",\"page_count\":30" : "")}}}""");
+
+    private const string Released = """{"released_only":true,"type_filters":{"include_games":true}}""";
+    private const string AllOfIt = """{"include_assets":true,"include_tag_count":12,"include_reviews":true}""";
+
+    /// <summary>#453: Steam's most popular released games, a page at a time: the same questions for everyone. With <paramref name="prices"/> only their prices.</summary>
+    public static string PopularUrl(int page, string country, bool prices) => Url(Popular,
+        $$"""{"query":{"start":{{page * PopularPage}},"count":{{PopularPage}},"sort":11,"filters":""" + Released + $$"""},{{Context(country)}},"data_request":{{(prices ? "{}" : AllOfIt)}}}""");
 
     private static string Context(string country) => $$"""
         "context":{"language":"english","country_code":"{{country}}"}
@@ -101,7 +111,7 @@ public static class SteamShop
         var i = r.Rank.GetProperty("item");
         var price = Flag(i, "is_free") ? "Free" : i.TryGetProperty("best_purchase_option", out var b) && b.ValueKind == JsonValueKind.Object ? Text(b, "formatted_final_price") ?? "" : "";
         return new RankedGame(Int(i, "appid"), Text(i, "name")!.Trim(), n == 0 ? Art(i, "library_hero", "header") : Art(i, "header", "main_capsule"),
-            [.. List(i, "tagids").Where(t => t.ValueKind == JsonValueKind.Number).Select(t => t.GetInt32())],
+            Numbers(i, "tagids"),
             r.Before > 0 ? r.Before - r.At : null, Int(r.Rank, "peak_in_game") is > 0 and var players ? players : null, price, Price(i));
     })];
 
@@ -117,6 +127,23 @@ public static class SteamShop
         static int From((JsonElement Rank, int At, int Before) r) => r.Before > 0 ? r.Before : 101;
         return new PlayedCharts(Top(all.Where(r => From(r) > r.At).OrderByDescending(r => (double)From(r) / r.At)), Top(all));
     });
+
+    /// <summary>The well reviewed ones of a page.</summary>
+    public static List<PopularGame> PopularGames(string json) => Answer(json, a => List(a, "store_items").Where(Fits)
+        .Select(i => (Item: i, Reviews: i.TryGetProperty("reviews", out var r) && r.ValueKind == JsonValueKind.Object && r.TryGetProperty("summary_filtered", out var s) ? s : default))
+        .Where(x => Int(x.Item, "appid") > 0 && Int(x.Reviews, "review_count") >= MinReviews && Int(x.Reviews, "percent_positive") >= MinGood)
+        .Select(x => new PopularGame(Int(x.Item, "appid"), Text(x.Item, "name")!.Trim(), Art(x.Item, "library_capsule"), Numbers(x.Item, "tagids"), Int(x.Reviews, "percent_positive"))).ToList());
+
+    /// <summary>What of a page is on sale, and how many games Steam told about.</summary>
+    public static (Dictionary<int, StorePrice> Prices, int Told) PopularPrices(string json) => Answer(json, a =>
+    {
+        var items = List(a, "store_items").ToList();
+        var found = new Dictionary<int, StorePrice>();
+        foreach (var i in items) if (Int(i, "appid") is > 0 and var id && Price(i) is { } price) found[id] = price;
+        return (found, items.Count);
+    });
+
+    private static List<int> Numbers(JsonElement e, string name) => [.. List(e, name).Where(t => t.ValueKind == JsonValueKind.Number).Select(t => t.GetInt32())];
 
     /// <summary>Null when it isn't on sale.</summary>
     private static StorePrice? Price(JsonElement item)

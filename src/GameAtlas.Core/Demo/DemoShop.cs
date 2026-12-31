@@ -36,9 +36,20 @@ public static class DemoShop
         ];
         var dates = new SaleCalendar([new("Winter Sale", "winter", Day(-5), ends), new("Spring Sale", "spring", Day(82), Day(89)), new("Summer Sale", "summer", Day(180), Day(194))],
             [new("Shop Keeper Fest", "amber", Day(24), Day(31)), new("Puzzle Fest", "violet", Day(52), Day(59)), new("Ocean Fest", "teal", Day(110), Day(117))]);
+        // #453: You might like. Their tags are chosen to be like the demo library's games.
+        PopularGame P(int id, string name, int good, params int[] tags) => new(id, name, Art(id, "library_600x900"), [.. tags], good);
+        PopularGame[] popular =
+        [
+            P(588650, "Dead Cells", 97, GameGenres.ActionRoguelike, GameGenres.Roguelike, GameGenres.Action, GameGenres.Rpg, GameGenres.Platformer), P(599140, "Graveyard Keeper", 85, GameGenres.Simulation, GameGenres.Rpg, GameGenres.Casual, GameGenres.Adventure),
+            P(250900, "The Binding of Isaac: Rebirth", 97, GameGenres.ActionRoguelike, GameGenres.Roguelike, GameGenres.Action), P(606150, "Moonlighter", 82, GameGenres.ActionRoguelike, GameGenres.Rpg, GameGenres.Simulation, GameGenres.Action),
+            P(632360, "Risk of Rain 2", 95, GameGenres.ActionRoguelike, GameGenres.Roguelike, GameGenres.Action, GameGenres.Shooter), P(1868140, "DAVE THE DIVER", 96, GameGenres.Adventure, GameGenres.Rpg, GameGenres.Simulation, GameGenres.Casual),
+            P(311690, "Enter the Gungeon", 95, GameGenres.Roguelike, GameGenres.ActionRoguelike, GameGenres.Action), P(1435790, "Escape Simulator", 92, GameGenres.Puzzle, GameGenres.Simulation, GameGenres.Casual),
+        ];
+        var prices = new Dictionary<int, StorePrice> { [606150] = new(75, "$4.99", "$19.99", ends), [1868140] = new(20, "$15.99", "$19.99", ends) };
         const string art = "images/27766192/";
         return new ShopShown(sales, now.AddHours(-3), new Dictionary<Chart, IReadOnlyList<RankedGame>> { [Chart.Trending] = trending, [Chart.Playing] = playing, [Chart.Sellers] = sellers },
             new Dictionary<Chart, DateTimeOffset?> { [Chart.Trending] = now.AddHours(-2), [Chart.Playing] = now.AddHours(-2), [Chart.Sellers] = now.AddHours(-2) }, dates,
-            new Dictionary<string, SaleArt> { [dates.Sales[0].Key] = new($"{art}84fc04d1f2bbb15ace64ccf15e426e174026ae24.jpg", $"{art}4e19dfc6965e1f6a7a14ec5e475ee8cc18a5727f.jpg") });
+            new Dictionary<string, SaleArt> { [dates.Sales[0].Key] = new($"{art}84fc04d1f2bbb15ace64ccf15e426e174026ae24.jpg", $"{art}4e19dfc6965e1f6a7a14ec5e475ee8cc18a5727f.jpg") },
+            popular, now.AddDays(-2), prices);
     }
 }

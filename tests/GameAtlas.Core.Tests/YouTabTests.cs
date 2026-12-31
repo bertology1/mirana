@@ -2,6 +2,7 @@ using GameAtlas.Core.Analytics;
 using GameAtlas.Core.ForYou;
 using GameAtlas.Core.HomeInfo;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Stores;
 using Xunit;
 
 namespace GameAtlas.Core.Tests;
@@ -25,6 +26,8 @@ public class YouTabTests
     {
         var input = Input([G("a", 300, 40), G("b", 300, 20), G("c", 300, 3), G("d", 30, 16), G("e", 300, 15, InstallState.NotInstalled), G("f", 300, 15)], set: new() { ["f"] = PlayStatus.Abandoned });
         Assert.Equal("b", YouTab.PickUpAgain(input, AnalyticsCalculator.AllProgress(input))?.Id);
+        var away = Input([G("a", 300, 40, InstallState.NotInstalled), G("e", 300, 15, InstallState.NotInstalled), G("i", 300, 15, InstallState.Installing), G("c", 300, 3)]);
+        Assert.Equal("e", YouTab.PickUpAgain(away, AnalyticsCalculator.AllProgress(away))?.Id); // none installed: one to install
     }
 
     [Fact]
@@ -33,6 +36,29 @@ public class YouTabTests
         var most = YouTab.MostPlayed(Input([G("a"), G("b"), G("c")], [S("a", 1, 2, 10), S("b", 2, 3, 10), S("c", 3, 1, 10), S("c", 20, 9, 10)]));
         Assert.Equal(["b", "a"], most.Select(m => m.Game.Id));
         Assert.Equal(3, most[0].Hours, 3);
+        // Started elsewhere: Steam's own count is higher, and one Game Atlas never saw.
+        var steam = YouTab.MostPlayed(Input([G("a"), G("b"), G("c")], [S("a", 1, 2, 10), S("b", 2, 3, 10)]) with { Recent = new Dictionary<string, int> { ["a"] = 300, ["c"] = 210, ["b"] = 60, ["gone"] = 900 } });
+        Assert.Equal([("a", 5.0), ("c", 3.5)], steam.Select(m => (m.Game.Id, Math.Round(m.Hours, 2))));
+    }
+
+    [Fact]
+    public void Two_weeks_come_from_the_totals_kept_each_day()
+    {
+        using var dir = new TempDir();
+        var totals = new PlayTotals(dir.Path);
+        IReadOnlyDictionary<string, int> Day(int day, int minutes, int weeks = 0) => totals.Take("1", [new LocalPlay("620", minutes, weeks, Now.AddDays(day))], Now.AddDays(day));
+        Assert.Empty(Day(0, 100)); // nothing to compare with yet
+        Assert.Equal(90, Day(0, 100, 90)["steam:620"]); // Steam's own figure, when it has one
+        Assert.Equal(60, Day(3, 160)["steam:620"]);
+        for (var d = 4; d < 12; d++) Day(d, 160);
+        Assert.Equal(80, Day(12, 180)["steam:620"]);
+        Assert.Equal(20, new PlayTotals(dir.Path).Take("1", [new LocalPlay("620", 180, 0, null)], Now.AddDays(18))["steam:620"]); // a restart, and the first hour is over two weeks old
+        Assert.Empty(Day(60, 900)); // not looked for weeks: nobody knows when it was played
+        Assert.Empty(Day(61, 10)); // another count
+        Assert.Empty(totals.Take("2", [new LocalPlay("620", 500, 0, null)], Now.AddDays(61))); // each account has its own
+        Assert.Empty(totals.Take("1", [new LocalPlay("620", 10, 90, Now)], Now.AddDays(61))); // Steam's figure from long ago
+        File.WriteAllText(Path.Combine(dir.Path, "play-totals-1.json"), "{\"620\":[null]}");
+        Assert.Empty(totals.Take("1", [new LocalPlay("620", 10, 0, null)], Now));
     }
 
     [Fact]

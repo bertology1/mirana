@@ -50,6 +50,10 @@ public sealed partial class SteamOwnedSource(SteamScanner scanner) : IOwnedGames
         return new OwnedGames(new StoreAccount(Store, AccountState.Connected, user.PersonaName, games.Count), games);
     }
 
+    /// <summary>#453: every app id Steam's files on this PC know as the player's, without reading what they are. Used to never suggest one of them.</summary>
+    public static IReadOnlyList<string> Ids(string root, IReadOnlyList<LocalPlay> played) =>
+        [.. played.Select(p => p.AppId).Concat(LibraryCacheIds(Path.Combine(root, "appcache", "librarycache")).Select(id => id.ToString())).Distinct()];
+
     internal static List<Game> Build(string root, IEnumerable<SteamAppInfoEntry> apps, IReadOnlyDictionary<string, (int Minutes, DateTimeOffset? Last)> local) =>
         apps.Where(a => a.Type.Equals("game", StringComparison.OrdinalIgnoreCase)
                         && !SteamScanner.NonGameAppIds.Contains(a.AppId.ToString()))

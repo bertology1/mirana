@@ -373,7 +373,12 @@ public sealed partial class MainWindow : Window
         }
         _services.News.Seed("1145360", new GameAtlas.Core.Details.GameUpdateNews("Patch 1.38 and a new kind of boon for the last chamber", DateTimeOffset.Now.AddDays(-12)));
         _services.Shop.Demo = GameAtlas.Core.Demo.DemoShop.Create(DateTimeOffset.Now); // #451, #452
-        _services.Analytics.Demo = list => GameAtlas.Core.Demo.DemoAnalytics.Create(list, DateTimeOffset.Now); // #76-#81 screenshots
+        var newPlayer = Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-new-player", StringComparison.OrdinalIgnoreCase)); // #453: nothing played yet
+        _services.Analytics.Demo = list =>
+        {
+            var input = GameAtlas.Core.Demo.DemoAnalytics.Create(list, DateTimeOffset.Now); // #76-#81 screenshots
+            return !newPlayer ? input : input with { Games = [.. list.Select(g => g with { PlaytimeMinutes = null, LastPlayed = null })], Sessions = [], Achievements = new Dictionary<string, GameAtlas.Core.Analytics.GameAchievements>() };
+        };
         var games = _demoLibrary.Games;
         var demoSessions = GameAtlas.Core.Demo.DemoAnalytics.Create(games, DateTimeOffset.Now).Sessions;
         Home.SessionSource = () => demoSessions; // #284: Home's Your sessions in the screenshots

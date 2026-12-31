@@ -73,5 +73,7 @@ public static class Ago
 [JsonSerializable(typeof(KeptFile<List<RankedGame>>))]
 [JsonSerializable(typeof(KeptFile<SaleCalendar>))]
 [JsonSerializable(typeof(KeptFile<Dictionary<string, SaleArt>>))]
+[JsonSerializable(typeof(KeptFile<List<PopularGame>>))]
+[JsonSerializable(typeof(KeptFile<Dictionary<int, StorePrice>>))]
 [JsonSerializable(typeof(SaleCalendar))]
 internal sealed partial class ShopJson : JsonSerializerContext;

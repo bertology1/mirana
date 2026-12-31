@@ -6,18 +6,23 @@ public enum Chart { Trending, Playing, Sellers }
 
 /// <summary>What the store told, as it was when a tab opened: nothing moves while it's in use (#450).</summary>
 public sealed record ShopShown(IReadOnlyList<WishSale> Sales, DateTimeOffset? SalesAt, IReadOnlyDictionary<Chart, IReadOnlyList<RankedGame>> Charts, IReadOnlyDictionary<Chart, DateTimeOffset?> ChartsAt,
-    SaleCalendar Calendar, IReadOnlyDictionary<string, SaleArt> Art)
+    SaleCalendar Calendar, IReadOnlyDictionary<string, SaleArt> Art, IReadOnlyList<PopularGame> Popular, DateTimeOffset? PopularAt, IReadOnlyDictionary<int, StorePrice> Prices)
 {
     /// <summary>What was there before stays; only what was never there comes in from <paramref name="now"/>.</summary>
     public ShopShown Fill(ShopShown now)
     {
         IReadOnlyDictionary<Chart, T> Pick<T>(IReadOnlyDictionary<Chart, T> old, IReadOnlyDictionary<Chart, T> next) => Enum.GetValues<Chart>().ToDictionary(c => c, c => (Charts[c].Count > 0 ? old : next)[c]);
         var from = Sales.Count > 0 ? this : now;
-        return this with { Sales = from.Sales, SalesAt = from.SalesAt, Charts = Pick(Charts, now.Charts), ChartsAt = Pick(ChartsAt, now.ChartsAt) };
+        var popular = Popular.Count > 0 ? this : now;
+        return this with { Sales = from.Sales, SalesAt = from.SalesAt, Charts = Pick(Charts, now.Charts), ChartsAt = Pick(ChartsAt, now.ChartsAt),
+            Popular = popular.Popular, PopularAt = popular.PopularAt, Prices = Prices.Count > 0 ? Prices : now.Prices };
     }
 
     /// <summary>"Wishlist prices updated 3 h ago"; empty while Steam hasn't told.</summary>
     public string DealsAge(DateTimeOffset now) => SalesAt is { } at ? $"Wishlist prices updated {Ago.Since(at, now)}" : "";
+
+    /// <summary>"Suggestions updated 2 days ago"</summary>
+    public string LikesAge(DateTimeOffset now) => PopularAt is { } at ? $"Suggestions updated {Ago.Since(at, now)}" : "";
 
     /// <summary>With several charts, the oldest one that shows counts.</summary>
     public string ChartsAge(DateTimeOffset now) =>
@@ -31,11 +36,11 @@ public sealed record ShopShown(IReadOnlyList<WishSale> Sales, DateTimeOffset? Sa
 /// </summary>
 public sealed class Shop
 {
-    public static readonly TimeSpan Fresh = TimeSpan.FromHours(6), Daily = TimeSpan.FromDays(1), Again = TimeSpan.FromMinutes(30),
+    public static readonly TimeSpan Fresh = TimeSpan.FromHours(6), Daily = TimeSpan.FromDays(1), Weekly = TimeSpan.FromDays(7), Again = TimeSpan.FromMinutes(30),
         /// <summary>After a wishlist that isn't shared: the player may be changing it right now.</summary>
         AgainUnshared = TimeSpan.FromMinutes(5);
 
-    private enum Job { Calendar, Art, Sales, Played, Sellers }
+    private enum Job { Calendar, Art, Sales, Played, Sellers, Popular, Prices }
 
     private readonly HttpClient _http;
     private readonly string _folder;
@@ -44,6 +49,8 @@ public sealed class Shop
     private readonly Dictionary<string, Kept<List<WishSale>>> _sales = [];
     private readonly Kept<PlayedCharts> _played;
     private readonly Kept<List<RankedGame>> _sellers;
+    private readonly Kept<List<PopularGame>> _popular;
+    private readonly Kept<Dictionary<int, StorePrice>> _prices;
     private readonly Kept<SaleCalendar> _calendar;
     private readonly Kept<Dictionary<string, SaleArt>> _art;
     private readonly Dictionary<Job, DateTimeOffset> _waits = [];
@@ -59,6 +66,8 @@ public sealed class Shop
         string At(string name) => Path.Combine(folder, name + ".json");
         _played = new(At("played"), ShopJson.Default.KeptFilePlayedCharts, p => Fits(p.Playing) && p.Playing.Count > 0 && Fits(p.Trending));
         _sellers = new(At("sellers"), ShopJson.Default.KeptFileListRankedGame, s => Fits(s) && s.Count > 0);
+        _popular = new(At("popular"), ShopJson.Default.KeptFileListPopularGame, p => p.Count > 0 && p.All(g => g is { AppId: > 0, Name: not null, Art: not null, Tags: not null }));
+        _prices = new(At("prices"), ShopJson.Default.KeptFileDictionaryInt32StorePrice, p => p.Values.All(v => v is { Off: > 0, Price: not null, Was: not null }));
         _calendar = new(At("sale-dates"), ShopJson.Default.KeptFileSaleCalendar, c => c.Fits);
         _art = new(At("sale-art"), ShopJson.Default.KeptFileDictionaryStringSaleArt, a => a.Values.All(v => v is { Wide: not null, Plain: not null }));
         Pictures = new ShopPictures(http, Path.Combine(folder, "pictures"));
@@ -75,6 +84,9 @@ public sealed class Shop
     public Func<bool> Online { get; set; } = () => true;
     public Func<bool> GameRuns { get; set; } = () => false;
     public Action<string>? Log { get; set; }
+
+    /// <summary>The pictures of the suggestions, which are chosen outside, so they're here offline too.</summary>
+    public Func<IEnumerable<string>>? Chosen { get; set; }
 
     /// <summary>--demo: a fixed answer; nothing is asked.</summary>
     public ShopShown? Demo { get; set; }
@@ -105,6 +117,7 @@ public sealed class Shop
         var sales = Sales(id)?.Get();
         var played = _played.Get();
         var sellers = _sellers.Get();
+        var (popular, prices) = (_popular.Get(), _prices.Get());
         IReadOnlyList<RankedGame> Of(List<RankedGame>? all, DateTimeOffset at) =>
             [.. (all ?? []).Select(g => g.Sale is { } s && !s.IsOn(at, now) ? g with { Price = s.Was.Length > 0 ? s.Was : g.Price, Sale = null } : g)];
         return new ShopShown([.. (sales?.Value ?? []).Where(s => s.Price.IsOn(sales!.At, now))], _shared is { Shared: false } u && u.Id == id ? null : sales?.At,
@@ -113,7 +126,7 @@ public sealed class Shop
                 [Chart.Trending] = Of(played?.Value.Trending, played?.At ?? default), [Chart.Playing] = Of(played?.Value.Playing, played?.At ?? default), [Chart.Sellers] = Of(sellers?.Value, sellers?.At ?? default),
             },
             new Dictionary<Chart, DateTimeOffset?> { [Chart.Trending] = played?.At, [Chart.Playing] = played?.At, [Chart.Sellers] = sellers?.At },
-            Dates, _art.Get()?.Value ?? []);
+            Dates, _art.Get()?.Value ?? [], popular?.Value ?? [], popular?.At, (prices?.Value ?? []).Where(p => p.Value.IsOn(prices!.At, now)).ToDictionary());
     }
 
     private SaleCalendar Dates => _calendar.Get()?.Value ?? _built;
@@ -136,10 +149,17 @@ public sealed class Shop
     public string ChartSays(Chart chart)
     {
         var told = chart == Chart.Sellers ? _sellers.Get() is not null : _played.Get() is not null;
-        if (told) return "Nothing climbs right now.";
+        return told ? "Nothing climbs right now." : Waits(chart == Chart.Sellers ? Job.Sellers : Job.Played);
+    }
+
+    /// <summary>Why there's nothing under You might like, for a player with enough games to go by.</summary>
+    public string LikesSays() => Now().Popular.Count > 0 ? "Nothing popular is like the games you play right now." : Waits(Job.Popular);
+
+    private string Waits(Job job)
+    {
         if (!Online()) return "Your device is offline. This shows once it’s online.";
         if (Country() is null) return "Prices are for your country, and Windows has none set: Windows Settings › Time & language › Language & region.";
-        return _failed.GetValueOrDefault(chart == Chart.Sellers ? Job.Sellers : Job.Played) ? "Steam didn’t answer. Game Atlas tries again in half an hour." : "Asking Steam… This can take up to a minute.";
+        return _failed.GetValueOrDefault(job) ? "Steam didn’t answer. Game Atlas tries again in half an hour." : "Asking Steam… This can take up to a minute.";
     }
 
     // ------------------------------------------------------------------ Asking
@@ -180,7 +200,7 @@ public sealed class Shop
         IEnumerable<string> events = [];
         if (now.Calendar.Big(time) is { } big && now.Art.GetValueOrDefault(big.Key) is { } banner) events = [banner.Wide, banner.Plain];
         return events.Concat(now.Calendar.ComingUp(time).Select(s => now.Art.GetValueOrDefault(s.Key)?.Plain ?? ""))
-            .Concat(now.Sales.Select(s => s.Art)).Concat(now.Charts.Values.SelectMany(c => c.Select(g => g.Art)));
+            .Concat(now.Sales.Select(s => s.Art)).Concat(now.Charts.Values.SelectMany(c => c.Select(g => g.Art))).Concat(Chosen?.Invoke() ?? []);
     }
 
     private bool IsOld(Job job, DateTimeOffset now)
@@ -193,6 +213,8 @@ public sealed class Shop
                 return on.Count > 0 && _art.IsOld(on.All(s => _art.Get()?.Value.ContainsKey(s.Key) == true) ? Daily : Daily / 24, now);
             case Job.Sales: return Country() is not null && Sales(Account())?.IsOld(Fresh, now) == true;
             case Job.Played: return Country() is not null && _played.IsOld(Fresh, now);
+            case Job.Popular: return Country() is not null && _popular.IsOld(Weekly, now); // names and tags hardly change, prices do
+            case Job.Prices: return Country() is not null && _prices.IsOld(Fresh, now);
             default: return Country() is not null && _sellers.IsOld(Fresh, now);
         }
     }
@@ -217,7 +239,34 @@ public sealed class Shop
                 break;
             case Job.Sales: await AskSalesAsync(Account()!, Country()!, ct); break;
             case Job.Played: _played.Set(SteamShop.Played(await _http.GetStringAsync(SteamShop.ChartUrl(SteamShop.MostPlayed, Country()!), ct)), _clock()); break;
+            case Job.Popular:
+                var popular = new List<PopularGame>();
+                await EachPopularAsync(prices: false, json => popular.AddRange(SteamShop.PopularGames(json)), ct);
+                if (popular.Count == 0) throw new JsonException("nothing told");
+                _popular.Set([.. popular.DistinctBy(p => p.AppId)], _clock());
+                break;
+            case Job.Prices:
+                var prices = new Dictionary<int, StorePrice>();
+                var games = 0;
+                await EachPopularAsync(prices: true, json =>
+                {
+                    var (some, n) = SteamShop.PopularPrices(json);
+                    foreach (var (id, price) in some) prices[id] = price;
+                    games += n;
+                }, ct);
+                if (games == 0) throw new JsonException("no prices told");
+                _prices.Set(prices, _clock());
+                break;
             default: _sellers.Set(SteamShop.Sellers(await _http.GetStringAsync(SteamShop.ChartUrl(SteamShop.TopSellers, Country()!), ct)), _clock()); break;
+        }
+    }
+
+    private async Task EachPopularAsync(bool prices, Action<string> see, CancellationToken ct)
+    {
+        for (var page = 0; page < SteamShop.PopularPages; page++)
+        {
+            if (!MayAsk()) throw new InvalidOperationException("stopped");
+            see(await _http.GetStringAsync(SteamShop.PopularUrl(page, Country()!, prices), ct));
         }
     }
 

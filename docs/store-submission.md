@@ -68,7 +68,8 @@ Paste into the submission's *What's new in this version* field:
 • Games you hide from Home are in one list, where you can show them again (Settings › Appearance › Hidden games).
 • For You is new, with three tabs you switch with LT and RT (L2 and R2). Deals shows the sale that is on, the games on your Steam wishlist that are on sale, and the sales that come next.
 • Buzz, the second tab, shows what is going on on Steam: trending games, the most played today and this week's top sellers.
-• You, the third tab, shows games you own and haven't played yet, the game to pick up again, your latest achievement, the power each game uses and your device's health. Y takes a game off the list for good.
+• You, the third tab, shows games you own and haven't played yet, games you might like, the game to pick up again, what you played most, your latest achievement, the power each game uses and your device's health. Y takes a game off the list for good.
+• You might like suggests well reviewed games like the ones you play, and names the game each is like. It's worked out on your device: what you play is never sent.
 • Your yearly recap opens from the menu on your profile picture. A game's status and Share your progress are on its page, and Clean up & get ready to play is in Settings › System.
 • Stage Left shows each game's latest update, your achievements and your last seven days, and fills free spots with games you own.
 • Stage Left is as tall as the sidebar: bigger covers, a wider logo and more space between the lines, with the genres as icons.

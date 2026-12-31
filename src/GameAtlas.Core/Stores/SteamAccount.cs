@@ -9,6 +9,9 @@ public sealed record SteamUser(string SteamId64, string AccountName, string Pers
     public string AccountId => ulong.TryParse(SteamId64, out var id) && id > SteamAccount.IdBase ? (id - SteamAccount.IdBase).ToString() : "";
 }
 
+/// <summary>What Steam's file has of one app: minutes in all, minutes in the last two weeks as Steam last wrote them (0 when it doesn't), and when it was last played.</summary>
+public sealed record LocalPlay(string AppId, int Minutes, int TwoWeeks, DateTimeOffset? LastPlayed);
+
 /// <summary>Local Steam account data: who is signed in, their avatar and play time per game.</summary>
 public static class SteamAccount
 {
@@ -82,17 +85,30 @@ public static class SteamAccount
     }
 
     /// <summary>Apps in the account's local config (played, or with cloud saves): app id, minutes played, last played.</summary>
-    public static IReadOnlyList<(string AppId, int Minutes, DateTimeOffset? LastPlayed)> ParseLocalApps(string vdf)
+    public static IReadOnlyList<(string AppId, int Minutes, DateTimeOffset? LastPlayed)> ParseLocalApps(string vdf) =>
+        [.. ParseLocalPlay(vdf).Select(p => (p.AppId, p.Minutes, p.LastPlayed))];
+
+    /// <summary>The same with Steam's figure for the last two weeks (#453), from the signed-in account's file; empty without one.</summary>
+    public static IReadOnlyList<LocalPlay> LocalPlay(string steamRoot, SteamUser user)
+    {
+        var file = Path.Combine(steamRoot, "userdata", user.AccountId, "config", "localconfig.vdf");
+        if (user.AccountId.Length == 0 || !File.Exists(file)) return [];
+        try { return ParseLocalPlay(File.ReadAllText(file)); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return []; }
+    }
+
+    public static IReadOnlyList<LocalPlay> ParseLocalPlay(string vdf)
     {
         var apps = VdfNode.Parse(vdf).Get("UserLocalConfigStore", "Software", "Valve", "Steam", "apps");
-        var result = new List<(string, int, DateTimeOffset?)>();
+        var result = new List<LocalPlay>();
         if (apps is null) return result;
         foreach (var (appId, node) in apps.Children)
         {
             if (!appId.All(char.IsDigit)) continue;
             _ = int.TryParse(node.GetString("Playtime"), out var minutes);
             _ = long.TryParse(node.GetString("LastPlayed"), out var last);
-            result.Add((appId, minutes, last > 0 ? DateTimeOffset.FromUnixTimeSeconds(last) : null));
+            _ = int.TryParse(node.GetString("Playtime2wks"), out var weeks); // not every version of Steam writes it
+            result.Add(new LocalPlay(appId, minutes, weeks, last > 0 ? DateTimeOffset.FromUnixTimeSeconds(last) : null));
         }
         return result;
     }
