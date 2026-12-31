@@ -25,16 +25,13 @@ public class TileSizeTests
     [Fact]
     public void Home_layouts_follow_the_size()
     {
-        Assert.Equal([4, 5, 6], Enum.GetValues<TileSize>().Select(TileSizes.StageColumns));
         Assert.Equal([336, 272, 224], Enum.GetValues<TileSize>().Select(TileSizes.RowHeight));
     }
 
     [Fact]
-    public void The_space_is_56_on_both_sides_of_the_sidebar_and_of_stage_lefts_details()
+    public void The_space_is_56_on_both_sides_of_the_sidebar()
     {
         Assert.Equal(240, PageSides.Left);
-        Assert.Equal(827, PageSides.StageTiles);
-        Assert.Equal(PageSides.Space, PageSides.StageTiles - (PageSides.Left + PageSides.StageInfo));
     }
 
     [Fact]

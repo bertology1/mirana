@@ -133,37 +133,34 @@ public class StageLeftTests
         Assert.Equal(["a", "z"], Pick(9, games.Skip(3))); // too few to go by: A–Z
     }
 
-    /// <summary>#469: at every size, on both screens, the whole rows and the details have the same space above and below, measured to the sidebar's ends.</summary>
+    /// <summary>At every size, on both screens, the rows fill the height to the sidebar's end and the details have the room they need.</summary>
     [Theory]
-    [InlineData(1920, 1080), InlineData(1920, 1200)]
-    public void Everything_is_on_the_sidebars_middle_line(double width, double height)
+    [InlineData(1920, 1080, 3, 5, 7), InlineData(1920, 1200, 3, 4, 6)]
+    public void The_covers_fill_the_height_down_to_the_sidebars_end(double width, double height, int large, int medium, int small)
     {
-        const double k = DesignBoard.Unit;
+        const double k = DesignBoard.Unit, gap = 16;
         var board = DesignBoard.For(width, height);
-        var (top, bottom) = (AppSidebar.Top * k, board.Height - AppSidebar.Bottom * k);
-        var middle = (top + bottom) / 2;
+        var (top, bottom) = (96 * k, board.Height - AppSidebar.Bottom * k);
+        var middle = (AppSidebar.Top * k + bottom) / 2;
         Assert.Equal(570, middle / k, 1);
+        var room = board.Width - (PageSides.Left + PageSides.Right) * k;
+        Assert.Equal([large, medium, small], Enum.GetValues<TileSize>().Select(s => StageFit.Plan(s, room, top, bottom, gap, PageSides.Space * k, PageSides.StageInfo * k).Columns));
         foreach (var size in Enum.GetValues<TileSize>())
         {
-            var columns = TileSizes.StageColumns(size);
-            var tile = Math.Round(TileSizes.Tile(board.Width - (PageSides.StageTiles + PageSides.Right) * k, columns, 16) * 1.5);
-            foreach (var tiles in new[] { 1, columns, columns + 1, 40 })
-            {
-                var place = StageFit.Place(tiles, columns, middle, 96 * k, tile, 16);
-                var rows = Math.Min(place.Rows, (tiles + columns - 1) / columns);
-                Assert.Equal(place.Tiles - top, bottom - (place.Tiles + rows * tile + (rows - 1) * 16), 1);
-                Assert.Equal(place.Top - top, bottom - place.Bottom, 1);
-                Assert.InRange(place.Top, 96 * k, place.Tiles + 0.01);
-                Assert.Equal(tiles <= place.Rows * columns, place.Fits);
-            }
+            var plan = StageFit.Plan(size, room, top, bottom, gap, PageSides.Space * k, PageSides.StageInfo * k);
+            var tile = Math.Round(plan.Tile * 1.5);
+            var all = plan.Rows * tile + (plan.Rows - 1) * gap;
+            Assert.InRange(all, bottom - top - 8, bottom - top + 2);
+            Assert.True(plan.Info >= PageSides.StageInfo * k);
+            Assert.Equal(room, plan.Info + PageSides.Space * k + plan.Columns * plan.Tile + (plan.Columns - 1) * gap, 3);
+            Assert.InRange(StageFit.Start(99, plan, top, bottom, middle, tile, gap), top, top + 4);
+            Assert.Equal(middle - tile / 2, StageFit.Start(1, plan, top, bottom, middle, tile, gap), 3); // one row stays on the middle line
         }
     }
 
     [Fact]
-    public void Large_tiles_on_a_wide_screen_are_two_rows_from_119_to_1021()
+    public void A_single_row_sits_in_the_middle()
     {
-        var place = StageFit.Place(40, 4, 570, 96, 438.9, 24);
-        Assert.Equal((2, 119, 1021), (place.Rows, Math.Round(place.Top), Math.Round(place.Bottom)));
         Assert.Equal((262, 0), (StageFit.Across(2, 4, 1024, 238, 24), StageFit.Across(5, 4, 1024, 238, 24)));
     }
 }

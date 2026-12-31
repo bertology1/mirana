@@ -21,9 +21,6 @@ public static class TileSizes
     /// <summary>The Library, Apps and Home's Wall of Fame.</summary>
     public static int Columns(TileSize s) => s switch { TileSize.Medium => 8, TileSize.Small => 10, _ => 6 };
 
-    /// <summary>Home's Stage Left, whose grid has the page beside the details.</summary>
-    public static int StageColumns(TileSize s) => s switch { TileSize.Medium => 5, TileSize.Small => 6, _ => 4 };
-
     /// <summary>The posters' height in Home's rows (Top Shelf and Footlights).</summary>
     public static double RowHeight(TileSize s) => s switch { TileSize.Medium => 272, TileSize.Small => 224, _ => 336 };
 
@@ -46,6 +43,6 @@ public static class PageSides
     public const double Left = Space + AppSidebar.Width + Space;
     /// <summary>From the content to the right edge.</summary>
     public const double Right = 66;
-    /// <summary>Stage Left's details: 240 to 771, and its tiles from 827, with the sidebar's 56 px on both sides.</summary>
-    public const double StageInfo = 531, StageTiles = Left + StageInfo + Space;
+    /// <summary>The least width of Stage Left's details; its tiles start 56 px after them (StageFit.Plan).</summary>
+    public const double StageInfo = 480;
 }

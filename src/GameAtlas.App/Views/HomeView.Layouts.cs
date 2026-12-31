@@ -256,21 +256,22 @@ public sealed partial class HomeView
     {
         var raster = PageLayout.Raster;
         _wallPad = TileGrid.Pad(_scale) + Math.Round(TileGrid.Glow * _scale);
-        // #415 Stage Left: the first tile is 56 design px from the details; the scroller starts a glow's room before it.
-        var split = IsStage ? PageLayout.StageTiles - _wallPad : 0;
+        // Stage Left: the covers fill the height and end at the right margin; the scroller starts a glow's room before them.
+        var plan = PageLayout.Stage;
+        var gridWidth = plan.Columns * plan.Tile + (plan.Columns - 1) * TileGrid.Gap;
+        var split = IsStage ? vw - _right - gridWidth - _wallPad : 0;
         var x0 = IsStage ? _wallPad : _left;
         var inner = Math.Max(200, vw - split - x0 - _right);
-        WallColumns = IsStage ? GameAtlas.Core.Navigation.TileSizes.StageColumns(TileGrid.Size) : GameAtlas.Core.Navigation.TileSizes.Columns(TileGrid.Size);
-        (_wallTile, _wallGap) = (TileGrid.Fit(inner, WallColumns), TileGrid.Gap);
+        WallColumns = IsStage ? plan.Columns : GameAtlas.Core.Navigation.TileSizes.Columns(TileGrid.Size);
+        (_wallTile, _wallGap) = (IsStage ? plan.Tile : TileGrid.Fit(inner, WallColumns), TileGrid.Gap);
         var h = WallTileHeight;
         var (fits, over) = (false, 0.0);
         _wallTop = 0;
         var view = Root.ActualHeight - Hints.ActualHeight;
         if (IsStage)
         {
-            // #469: the whole rows that fit, and the details, are centred on the sidebar's middle line.
-            _stage = GameAtlas.Core.ForYou.StageFit.Place(_wallTiles.Count, WallColumns, PageLayout.Middle, PageLayout.Highest, h, _wallGap);
-            var spots = WallColumns * _stage.Rows;
+            _stageRows = plan.Rows;
+            var spots = WallColumns * _stageRows;
             if (spots != _stageSpots)
             {
                 _stageSpots = spots;
@@ -279,13 +280,13 @@ public sealed partial class HomeView
                 if (Selected?.Id != focused) _dispatcher.TryEnqueue(() => UpdateSelection(scroll: false));
                 return;
             }
-            fits = _stage.Fits;
+            fits = _wallTiles.Count <= spots;
             x0 += GameAtlas.Core.ForYou.StageFit.Across(_wallTiles.Count, WallColumns, inner, _wallTile, _wallGap);
             // #360: the scroller starts at the top bar, or a little above it where the first row's glow needs the room.
-            _wallTop = Math.Round(_stage.Tiles) - _wallPad;
+            _wallTop = Math.Round(GameAtlas.Core.ForYou.StageFit.Start(_wallTiles.Count, plan, PageLayout.Highest, PageLayout.SidebarBottom, PageLayout.Middle, h, _wallGap)) - _wallPad;
             (over, _wallTop) = (Math.Min(0, _wallTop), Math.Max(0, _wallTop));
             // The fade under the tiles starts below the last whole row, so at rest only the next one is in it.
-            if (view > 0) _bottomFade = Math.Clamp(view - _stage.Bottom, 0, EdgeFade.GridFade);
+            if (view > 0) _bottomFade = Math.Clamp(view - PageLayout.SidebarBottom, 0, EdgeFade.GridFade);
         }
         for (var i = 0; i < _wallTiles.Count; i++)
         {
@@ -313,8 +314,8 @@ public sealed partial class HomeView
     }
 
     private FrameworkElement? _wallLogo;
-    /// <summary>#469: where Stage Left's details and rows are.</summary>
-    private GameAtlas.Core.ForYou.StagePlace _stage;
+    /// <summary>#469: the whole rows Stage Left shows at rest.</summary>
+    private int _stageRows = 1;
     private double _bottomFade = EdgeFade.GridFade;
     private double BottomFade => IsStage ? _bottomFade : EdgeFade.GridFade;
 
@@ -354,7 +355,7 @@ public sealed partial class HomeView
         top -= fadeTop;
         bottom += fadeBottom;
         // #469: the whole rows Stage Left shows at rest are all on the first screen.
-        var first = IsStage ? _stage.Rows : 1;
+        var first = IsStage ? _stageRows : 1;
         double? to = row < first || WallCanvas.Height <= view ? 0 : top < offset ? top : bottom > offset + view ? bottom - view : null;
         if (to is { } y) WallScroller.ChangeView(null, Math.Max(0, y), null, !(animate && Motion.Allowed));
     }

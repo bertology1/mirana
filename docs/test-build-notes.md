@@ -158,11 +158,13 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 1. **Settings › System › About Game Atlas › Privacy.** **Check:** one entry per service (Steam, Microsoft, Wikipedia and Wikidata, GitHub), each with what is sent. Steam's names your public
    account number, for achievements and the profile picture. **Up/Down** scroll to the end.
 
-### EE. Stage Left on the sidebar's middle line (#469)
-1. **Settings › Appearance › Home layout › Stage Left**, tile size **Large**. Go Home. **Check:** the space above the first row of covers and below the second is the same, measured to the
-   sidebar's two ends. The game's logo starts level with the first row, and the 7-day chart ends level with the second.
-2. With more than two rows, a third fades in below them. **Down** through the grid and back up. **Check:** the white ring and its glow are never cut off, and no cover runs under the clock.
-3. The same with tile size **Medium** and **Small**, on a TV or monitor if you can, and with **Text size** at the largest.
+### EE. Stage Left fills the sidebar's height (#469, and your report on 836)
+1. **Settings › Appearance › Home layout › Stage Left**, with the tile size you use. Go Home. **Check:** the logo starts level with the sidebar's top and the 7-day chart ends level with its
+   bottom. The covers start just under the clock and end level with the sidebar's bottom.
+2. **Check:** the logo is as wide as the text under it (a tall or square logo stops at its height), and the genre, the description, the update, the achievements and the chart have clear
+   space between them.
+3. Tile size **Large**, **Medium** and **Small**. **Check:** two, three and four rows of whole covers, and the details always fill what's left beside them. With more games a next row shows faintly
+   at the bottom. **Down** through the grid and back up. **Check:** the white ring is never cut off. Also with **Text size** at the largest, and on a TV if you can.
 4. **Settings › Appearance › Hidden games**: hide games until one row is left (show them again after). **Check:** the row stays on the same middle line; the details keep their full height.
 5. The other Home layouts, the **Library**, **Apps** and **For You**. **Check:** they start a little higher than before, and nothing is cut off at the top or the bottom.
 

@@ -626,6 +626,23 @@ if ($process) {
 }
 else { Write-Warning 'Game Atlas exited before the Stage Left screenshots' }
 
+# Stage Left at the other tile sizes: the covers and the details fill the sidebar's height.
+foreach ($shot in @(@('--demo-medium', '135-stage-left-medium'), @('--demo-small', '136-stage-left-small'))) {
+    Start-Sleep 2
+    $appPid = [GaActivator]::Start($aumid, "--demo $($shot[0])")
+    Start-Sleep 20
+    $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+    if ($process) {
+        [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+        Start-Sleep 1
+        Save-Screen $shot[1]
+        Send '{RIGHT}' 3500
+        Save-Screen "$($shot[1])-next"
+        Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+    }
+    else { Write-Warning "Game Atlas exited before $($shot[1])"; Show-WhyExited }
+}
+
 # The library sync progress on the hint bar (#64), frozen part-way with --demo-sync.
 Start-Sleep 2
 $appPid = [GaActivator]::Start($aumid, '--demo --demo-sync')

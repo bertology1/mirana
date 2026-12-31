@@ -370,17 +370,17 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         _topGap = Math.Max(0, Math.Round(40 * _scale) - shadow);
         _bottomGap = Math.Round(32 * _scale);
         AnchorDetails();
-        _detailsSpacing = Math.Round(22 * _scale);
+        _detailsSpacing = Math.Round((IsStage ? 32 : 22) * _scale);
         DetailsPanel.Spacing = _detailsSpacing;
         // #148: a 180 px logo area, the logo centred in it vertically.
         // #415: Stage Left's details have their own column.
         var detailsWidth = IsStage ? PageLayout.StageInfo : vw - _left - _right;
         _logoBox = IsStage
-            // #348: Stage Left's logo fits within 520 × 200 px (at 1080p).
-            ? new Windows.Foundation.Size(Math.Round(Math.Min(520 * _scale * DetailsBoost, detailsWidth)), Math.Round(200 * _scale * DetailsBoost))
+            // Stage Left's logo takes the whole width of its row, unless it would get taller than 300.
+            ? new Windows.Foundation.Size(Math.Round(detailsWidth), Math.Round(300 * _scale))
             : new Windows.Foundation.Size(Math.Round(Math.Min(Math.Min(736 * _scale * DetailsBoost, vw * 0.52), detailsWidth)), Math.Round(180 * _scale * DetailsBoost));
         _logoFull = _logoBox;
-        LogoHost.MinHeight = _logoBox.Height;
+        LogoHost.MinHeight = LogoRow;
         PlaceLogo();
         TitleText.FontSize = Math.Round(TitleFallback * _scale * DetailsBoost);
         TitleText.LineHeight = Math.Round(TitleText.FontSize * 1.05);
@@ -396,11 +396,14 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
     /// <summary>#342: the logo area at its usual size, before Home makes room for the description.</summary>
     private Windows.Foundation.Size _logoFull = new(640, 170);
 
+    /// <summary>The logo's row: a set height under the tiles; in Stage Left as tall as the logo, so a flat one leaves no hole.</summary>
+    private double LogoRow => IsStage ? Math.Min(_logoBox.Height, Math.Round(120 * _scale)) : _logoBox.Height;
+
     /// <summary>#342: the logo area at a share of its usual height (1 = usual).</summary>
     private void SizeLogo(double share)
     {
         _logoBox = new Windows.Foundation.Size(_logoFull.Width, Math.Round(_logoFull.Height * share));
-        LogoHost.MinHeight = _logoBox.Height;
+        LogoHost.MinHeight = LogoRow;
         PlaceLogo();
     }
 
@@ -416,12 +419,12 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         DetailsPanel.VerticalAlignment = VerticalAlignment.Top;
         var footlights = _layout == HomeLayout.Footlights;
         // #331 Footlights: the details start on the content line and must stay clear of the row at the bottom.
-        // #469 Stage Left: level with the first of the whole rows, beside the grid.
+        // Stage Left: from the sidebar's top to its bottom, beside the grid.
         var stageRight = IsStage ? PageLayout.Board.Width - PageLayout.Left - PageLayout.StageInfo : _right;
-        DetailsPanel.Margin = footlights || IsStage ? new Thickness(_left, IsStage ? Math.Round(_stage.Top) : PageLayout.ContentY, stageRight, 0) : new Thickness(_left, _topGap, _right, 0);
+        DetailsPanel.Margin = footlights || IsStage ? new Thickness(_left, IsStage ? Math.Round(PageLayout.SidebarTop) : PageLayout.ContentY, stageRight, 0) : new Thickness(_left, _topGap, _right, 0);
         // #284: on a short screen the sessions caption gives way rather than run into the hint bar.
         var room = IsStage
-            ? _stage.Bottom - _stage.Top - InfosLeast // #459: the lines and the week under it
+            ? PageLayout.SidebarBottom - PageLayout.SidebarTop - InfosLeast // #459: the lines and the week under it
             : footlights
             ? root.RowDefinitions[0].ActualHeight + root.RowDefinitions[1].ActualHeight - CarouselHost.Height - PageLayout.ContentY - _bottomGap
             : root.RowDefinitions[1].ActualHeight - _topGap - _bottomGap;

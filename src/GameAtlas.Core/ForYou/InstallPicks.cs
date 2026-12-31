@@ -67,22 +67,27 @@ public static class InstallPicks
 /// <summary>#460, #469: how Stage Left's tiles and details sit in the space they have.</summary>
 public static class StageFit
 {
-    /// <summary>The whole rows that fit, at least one.</summary>
-    public static int Rows(double room, double tile, double gap) => Math.Max(1, (int)Math.Floor((room + gap) / (tile + gap) + 0.001));
-
-    private static double Span(int rows, double tile, double gap) => rows * tile + Math.Max(0, rows - 1) * gap;
+    /// <summary>The covers' rows on the screen at each tile size. They fill the height, so the columns follow from what's left beside the details.</summary>
+    public static int Rows(GameAtlas.Core.Navigation.TileSize size) => size switch { Navigation.TileSize.Medium => 3, Navigation.TileSize.Small => 4, _ => 2 };
 
     /// <summary>
-    /// #469: everything on the sidebar's middle line. <paramref name="middle"/> is that line and <paramref name="least"/> the
-    /// highest a row may start (under the clock): the whole rows that fit between it and the same distance below the line are
-    /// centred on it, and the details reach from the first one's top to the last one's bottom. Fewer rows stay on the line.
+    /// The rows of the size fill the height from <paramref name="top"/> (under the clock) to <paramref name="bottom"/> (the sidebar's end). As many
+    /// columns as leave the details <paramref name="least"/> of <paramref name="width"/> go at the right, and the details get the rest, <paramref name="space"/> from them.
     /// </summary>
-    public static StagePlace Place(int tiles, int columns, double middle, double least, double tile, double gap)
+    public static StagePlan Plan(Navigation.TileSize size, double width, double top, double bottom, double gap, double space, double least, double raster = 1)
     {
-        var fit = Rows(2 * (middle - least), tile, gap);
-        var used = (tiles + columns - 1) / columns;
-        var all = Span(fit, tile, gap);
-        return new(middle - all / 2, middle + all / 2, middle - Span(Math.Clamp(used, 1, fit), tile, gap) / 2, fit, used <= fit);
+        var rows = Rows(size);
+        var tile = Math.Max(1, Math.Floor((bottom - top - (rows - 1) * gap) / rows / 1.5 * raster) / raster);
+        var columns = Math.Max(1, (int)Math.Floor((width - space - least + gap) / (tile + gap)));
+        return new(rows, columns, tile, width - space - columns * tile - (columns - 1) * gap);
+    }
+
+    /// <summary>Where the first row starts: all the rows in the middle of their height, fewer on the sidebar's middle line (#469).</summary>
+    public static double Start(int tiles, StagePlan plan, double top, double bottom, double middle, double height, double gap)
+    {
+        var used = Math.Clamp((tiles + plan.Columns - 1) / plan.Columns, 1, plan.Rows);
+        var span = used * height + (used - 1) * gap;
+        return Math.Max(top, (used == plan.Rows ? (top + bottom) / 2 : middle) - span / 2);
     }
 
     /// <summary>How far a single row moves right, so it sits in the middle.</summary>
@@ -90,5 +95,5 @@ public static class StageFit
         tiles == 0 || tiles > columns ? 0 : Math.Max(0, Math.Round((width - tiles * tileWidth - (tiles - 1) * gap) / 2));
 }
 
-/// <summary>#469: Stage Left from top to bottom: the details' ends, where the first row of tiles starts, the whole rows that fit, and whether there are no more.</summary>
-public readonly record struct StagePlace(double Top, double Bottom, double Tiles, int Rows, bool Fits);
+/// <summary>Stage Left's covers: the rows on the screen, the columns, a cover's width, and the width left for the details.</summary>
+public readonly record struct StagePlan(int Rows, int Columns, double Tile, double Info);

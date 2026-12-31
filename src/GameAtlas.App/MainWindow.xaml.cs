@@ -358,6 +358,14 @@ public sealed partial class MainWindow : Window
             _settings = _settings with { HomeLayout = HomeLayout.StageLeft };
             Home.SetLayout(HomeLayout.StageLeft, animate: false);
         }
+        foreach (var (arg, size) in new[] { ("--demo-medium", GameAtlas.Core.Navigation.TileSize.Medium), ("--demo-small", GameAtlas.Core.Navigation.TileSize.Small) })
+            if (Environment.GetCommandLineArgs().Any(a => a.Equals(arg, StringComparison.OrdinalIgnoreCase)))
+            {
+                // Stage Left's covers fill the height at every size.
+                _settings = _settings with { HomeLayout = HomeLayout.StageLeft, TileSize = size, ExternalTileSize = size };
+                ApplyTileSize(_settings);
+                Home.SetLayout(HomeLayout.StageLeft, animate: false);
+            }
         _services.News.Seed("1145360", new GameAtlas.Core.Details.GameUpdateNews("Patch 1.38 and a new kind of boon for the last chamber", DateTimeOffset.Now.AddDays(-12)));
         _services.Shop.Demo = GameAtlas.Core.Demo.DemoShop.Create(DateTimeOffset.Now); // #451, #452
         _services.Analytics.Demo = list => GameAtlas.Core.Demo.DemoAnalytics.Create(list, DateTimeOffset.Now); // #76-#81 screenshots
