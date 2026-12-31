@@ -83,6 +83,7 @@ Paste into the submission's *What's new in this version* field:
 • The Game Bar widget is gone; the pause screen works on every device. The widget's picture (brightness, contrast, colour) controls are in AMD Software.
 • Sound shortcut: hold View and LB (Create and L1) to turn the sound off or on without leaving the game.
 • Collections: make your own groups of games. Name one with the controller, tick the games in it, or use Add to collection in a game's menu.
+• Installing from Steam says what Steam is doing, also for very big games: reserving space, downloading with the percentage and time left, or putting files in place. If it stops, it says why.
 • Xbox games are uninstalled in Windows Settings: Game Atlas opens the game's page there and you confirm. Add app lists every app in Windows' own app list.
 
 ## What's new in 0.28.0

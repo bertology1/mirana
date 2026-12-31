@@ -20,8 +20,9 @@ public sealed partial class MainWindow
     private DispatcherQueueTimer? _activityTimer;
     private IReadOnlyList<string> _steamFolders = [];
     private string? _steamRoot;
-    private IReadOnlyDictionary<string, SteamContentLog.Start> _steamStarts = new Dictionary<string, SteamContentLog.Start>();
-    private DateTimeOffset _steamStartsRead;
+    private readonly SteamContentLog _steamLog = new();
+    private DateTimeOffset _steamLogRead;
+    private bool _steamUp = true;
     private readonly Dictionary<string, FolderGauge> _folderGauges = [];
     private readonly Dictionary<string, (DateTimeOffset At, long? Bytes)> _folderBytes = [];
     private readonly List<FileSystemWatcher> _steamWatchers = [];
@@ -81,12 +82,13 @@ public sealed partial class MainWindow
         {
             var downloads = _steamFolders.Count == 0 ? [] : await Task.Run(() => SteamDownloads.Read(_steamFolders));
             var now = DateTimeOffset.Now;
-            // #282: Steam often leaves the manifest's counts at 0 until it pauses or finishes. The totals it logs when a
-            // download starts (read every 5 s while one runs) and the download folder's size (every 2 s) fill the gap.
-            if (downloads.Count > 0 && _steamRoot is { } steamRoot && now - _steamStartsRead >= TimeSpan.FromSeconds(5))
+            // #282: Steam leaves the manifest's counts alone until it pauses or finishes, and reserves a big game's whole
+            // size first. Its log says what it's doing and how fast (read every 5 s while one runs); without a log, the
+            // download folder's size (every 2 s) fills the gap.
+            if (downloads.Count > 0 && _steamRoot is { } steamRoot && now - _steamLogRead >= TimeSpan.FromSeconds(5))
             {
-                _steamStartsRead = now;
-                _steamStarts = await Task.Run(() => SteamContentLog.Read(steamRoot));
+                _steamLogRead = now;
+                _steamUp = await Task.Run(() => { _steamLog.Read(steamRoot); return GameUninstaller.SteamRunning(); });
             }
             var due = downloads.Where(d => !d.Paused && (!_folderBytes.TryGetValue(d.AppId, out var f) || now - f.At >= TimeSpan.FromSeconds(2))).ToList();
             if (due.Count > 0)
@@ -97,20 +99,30 @@ public sealed partial class MainWindow
             var items = new List<ActivityItem>();
             foreach (var d in downloads)
             {
-                var start = _steamStarts.GetValueOrDefault(d.AppId);
+                var log = _steamLog.Get(d.AppId, now.LocalDateTime);
+                var start = log?.Start;
+                var phase = _steamUp ? log?.Phase ?? SteamPhase.None : SteamPhase.None;
+                if (phase != SteamPhase.None) SteamDownloads.Waiting.TryRemove(d.AppId, out _); // it started after all (#296)
                 if (!_folderGauges.TryGetValue(d.AppId, out var gauge)) _folderGauges[d.AppId] = gauge = new FolderGauge();
                 var folder = _folderBytes.TryGetValue(d.AppId, out var fb) ? fb.Bytes : null;
-                var (progress, total) = SteamDownloads.Measure(d, start, gauge.Ratio(folder, SteamDownloads.DiskTotal(d, start)));
+                // The folder counts only when the log says nothing: it's full size once Steam has reserved the space.
+                var ratio = start is { DownloadTotal: > 0 } known && log?.Downloaded is { } done ? done / (double)known.DownloadTotal
+                    : log is null ? gauge.Ratio(folder, SteamDownloads.DiskTotal(d, start)) : null;
+                var (progress, total) = SteamDownloads.Measure(d, start, ratio);
                 if (!_downloadRates.TryGetValue(d.AppId, out var rate)) _downloadRates[d.AppId] = rate = new DownloadRate();
                 if (!d.Paused && progress is { } p && total > 0) rate.Add(now, (long)Math.Round(p * total));
                 // Log Steam's own counts when they change, to see on a device which ones move during a download.
-                var raw = $"{d.Raw}, log {start?.DownloadTotal}/{start?.StoreTotal}, folder {folder}";
+                var raw = $"{d.Raw}, log {phase} {start?.DownloadTotal}/{start?.StageTotal}{(log?.Stopped is { } why ? $" stopped: {why}" : "")}{(_steamUp ? "" : ", Steam closed")}, folder {folder}";
                 if (_steamRaw.GetValueOrDefault(d.AppId) != raw)
                 {
                     _steamRaw[d.AppId] = raw;
                     CrashLog.Note("Activity", $"Steam {d.AppId} {d.State}: {raw}");
                 }
-                items.Add(SteamDownloads.Describe(d, progress, total, d.Paused ? null : rate.Left(total)));
+                var left = d.Paused ? null
+                    : log is { BytesPerSecond: > 1 } && progress is { } at && total > 0 ? TimeSpan.FromSeconds((1 - at) * total / log.BytesPerSecond)
+                    : phase == SteamPhase.Downloading ? null : rate.Left(total);
+                items.Add(SteamDownloads.Describe(d, progress, total, left,
+                    new SteamStatus(phase, log?.Stopped, _steamLog.BusyWithAnother(d.AppId), !_steamUp)));
                 GameTile.SetLive(d.GameId, d.State, progress);
             }
             HintsBar.SetActivities("steam:", items);

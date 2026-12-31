@@ -98,6 +98,8 @@ public sealed partial class MainWindow
         var appId = game.StoreGameId!;
         _steamRetry = (root, library, installDir);
         SteamDownloads.Waiting.TryRemove(appId, out _);
+        await Task.Run(() => _steamLog.Read(root)); // up to now, so an earlier try's lines are left behind
+        _steamLog.Forget(appId);
         try
         {
             // #296: Steam reads new manifests most reliably as it starts, so when it isn't running the manifest is
@@ -110,12 +112,13 @@ public sealed partial class MainWindow
             {
                 // #296: a download folder left from an earlier try says nothing about this one.
                 var folderWasThere = Directory.Exists(SteamInstaller.DownloadFolder(library.Steamapps, appId));
+                var before = folderWasThere ? await Task.Run(() => FolderBytes(game, library.Steamapps, appId)) ?? 0 : 0;
                 var written = await Task.Run(() => SteamInstaller.Write(library.Steamapps, appId, game.Title, installDir));
                 if (written is null)
                 {
                     var existing = SteamInstaller.ExistingManifest([library.Steamapps], appId) is not null;
                     CrashLog.Note("Install", $"{game.Title}: manifest not written ({(existing ? "one exists" : "folder not writable")})");
-                    if (existing) { SteamInstall.Close(); StartActivityPolling(); _ = WatchDownloadAsync(game, library.Steamapps, appId); return; }
+                    if (existing) { SteamInstall.Close(); StartActivityPolling(); _ = WatchDownloadAsync(game, root, library.Steamapps, appId, before); return; }
                     break;
                 }
                 CrashLog.Note("Install", $"{game.Title}: manifest written to {library.Root} (try {attempt} of {SteamInstaller.Attempts}; Steam {(startSteam ? "not running" : "running")}{(folderWasThere ? "; an old download folder is there" : "")})");
@@ -141,13 +144,13 @@ public sealed partial class MainWindow
                         Shell.Focus(FocusState.Programmatic);
                         StartActivityPolling();
                         if (!_syncing) _ = SyncAsync(announce: false); // the tile shows as installing
-                        _ = WatchDownloadAsync(game, library.Steamapps, appId);
+                        _ = WatchDownloadAsync(game, root, library.Steamapps, appId, before);
                         return;
                     }
                 }
                 var removed = await Task.Run(() => SteamInstaller.RemoveIfUntouched(library.Steamapps, appId, written));
                 CrashLog.Note("Install", $"{game.Title}: Steam didn't pick it up in {wait.TotalSeconds:0} s; manifest {(removed ? "removed" : "kept (Steam changed it)")}");
-                if (!removed) { SteamInstall.Close(); StartActivityPolling(); _ = WatchDownloadAsync(game, library.Steamapps, appId); return; } // Steam has it after all
+                if (!removed) { SteamInstall.Close(); StartActivityPolling(); _ = WatchDownloadAsync(game, root, library.Steamapps, appId, before); return; } // Steam has it after all
                 if (attempt < SteamInstaller.Attempts) await Task.Delay(1000);
             }
         }
@@ -167,6 +170,9 @@ public sealed partial class MainWindow
         return false;
     }
 
+    private static long? FolderBytes(Game game, string steamapps, string appId) =>
+        SteamDownloads.DownloadingBytes(new SteamDownload(appId, game.Title, InstallState.Installing, false, 0, 0, Library: steamapps));
+
     private static string ManifestState(string steamapps, string appId)
     {
         try { return SteamInstaller.Describe(File.ReadAllText(SteamInstaller.ManifestPath(steamapps, appId))); }
@@ -177,8 +183,10 @@ public sealed partial class MainWindow
     /// #296: Steam taking the install isn't the download starting (it can queue it and wait). For two minutes this
     /// looks for bytes moving, noting the manifest's state in the log every 30 s. If nothing moves, the bottom bar says
     /// "Waiting for Steam to start" and a toast offers Steam's Downloads page, as the player's choice (#291).
+    /// Steam's log counts too: reserving space or checking files is Steam at work, and behind another download the two
+    /// minutes start when that one is done. <paramref name="before"/>: what an earlier try left in the download folder.
     /// </summary>
-    private async Task WatchDownloadAsync(Game game, string steamapps, string appId)
+    private async Task WatchDownloadAsync(Game game, string root, string steamapps, string appId, long before)
     {
         var started = DateTime.UtcNow;
         var lastNote = DateTime.MinValue;
@@ -190,8 +198,8 @@ public sealed partial class MainWindow
                 string? text = null;
                 try { text = File.ReadAllText(SteamInstaller.ManifestPath(steamapps, appId)); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
-                long? bytes = SteamDownloads.DownloadingBytes(new SteamDownload(appId, game.Title, InstallState.Installing, false, 0, 0, Library: steamapps));
-                return (text, bytes);
+                _steamLog.Read(root);
+                return (text, FolderBytes(game, steamapps, appId));
             });
             if (manifest is null && !Directory.Exists(SteamInstaller.DownloadFolder(steamapps, appId)) &&
                 SteamInstaller.ExistingManifest([steamapps], appId) is null)
@@ -199,9 +207,16 @@ public sealed partial class MainWindow
                 CrashLog.Note("Install", $"{game.Title}: the manifest is gone (cancelled in Steam?)");
                 return;
             }
-            if (SteamInstaller.Moving(manifest, folder))
+            var log = _steamLog.Get(appId, DateTime.Now);
+            if (log?.Stopped is { } why)
             {
-                CrashLog.Note("Install", $"{game.Title}: downloading ({SteamInstaller.Describe(manifest)}; folder {folder ?? 0} bytes)");
+                CrashLog.Note("Install", $"{game.Title}: Steam stopped it: {why}"); // the bottom bar says so
+                return;
+            }
+            if (log is null or { Phase: SteamPhase.None } && _steamLog.BusyWithAnother(appId) && GameUninstaller.SteamRunning()) started = DateTime.UtcNow; // its turn comes after
+            if (log is { Phase: not SteamPhase.None } || SteamInstaller.Moving(manifest, folder - before))
+            {
+                CrashLog.Note("Install", $"{game.Title}: {log?.Phase.ToString() ?? "moving"} ({SteamInstaller.Describe(manifest)}; folder {folder ?? 0} bytes)");
                 SteamDownloads.Waiting.TryRemove(appId, out _);
                 return;
             }

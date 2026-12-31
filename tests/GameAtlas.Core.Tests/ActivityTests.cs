@@ -131,19 +131,122 @@ public class ActivityTests
             [2026-12-10 10:05:00] AppID 1145350 update started : download 0/7456785312, store 0/9612345678, reuse 0/0, delta 0/0, stage 0/0
             [2026-12-10 11:00:00] AppID 570 update started : download 0/4000, store 0/8000, reuse 0/0, delta 0/4000, stage 0/0
             """;
-        var starts = SteamContentLog.Starts(log);
-        Assert.Equal(new SteamContentLog.Start(4000, 8000), starts["570"]); // the latest start wins
-        Assert.Equal(7456785312, starts["1145350"].DownloadTotal);
+        var steam = new SteamContentLog();
+        steam.Feed(log);
+        var now = new DateTime(2026, 12, 10, 11, 0, 1);
+        var start = steam.Get("570", now)!.Start;
+        Assert.Equal(new SteamContentLog.Start(4000, 8000), start); // the latest start wins
+        Assert.Equal(7456785312, steam.Get("1145350", now)!.Start!.DownloadTotal);
 
         // #282: the manifest says nothing; the log's total and the download folder give the bar.
         var d = new SteamDownload("570", "Dota 2", InstallState.Installing, false, 0, 0);
         var gauge = new FolderGauge();
-        var ratio = gauge.Ratio(2000, SteamDownloads.DiskTotal(d, starts["570"]));
+        var ratio = gauge.Ratio(2000, SteamDownloads.DiskTotal(d, start));
         Assert.Equal(0.25, ratio);
-        var (progress, total) = SteamDownloads.Measure(d, starts["570"], ratio);
+        var (progress, total) = SteamDownloads.Measure(d, start, ratio);
         Assert.Equal((0.25, 4000L), (progress, total));
         Assert.StartsWith("25%", SteamDownloads.Describe(d, progress, total, null).Detail);
         Assert.Equal(0.99, gauge.Ratio(9000, 8000)); // never 100% before Steam says so
+    }
+
+    private static SteamDownload Dota => new("570", "Dota 2", InstallState.Installing, false, 0, 0);
+    private static DateTime At(string time) => DateTime.Parse($"2026-10-27 {time}", System.Globalization.CultureInfo.InvariantCulture);
+
+    [Fact]
+    public void A_big_game_says_what_steam_is_doing_and_then_counts()
+    {
+        // Reported on Dota 2: Steam reserves the whole size first, so "Preparing…" stayed for the whole install.
+        var steam = new SteamContentLog();
+        steam.Feed("[2026-10-27 00:20:00] AppID 570 App update changed : Running Update,Preallocating,\r\n");
+        var log = steam.Get("570", At("00:25:00"))!;
+        Assert.Equal(SteamPhase.Reserving, log.Phase);
+        Assert.Null(log.Downloaded);
+        Assert.Equal("Reserving space… · 60 GB", SteamDownloads.Describe(Dota, null, 60L << 30, null, new SteamStatus(log.Phase)).Detail);
+
+        steam.Feed("""
+            [2026-10-27 00:30:00] AppID 570 update started : download 0/60000000000, store 0/0, reuse 0/0, delta 0/0, stage 0/93104081798
+            [2026-10-27 00:30:00] AppID 570 App update changed : Running Update,Downloading,Staging,
+
+            """.Replace("            ", ""));
+        log = steam.Get("570", At("00:30:20"))!;
+        Assert.Equal(new SteamContentLog.Start(60_000_000_000, 0, 93_104_081_798), log.Start);
+        Assert.Null(log.Downloaded); // no rate yet
+        Assert.StartsWith("Downloading… · ", SteamDownloads.Describe(Dota, null, 60_000_000_000, null, new SteamStatus(log.Phase)).Detail);
+
+        steam.Feed("[2026-10-27 00:31:00] Current download rate: 800.000 Mbps\n"); // 100 MB a second
+        Assert.Equal(6_000_000_000, steam.Get("570", At("00:31:00"))!.Downloaded);
+        log = steam.Get("570", At("00:31:30"))!;
+        Assert.Equal((9_000_000_000L, 100_000_000d), (log.Downloaded!.Value, log.BytesPerSecond));
+        var (progress, total) = SteamDownloads.Measure(Dota, log.Start, 0.15);
+        Assert.StartsWith("15%", SteamDownloads.Describe(Dota, progress, total, null, new SteamStatus(log.Phase)).Detail);
+
+        // Slower than thought: the number waits, it never goes back. A rate that stops coming doesn't run on for ever.
+        steam.Feed("[2026-10-27 00:32:00] Current download rate: 8.000 Mbps\n");
+        Assert.Equal(9_000_000_000, steam.Get("570", At("00:32:00"))!.Downloaded);
+        Assert.Equal(steam.Get("570", At("00:40:00")), steam.Get("570", At("09:00:00")));
+        Assert.Equal(0, steam.Get("570", At("00:40:00"))!.BytesPerSecond);
+
+        steam.Feed("[2026-10-27 00:50:00] AppID 570 App update changed : Running Update,Committing,\n");
+        Assert.Equal("Putting files in place…", SteamDownloads.Describe(Dota, 0.99, 60L << 30, null, new SteamStatus(steam.Get("570", At("00:51:00"))!.Phase)).Detail);
+        steam.Feed("[2026-10-27 00:55:00] AppID 570 App update changed : None\n");
+        Assert.Equal(SteamPhase.None, steam.Get("570", At("00:55:00"))!.Phase);
+    }
+
+    [Fact]
+    public void A_resumed_download_counts_from_where_it_was()
+    {
+        var steam = new SteamContentLog();
+        steam.Feed("[2026-10-27 00:30:00] AppID 570 update started : download 5000/10000, store 0/0, reuse 0/0, delta 0/0, stage 0/0\n");
+        Assert.Equal(5000, steam.Get("570", At("00:30:00"))!.Downloaded);
+        steam.Feed("[2026-10-27 00:30:00] AppID 570 App update changed : Running Update,Downloading,\n[2026-10-27 00:31:00] Current download rate: 900 Mbps\n");
+        Assert.Equal(9900, steam.Get("570", At("00:31:00"))!.Downloaded); // never 100% before Steam says so
+    }
+
+    [Fact]
+    public void A_stopped_queued_or_waiting_download_says_why()
+    {
+        var steam = new SteamContentLog();
+        steam.Feed("""
+            [2026-10-27 00:20:00] AppID 570 update changed : Running Update,Preallocating,
+            [2026-10-27 00:20:01] AppID 570 update canceled : Failed to preallocate (Not enough disk space) "10.7 GB"
+            [2026-10-27 00:20:01] AppID 570 update changed : Running Update,Preallocating,Stopping,
+            [2026-10-27 00:20:01] AppID 570 update changed : None
+            [2026-10-27 00:20:02] AppID 730 App update changed : Running Update,Downloading,
+
+            """.Replace("            ", ""));
+        var log = steam.Get("570", At("00:21:00"))!;
+        var item = SteamDownloads.Describe(Dota, null, 0, null, new SteamStatus(log.Phase, log.Stopped));
+        Assert.Equal((ActivityKind.Problem, "Not enough space on the drive"), (item.Kind, item.Detail));
+        Assert.True(steam.BusyWithAnother("570"));
+        Assert.False(steam.BusyWithAnother("730"));
+        Assert.Equal("Next in Steam’s queue · 3 GB", SteamDownloads.Describe(Dota, null, 3L << 30, null, new SteamStatus(SteamPhase.None, Queued: true)).Detail);
+        Assert.Equal("Waiting for Steam to open", SteamDownloads.Describe(Dota, null, 3L << 30, null, new SteamStatus(SteamPhase.None, SteamClosed: true)).Detail);
+
+        steam.Forget("570"); // a new try
+        Assert.Null(steam.Get("570", At("00:21:00")));
+        steam.Feed("[2026-10-27 00:22:00] AppID 570 update canceled : Update paused (Suspended)\n"); // a pause isn't a fault
+        Assert.Null(steam.Get("570", At("00:22:00"))!.Stopped);
+        steam.Feed("[2026-10-27 00:23:00] Client version: 1788291500\n"); // Steam started again
+        Assert.False(steam.BusyWithAnother("570"));
+    }
+
+    [Fact]
+    public void The_steam_log_is_followed_as_it_grows()
+    {
+        using var dir = new TempDir();
+        var steam = new SteamContentLog();
+        steam.Read(dir.Path); // no log: nothing
+        Directory.CreateDirectory(Path.Combine(dir.Path, "logs"));
+        var file = Path.Combine(dir.Path, "logs", "content_log.txt");
+        File.WriteAllText(file, "[2026-10-27 00:20:00] AppID 570 App update changed : Running Update,Preallocating,\n[2026-10-27 00:2");
+        steam.Read(dir.Path);
+        Assert.Equal(SteamPhase.Reserving, steam.Get("570", At("00:20:00"))!.Phase);
+        File.AppendAllText(file, "1:00] AppID 570 App update changed : Running Update,Downloading,\n"); // the half line is read whole
+        steam.Read(dir.Path);
+        Assert.Equal(SteamPhase.Downloading, steam.Get("570", At("00:21:00"))!.Phase);
+        File.WriteAllText(file, "[2026-10-27 00:22:00] AppID 570 App update changed : None\n"); // a new file
+        steam.Read(dir.Path);
+        Assert.Equal(SteamPhase.None, steam.Get("570", At("00:22:00"))!.Phase);
     }
 
     [Fact]

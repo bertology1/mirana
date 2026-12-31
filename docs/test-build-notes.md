@@ -7,6 +7,18 @@ installer's last lines ("Installed Game Atlas 0.30.x.0"). If it still says 0.29,
 
 ## New in this build (0.30)
 
+### ES. Steam installs say what Steam is doing (your report: stuck on Preparing)
+1. **Library**, a big Steam game that isn't installed (Dota 2 is best), **A**, choose the drive, **A**. Watch the bottom left.
+   **Check:** "Preparing…" is short, then **"Reserving space… · 60 GB"** (the game's own size). For a big game on a slow drive this can take several minutes.
+2. **Check:** then **"Downloading… · 60 GB"**, and within about a minute and a half the percentage, the size so far and the time left, with the bar moving. Steam reports its
+   speed only about once a minute, so the numbers are an estimate: compare them with Steam's own Downloads page; a few percent apart is fine. They never go back.
+3. **Check:** at the end **"Putting files in place…"**, then the game is installed and its percentage is gone from the cover.
+4. While it downloads, install a second, small game. **Check:** it says **"Next in Steam's queue"** and starts by itself after the first; no message that Steam hasn't started.
+5. Pause the download in Steam. **Check:** "Download paused". Resume it. **Check:** it goes on from the same percentage.
+6. If you can, close Steam during a download. **Check:** "Waiting for Steam to open".
+7. **If it still stays on "Preparing…"**: note what Steam's Downloads page shows for the game, and send the lines that start with Install and Activity from **Settings › System › Activity log**.
+- **Not visible:** if Steam stops because the drive is full, the line is "Download stopped" with the reason. Only the text Steam adds to its log is read, not the whole file.
+
 ### DL. Lossless Scaling is taken out for now (#465)
 Install over the build you have. Do this on a device where Lossless Scaling was set up from Game Atlas, and if you can also on one where it never was.
 1. **Set up before:** open Game Atlas and wait on Home. **Check:** a question asks to remove the Lossless Scaling start task. Choose **Later** and
