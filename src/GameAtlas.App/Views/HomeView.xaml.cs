@@ -624,7 +624,7 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
 
     private Border StageFact(string glyph, string text, string name)
     {
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Math.Round(12 * _scale), Height = InfoIcon };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Math.Round(16 * _scale), Height = InfoIcon };
         row.Children.Add(InfoGlyph(glyph));
         row.Children.Add(InfoWords(text, InfoText));
         var fact = new Border { Child = row };

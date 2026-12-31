@@ -189,7 +189,8 @@ public sealed partial class HomeView
             week.Children.Add(because);
         }
 
-        var chart = new Grid();
+        // The tallest bar's hours stay clear of the heading above them.
+        var chart = new Grid { Margin = new Thickness(0, Math.Round(WeekGap * _scale), 0, 0) };
         Grid.SetRow(chart, 2);
         var best = days.ToList().FindIndex(d => d.Minutes == most);
         for (var i = 0; i < days.Count; i++)
@@ -228,7 +229,9 @@ public sealed partial class HomeView
     }
 
     private double InfosGap => InfoLineGap;
-    private double WeekLeast => Math.Round(InfoSize * 4 + 64 * _scale);
+    /// <summary>From "Last 7 days" to the chart under it, in design px.</summary>
+    private const double WeekGap = 24;
+    private double WeekLeast => Math.Round(InfoSize * 4 + (64 + WeekGap) * _scale);
     private double LinesHeight => StageInfos.Children.Count(c => c is not Grid { Tag: "week" }) * (InfoIcon + InfoLineGap);
     /// <summary>What the details leave free for the lines and the week, counting both lines so nothing moves when one comes.</summary>
     private double InfosLeast => InfosGap + 2 * (InfoIcon + InfoLineGap) + WeekLeast;

@@ -170,7 +170,7 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 1. Home, **Stage Left**: go through a few games, with a wide logo, a tall logo and no logo. **Check:** the space between the logo, the play time and genres, the description, the update, the
    achievements and **Last 7 days** is the same everywhere, and all the text has the same size (only a name shown instead of a logo is bigger).
 2. **Check:** the genres are up to three icons, the same ones as in the Library, after a clock and the hours. No icon shows twice. Tell me if an icon isn't clear without its name.
-3. **Check:** the lines of the description have space between them and never touch, in every **Font style**.
+3. **Check:** the lines of the description have space between them and never touch, in every **Font style**, and the hours over the tallest bar are well clear of **Last 7 days**.
 4. **Text size** at the largest. **Check:** the space stays the same, the chart gets lower and the description shorter, and nothing overlaps.
 5. The other Home layouts. **Check:** they look as before: the genre with its name.
 
