@@ -81,6 +81,7 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
     public ForYouView()
     {
         var root = new Grid();
+        _hints.BackdropShades = true; // no shade above the bar: the page ends there
         root.Children.Add(_page);
         root.Children.Add(_hints);
         Content = root;
@@ -383,7 +384,8 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
             HorizontalScrollMode = ScrollMode.Enabled, VerticalScrollMode = ScrollMode.Disabled, IsTabStop = false,
         };
         EdgeFade.Attach(scroller, horizontal: true);
-        At(scroller, x - room, y - room, w + 2 * room, h + 2 * room);
+        // In a holder: the fades put the scroller in a grid of their own, which wouldn't keep its place on the canvas.
+        At(new Grid { Children = { scroller } }, x - room, y - room, w + 2 * room, h + 2 * room);
     }
 
     /// <summary>A picture of the store in <paramref name="box"/>, once it's here.</summary>
@@ -399,11 +401,12 @@ public sealed partial class ForYouView : UserControl, IInputView, IGameMenuPage
         catch (Exception ex) { CrashLog.Write("For You picture", ex); }
     }
 
-    private static Rectangle Shade(double from, double to)
+    private static Rectangle Shade(double from, double to, double? middle = null)
     {
         var b = new LinearGradientBrush { StartPoint = new(0, 0), EndPoint = new(0, 1) };
         b.GradientStops.Add(new GradientStop { Color = Color.FromArgb((byte)(from * 255), 8, 11, 16), Offset = 0 });
         b.GradientStops.Add(new GradientStop { Color = Color.FromArgb((byte)(to * 255), 8, 11, 16), Offset = 1 });
+        if (middle is { } m) b.GradientStops.Insert(1, new GradientStop { Color = Color.FromArgb((byte)(m * 255), 8, 11, 16), Offset = 0.5 });
         return new Rectangle { Fill = b, IsHitTestVisible = false };
     }
 

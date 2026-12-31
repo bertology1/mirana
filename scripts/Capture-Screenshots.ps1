@@ -421,14 +421,14 @@ Assert-Chrome '46-for-you-deals' @('Next tab', 'Home')
 Send '{DOWN}' 500
 Send '{RIGHT}' 800               # the second game on sale
 Save-Screen '46b-for-you-deals-row'
-Send '{PGDN}' 5000               # RT: Buzz (#452)
+Send 'c' 5000               # RT: Buzz (#452)
 Save-Screen '47-for-you-buzz'
 Assert-Chrome '47-for-you-buzz' @('Store page')
 Send '{RIGHT}' 300
 Send '{DOWN}' 300
 Send '{DOWN}' 800                # Most played, third
 Save-Screen '47b-for-you-buzz-list'
-Send '{PGDN}' 3500               # RT: You (#453)
+Send 'c' 3500               # RT: You (#453)
 Save-Screen '48-for-you-you'
 Assert-Chrome '48-for-you-you' @('Not for me', 'Game page')
 Send '/' 2500                    # Y (/): Not for me, the next game takes the focus
@@ -667,9 +667,9 @@ if ($process) {
     Send 'e' 3000                    # RB: Apps
     Send 'e' 4000                    # RB: For You
     Save-Screen 'store-07-for-you'
-    Send '{PGDN}' 5000               # RT: Buzz
+    Send 'c' 5000               # RT: Buzz
     Save-Screen 'store-08-for-you-buzz'
-    Send '{PGDN}' 3500               # RT: You
+    Send 'c' 3500               # RT: You
     Save-Screen 'store-09-for-you-you'
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 }
@@ -705,9 +705,9 @@ if ($scale -eq 'ok') {
         Send 'e' 2500
         Send 'e' 6000                    # For You at 16:9 and 150 %
         Save-Screen '133-for-you-150'
-        Send '{PGDN}' 5000
+        Send 'c' 5000
         Save-Screen '133b-for-you-buzz-150'
-        Send '{PGDN}' 3500
+        Send 'c' 3500
         Save-Screen '133c-for-you-you-150'
         if (-not (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) {
             Write-Warning 'Game Atlas closed while the Library was open at 150 %'
@@ -766,9 +766,9 @@ try {
         Send 'e' 2500
         Send 'e' 6000                    # For You at 16:10
         Save-Screen '134-for-you-1280'
-        Send '{PGDN}' 5000
+        Send 'c' 5000
         Save-Screen '134b-for-you-buzz-1280'
-        Send '{PGDN}' 3500
+        Send 'c' 3500
         Save-Screen '134c-for-you-you-1280'
         Send '{ESC}' 2500                # B: Home
         Send '~' 1600

@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices.WindowsRuntime;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -6,6 +7,8 @@ using Microsoft.UI.Xaml.Shapes;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.ForYou;
+using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.Graphics.Imaging;
 using Windows.UI;
 using Colors = Microsoft.UI.Colors;
 
@@ -116,13 +119,12 @@ public sealed partial class ForYouView
             if (wide > art + 1 && picture.Plain.Length > 0) _ = Picture(behind, picture.Plain, K(wide));
             if (picture.Wide.Length > 0)
             {
-                _ = Picture(titled, picture.Wide, K(art), NoName);
-                if (wide > art + 1) EdgeFade.AttachRow(middle, 0)(true, true);
+                _ = wide > art + 1 ? Faded(titled, picture.Wide, NoName) : Picture(titled, picture.Wide, K(art), NoName);
             }
             else _ = Picture(behind, picture.Plain, K(wide));
         }
         scene.Children.Add(name);
-        var shade = Shade(0, 0.82);
+        var shade = Shade(0, 0.94, 0.8); // the art can have words of its own down there
         (shade.Height, shade.VerticalAlignment) = (K(170), VerticalAlignment.Bottom);
         scene.Children.Add(shade);
 
@@ -141,9 +143,39 @@ public sealed partial class ForYouView
         At(view, Left, 136, wide, high);
         return Reach(new Spot("banner", "it", $"{words.Name}, {when}", view, paint)
         {
-            Does = words.Sale?.IsOn(now) == true ? "Open sale" : "Open deals",
+            Does = words.Button,
             Open = () => { App.Services.Sounds.Play(UiSound.Open); StoreRequested?.Invoke($"steam://openurl/{words.Url}", words.Url); },
         });
+    }
+
+    /// <summary>The sale's art with its left and right edges fading out, so it runs into the picture behind it.</summary>
+    private static async Task Faded(Border box, string path, Action loaded)
+    {
+        try
+        {
+            if (await Shop.Pictures.GetAsync(path) is not { } file) return;
+            using var stream = File.OpenRead(file).AsRandomAccessStream();
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            var (w, h) = ((int)decoder.PixelWidth, (int)decoder.PixelHeight);
+            if (w <= 0 || h <= 0 || (long)w * h > 8_000_000) return;
+            var data = await decoder.GetPixelDataAsync(BitmapPixelFormat.Bgra8, BitmapAlphaMode.Premultiplied, new BitmapTransform(), ExifOrientationMode.IgnoreExifOrientation, ColorManagementMode.DoNotColorManage);
+            var pixels = data.DetachPixelData();
+            var edge = Math.Max(1, w / 10);
+            for (var x = 0; x < edge; x++)
+            {
+                var t = (x + 0.5) / edge;
+                var on = t * t * (3 - 2 * t);
+                for (var y = 0; y < h; y++)
+                    foreach (var at in (ReadOnlySpan<int>)[(y * w + x) * 4, (y * w + w - 1 - x) * 4])
+                        for (var c = 0; c < 4; c++) pixels[at + c] = (byte)(pixels[at + c] * on);
+            }
+            var picture = new WriteableBitmap(w, h);
+            using (var to = picture.PixelBuffer.AsStream()) to.Write(pixels, 0, Math.Min(pixels.Length, w * h * 4));
+            picture.Invalidate();
+            box.Child = new Image { Source = picture, Stretch = Stretch.UniformToFill, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            loaded();
+        }
+        catch (Exception ex) { CrashLog.Write("Sale art", ex); }
     }
 
     /// <summary>A game of the wishlist: its poster with the discount on it, and both prices below.</summary>
