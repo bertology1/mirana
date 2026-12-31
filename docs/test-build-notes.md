@@ -7,6 +7,19 @@ installer's last lines ("Installed Game Atlas 0.30.x.0"). If it still says 0.29,
 
 ## New in this build (0.30)
 
+### ET. Steam installs really start (your report: still fails to install on 0.30.846)
+Game Atlas now asks the running Steam to install the game, instead of leaving a file Steam only read when it started.
+1. Open Steam and sign in, then open Game Atlas. In **Library**, a small Steam game that isn't installed, **A**, choose the drive, **A**.
+   **Check:** "Starting the download…" closes within about 30 seconds, and the bottom left says "Installing" with the game's name.
+2. Open Steam's own Downloads page. **Check:** the game is there and downloading. Let it finish. **Check:** it starts with **A**.
+3. The same with a big game (Dota 2).
+4. **Check:** it's on the drive you chose. Try the other drive or the microSD too. If Steam uses another drive, a message says which.
+5. **Check:** no install window of Steam's. Steam's main window may show for a moment; Game Atlas comes back to the front by itself.
+6. Exit Steam (its icon by the clock, Exit), then install a game. **Check:** Steam starts in the background and the download begins; this can take a minute.
+7. A game that stayed on "Preparing…" in an earlier build. **Check:** its cover no longer says it's installing, or **A** starts it again.
+8. **If it fails:** the screen now gives Steam's reason when there is one. Send that, and the lines that start with **Install** from **Settings › System › Activity log**.
+- **Note:** a game with its own licence agreement may not show it during the install. Use **Open in Steam** or Steam itself if you want to read it first.
+
 ### ES. Steam installs say what Steam is doing (your report: stuck on Preparing)
 1. **Library**, a big Steam game that isn't installed (Dota 2 is best), **A**, choose the drive, **A**. Watch the bottom left.
    **Check:** "Preparing…" is short, then **"Reserving space… · 60 GB"** (the game's own size). For a big game on a slow drive this can take several minutes.

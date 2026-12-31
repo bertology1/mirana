@@ -14,64 +14,61 @@ public class SteamInstallerTests
     }
 
     [Fact]
-    public void The_manifest_has_the_fields_Steam_needs_and_state_1026()
+    public void Steam_is_asked_with_its_own_command_and_the_librarys_number()
     {
-        var text = SteamInstaller.Manifest("1145350", "Hades II", "Hades II");
-        var state = GameAtlas.Core.Parsing.VdfNode.Parse(text)["AppState"]!;
-        Assert.Equal("1145350", state.GetString("appid"));
-        Assert.Equal("1", state.GetString("Universe"));
-        Assert.Equal("Hades II", state.GetString("name"));
-        Assert.Equal("1026", state.GetString("StateFlags"));
-        Assert.Equal("Hades II", state.GetString("installdir"));
+        Assert.Equal(["-silent", "+app_install", "570", "1"], SteamInstaller.Command("570", 1));
+        Assert.Equal(["-silent", "+app_install", "570"], SteamInstaller.Command("570", null));
+        Assert.Null(SteamInstaller.Command("570 +quit", 0)); // never anything but a number
+        Assert.Null(SteamInstaller.Command("", 0));
     }
 
     [Fact]
-    public void The_install_folder_is_Steams_own_or_a_safe_name()
+    public void A_librarys_number_is_its_key_in_steams_list()
     {
-        Assert.Equal("dota 2 beta", SteamInstaller.InstallDir("Dota 2", "dota 2 beta"));
-        Assert.Equal("STAR WARS Jedi Survivor", SteamInstaller.InstallDir("STAR WARS Jedi: Survivor™?", null).Replace("™", ""));
-        Assert.Equal("Evil", SteamInstaller.InstallDir("Evil", @"..\..\Windows")); // never a path
-        Assert.Equal("Game", SteamInstaller.InstallDir("???", null));
+        const string vdf = """
+            "libraryfolders"
+            {
+                "0" { "path" "C:\\Program Files (x86)\\Steam" }
+                "2" { "path" "D:\\SteamLibrary" }
+            }
+            """;
+        Assert.Equal(0, SteamInstaller.LibraryNumber(vdf, "c:/program files (x86)/steam", true));
+        Assert.Equal(2, SteamInstaller.LibraryNumber(vdf, @"D:\SteamLibrary\", false));
+        Assert.Null(SteamInstaller.LibraryNumber(vdf, @"E:\Gone", false)); // never another drive than the one chosen
+        Assert.Equal(0, SteamInstaller.LibraryNumber(null, @"C:\Steam", true));
+        Assert.Null(SteamInstaller.LibraryNumber(null, @"D:\SteamLibrary", false));
     }
 
     [Fact]
-    public void Writing_never_overwrites_and_only_an_untouched_manifest_is_removed()
+    public void Only_a_request_steam_never_read_is_removed()
     {
+        const string ours = "\"AppState\"\n{\n\t\"appid\"\t\t\"570\"\n\t\"Universe\"\t\t\"1\"\n\t\"name\"\t\t\"Dota 2\"\n\t\"StateFlags\"\t\t\"1026\"\n\t\"installdir\"\t\t\"dota 2 beta\"\n}\n";
         var apps = TempLibrary();
-        var written = SteamInstaller.Write(apps, "570", "Dota 2", "dota 2 beta");
-        Assert.NotNull(written);
-        Assert.Null(SteamInstaller.Write(apps, "570", "Dota 2", "dota 2 beta")); // one exists: never overwritten
-        Assert.Null(SteamInstaller.Write(apps, "../570", "x", "x"));
-        Assert.Equal(SteamInstaller.ManifestPath(apps, "570"), SteamInstaller.ExistingManifest([apps], "570"));
-        Assert.Equal(InstallPickup.Waiting, SteamInstaller.Pickup(apps, "570", written!));
-
-        // Steam rewrote it with its counts: picked up, and never removed.
-        var steam = written!.Replace("}\n", "\t\"BytesToDownload\"\t\t\"1000\"\n}\n");
-        File.WriteAllText(SteamInstaller.ManifestPath(apps, "570"), steam);
-        Assert.Equal(InstallPickup.Started, SteamInstaller.Pickup(apps, "570", written));
-        Assert.False(SteamInstaller.RemoveIfUntouched(apps, "570", written));
-        Assert.True(File.Exists(SteamInstaller.ManifestPath(apps, "570")));
-
-        // Untouched: removed.
-        File.WriteAllText(SteamInstaller.ManifestPath(apps, "570"), written);
-        Assert.True(SteamInstaller.RemoveIfUntouched(apps, "570", written));
-        Assert.False(File.Exists(SteamInstaller.ManifestPath(apps, "570")));
-
-        // The download folder appearing counts as started too.
-        Directory.CreateDirectory(Path.Combine(apps, "downloading", "570"));
-        Assert.Equal(InstallPickup.Started, SteamInstaller.Pickup(apps, "570", written));
+        var path = SteamInstaller.ManifestPath(apps, "570");
+        File.WriteAllText(path, ours.Replace("}\n", "\t\"BytesToDownload\"\t\t\"1000\"\n}\n")); // Steam's own
+        Assert.False(SteamInstaller.RemoveLeftovers([apps], "570"));
+        Assert.Equal(path, SteamInstaller.ExistingManifest([apps], "570"));
+        File.WriteAllText(path, ours.Replace("1026", "4"));
+        Assert.False(SteamInstaller.RemoveLeftovers([apps], "570"));
+        File.WriteAllText(path, ours);
+        Assert.True(SteamInstaller.RemoveLeftovers([apps], "570"));
+        Assert.Null(SteamInstaller.ExistingManifest([apps], "570"));
+        File.WriteAllText(path, ours);
+        Assert.True(SteamInstaller.RemoveLeftovers([apps, Path.Combine(apps, "gone")])); // at start: every app
+        Assert.False(File.Exists(path));
     }
 
     [Fact]
-    public void An_old_download_folder_is_not_steam_starting()
+    public void Steams_refusal_is_read_from_its_log_and_said_in_plain_words()
     {
-        // #296: a folder left from an earlier try made the dialog close at once, and Preparing never moved.
-        using var dir = new TempDir();
-        var apps = Path.Combine(dir.Path, "steamapps");
-        Directory.CreateDirectory(SteamInstaller.DownloadFolder(apps, "570"));
-        var written = SteamInstaller.Write(apps, "570", "Dota 2", "dota 2 beta")!;
-        Assert.Equal(InstallPickup.Waiting, SteamInstaller.Pickup(apps, "570", written, folderWasThere: true));
-        Assert.Equal(InstallPickup.Started, SteamInstaller.Pickup(apps, "570", written, folderWasThere: false));
+        var log = new GameAtlas.Core.Activity.SteamContentLog();
+        log.Feed("[2026-10-26 20:41:28] Failed installing AppID 570 (No subscription)\n");
+        var refused = log.Get("570", new DateTime(2026, 10, 26, 20, 41, 30))!.Refused!;
+        Assert.Equal(("The Steam account signed in doesn’t have this game.", false), SteamInstaller.Refusal(refused));
+        Assert.True(SteamInstaller.Refusal("Missing configuration").TryAgain);
+        Assert.Contains("Something else", SteamInstaller.Refusal("Something else").Reason);
+        log.Feed("[2026-10-26 20:42:00] AppID 570 App update changed : Running Update,Preallocating,\n"); // it went through after all
+        Assert.Null(log.Get("570", new DateTime(2026, 10, 26, 20, 42, 1))!.Refused);
     }
 
     [Fact]
@@ -128,7 +125,8 @@ public class SteamInstallerTests
 
         // #291: Steam didn't take it: the message with Try again, the same library, nothing else chosen.
         Assert.False(model.Retry());
-        model.Fail();
+        model.Fail("Why");
+        Assert.Equal("Why", model.Reason);
         Assert.True(model.Failed);
         Assert.False(model.Starting);
         Assert.False(model.Move(1));
@@ -165,15 +163,5 @@ public class SteamInstallerTests
         };
         Assert.Equal((150L, 360L), SteamAppInfo.Sizes(depots));
         Assert.Equal(((long?)null, (long?)null), SteamAppInfo.Sizes(new Dictionary<string, object>()));
-    }
-
-    [Fact]
-    public void HugeGamesGetLongerToBeTakenUp()
-    {
-        const long Gb = 1024L * 1024 * 1024;
-        Assert.Equal(SteamInstaller.PickupWait, SteamInstaller.PickupWaitFor(null));
-        Assert.Equal(SteamInstaller.PickupWait, SteamInstaller.PickupWaitFor(5 * Gb));
-        Assert.Equal(TimeSpan.FromSeconds(105), SteamInstaller.PickupWaitFor(100 * Gb));
-        Assert.Equal(TimeSpan.FromSeconds(180), SteamInstaller.PickupWaitFor(500 * Gb));
     }
 }

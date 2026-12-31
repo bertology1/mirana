@@ -238,7 +238,7 @@ public sealed class SteamContentLog
     public sealed record Start(long DownloadTotal, long StoreTotal, long StageTotal = 0);
 
     /// <summary>One app now. Downloaded is an estimate, null until Steam has logged a start and a rate.</summary>
-    public sealed record Live(Start? Start, SteamPhase Phase, long? Downloaded, double BytesPerSecond, string? Stopped);
+    public sealed record Live(Start? Start, SteamPhase Phase, long? Downloaded, double BytesPerSecond, string? Stopped, string? Refused = null);
 
     private sealed class App
     {
@@ -250,6 +250,7 @@ public sealed class SteamContentLog
         public bool Rated;
         public double Shown;      // never goes back while one download runs
         public string? Stopped;
+        public string? Refused;   // Steam's words when it wouldn't take an install
     }
 
     private const int FirstRead = 4 * 1024 * 1024;
@@ -261,6 +262,7 @@ public sealed class SteamContentLog
         @"^AppID (\d+) update started\s*:\s*download (\d+)/(\d+),\s*store \d+/(\d+)(?:.*?stage \d+/(\d+))?", RegexOptions.CultureInvariant);
     private static readonly Regex Changed = new(@"^AppID (\d+) (?:App )?update changed\s*:\s*(.*)$", RegexOptions.CultureInvariant);
     private static readonly Regex Canceled = new(@"^AppID (\d+) update canceled\s*:.*?\(([^)]+)\)", RegexOptions.CultureInvariant);
+    private static readonly Regex Failed = new(@"^Failed installing AppID (\d+) \(([^)]+)\)", RegexOptions.CultureInvariant);
     private static readonly Regex RateLine = new(@"^Current download rate:\s*([\d.]+) Mbps", RegexOptions.CultureInvariant);
 
     private readonly Lock _lock = new();
@@ -324,11 +326,15 @@ public sealed class SteamContentLog
             if (app.Phase == SteamPhase.Downloading && next != SteamPhase.Downloading) Count(app, at);
             else if (app.Phase != SteamPhase.Downloading) app.CountedTo = at;
             app.Phase = next;
-            if (next != SteamPhase.None) app.Stopped = null;
+            if (next != SteamPhase.None) app.Stopped = app.Refused = null;
         }
         else if (Canceled.Match(line) is { Success: true } x)
         {
             Of(x.Groups[1].Value).Stopped = Reason(x.Groups[2].Value);
+        }
+        else if (Failed.Match(line) is { Success: true } f)
+        {
+            Of(f.Groups[1].Value).Refused = f.Groups[2].Value;
         }
         else if (RateLine.Match(line) is { Success: true } r &&
                  double.TryParse(r.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var mbps))
@@ -396,7 +402,7 @@ public sealed class SteamContentLog
                 downloaded = (long)app.Shown;
             }
             var fresh = running && app.Rated && now - app.CountedTo <= RateHolds;
-            return new Live(app.Start, app.Phase, downloaded, fresh ? app.Rate : 0, app.Stopped);
+            return new Live(app.Start, app.Phase, downloaded, fresh ? app.Rate : 0, app.Stopped, app.Refused);
         }
     }
 

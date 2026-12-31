@@ -16,69 +16,89 @@ public sealed record SteamLibrary(string Root, string Drive, bool IsDefault, lon
 /// <summary>How a game fits on a library: the free space after, or why it can't go there.</summary>
 public sealed record InstallFit(bool Fits, long FreeAfter, string Line, string? Problem);
 
-/// <summary>What Steam did with a manifest Game Atlas wrote, a few seconds after.</summary>
-public enum InstallPickup { Waiting, Started }
-
 /// <summary>
-/// #281: installs a Steam game without Steam's window. Game Atlas writes a minimal <c>appmanifest_&lt;appid&gt;.acf</c>
-/// into the chosen library with StateFlags 1026 (update required + update started); Steam, running hidden, sees it and
-/// queues the download. It never overwrites a manifest, never touches Steam's passwords or tokens, and removes only a
-/// manifest it wrote that Steam hasn't touched.
+/// #281: installs a Steam game without Steam's install window, by asking the running Steam to do it with its own console
+/// command: <c>steam.exe -silent +app_install &lt;appid&gt; &lt;library number&gt;</c>. A second steam.exe hands the
+/// command to the Steam that runs and ends. Steam writes the game's manifest itself. (Until 0.30.846 Game Atlas wrote a
+/// manifest for Steam to find; Steam reads those only as it starts, so a running Steam never saw the install.)
 /// </summary>
 public static class SteamInstaller
 {
     public const int StateFlags = 1026;
 
-    /// <summary>#291: how long to watch for Steam to take a manifest, and how many times to write it (once, then one retry).</summary>
+    /// <summary>#291: how long to watch for Steam to take an install or update, and how many times to ask (once, then one retry).</summary>
     public static readonly TimeSpan PickupWait = TimeSpan.FromSeconds(30);
     public const int Attempts = 2;
 
     /// <summary>
-    /// How long to watch for Steam to take an install of this size. A huge game takes Steam longer: it checks the
-    /// drive and sets aside the space before it touches the manifest or the download folder, so 30 s gave up on it
-    /// (and removed the manifest) while Steam was still getting ready. 30 s, plus 15 s for every 20 GB, at most 3 min.
+    /// The arguments for steam.exe, or null for an app id that isn't a number. Without a library number Steam goes on with
+    /// an install it already has, or uses its own default library.
     /// </summary>
-    public static TimeSpan PickupWaitFor(long? bytes)
+    public static IReadOnlyList<string>? Command(string appId, int? library)
     {
-        if (bytes is not { } b || b <= 0) return PickupWait;
-        var extra = Math.Min(150, b / (20L * 1024 * 1024 * 1024) * 15);
-        return PickupWait + TimeSpan.FromSeconds(extra);
-    }
-
-    /// <summary>The manifest Game Atlas writes: the fewest fields Steam needs to queue the install.</summary>
-    public static string Manifest(string appId, string name, string installDir)
-    {
-        static string Q(string s) => s.Replace("\\", "\\\\").Replace("\"", "\\\"");
-        var sb = new StringBuilder();
-        sb.Append("\"AppState\"\n{\n");
-        sb.Append($"\t\"appid\"\t\t\"{Q(appId)}\"\n");
-        sb.Append("\t\"Universe\"\t\t\"1\"\n");
-        sb.Append($"\t\"name\"\t\t\"{Q(name)}\"\n");
-        sb.Append($"\t\"StateFlags\"\t\t\"{StateFlags.ToString(CultureInfo.InvariantCulture)}\"\n");
-        sb.Append($"\t\"installdir\"\t\t\"{Q(installDir)}\"\n");
-        sb.Append("}\n");
-        return sb.ToString();
+        if (!uint.TryParse(appId, NumberStyles.None, CultureInfo.InvariantCulture, out var id) || id == 0) return null;
+        var args = new List<string> { "-silent", "+app_install", id.ToString(CultureInfo.InvariantCulture) };
+        if (library is { } n) args.Add(n.ToString(CultureInfo.InvariantCulture));
+        return args;
     }
 
     /// <summary>
-    /// The folder name under steamapps\common: Steam's own (from its app info) when known, else the game's name with
-    /// the characters Windows doesn't allow in a folder name taken out.
+    /// Steam's number for a library: its key in libraryfolders.vdf ("0" is Steam's own folder). Null when Steam doesn't
+    /// list it, so an install never goes to a drive the player didn't choose.
     /// </summary>
-    public static string InstallDir(string name, string? fromSteam)
+    public static int? LibraryNumber(string? libraryFoldersVdf, string root, bool isDefault)
     {
-        if (!string.IsNullOrWhiteSpace(fromSteam) && IsSafeFolder(fromSteam)) return fromSteam.Trim();
-        var bad = new HashSet<char>(Path.GetInvalidFileNameChars().Concat(['<', '>', ':', '"', '/', '\\', '|', '?', '*']));
-        var clean = new string(name.Where(c => !bad.Contains(c) && !char.IsControl(c)).ToArray()).Trim().TrimEnd('.');
-        return clean.Length > 0 ? clean : "Game";
+        static string Key(string path) => path.Replace('/', '\\').TrimEnd('\\');
+        foreach (var (key, node) in (libraryFoldersVdf is null ? null : VdfNode.Parse(libraryFoldersVdf)["libraryfolders"])?.Children ?? [])
+        {
+            if (!int.TryParse(key, NumberStyles.None, CultureInfo.InvariantCulture, out var n)) continue;
+            if ((node.Value ?? node.GetString("path")) is { } path && Key(path).Equals(Key(root), StringComparison.OrdinalIgnoreCase)) return n;
+        }
+        return isDefault ? 0 : null;
     }
 
-    /// <summary>A single folder name: no path separators, no "..", nothing Windows refuses.</summary>
-    public static bool IsSafeFolder(string name)
+    /// <summary>
+    /// A manifest an earlier Game Atlas wrote that Steam never read: exactly its five fields. It makes a game look as if
+    /// it's installing for ever, so it's removed before asking Steam.
+    /// </summary>
+    public static bool IsLeftover(string manifest)
     {
-        var n = name.Trim();
-        if (n.Length == 0 || n is "." or ".." || n.EndsWith('.')) return false;
-        return n.IndexOfAny(['<', '>', ':', '"', '/', '\\', '|', '?', '*']) < 0 && !n.Any(char.IsControl);
+        if (VdfNode.Parse(manifest)["AppState"] is not { } state) return false;
+        string[] ours = ["appid", "Universe", "name", "StateFlags", "installdir"];
+        return state.GetString("StateFlags") == StateFlags.ToString(CultureInfo.InvariantCulture)
+            && state.Children.Select(c => c.Key).ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(ours);
     }
+
+    /// <summary>Removes such manifests of this app, or of every app; true when there was one.</summary>
+    public static bool RemoveLeftovers(IEnumerable<string> steamappsFolders, string? appId = null)
+    {
+        var removed = false;
+        foreach (var folder in steamappsFolders)
+        {
+            string[] paths;
+            try { paths = Directory.GetFiles(folder, $"appmanifest_{appId ?? "*"}.acf"); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { continue; }
+            foreach (var path in paths)
+            {
+                try
+                {
+                    if (!IsLeftover(File.ReadAllText(path))) continue;
+                    File.Delete(path);
+                    removed = true;
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+            }
+        }
+        return removed;
+    }
+
+    /// <summary>What Steam says when it won't install, in plain words, and whether asking again can help.</summary>
+    public static (string Reason, bool TryAgain) Refusal(string steam) =>
+        steam.Contains("subscription", StringComparison.OrdinalIgnoreCase) || steam.Contains("license", StringComparison.OrdinalIgnoreCase)
+            ? ("The Steam account signed in doesn’t have this game.", false)
+        : steam.Contains("disk space", StringComparison.OrdinalIgnoreCase) ? ("There isn’t enough space on the drive.", false)
+        : steam.Contains("configuration", StringComparison.OrdinalIgnoreCase) ? ("Steam doesn’t have this game’s details yet. Try again in a minute.", true)
+        : ($"Steam’s reason: {steam}.", true);
 
     /// <summary>The manifest's path in a library's steamapps folder.</summary>
     public static string ManifestPath(string steamapps, string appId) => Path.Combine(steamapps, $"appmanifest_{appId}.acf");
@@ -86,41 +106,6 @@ public static class SteamInstaller
     /// <summary>The library that already has a manifest for this app (installed or mid-install), or null.</summary>
     public static string? ExistingManifest(IEnumerable<string> steamappsFolders, string appId) =>
         steamappsFolders.Select(f => ManifestPath(f, appId)).FirstOrDefault(File.Exists);
-
-    /// <summary>
-    /// Writes the manifest, never over an existing one (CreateNew). Null when one appeared meanwhile or the folder
-    /// can't be written; otherwise the text written, to tell later whether Steam has picked it up.
-    /// </summary>
-    public static string? Write(string steamapps, string appId, string name, string installDir)
-    {
-        if (!uint.TryParse(appId, NumberStyles.None, CultureInfo.InvariantCulture, out _)) return null;
-        var text = Manifest(appId, name, installDir);
-        try
-        {
-            Directory.CreateDirectory(steamapps);
-            using var stream = new FileStream(ManifestPath(steamapps, appId), FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-            var bytes = new UTF8Encoding(false).GetBytes(text);
-            stream.Write(bytes);
-            return text;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
-    }
-
-    /// <summary>
-    /// Whether Steam has taken the install: it rewrote the manifest (more fields, a byte count or other StateFlags), or
-    /// the game's download folder appeared. #296: a download folder that was already there before Game Atlas wrote the
-    /// manifest (left from an earlier try) isn't evidence, and a manifest that can't be read for a moment is still
-    /// waiting, not started.
-    /// </summary>
-    public static InstallPickup Pickup(string steamapps, string appId, string written, bool folderWasThere = false)
-    {
-        if (!folderWasThere && Directory.Exists(DownloadFolder(steamapps, appId))) return InstallPickup.Started;
-        string now;
-        try { now = File.ReadAllText(ManifestPath(steamapps, appId)); }
-        catch (FileNotFoundException) { return InstallPickup.Waiting; }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return InstallPickup.Waiting; } // look again
-        return Touched(now, written) ? InstallPickup.Started : InstallPickup.Waiting;
-    }
 
     public static string DownloadFolder(string steamapps, string appId) => Path.Combine(steamapps, "downloading", appId);
 
@@ -144,35 +129,6 @@ public static class SteamInstaller
         if (VdfNode.Parse(manifest)["AppState"] is not { } state) return "unreadable manifest";
         string F(string key) => state.GetString(key) ?? "-";
         return $"StateFlags {F("StateFlags")} · downloaded {F("BytesDownloaded")} of {F("BytesToDownload")} · staged {F("BytesStaged")} of {F("BytesToStage")} · {state.Children.Count()} fields";
-    }
-
-    /// <summary>True when the manifest isn't the one Game Atlas wrote any more.</summary>
-    public static bool Touched(string now, string written)
-    {
-        if (Normal(now) == Normal(written)) return false;
-        var state = VdfNode.Parse(now)["AppState"];
-        if (state is null) return true;
-        _ = long.TryParse(state.GetString("BytesToDownload"), out var toDownload);
-        _ = int.TryParse(state.GetString("StateFlags"), out var flags);
-        return toDownload > 0 || flags != StateFlags || state.Children.Count() > 6;
-    }
-
-    private static string Normal(string s) => s.Replace("\r\n", "\n").Trim();
-
-    /// <summary>
-    /// Removes the manifest only if it's still exactly what Game Atlas wrote (Steam never touched it). True when it's gone.
-    /// </summary>
-    public static bool RemoveIfUntouched(string steamapps, string appId, string written)
-    {
-        var path = ManifestPath(steamapps, appId);
-        try
-        {
-            if (!File.Exists(path)) return true;
-            if (Touched(File.ReadAllText(path), written)) return false;
-            File.Delete(path);
-            return true;
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>
@@ -233,14 +189,18 @@ public sealed class SteamInstallModel(string title, string appId, long? download
     /// <summary>#291: Steam didn't start the download (Try again, or Open in Steam if the player chooses it).</summary>
     public bool Failed { get; private set; }
 
-    /// <summary>Steam didn't take it: the screen shows the message and Try again.</summary>
-    public void Fail() { Starting = false; Failed = true; }
+    /// <summary>Why, when Steam said so.</summary>
+    public string? Reason { get; private set; }
+
+    /// <summary>Steam didn't take it: the screen shows the message, with Steam's reason if there is one, and Try again.</summary>
+    public void Fail(string? reason = null) { Starting = false; Failed = true; Reason = reason; }
 
     /// <summary>Try again: back to "Starting the download…" with the same library. False unless it had failed.</summary>
     public bool Retry()
     {
         if (!Failed) return false;
         Failed = false;
+        Reason = null;
         Starting = true;
         return true;
     }

@@ -35,7 +35,7 @@ public sealed partial class SteamInstallView : UserControl
     /// <summary>B while starting: the screen hides, the install carries on.</summary>
     public event Action? Hidden;
 
-    /// <summary>#291: A on "Steam didn't start the download": write the manifest again.</summary>
+    /// <summary>#291: A on "Steam didn't start the download": ask Steam again.</summary>
     public event Action<Game, SteamInstallModel>? RetryRequested;
 
     /// <summary>#291: X on that message: the player chose Steam's own install window.</summary>
@@ -68,14 +68,14 @@ public sealed partial class SteamInstallView : UserControl
     /// #291: Steam didn't start the download. The screen shows the message (opening again if it was hidden), with
     /// A Try again, X Open in Steam and B Close. Steam's window never opens unless the player presses X.
     /// </summary>
-    public void ShowFailed(Game game, SteamInstallModel model)
+    public void ShowFailed(Game game, SteamInstallModel model, string? reason = null)
     {
         _answer?.TrySetResult(null);
         _answer = null;
         if (_game != game) { _art = null; _ = LoadArtAsync(game); }
         _game = game;
         _model = model;
-        model.Fail();
+        model.Fail(reason);
         _chrome.Show();
         Render();
         TypeScale.Sync(this, force: true);
@@ -195,9 +195,10 @@ public sealed partial class SteamInstallView : UserControl
             failed.Children.Add(new FontIcon { Glyph = "\uE7BA", FontSize = 32, Foreground = new SolidColorBrush(Amber), VerticalAlignment = VerticalAlignment.Center });
             var lines = new StackPanel { Spacing = 4, VerticalAlignment = VerticalAlignment.Center };
             lines.Children.Add(Words("Steam didn’t start the download", 22, Text));
-            lines.Children.Add(Words("Nothing was installed. Try again, or open the game in Steam.", 18, Text2));
+            var why = m.Reason ?? "Nothing was installed. Try again, or open the game in Steam.";
+            lines.Children.Add(Words(why, 18, Text2));
             failed.Children.Add(lines);
-            AutomationProperties.SetName(failed, "Steam didn't start the download. Nothing was installed. Try again, or open the game in Steam.");
+            AutomationProperties.SetName(failed, $"Steam didn't start the download. {why}");
             AutomationProperties.SetLiveSetting(failed, Microsoft.UI.Xaml.Automation.Peers.AutomationLiveSetting.Assertive);
             body.Children.Add(failed);
             body.Children.Add(Hints(("A", GreenA, "Try again"), ("X", BlueX, "Open in Steam"), ("B", RedB, "Close")));

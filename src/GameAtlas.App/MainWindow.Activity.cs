@@ -37,6 +37,8 @@ public sealed partial class MainWindow
         {
             _steamRoot = await Task.Run(() => new SteamScanner(Registries.Default).FindSteamRoot());
             _steamFolders = _steamRoot is { } root ? await Task.Run(() => SteamDownloads.Folders(root)) : [];
+            // A game an earlier version asked for that Steam never read would look as if it's installing for ever.
+            if (await Task.Run(() => SteamInstaller.RemoveLeftovers(_steamFolders))) CrashLog.Note("Install", "Removed a request Steam never read, from an earlier version");
         }
         catch (Exception ex) { CrashLog.Write("Activity", ex); }
         _activityTimer = _dispatcher.CreateTimer();

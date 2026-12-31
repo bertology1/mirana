@@ -11,11 +11,11 @@ using Microsoft.UI.Xaml;
 namespace GameAtlas.App;
 
 /// <summary>
-/// #281: installing a Steam game without Steam's window. Game Atlas's install screen picks the library; Game Atlas
-/// writes a minimal app manifest there and Steam, running hidden, queues the download. Steam is started hidden when it
-/// isn't running and is never closed or restarted (#271). #291: if Steam hasn't taken the install after 30 s, the manifest
-/// Game Atlas wrote is removed (only if Steam never touched it) and written once more; if Steam still doesn't take it,
-/// Game Atlas says so, with Try again. Steam's own install window opens only when the player chooses Open in Steam.
+/// #281: installing a Steam game without Steam's install window. Game Atlas's install screen picks the library, and Steam,
+/// running hidden, is asked to install it there (see <see cref="SteamInstaller"/>). Steam is started hidden when it isn't
+/// running and is never closed or restarted (#271). #291: if Steam hasn't taken the install after 30 s it's asked once
+/// more; if it still doesn't, Game Atlas says so, with Steam's reason when it gives one, and Try again. Steam's own
+/// install window opens only when the player chooses Open in Steam.
 /// </summary>
 public sealed partial class MainWindow
 {
@@ -48,11 +48,16 @@ public sealed partial class MainWindow
         }
 
         var folders = await Task.Run(() => SteamDownloads.Folders(root));
-        if (SteamInstaller.ExistingManifest(folders, appId) is not null)
+        if (await Task.Run(() => SteamInstaller.RemoveLeftovers(folders, appId)))
+            CrashLog.Note("Install", $"{game.Title}: removed a request Steam never read, from an earlier version");
+        if (SteamInstaller.ExistingManifest(folders, appId) is { } existing)
         {
-            // Already installed or mid-install: never overwritten; its progress shows in the bottom bar.
+            // Already installed or mid-install: its progress shows in the bottom bar. Steam is asked to go on with it, in
+            // case it's waiting or paused.
             ShowToast($"{game.Title} is already installing", StoreId.Steam);
+            if (running) AskSteam(game, root, null);
             StartActivityPolling();
+            _ = WatchDownloadAsync(game, root, Path.GetDirectoryName(existing)!, appId, await Task.Run(() => FolderBytes(game, Path.GetDirectoryName(existing)!, appId)) ?? 0);
             return;
         }
 
@@ -73,7 +78,7 @@ public sealed partial class MainWindow
         var model = new SteamInstallModel(game.Title, appId, info?.DownloadBytes, info?.DiskBytes, libraries);
         var library = await SteamInstall.AskAsync(game, model);
         if (library is null) { Shell.Focus(FocusState.Programmatic); return; }
-        await StartSteamInstallAsync(game, root, library, SteamInstaller.InstallDir(game.Title, info?.InstallDir), model);
+        await StartSteamInstallAsync(game, root, library, model);
     }
 
     /// <summary>A library's drive: "Internal SSD (C:)" with its size and free space; null when it isn't there now.</summary>
@@ -93,69 +98,121 @@ public sealed partial class MainWindow
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
     }
 
-    private async Task StartSteamInstallAsync(Game game, string root, SteamLibrary library, string installDir, SteamInstallModel model)
+    /// <summary>
+    /// Hands Steam the install (see <see cref="SteamInstaller.Command"/>). Steam can bring its main window up as it takes a
+    /// command, whatever -silent says, so Game Atlas comes back in front if it had the front. False when it couldn't be asked.
+    /// </summary>
+    private bool AskSteam(Game game, string root, int? library)
     {
-        var appId = game.StoreGameId!;
-        _steamRetry = (root, library, installDir);
-        SteamDownloads.Waiting.TryRemove(appId, out _);
-        await Task.Run(() => _steamLog.Read(root)); // up to now, so an earlier try's lines are left behind
-        _steamLog.Forget(appId);
+        var exe = Path.Combine(root, "steam.exe");
+        if (SteamInstaller.Command(game.StoreGameId, library) is not { } args || !File.Exists(exe)) return false;
         try
         {
-            // #296: Steam reads new manifests most reliably as it starts, so when it isn't running the manifest is
-            // written first and Steam started (hidden) after.
-            var startSteam = !GameUninstaller.SteamRunning();
-            var wait = SteamInstaller.PickupWaitFor(model.NeedBytes);
-            // #291: watched for up to 30 s, then written once more. Steam's own install window is never opened from
-            // here: only if the player chooses Open in Steam.
-            for (var attempt = 1; attempt <= SteamInstaller.Attempts; attempt++)
+            var start = new System.Diagnostics.ProcessStartInfo(exe)
             {
-                // #296: a download folder left from an earlier try says nothing about this one.
-                var folderWasThere = Directory.Exists(SteamInstaller.DownloadFolder(library.Steamapps, appId));
-                var before = folderWasThere ? await Task.Run(() => FolderBytes(game, library.Steamapps, appId)) ?? 0 : 0;
-                var written = await Task.Run(() => SteamInstaller.Write(library.Steamapps, appId, game.Title, installDir));
-                if (written is null)
+                UseShellExecute = false, WorkingDirectory = root, WindowStyle = System.Diagnostics.ProcessWindowStyle.Minimized,
+            };
+            foreach (var a in args) start.ArgumentList.Add(a);
+            using var _ = System.Diagnostics.Process.Start(start);
+        }
+        catch (Exception ex) { CrashLog.Write("Install", ex); return false; }
+        CrashLog.Note("Install", $"{game.Title}: asked Steam ({string.Join(' ', args)})");
+        if (_windowActive) _ = StayInFrontOfSteamAsync();
+        return true;
+    }
+
+    /// <summary>For 8 s after asking Steam: when Steam takes the front, Game Atlas takes it back. No other app is touched.</summary>
+    private async Task StayInFrontOfSteamAsync()
+    {
+        for (var i = 0; i < 32; i++)
+        {
+            await Task.Delay(250);
+            var front = GetForegroundWindow();
+            if (front == _hwnd || ProcessTools.NameOf(front) is not { } name || !name.StartsWith("steam", StringComparison.OrdinalIgnoreCase)) continue;
+            CrashLog.Note("Install", $"{name} came to the front; Game Atlas takes it back");
+            BringToFront();
+        }
+    }
+
+    private async Task StartSteamInstallAsync(Game game, string root, SteamLibrary library, SteamInstallModel model)
+    {
+        var appId = game.StoreGameId!;
+        _steamRetry = (root, library);
+        SteamDownloads.Waiting.TryRemove(appId, out _);
+        string? reason = null;
+        try
+        {
+            var before = await Task.Run(() => FolderBytes(game, library.Steamapps, appId)) ?? 0; // #296: left from an earlier try
+            if (!GameUninstaller.SteamRunning())
+            {
+                if (!await StartSteamHiddenAsync(root))
                 {
-                    var existing = SteamInstaller.ExistingManifest([library.Steamapps], appId) is not null;
-                    CrashLog.Note("Install", $"{game.Title}: manifest not written ({(existing ? "one exists" : "folder not writable")})");
-                    if (existing) { SteamInstall.Close(); StartActivityPolling(); _ = WatchDownloadAsync(game, root, library.Steamapps, appId, before); return; }
-                    break;
-                }
-                CrashLog.Note("Install", $"{game.Title}: manifest written to {library.Root} (try {attempt} of {SteamInstaller.Attempts}; Steam {(startSteam ? "not running" : "running")}{(folderWasThere ? "; an old download folder is there" : "")})");
-                if (startSteam && attempt == 1 && !await StartSteamHiddenAsync(root))
-                {
-                    await Task.Run(() => SteamInstaller.RemoveIfUntouched(library.Steamapps, appId, written));
                     SteamInstall.Close();
                     CrashLog.Note("Install", $"{game.Title}: Steam didn't sign in");
                     ShowToast(new Toast("Sign in to Steam to install", ToastKind.Attention, Store: StoreId.Steam, HasAction: true), ShowSteam);
                     return;
                 }
-                StartActivityPolling();
+                await Task.Delay(3000); // just signed in: it still reads the account's games
+            }
+            var number = await Task.Run(() => LibraryNumber(root, library));
+            if (number is null) reason = "Steam doesn’t list this drive as a library any more.";
+            // #291: watched for up to 30 s, then asked once more. Steam's own install window is never opened from here:
+            // only if the player chooses Open in Steam.
+            for (var attempt = 1; number is not null && attempt <= SteamInstaller.Attempts; attempt++)
+            {
+                await Task.Run(() => _steamLog.Read(root)); // up to now, so an earlier try's lines are left behind
+                _steamLog.Forget(appId);
+                if (!AskSteam(game, root, number)) break;
 
-                // Steam takes it when it rewrites the manifest or starts the download folder (usually 2–5 s).
-                var until = DateTime.UtcNow + wait;
-                while (DateTime.UtcNow < until)
+                // Steam takes it when it writes the game's manifest (usually 2–5 s), or its log says it's at work on it.
+                string? refused = null;
+                var until = DateTime.UtcNow + SteamInstaller.PickupWait;
+                while (DateTime.UtcNow < until && refused is null)
                 {
                     await Task.Delay(500);
-                    if (await Task.Run(() => SteamInstaller.Pickup(library.Steamapps, appId, written, folderWasThere)) == InstallPickup.Started)
+                    var (manifest, log) = await Task.Run(() =>
                     {
-                        CrashLog.Note("Install", $"{game.Title}: Steam took the install ({await Task.Run(() => ManifestState(library.Steamapps, appId))})");
-                        SteamInstall.Close();
-                        Shell.Focus(FocusState.Programmatic);
-                        StartActivityPolling();
-                        if (!_syncing) _ = SyncAsync(announce: false); // the tile shows as installing
-                        _ = WatchDownloadAsync(game, root, library.Steamapps, appId, before);
-                        return;
+                        _steamLog.Read(root);
+                        return (SteamInstaller.ExistingManifest(SteamDownloads.Folders(root), appId), _steamLog.Get(appId, DateTime.Now));
+                    });
+                    refused = log?.Refused;
+                    if (manifest is null && log is null or { Phase: SteamPhase.None }) continue;
+                    var steamapps = manifest is null ? library.Steamapps : Path.GetDirectoryName(manifest)!;
+                    CrashLog.Note("Install", $"{game.Title}: Steam took the install ({await Task.Run(() => ManifestState(steamapps, appId))}; library {number})");
+                    SteamInstall.Close();
+                    Shell.Focus(FocusState.Programmatic);
+                    if (!Path.GetFullPath(steamapps).Equals(Path.GetFullPath(library.Steamapps), StringComparison.OrdinalIgnoreCase))
+                    {
+                        // Never silently on a drive the player didn't choose.
+                        CrashLog.Note("Install", $"{game.Title}: Steam used another library than {number}");
+                        ShowToast(new Toast($"Steam is installing it on {Path.GetPathRoot(steamapps)?.TrimEnd('\\')} instead", ToastKind.Attention, Detail: game.Title, Store: StoreId.Steam, HasAction: true),
+                            ShowSteamDownloads);
                     }
+                    StartActivityPolling();
+                    if (!_syncing) _ = SyncAsync(announce: false); // the tile shows as installing
+                    _ = WatchDownloadAsync(game, root, steamapps, appId, before);
+                    return;
                 }
-                var removed = await Task.Run(() => SteamInstaller.RemoveIfUntouched(library.Steamapps, appId, written));
-                CrashLog.Note("Install", $"{game.Title}: Steam didn't pick it up in {wait.TotalSeconds:0} s; manifest {(removed ? "removed" : "kept (Steam changed it)")}");
-                if (!removed) { SteamInstall.Close(); StartActivityPolling(); _ = WatchDownloadAsync(game, root, library.Steamapps, appId, before); return; } // Steam has it after all
-                if (attempt < SteamInstaller.Attempts) await Task.Delay(1000);
+                CrashLog.Note("Install", $"{game.Title}: {(refused is null ? $"Steam didn't take it in {SteamInstaller.PickupWait.TotalSeconds:0} s" : $"Steam refused it: {refused}")} (try {attempt} of {SteamInstaller.Attempts})");
+                reason = null;
+                if (refused is not null)
+                {
+                    (reason, var again) = SteamInstaller.Refusal(refused);
+                    if (!again) break;
+                }
+                if (attempt < SteamInstaller.Attempts) await Task.Delay(refused is null ? 1000 : 10_000); // time for Steam to fetch the details
             }
         }
         catch (Exception ex) { CrashLog.Write("Install", ex); }
-        InstallFailed(game, model);
+        InstallFailed(game, model, reason);
+    }
+
+    private static int? LibraryNumber(string root, SteamLibrary library)
+    {
+        string? vdf = null;
+        try { vdf = File.ReadAllText(Path.Combine(root, "steamapps", "libraryfolders.vdf")); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        return SteamInstaller.LibraryNumber(vdf, library.Root, library.IsDefault);
     }
 
     /// <summary>Starts Steam hidden (-silent: no window over Game Atlas) and gives it up to a minute to sign in.</summary>
@@ -241,26 +298,26 @@ public sealed partial class MainWindow
     }
 
     /// <summary>#291: "Steam didn't start the download", with Try again; Steam's window only if the player picks it.</summary>
-    private void InstallFailed(Game game, SteamInstallModel model)
+    private void InstallFailed(Game game, SteamInstallModel model, string? reason)
     {
         CrashLog.Note("Install", $"{game.Title}: Steam didn't start the download; Try again shown");
         if (!_windowActive)
         {
             // Never over a game or another app: a toast that opens the message when the player holds View.
             ShowToast(new Toast("Steam didn’t start the download", ToastKind.Attention, Detail: game.Title, Store: StoreId.Steam, HasAction: true),
-                () => SteamInstall.ShowFailed(game, model));
+                () => SteamInstall.ShowFailed(game, model, reason));
             return;
         }
-        SteamInstall.ShowFailed(game, model);
+        SteamInstall.ShowFailed(game, model, reason);
     }
 
-    private (string Root, SteamLibrary Library, string InstallDir)? _steamRetry;
+    private (string Root, SteamLibrary Library)? _steamRetry;
 
     private void OnSteamInstallRetry(Game game, SteamInstallModel model)
     {
         if (_steamRetry is not { } r) { SteamInstall.Close(); return; }
         CrashLog.Note("Install", $"{game.Title}: Try again");
-        _ = StartSteamInstallAsync(game, r.Root, r.Library, r.InstallDir, model);
+        _ = StartSteamInstallAsync(game, r.Root, r.Library, model);
     }
 
     /// <summary>The store's own installer (#27): steam://install for Steam, the store's page for the others.</summary>
