@@ -149,11 +149,8 @@ public sealed partial class SettingsView
     private FrameworkElement PictureFrom()
     {
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        if (_profile?.ImagePath is null)
-        {
-            line.Children.Add(Text("No Steam or Windows picture found, so the standard user image is shown", 16, Muted));
-            return line;
-        }
+        // Not in the line: there it would be cut off on a narrow screen instead of going on under it.
+        if (_profile?.ImagePath is null) return Text("No Steam or Windows picture found, so the standard user image is shown", 16, Muted);
         line.Children.Add(Text("Picture from:", 16, Muted));
         switch (_profile?.ImagePath is null ? null : _profile.Source)
         {

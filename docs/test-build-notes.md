@@ -220,7 +220,7 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 
 ### EJ. Deals (#451)
 Needs a public Steam wishlist (Steam › your profile › Edit profile › Privacy: Game details public).
-1. **Deals**, half a minute after starting. **Check:** a large banner with the sale that is on and the days left, or the next one with its dates. **A** opens Steam on it.
+1. **Deals**, half a minute after starting. **Check:** a large banner with the sale that is on and the days left, or the next one with its dates. Only our own line shows at its bottom, with none of the art's words behind it. **A** opens Steam on it.
 2. Below: games on your wishlist that are on sale, the biggest discount first, with both prices in your currency. **A** opens the store page in Steam.
 3. On the right: **Coming up**, the next sales with their dates. **Check:** the focus never goes there.
 4. A private or empty wishlist. **Check:** a line says so in place of the row.

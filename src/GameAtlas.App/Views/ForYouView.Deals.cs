@@ -124,7 +124,7 @@ public sealed partial class ForYouView
             else _ = Picture(behind, picture.Plain, K(wide));
         }
         scene.Children.Add(name);
-        var shade = Shade(0, 0.97, 0.9); // the art can have words of its own down there
+        var shade = Shade(0, 1, 0.97); // the art can have words of its own down there, and none may show
         (shade.Height, shade.VerticalAlignment) = (K(170), VerticalAlignment.Bottom);
         scene.Children.Add(shade);
 
