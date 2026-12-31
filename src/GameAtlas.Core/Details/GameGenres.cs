@@ -41,6 +41,16 @@ public static class GameGenres
     public static IReadOnlyList<int> FromXbox(IEnumerable<string> categories) =>
         categories.SelectMany(c => XboxCategories.GetValueOrDefault(c.Trim().Replace(" and ", " & ")) ?? []).Distinct().ToList();
 
+    /// <summary>
+    /// #475: the genres to show as icons, at most three, none twice: Action RPG and Action Roguelike have the icon of RPG and Roguelike. Without tags, the
+    /// genre's name if it's one of these.
+    /// </summary>
+    public static IReadOnlyList<int> Icons(IReadOnlyList<int> genres, string? name = null)
+    {
+        if (genres.Count == 0) genres = Names.Where(n => n.Value.Equals(name?.Trim(), StringComparison.OrdinalIgnoreCase)).Select(n => n.Key).ToList();
+        return genres.Where(Names.ContainsKey).DistinctBy(g => g switch { ActionRpg => Rpg, ActionRoguelike => Roguelike, _ => g }).Take(3).ToList();
+    }
+
     /// <summary>The genres among a game's tags, in the store's order.</summary>
     public static IReadOnlyList<int> Of(IReadOnlyList<int>? tags) => tags?.Where(Names.ContainsKey).ToList() ?? [];
 }

@@ -158,15 +158,32 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 1. **Settings › System › About Game Atlas › Privacy.** **Check:** one entry per service (Steam, Microsoft, Wikipedia and Wikidata, GitHub), each with what is sent. Steam's names your public
    account number, for achievements and the profile picture. **Up/Down** scroll to the end.
 
-### EE. Stage Left fills the sidebar's height (#469, and your report on 836)
-1. **Settings › Appearance › Home layout › Stage Left**, with the tile size you use. Go Home. **Check:** the logo starts level with the sidebar's top and the 7-day chart ends level with its
-   bottom. The covers start just under the clock and end level with the sidebar's bottom.
-2. **Check:** the logo is as wide as the text under it (a tall or square logo stops at its height), and the genre, the description, the update, the achievements and the chart have clear
-   space between them.
-3. Tile size **Large**, **Medium** and **Small**. **Check:** two, three and four rows of whole covers, and the details always fill what's left beside them. With more games a next row shows faintly
-   at the bottom. **Down** through the grid and back up. **Check:** the white ring is never cut off. Also with **Text size** at the largest, and on a TV if you can.
-4. **Settings › Appearance › Hidden games**: hide games until one row is left (show them again after). **Check:** the row stays on the same middle line; the details keep their full height.
-5. The other Home layouts, the **Library**, **Apps** and **For You**. **Check:** they start a little higher than before, and nothing is cut off at the top or the bottom.
+### EE. Stage Left from the sidebar's top to its bottom (#469, and your report on 836)
+1. **Settings › Appearance › Home layout › Stage Left**, with the tile size you use. Go Home. **Check:** the logo, the first row of covers and the sidebar start at the same height, and the
+   letters under the 7-day chart, the last whole row and the sidebar end at the same height.
+2. Tile size **Large**, **Medium** and **Small**. **Check:** two, three and four rows of whole covers, and the details fill what's left beside them. With more games a next row shows faintly
+   at the bottom. **Down** through the grid and back up. **Check:** the white ring and its glow are never cut off. **Left** from the first column opens the sidebar.
+3. **Settings › Appearance › Hidden games**: hide games until one row is left (show them again after). **Check:** the row stays at the top, at the left and at the same size.
+
+### EP. Stage Left's information: one size, one gap, genre icons (#475)
+1. Home, **Stage Left**: go through a few games, with a wide logo, a tall logo and no logo. **Check:** the space between the logo, the play time and genres, the description, the update, the
+   achievements and **Last 7 days** is the same everywhere, and all the text has the same size (only a name shown instead of a logo is bigger).
+2. **Check:** the genres are up to three icons, the same ones as in the Library, after a clock and the hours. No icon shows twice. Tell me if an icon isn't clear without its name.
+3. **Text size** at the largest. **Check:** the space stays the same, the chart gets lower and the description shorter, and nothing overlaps.
+4. The other Home layouts. **Check:** they look as before: the genre with its name.
+
+### EQ. Wi-Fi, battery and the time in the sidebar (#473)
+1. Home, Library, Apps, For You and Settings. **Check:** above Settings in the sidebar are the network, the battery with its percentage and the time, always in the same place, and nothing is at
+   the top right any more.
+2. **Left** into the sidebar, then **Down** to the end and **Up** again. **Check:** the white ring goes from the last page straight to **Settings**.
+3. Plug the charger in and out. **Check:** the battery changes. In Windows' settings, switch between 12 and 24 hours and start Game Atlas again. **Check:** AM or PM is under the time, or gone.
+4. **Text size** at the largest. **Check:** it doesn't touch the pages or Settings.
+5. Open **Battery details** (For You › You › the device's card) or hold **View + Menu** in a game. **Check:** the battery and the time are still there.
+
+### ER. Your Steam picture first (#474)
+1. With Steam signed in, open Game Atlas. **Check:** the picture in the sidebar is your Steam picture.
+2. **Settings › Accounts & profile › Profile picture**. **Check:** on **Automatic** the line says Steam, then Windows. **Right** to **Windows account**: the sidebar changes and keeps it after a
+   restart. Put it back on **Automatic**.
 
 ### EO. The glow around the selected cover
 1. **Library**, any layout of **Home**, and **For You › You**: move through the covers. **Check:** the soft glow in your accent colour is the same on all four sides of the white ring, never

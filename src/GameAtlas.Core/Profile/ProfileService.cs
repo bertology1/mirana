@@ -10,7 +10,7 @@ public enum ProfileSource { Windows, Steam, Custom, Xbox, Gog, Epic }
 
 public sealed record ProfileSettings
 {
-    /// <summary>Null: the default order (Windows → Steam → the standard blank user image).</summary>
+    /// <summary>Null: the default order (#474: Steam → Windows → the standard blank user image).</summary>
     public ProfileSource? Source { get; set; }
     public string? CustomImage { get; set; }
     /// <summary>No longer used: the top bar shows the picture only (#84). Kept so older settings files still load.</summary>
@@ -102,13 +102,19 @@ public sealed class ProfileService(IRegistry registry, HttpClient http, string d
         var candidates = Candidates(settings);
         IEnumerable<ProfileCandidate> order = settings.Source is { } chosen and not (ProfileSource.Gog or ProfileSource.Epic)
             ? candidates.Where(c => c.Source == chosen)
-            : candidates.Where(c => c.Source is ProfileSource.Windows or ProfileSource.Steam);
+            : candidates.Where(c => c.Source is ProfileSource.Steam or ProfileSource.Windows).OrderBy(c => c.Source == ProfileSource.Steam ? 0 : 1);
+        var steamId = Steam().User?.SteamId64;
         foreach (var c in order.Where(c => c.Available && c.Image is not null))
         {
             var ok = await CopyAsync(c, ct);
-            if (!ok) continue;
+            if (!ok)
+            {
+                // #474: offline, or Steam has no copy here: the last picture of this Steam account, not another one.
+                if (c.Source == ProfileSource.Steam && KeptSteam(steamId) is { } kept) return kept;
+                continue;
+            }
             var info = new ProfileInfo(c.Source, CachedImage, c.DisplayName ?? windowsUserName);
-            await WriteInfoAsync(info);
+            await WriteInfoAsync(info, c.Source == ProfileSource.Steam ? steamId : null);
             return info;
         }
         // Nothing usable: initials. Keep an old picture only if it came from the same choice.
@@ -117,6 +123,15 @@ public sealed class ProfileService(IRegistry registry, HttpClient http, string d
         try { if (File.Exists(CachedImage)) File.Delete(CachedImage); } catch (IOException) { }
         await WriteInfoAsync(fallback);
         return fallback;
+    }
+
+    /// <summary>The picture kept from Steam, unless it's known to be another account's.</summary>
+    private ProfileInfo? KeptSteam(string? steamId)
+    {
+        var kept = Cached();
+        if (kept is not { Source: ProfileSource.Steam, ImagePath: not null }) return null;
+        try { return File.ReadAllLines(CachedInfo) is [_, _, { Length: > 0 } id, ..] && id != steamId ? null : kept; }
+        catch (IOException) { return null; }
     }
 
     private async Task<bool> CopyAsync(ProfileCandidate c, CancellationToken ct)
@@ -150,12 +165,12 @@ public sealed class ProfileService(IRegistry registry, HttpClient http, string d
         }
     }
 
-    private async Task WriteInfoAsync(ProfileInfo info)
+    private async Task WriteInfoAsync(ProfileInfo info, string? steamId = null)
     {
         try
         {
             Directory.CreateDirectory(dataFolder);
-            await File.WriteAllLinesAsync(CachedInfo, [info.Source?.ToString() ?? "", info.DisplayName]);
+            await File.WriteAllLinesAsync(CachedInfo, [info.Source?.ToString() ?? "", info.DisplayName, steamId ?? ""]);
         }
         catch (IOException) { }
     }

@@ -140,7 +140,7 @@ public sealed partial class SettingsView
         void Step(int d) => Change(s with { Profile = p with { Source = options[(current + Math.Sign(d) + options.Count) % options.Count] } });
         rows.Children.Add(Inset(PaneRow("profile-picture", "", "Profile picture", Choice(PictureName(options[current]), true),
             PickProfilePicture, Step, null, "Choose a picture", Color.FromArgb(0, 0, 0, 0),
-            detail: "Automatic tries Windows, then Steam, then the standard user image.")));
+            detail: "Automatic tries Steam, then Windows, then the standard user image.")));
 
         return Section("Profile", "", new Border { CornerRadius = new CornerRadius(16), Background = new SolidColorBrush(Card), Child = rows });
     }
@@ -151,7 +151,7 @@ public sealed partial class SettingsView
         var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
         if (_profile?.ImagePath is null)
         {
-            line.Children.Add(Text("No Windows or Steam picture found, so the standard user image is shown", 16, Muted));
+            line.Children.Add(Text("No Steam or Windows picture found, so the standard user image is shown", 16, Muted));
             return line;
         }
         line.Children.Add(Text("Picture from:", 16, Muted));

@@ -133,34 +133,41 @@ public class StageLeftTests
         Assert.Equal(["a", "z"], Pick(9, games.Skip(3))); // too few to go by: A–Z
     }
 
-    /// <summary>At every size, on both screens, the rows fill the height to the sidebar's end and the details have the room they need.</summary>
+    /// <summary>#469: at every size, on both screens, the rows go from the sidebar's top to its bottom, and the details get what the covers leave.</summary>
     [Theory]
-    [InlineData(1920, 1080, 3, 5, 7), InlineData(1920, 1200, 3, 4, 6)]
-    public void The_covers_fill_the_height_down_to_the_sidebars_end(double width, double height, int large, int medium, int small)
+    [InlineData(1920, 1080, 3, 5, 7, 721, 588, 514), InlineData(1920, 1200, 3, 4, 5, 508, 617, 667)]
+    public void The_covers_go_from_the_sidebars_top_to_its_bottom(double width, double height, int large, int medium, int small, double largeInfo, double mediumInfo, double smallInfo)
     {
         const double k = DesignBoard.Unit, gap = 16;
         var board = DesignBoard.For(width, height);
-        var (top, bottom) = (96 * k, board.Height - AppSidebar.Bottom * k);
-        var middle = (AppSidebar.Top * k + bottom) / 2;
-        Assert.Equal(570, middle / k, 1);
+        var (top, bottom) = (AppSidebar.Top * k, board.Height - AppSidebar.Bottom * k);
+        Assert.Equal((56, 1084), (Math.Round(top / k), Math.Round(bottom / k)));
         var room = board.Width - (PageSides.Left + PageSides.Right) * k;
-        Assert.Equal([large, medium, small], Enum.GetValues<TileSize>().Select(s => StageFit.Plan(s, room, top, bottom, gap, PageSides.Space * k, PageSides.StageInfo * k).Columns));
+        var expected = new[] { (large, largeInfo), (medium, mediumInfo), (small, smallInfo) };
         foreach (var size in Enum.GetValues<TileSize>())
         {
-            var plan = StageFit.Plan(size, room, top, bottom, gap, PageSides.Space * k, PageSides.StageInfo * k);
-            var tile = Math.Round(plan.Tile * 1.5);
-            var all = plan.Rows * tile + (plan.Rows - 1) * gap;
-            Assert.InRange(all, bottom - top - 8, bottom - top + 2);
-            Assert.True(plan.Info >= PageSides.StageInfo * k);
+            var plan = StageFit.Plan(size, room, top, bottom, gap, PageSides.Space * k, PageSides.StageInfo * k, board.Zoom);
+            Assert.Equal(expected[(int)size].Item1, plan.Columns);
+            Assert.InRange(plan.Info / k, expected[(int)size].Item2 - 2, expected[(int)size].Item2 + 14); // covers are whole screen px
+            Assert.Equal(bottom - top, plan.Rows * plan.Height + (plan.Rows - 1) * plan.RowGap, 6);
+            Assert.InRange(plan.RowGap, gap - 0.01, gap + 2);
+            Assert.InRange(plan.Tile * 1.5, plan.Height - 1.5, plan.Height);
             Assert.Equal(room, plan.Info + PageSides.Space * k + plan.Columns * plan.Tile + (plan.Columns - 1) * gap, 3);
-            Assert.InRange(StageFit.Start(99, plan, top, bottom, middle, tile, gap), top, top + 4);
-            Assert.Equal(middle - tile / 2, StageFit.Start(1, plan, top, bottom, middle, tile, gap), 3); // one row stays on the middle line
         }
     }
 
     [Fact]
-    public void A_single_row_sits_in_the_middle()
+    public void Genre_icons_are_at_most_three_and_never_twice()
     {
-        Assert.Equal((262, 0), (StageFit.Across(2, 4, 1024, 238, 24), StageFit.Across(5, 4, 1024, 238, 24)));
+        Assert.Equal([GameGenres.ActionRoguelike, GameGenres.Action, GameGenres.Rpg],
+            GameGenres.Icons([GameGenres.ActionRoguelike, GameGenres.Roguelike, 1, GameGenres.Action, GameGenres.Rpg, GameGenres.ActionRpg, GameGenres.Puzzle]));
+        Assert.Equal([GameGenres.Platformer], GameGenres.Icons([], "platformer"));
+        Assert.Empty(GameGenres.Icons([], "Card & board"));
+        Assert.Empty(GameGenres.Icons([]));
     }
+
+    [Theory]
+    [InlineData("en-US", "8:40", "PM"), InlineData("de-DE", "20:40", null)]
+    public void The_sidebars_time_has_am_or_pm_apart(string culture, string time, string? half) =>
+        Assert.Equal((time, half), AppSidebar.Clock(new DateTime(2026, 12, 31, 20, 40, 0), System.Globalization.CultureInfo.GetCultureInfo(culture)));
 }

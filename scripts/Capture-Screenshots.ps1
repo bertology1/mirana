@@ -121,7 +121,9 @@ function Assert-Chrome([string] $name, [string[]] $hints) {
             if ($c.Name -and -not $c.IsOffscreen) { $texts += $c }
         }
         $missing = @()
-        foreach ($id in 'ClockText', 'BatteryText') {
+        # #473: in the sidebar on the pages that have it, at the top right on the others.
+        $status = if ($name -in '43-font-style', '55-tuning') { 'ClockText', 'BatteryText' } else { 'SidebarClock', 'SidebarBattery', 'SidebarNetwork' }
+        foreach ($id in $status) {
             $c = $byId[$id]
             if (-not $c -or $c.IsOffscreen -or -not $c.Name -or $c.BoundingRectangle.Right -gt $screen.Width) { $missing += $id }
         }
@@ -132,7 +134,7 @@ function Assert-Chrome([string] $name, [string[]] $hints) {
             if (-not $found) { $missing += "hint '$h'" }
         }
         if ($missing.Count) { Write-Host "::warning::${name} is missing: $($missing -join ', ')" }
-        else { Write-Host "${name}: hint bar and top-right status present" }
+        else { Write-Host "${name}: hint bar and status present" }
     }
     catch { Write-Host "::warning::${name}: couldn't check the hint bar and status ($($_.Exception.Message))" }
 }
@@ -627,7 +629,7 @@ if ($process) {
 else { Write-Warning 'Game Atlas exited before the Stage Left screenshots' }
 
 # Stage Left at the other tile sizes: the covers and the details fill the sidebar's height.
-foreach ($shot in @(@('--demo-medium', '135-stage-left-medium'), @('--demo-small', '136-stage-left-small'))) {
+foreach ($shot in @(@('--demo-medium', '135-stage-left-medium'), @('--demo-small', '136-stage-left-small'), @('--demo-large --demo-big-text', '137-stage-left-text150'))) {
     Start-Sleep 2
     $appPid = [GaActivator]::Start($aumid, "--demo $($shot[0])")
     Start-Sleep 20
@@ -793,6 +795,20 @@ try {
         Send '{ESC}' 1500
         Stop-Process -Id $appPid -ErrorAction SilentlyContinue
         Start-Sleep 2
+        # Stage Left at 16:10 (#469).
+        foreach ($shot in @(@('--demo-large', '138-stage-left-1280'), @('--demo-medium', '138b-stage-left-medium-1280'), @('--demo-large --demo-big-text', '138c-stage-left-text150-1280'))) {
+            $appPid = [GaActivator]::Start($aumid, "--demo $($shot[0])")
+            Start-Sleep 20
+            $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
+            if ($process) {
+                [Display]::SetForegroundWindow($process.MainWindowHandle) | Out-Null
+                Start-Sleep 1
+                Save-Screen $shot[1]
+                Stop-Process -Id $appPid -ErrorAction SilentlyContinue
+                Start-Sleep 2
+            }
+            else { Write-Warning "Game Atlas exited before $($shot[1])" }
+        }
         $appPid = [GaActivator]::Start($aumid, '--demo --demo-crash-report')
         Start-Sleep 12
         $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue

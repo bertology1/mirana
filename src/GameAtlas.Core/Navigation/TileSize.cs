@@ -43,6 +43,6 @@ public static class PageSides
     public const double Left = Space + AppSidebar.Width + Space;
     /// <summary>From the content to the right edge.</summary>
     public const double Right = 66;
-    /// <summary>The least width of Stage Left's details; its tiles start 56 px after them (StageFit.Plan).</summary>
-    public const double StageInfo = 480;
+    /// <summary>#469: the least width of Stage Left's details; its tiles start 56 px after them (StageFit.Plan).</summary>
+    public const double StageInfo = 500;
 }

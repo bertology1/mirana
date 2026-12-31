@@ -32,10 +32,10 @@
                 </Rectangle.Fill>
             </Rectangle>
 
-            <!-- Top bar (#20): Wi-Fi, battery and clock on the right. The sections, Settings and the profile picture are in
+            <!-- Top bar (#20): Wi-Fi, battery and clock on the right, on pages without the sidebar, which has its own (#473). The sections, Settings and the profile picture are in
                  the sidebar (#382). -->
             <Grid x:Name="TopBar" Padding="64,24,64,0" Canvas.ZIndex="2" Height="72">
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="26">
+                <StackPanel x:Name="TopStatus" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="26">
                     <FontIcon x:Name="NetworkIcon" FontSize="22" Foreground="#FFF4F7FA" Visibility="Collapsed" />
                     <StackPanel x:Name="BatteryPanel" Orientation="Horizontal" Spacing="8" Visibility="Collapsed">
                         <FontIcon x:Name="BatteryIcon" FontSize="22" Foreground="#FFF4F7FA" />

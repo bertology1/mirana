@@ -358,7 +358,7 @@ public sealed partial class MainWindow : Window
             _settings = _settings with { HomeLayout = HomeLayout.StageLeft };
             Home.SetLayout(HomeLayout.StageLeft, animate: false);
         }
-        foreach (var (arg, size) in new[] { ("--demo-medium", GameAtlas.Core.Navigation.TileSize.Medium), ("--demo-small", GameAtlas.Core.Navigation.TileSize.Small) })
+        foreach (var (arg, size) in new[] { ("--demo-large", GameAtlas.Core.Navigation.TileSize.Large), ("--demo-medium", GameAtlas.Core.Navigation.TileSize.Medium), ("--demo-small", GameAtlas.Core.Navigation.TileSize.Small) })
             if (Environment.GetCommandLineArgs().Any(a => a.Equals(arg, StringComparison.OrdinalIgnoreCase)))
             {
                 // Stage Left's covers fill the height at every size.
@@ -366,6 +366,11 @@ public sealed partial class MainWindow : Window
                 ApplyTileSize(_settings);
                 Home.SetLayout(HomeLayout.StageLeft, animate: false);
             }
+        if (Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-big-text", StringComparison.OrdinalIgnoreCase)))
+        {
+            _settings = _settings with { TextScale = 1.5 }; // #469, #475: the largest text
+            TypeScale.SetFactor(1.5);
+        }
         _services.News.Seed("1145360", new GameAtlas.Core.Details.GameUpdateNews("Patch 1.38 and a new kind of boon for the last chamber", DateTimeOffset.Now.AddDays(-12)));
         _services.Shop.Demo = GameAtlas.Core.Demo.DemoShop.Create(DateTimeOffset.Now); // #451, #452
         _services.Analytics.Demo = list => GameAtlas.Core.Demo.DemoAnalytics.Create(list, DateTimeOffset.Now); // #76-#81 screenshots
@@ -1216,6 +1221,7 @@ public sealed partial class MainWindow : Window
     {
         var now = DateTime.Now;
         ClockText.Text = now.ToShortTimeString();
+        ShowSidebarStatus();
         _clock.Stop();
         _clock.Interval = TimeSpan.FromSeconds(60 - now.Second) + TimeSpan.FromMilliseconds(50);
         _clock.Start();
@@ -1255,6 +1261,7 @@ public sealed partial class MainWindow : Window
             {
                 NetworkIcon.Visibility = Visibility.Collapsed;
             }
+            ShowSidebarStatus();
         }
         NetworkInformation.NetworkStatusChanged += _ => _dispatcher.TryEnqueue(() =>
         {
@@ -1276,12 +1283,14 @@ public sealed partial class MainWindow : Window
                 BatteryText.Text = "78%";
                 BatteryIcon.Glyph = "\uE857";
                 BatteryPanel.Visibility = Visibility.Visible;
+                ShowSidebarStatus();
                 return;
             }
             var report = battery.GetReport();
             if (report.FullChargeCapacityInMilliwattHours is not > 0 || report.RemainingCapacityInMilliwattHours is null)
             {
                 BatteryPanel.Visibility = Visibility.Collapsed; // desktop without a battery
+                ShowSidebarStatus();
                 return;
             }
             var pct = (int)Math.Round(100.0 * report.RemainingCapacityInMilliwattHours.Value / report.FullChargeCapacityInMilliwattHours.Value);
@@ -1293,6 +1302,7 @@ public sealed partial class MainWindow : Window
             // Segoe Fluent Icons: Battery0..10 = E850..E85A, BatteryCharging0..10 = EBAB..EBB5.
             BatteryIcon.Glyph = ((char)((charging ? 0xEBAB : 0xE850) + pct / 10)).ToString();
             BatteryPanel.Visibility = Visibility.Visible;
+            ShowSidebarStatus();
         }
         battery.ReportUpdated += (_, _) => _dispatcher.TryEnqueue(Refresh);
         Refresh();

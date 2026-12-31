@@ -124,29 +124,33 @@ public sealed partial class HomeView
     private static double InfoSize => TypeScale.Scaled(TypeScale.Smallest);
     private static double InfoLineHeight => Math.Round(InfoSize * 1.6);
 
-    private double InfoLineGap => Math.Round(20 * _scale);
+    /// <summary>#475: an icon, and the height of a line with one.</summary>
+    private double InfoIcon => Math.Round(36 * _scale * Math.Max(1, TypeScale.Factor));
+    private double InfoLineGap => Math.Round(StageGap * _scale);
 
     private static TextBlock InfoWords(string text, Color color)
     {
         var t = new TextBlock
         {
             Text = text, FontFamily = TypeScale.UiFont, FontSize = InfoSize, Foreground = new SolidColorBrush(color), VerticalAlignment = VerticalAlignment.Center,
-            TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1,
+            TextTrimming = TextTrimming.CharacterEllipsis, MaxLines = 1, TextLineBounds = TextLineBounds.Tight,
         };
         TypeScale.Tabular(t);
         AutomationProperties.SetAccessibilityView(t, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
         return t;
     }
 
+    private FontIcon InfoGlyph(string glyph) => new()
+    {
+        Glyph = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = InfoIcon, Foreground = new SolidColorBrush(InfoSoft),
+        VerticalAlignment = VerticalAlignment.Center,
+    };
+
     private Grid InfoLine(string glyph, FrameworkElement wide, FrameworkElement end)
     {
-        var line = new Grid { Height = InfoLineHeight, ColumnSpacing = Math.Round(16 * _scale), Margin = new Thickness(0, 0, 0, InfoLineGap) };
+        var line = new Grid { Height = InfoIcon, ColumnSpacing = Math.Round(16 * _scale), Margin = new Thickness(0, 0, 0, InfoLineGap) };
         foreach (var w in new[] { GridLength.Auto, new GridLength(1, GridUnitType.Star), GridLength.Auto }) line.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
-        line.Children.Add(new FontIcon
-        {
-            Glyph = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = InfoSize, Foreground = new SolidColorBrush(InfoSoft),
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        line.Children.Add(InfoGlyph(glyph));
         Grid.SetColumn(wide, 1);
         line.Children.Add(wide);
         Grid.SetColumn(end, 2);
@@ -166,7 +170,7 @@ public sealed partial class HomeView
         var why = most == 0 ? PlayWeek.Why(game.PlaytimeMinutes, game.LastPlayed, DateTime.Now) : null;
         spoken.Add(why is null ? $"Last 7 days: {total}" : $"Last 7 days: {why}");
 
-        var week = new Grid { Tag = "week", Margin = new Thickness(0, Math.Round(20 * _scale), 0, 0) };
+        var week = new Grid { Tag = "week" };
         week.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         week.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         week.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -180,7 +184,7 @@ public sealed partial class HomeView
         else
         {
             var because = InfoWords(why, InfoText);
-            because.Margin = new Thickness(0, Math.Round(8 * _scale), 0, 0);
+            because.Margin = new Thickness(0, Math.Round(20 * _scale), 0, 0);
             Grid.SetRow(because, 1);
             week.Children.Add(because);
         }
@@ -210,11 +214,11 @@ public sealed partial class HomeView
             {
                 var top = InfoWords(PlayWeek.Time(most), InfoText);
                 (top.HorizontalAlignment, top.VerticalAlignment) = (HorizontalAlignment.Center, VerticalAlignment.Bottom);
-                (top.TextTrimming, top.Margin) = (TextTrimming.None, new Thickness(-40, 0, -40, Math.Round(4 * _scale)));
+                (top.TextTrimming, top.Margin) = (TextTrimming.None, new Thickness(-40, 0, -40, Math.Round(12 * _scale)));
                 day.Children.Add(top);
             }
             var letter = InfoWords(days[i].Letter, why is not null ? InfoFaint : days[i].Today ? InfoText : InfoSoft);
-            (letter.HorizontalAlignment, letter.Margin) = (HorizontalAlignment.Center, new Thickness(0, Math.Round(4 * _scale), 0, 0));
+            (letter.HorizontalAlignment, letter.Margin) = (HorizontalAlignment.Center, new Thickness(0, Math.Round(14 * _scale), 0, 0));
             Grid.SetRow(letter, 3);
             day.Children.Add(letter);
             chart.Children.Add(day);
@@ -223,11 +227,11 @@ public sealed partial class HomeView
         return week;
     }
 
-    private double InfosGap => Math.Round(36 * _scale);
-    private double WeekLeast => InfoLineHeight * 3 + Math.Round(72 * _scale);
-    private double LinesHeight => StageInfos.Children.Count(c => c is not Grid { Tag: "week" }) * (InfoLineHeight + InfoLineGap);
+    private double InfosGap => InfoLineGap;
+    private double WeekLeast => Math.Round(InfoSize * 4 + 64 * _scale);
+    private double LinesHeight => StageInfos.Children.Count(c => c is not Grid { Tag: "week" }) * (InfoIcon + InfoLineGap);
     /// <summary>What the details leave free for the lines and the week, counting both lines so nothing moves when one comes.</summary>
-    private double InfosLeast => InfosGap + 2 * (InfoLineHeight + InfoLineGap) + WeekLeast;
+    private double InfosLeast => InfosGap + 2 * (InfoIcon + InfoLineGap) + WeekLeast;
 
     /// <summary>The week takes the height that's left. Without room for it only the lines show, and without room for those nothing: never over the details.</summary>
     private void PlaceInfos()

@@ -35,6 +35,16 @@ public static class AppSidebar
     public static IReadOnlyList<SidebarItem> Items(IEnumerable<string> order, IReadOnlyCollection<string> hidden) =>
         [SidebarItem.Home, .. Order(order).Where(i => !hidden.Contains(i.ToString())), SidebarItem.Settings, SidebarItem.Profile];
 
+    /// <summary>
+    /// #473: the time in the sidebar, as Windows shows it. With a 12-hour clock AM or PM is apart, for its own line; null with 24 hours.
+    /// </summary>
+    public static (string Time, string? Half) Clock(DateTime now, System.Globalization.CultureInfo culture)
+    {
+        var pattern = culture.DateTimeFormat.ShortTimePattern;
+        var half = pattern.Contains('t') ? now.ToString("tt", culture).Trim() : "";
+        return (now.ToString(pattern.Replace("t", "").Trim(), culture).Trim(), half.Length > 0 ? half : null);
+    }
+
     public static string Name(SidebarItem item) => item == SidebarItem.ForYou ? "For You" : item.ToString();
 
     /// <summary>What the prompt calls opening it.</summary>

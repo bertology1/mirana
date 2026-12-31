@@ -220,6 +220,7 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
     {
         TypeScale.Style(TitleText, TypeScale.DisplayToken);
         TitleText.FontSize = Math.Round(TitleFallback * _scale);
+        TitleText.TextLineBounds = IsStage ? TextLineBounds.Tight : TextLineBounds.Full; // #475: the gap under it is measured from the letters
         TitleText.LineHeight = Math.Round(TitleText.FontSize * 1.05);
         TypeScale.Style(EmptyText, TypeScale.BodyToken);
         EmptyText.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
@@ -370,14 +371,14 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         _topGap = Math.Max(0, Math.Round(40 * _scale) - shadow);
         _bottomGap = Math.Round(32 * _scale);
         AnchorDetails();
-        _detailsSpacing = Math.Round((IsStage ? 32 : 22) * _scale);
+        _detailsSpacing = Math.Round((IsStage ? StageGap : 22) * _scale);
         DetailsPanel.Spacing = _detailsSpacing;
         // #148: a 180 px logo area, the logo centred in it vertically.
         // #415: Stage Left's details have their own column.
         var detailsWidth = IsStage ? PageLayout.StageInfo : vw - _left - _right;
         _logoBox = IsStage
-            // Stage Left's logo takes the whole width of its row, unless it would get taller than 300.
-            ? new Windows.Foundation.Size(Math.Round(detailsWidth), Math.Round(300 * _scale))
+            // Stage Left's logo takes the whole width of its row, unless it would get taller than 240 (#475).
+            ? new Windows.Foundation.Size(Math.Round(detailsWidth), Math.Round(240 * _scale))
             : new Windows.Foundation.Size(Math.Round(Math.Min(Math.Min(736 * _scale * DetailsBoost, vw * 0.52), detailsWidth)), Math.Round(180 * _scale * DetailsBoost));
         _logoFull = _logoBox;
         LogoHost.MinHeight = LogoRow;
@@ -390,14 +391,16 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         PlaceScrim();
     }
 
+    /// <summary>#475: between all parts of Stage Left's details, in design px. It never shrinks.</summary>
+    private const double StageGap = 48;
     private double _topGap = 26, _bottomGap = 64;
     /// <summary>#342: the gap between the details' parts, before Home makes room for the description.</summary>
     private double _detailsSpacing = 22;
     /// <summary>#342: the logo area at its usual size, before Home makes room for the description.</summary>
     private Windows.Foundation.Size _logoFull = new(640, 170);
 
-    /// <summary>The logo's row: a set height under the tiles; in Stage Left as tall as the logo, so a flat one leaves no hole.</summary>
-    private double LogoRow => IsStage ? Math.Min(_logoBox.Height, Math.Round(120 * _scale)) : _logoBox.Height;
+    /// <summary>The logo's row: a set height under the tiles; in Stage Left only as tall as the logo, so the gap under it is the same for every one (#475).</summary>
+    private double LogoRow => IsStage ? 0 : _logoBox.Height;
 
     /// <summary>#342: the logo area at a share of its usual height (1 = usual).</summary>
     private void SizeLogo(double share)
@@ -435,6 +438,11 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         // drops to one line of whole sentences (#357), and only then is it hidden, with a note in the log saying why.
         else if (room > 0 && DetailsPanel.ActualHeight > room && _chart is { Visibility: Visibility.Visible } chart)
             chart.Visibility = Visibility.Collapsed;
+        // #475 Stage Left: the gaps and the logo stay; the chart has given all it can (InfosLeast), so the description loses lines.
+        else if (IsStage)
+        {
+            if (room > 0 && DetailsPanel.ActualHeight > room && SynopsisBlock.Visibility == Visibility.Visible) ShortenSynopsis(room);
+        }
         else if (room > 0 && DetailsPanel.ActualHeight > room && DetailsPanel.Spacing > Math.Round(10 * _scale))
             DetailsPanel.Spacing = Math.Round(10 * _scale);
         else if (room > 0 && DetailsPanel.ActualHeight > room && SynopsisBlock.Visibility == Visibility.Visible && _logoBox.Height > _logoFull.Height * 0.7)
@@ -546,8 +554,10 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
     {
         FillFacts();
         FactsBlock.Orientation = Orientation.Horizontal;
+        FactsBlock.Spacing = IsStage ? Math.Round(40 * _scale) : 12;
+        FactsBlock.Visibility = IsStage && FactsBlock.Children.Count == 0 ? Visibility.Collapsed : Visibility.Visible; // #475: no gap for a missing part
         if (!IsStage || FactsBlock.Children.Count < 2) return;
-        // Stage Left's column is narrow: what doesn't fit beside the genre goes on a second line, never cut off.
+        // Stage Left's column is narrow: what doesn't fit beside the first goes on a second line, never cut off.
         double width = -FactsBlock.Spacing;
         foreach (var c in FactsBlock.Children)
         {
@@ -564,6 +574,7 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         }
         if (FactsBlock.Children[0] is FrameworkElement first) first.HorizontalAlignment = HorizontalAlignment.Left;
         FactsBlock.Orientation = Orientation.Vertical;
+        FactsBlock.Spacing = Math.Round(20 * _scale);
         FactsBlock.Children.Add(second);
     }
 
@@ -571,6 +582,7 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
     {
         FactsBlock.Children.Clear();
         if (Selected is not { } game) return;
+        if (IsStage) { FillStageFacts(game); return; }
 
         if (App.Services.Synopses.Genre(game) is { } genre)
             FactsBlock.Children.Add(Chip(GenreGlyph, genre, $"Genre: {genre}"));
@@ -587,6 +599,37 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         logo.VerticalAlignment = VerticalAlignment.Center;
         logo.Margin = new Thickness(4, 0, 0, 0);
         FactsBlock.Children.Add(logo);
+    }
+
+    /// <summary>#475: Stage Left's row: a clock and the hours, then up to three genre icons, without pills. Each says its full name to Narrator.</summary>
+    private void FillStageFacts(Game game)
+    {
+        if (HomeFacts.Playtime(game.PlaytimeMinutes) is { } played) FactsBlock.Children.Add(StageFact(ClockGlyph, played, HomeFacts.PlaytimeName(game.PlaytimeMinutes)!));
+        var icons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Math.Round(20 * _scale), VerticalAlignment = VerticalAlignment.Center };
+        foreach (var genre in GameGenres.Icons(App.Services.Synopses.Genres(game), App.Services.Synopses.Genre(game)))
+        {
+            var icon = new Border { Child = GenreIcon.Create(genre, InfoIcon, InfoText), VerticalAlignment = VerticalAlignment.Center };
+            AutomationProperties.SetName(icon, $"Genre: {GameGenres.Name(genre)}");
+            icons.Children.Add(icon);
+        }
+        if (icons.Children.Count > 0) FactsBlock.Children.Add(icons);
+        if (game.Other is { } other) FactsBlock.Children.Add(StageFact("\uE7FC", other.Platform, $"Platform: {other.Platform}")); // #307: as text, never a logo
+        else if (!App.Services.CurrentSettings.StoreIconsOnHome) // #471: else it's on the tile
+        {
+            var logo = StoreIcons.Logo(game.Store, InfoIcon);
+            logo.VerticalAlignment = VerticalAlignment.Center;
+            FactsBlock.Children.Add(logo);
+        }
+    }
+
+    private Border StageFact(string glyph, string text, string name)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Math.Round(12 * _scale), Height = InfoIcon };
+        row.Children.Add(InfoGlyph(glyph));
+        row.Children.Add(InfoWords(text, InfoText));
+        var fact = new Border { Child = row };
+        AutomationProperties.SetName(fact, name);
+        return fact;
     }
 
     // Segoe Fluent Icons / MDL2 line icons, 20 px (#148).

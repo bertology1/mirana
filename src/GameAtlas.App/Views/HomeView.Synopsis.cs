@@ -66,12 +66,13 @@ public sealed partial class HomeView
             return;
         }
         SynopsisLine.FontFamily = TypeScale.UiFont;
-        SynopsisLine.FontSize = TypeScale.Scaled(22); // #357
+        SynopsisLine.FontSize = IsStage ? InfoSize : TypeScale.Scaled(22); // #357; #475: Stage Left has one size
+        SynopsisLine.TextLineBounds = IsStage ? TextLineBounds.Tight : TextLineBounds.Full; // #475: the gaps are measured from the letters
         SynopsisLine.Foreground = new SolidColorBrush(DescriptionColor);
         var width = SessionsBlock.MaxWidth is > 0 and < double.PositiveInfinity ? SessionsBlock.MaxWidth : 820;
         SynopsisLine.MaxWidth = width;
-        // #348: Stage Left's narrow column takes up to three lines; the others two.
-        var lines = IsStage ? 3 : 2;
+        // #348, #469: Stage Left's narrow column takes up to four lines; the others two.
+        var lines = IsStage ? 4 : 2;
         SynopsisLine.MaxLines = lines;
         // #357: whole sentences only, never cut and never "…": a first sentence too long for the lines shows nothing.
         var fitted = FitLines(synopsis.Text, width, lines);
@@ -91,6 +92,20 @@ public sealed partial class HomeView
             story.Begin();
         }
         else SynopsisBlock.Opacity = 1;
+    }
+
+    /// <summary>#475: whole sentences in fewer lines until it takes less room; none left: no description.</summary>
+    private void ShortenSynopsis(double room)
+    {
+        for (var lines = SynopsisLine.MaxLines - 1; lines > 0; lines--)
+        {
+            if (FitLines(SynopsisLine.Text, SynopsisLine.MaxWidth, lines) is not { Length: > 0 } less) break;
+            if (less == SynopsisLine.Text) continue;
+            (SynopsisLine.MaxLines, SynopsisLine.Text) = (lines, less);
+            return; // AnchorDetails looks again at the new size
+        }
+        SynopsisBlock.Visibility = Visibility.Collapsed;
+        CrashLog.Note("Synopsis", $"hidden: no room (details {DetailsPanel.ActualHeight:0} px, room {room:0} px)");
     }
 
     /// <summary>

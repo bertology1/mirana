@@ -75,7 +75,7 @@ The only network requests it makes are:
 
   All these answers are kept on your handheld and asked again after about half a year at the earliest. Nothing is asked while
   another app is in front. A description you write yourself stays on your handheld.
-- **Steam profile picture:** only if you choose Steam as your profile picture and Steam hasn't saved your avatar on
+- **Steam profile picture:** unless you choose another profile picture in Settings, and only if Steam hasn't saved your avatar on
   this PC, Game Atlas downloads your public Steam profile (`steamcommunity.com/profiles/<your Steam ID>?xml=1`) to
   get the picture's address, then the picture itself.
 - **Updates:** when updates are checked (by you, or at most once a day while Game Atlas is open), Windows asks the

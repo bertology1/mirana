@@ -26,6 +26,9 @@ public static class AboutTexts
         "You, the third tab, shows games you own and haven't played yet, the game to pick up again, your latest achievement, the power each game uses and your device's health. Y takes a game off the list for good.",
         "Your yearly recap opens from the menu on your profile picture. A game's status and Share your progress are on its page, and Clean up & get ready to play is in Settings › System.",
         "Stage Left shows each game's latest update, your achievements and your last seven days, and fills free spots with games you own.",
+        "Stage Left is as tall as the sidebar: bigger covers, a wider logo and more space between the lines, with the genres as icons.",
+        "Wi-Fi, the battery and the time are in the sidebar, above Settings.",
+        "Your profile picture is your Steam picture first, then your Windows one (Settings › Accounts & profile).",
         "Dark game logos have a soft glow, so you can read them on any backdrop.",
         "Home sits on one middle line with the sidebar, and shows each thing once: the bar at the bottom names the buttons, and where a description comes from is on the game page.",
         "You can tap or click the names in the bar at the bottom: each does what its button does, on every page.",
@@ -61,7 +64,7 @@ public static class AboutTexts
             "No account, no analytics, no ads, no tracking. Your library and what you play are never sent. The services below see your IP address, like every service you connect to, and only what's named here."),
         new("Steam",
             "The app ID of a game, for its description, artwork, price and latest update, with your Windows language and region. For You also asks for Steam's charts, for your region's prices, and for the public announcement of a sale. " +
-            "Your public Steam account number, for your public wishlist, your achievements in games you play and, if you choose it, your Steam profile picture. No password or sign-in."),
+            "Your public Steam account number, for your public wishlist, your achievements in games you play and your Steam profile picture, unless you choose another picture. No password or sign-in."),
         new("Microsoft",
             "An Xbox game's package name, for its description and artwork, with your Windows language and region. Update checks go through the Microsoft Store and Windows Update."),
         new("Wikipedia and Wikidata",

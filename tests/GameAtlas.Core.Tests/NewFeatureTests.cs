@@ -112,6 +112,36 @@ public class ProfileTests
         Assert.Equal(ProfileSource.Steam, (await service.RefreshAsync(new ProfileSettings())).Source);
     }
 
+    /// <summary>#474: Steam first, then Windows; without a copy on the device and offline the last Steam picture stays, but never another account's.</summary>
+    [Fact]
+    public async Task AutomaticTriesSteamBeforeWindowsAndKeepsTheLastSteamPicture()
+    {
+        using var t = new TempDir();
+        void SignIn(string id) => t.Write("Steam/config/loginusers.vdf", $"\"users\" {{ \"{id}\" {{ \"PersonaName\" \"Player One\" \"MostRecent\" \"1\" }} }}");
+        t.Write("Steam/steamapps/libraryfolders.vdf", "\"libraryfolders\" { }");
+        SignIn("76561198000000001");
+        var avatar = t.Write("Steam/config/avatarcache/76561198000000001.png", "steam-avatar");
+        var reg = new FakeRegistry();
+        reg.Keys[$@"{ProfileService.AccountPictureKey}\S-1-5-21-1"] = new() { ["Image448"] = t.Write("image448.png", "windows-picture") };
+        var service = new ProfileService(reg, new HttpClient(new Offline()), Path.Combine(t.Path, "data"), "S-1-5-21-1", "alex", Path.Combine(t.Path, "Steam"));
+
+        Assert.Equal(ProfileSource.Steam, (await service.RefreshAsync(new ProfileSettings())).Source);
+        Assert.Equal(ProfileSource.Windows, (await service.RefreshAsync(new ProfileSettings { Source = ProfileSource.Windows })).Source); // the player's own choice
+        await service.RefreshAsync(new ProfileSettings());
+
+        File.Delete(avatar);
+        var kept = await service.RefreshAsync(new ProfileSettings());
+        Assert.Equal((ProfileSource.Steam, "steam-avatar"), (kept.Source!.Value, File.ReadAllText(kept.ImagePath!)));
+
+        SignIn("76561198000000002");
+        Assert.Equal(ProfileSource.Windows, (await service.RefreshAsync(new ProfileSettings())).Source);
+    }
+
+    private sealed class Offline : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) => throw new HttpRequestException("offline");
+    }
+
     [Fact]
     public async Task FallsBackToInitialsWhenNothingIsAvailable()
     {

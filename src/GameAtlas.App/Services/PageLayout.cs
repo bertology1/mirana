@@ -31,9 +31,9 @@ public static class PageLayout
     /// <summary>#384: where every main page's content starts, beside the sidebar.</summary>
     public static double Left => Math.Round(PageSides.Left * Scale);
 
-    /// <summary>Stage Left: its covers fill the height from under the clock to the sidebar's end, and the details get the width that's left.</summary>
-    public static GameAtlas.Core.ForYou.StagePlan Stage => GameAtlas.Core.ForYou.StageFit.Plan(Controls.TileGrid.Size, Board.Width - Left - Margin, Highest, SidebarBottom,
-        Controls.TileGrid.Gap, Math.Round(PageSides.Space * Scale), PageSides.StageInfo * Scale * Math.Clamp(TypeScale.Factor, 1, 1.25), Raster);
+    /// <summary>Stage Left: its covers fill the height from the sidebar's top to its bottom (#469), and the details get the width that's left.</summary>
+    public static GameAtlas.Core.ForYou.StagePlan Stage => GameAtlas.Core.ForYou.StageFit.Plan(Controls.TileGrid.Size, Board.Width - Left - Margin, SidebarTop, SidebarBottom,
+        Controls.TileGrid.Gap, Math.Round(PageSides.Space * Scale), PageSides.StageInfo * Scale, Raster);
     public static double StageInfo => Math.Floor(Stage.Info);
 
     /// <summary>Raised when the window's size changes the board. UI thread.</summary>
@@ -57,11 +57,9 @@ public static class PageLayout
     /// <summary>Where content starts, from the top of the page (164 px from the window's top).</summary>
     public static double ContentY => PillsY + PillHeight + Gap;
 
-    /// <summary>The sidebar's ends and its middle (#469), and the highest a row of tiles may start (16 px under the clock's band), from the top of the page.</summary>
+    /// <summary>The sidebar's ends (#469), from the top of the page.</summary>
     public static double SidebarTop => AppSidebar.Top * Scale - BarBottom;
     public static double SidebarBottom => Board.Height - AppSidebar.Bottom * Scale - BarBottom;
-    public static double Middle => (SidebarTop + SidebarBottom) / 2;
-    public static double Highest => Math.Round(16 * Scale);
 
     /// <summary>The window's size in Windows' logical px, and Windows' display scaling.</summary>
     public static void Update(double width, double height, double display)

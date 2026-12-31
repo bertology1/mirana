@@ -249,7 +249,8 @@ public sealed partial class HomeView
         WallCanvas.Children.Add(tile);
     }
 
-    private double WallTileHeight => TileGrid.PosterHeight(_wallTile);
+    private double WallTileHeight => IsStage ? PageLayout.Stage.Height : TileGrid.PosterHeight(_wallTile);
+    private double _wallRowGap;
 
     /// <summary>#447: 2:3 columns filling the page, 24 design px apart both ways, with room for the focus glow.</summary>
     private void LayoutWall(double vw)
@@ -264,6 +265,7 @@ public sealed partial class HomeView
         var inner = Math.Max(200, vw - split - x0 - _right);
         WallColumns = IsStage ? plan.Columns : GameAtlas.Core.Navigation.TileSizes.Columns(TileGrid.Size);
         (_wallTile, _wallGap) = (IsStage ? plan.Tile : TileGrid.Fit(inner, WallColumns), TileGrid.Gap);
+        _wallRowGap = IsStage ? plan.RowGap : _wallGap;
         var h = WallTileHeight;
         var (fits, over) = (false, 0.0);
         _wallTop = 0;
@@ -281,9 +283,8 @@ public sealed partial class HomeView
                 return;
             }
             fits = _wallTiles.Count <= spots;
-            x0 += GameAtlas.Core.ForYou.StageFit.Across(_wallTiles.Count, WallColumns, inner, _wallTile, _wallGap);
             // #360: the scroller starts at the top bar, or a little above it where the first row's glow needs the room.
-            _wallTop = Math.Round(GameAtlas.Core.ForYou.StageFit.Start(_wallTiles.Count, plan, PageLayout.Highest, PageLayout.SidebarBottom, PageLayout.Middle, h, _wallGap)) - _wallPad;
+            _wallTop = PageLayout.SidebarTop - _wallPad; // #469: always the sidebar's top, also with fewer rows
             (over, _wallTop) = (Math.Min(0, _wallTop), Math.Max(0, _wallTop));
             // The fade under the tiles starts below the last whole row, so at rest only the next one is in it.
             if (view > 0) _bottomFade = Math.Clamp(view - PageLayout.SidebarBottom, 0, EdgeFade.GridFade);
@@ -295,11 +296,11 @@ public sealed partial class HomeView
             t.Height = h;
             t.SetDecodeWidth((int)Math.Round(_wallTile * FocusScale * raster));
             Canvas.SetLeft(t, x0 + i % WallColumns * (_wallTile + _wallGap));
-            Canvas.SetTop(t, _wallTop + _wallPad + i / WallColumns * (h + _wallGap));
+            Canvas.SetTop(t, _wallTop + _wallPad + i / WallColumns * (h + _wallRowGap));
         }
         var rows = (_wallTiles.Count + WallColumns - 1) / WallColumns;
         WallCanvas.Width = vw - split;
-        WallCanvas.Height = _wallTop + 2 * _wallPad + rows * h + Math.Max(0, rows - 1) * _wallGap + Math.Round(32 * _scale);
+        WallCanvas.Height = _wallTop + 2 * _wallPad + rows * h + Math.Max(0, rows - 1) * _wallRowGap + Math.Round(32 * _scale);
         if (fits && view > 0) WallCanvas.Height = Math.Min(WallCanvas.Height, view); // #460: nothing to scroll
         // The strip sits on the content line; the grid starts just under it.
         WallStrip.Margin = new Thickness(_left, PageLayout.ContentY, _right, 0);
@@ -342,7 +343,7 @@ public sealed partial class HomeView
         if (_wallIndex >= _wallTiles.Count) return;
         var h = WallTileHeight;
         var row = _wallIndex / WallColumns;
-        var top = _wallTop + row * (h + _wallGap); // the tile's top minus the pad above it
+        var top = _wallTop + row * (h + _wallRowGap); // the tile's top minus the pad above it
         var bottom = top + h + 2 * _wallPad;
         var offset = WallScroller.VerticalOffset;
         var view = WallScroller.ViewportHeight;

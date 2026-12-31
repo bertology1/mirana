@@ -71,29 +71,20 @@ public static class StageFit
     public static int Rows(GameAtlas.Core.Navigation.TileSize size) => size switch { Navigation.TileSize.Medium => 3, Navigation.TileSize.Small => 4, _ => 2 };
 
     /// <summary>
-    /// The rows of the size fill the height from <paramref name="top"/> (under the clock) to <paramref name="bottom"/> (the sidebar's end). As many
-    /// columns as leave the details <paramref name="least"/> of <paramref name="width"/> go at the right, and the details get the rest, <paramref name="space"/> from them.
+    /// #469: the rows of the size fill the height from <paramref name="top"/> to <paramref name="bottom"/>, the sidebar's ends, exactly: the cover is whole
+    /// screen px, and what that leaves goes between the rows. As many columns as leave the details <paramref name="least"/> of <paramref name="width"/> go at the right, and the
+    /// details get the rest, <paramref name="space"/> from them. Fewer rows keep the same top and size.
     /// </summary>
     public static StagePlan Plan(Navigation.TileSize size, double width, double top, double bottom, double gap, double space, double least, double raster = 1)
     {
         var rows = Rows(size);
-        var tile = Math.Max(1, Math.Floor((bottom - top - (rows - 1) * gap) / rows / 1.5 * raster) / raster);
+        double Whole(double v) => Math.Max(1, Math.Floor(v * raster + 0.001) / raster);
+        var height = Whole((bottom - top - (rows - 1) * gap) / rows);
+        var tile = Whole(height / 1.5);
         var columns = Math.Max(1, (int)Math.Floor((width - space - least + gap) / (tile + gap)));
-        return new(rows, columns, tile, width - space - columns * tile - (columns - 1) * gap);
+        return new(rows, columns, tile, height, (bottom - top - rows * height) / (rows - 1), width - space - columns * tile - (columns - 1) * gap);
     }
-
-    /// <summary>Where the first row starts: all the rows in the middle of their height, fewer on the sidebar's middle line (#469).</summary>
-    public static double Start(int tiles, StagePlan plan, double top, double bottom, double middle, double height, double gap)
-    {
-        var used = Math.Clamp((tiles + plan.Columns - 1) / plan.Columns, 1, plan.Rows);
-        var span = used * height + (used - 1) * gap;
-        return Math.Max(top, (used == plan.Rows ? (top + bottom) / 2 : middle) - span / 2);
-    }
-
-    /// <summary>How far a single row moves right, so it sits in the middle.</summary>
-    public static double Across(int tiles, int columns, double width, double tileWidth, double gap) =>
-        tiles == 0 || tiles > columns ? 0 : Math.Max(0, Math.Round((width - tiles * tileWidth - (tiles - 1) * gap) / 2));
 }
 
-/// <summary>Stage Left's covers: the rows on the screen, the columns, a cover's width, and the width left for the details.</summary>
-public readonly record struct StagePlan(int Rows, int Columns, double Tile, double Info);
+/// <summary>Stage Left's covers: the rows on the screen, the columns, a cover's size, the space between rows, and the width left for the details.</summary>
+public readonly record struct StagePlan(int Rows, int Columns, double Tile, double Height, double RowGap, double Info);
