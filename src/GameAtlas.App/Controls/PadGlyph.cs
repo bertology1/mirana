@@ -15,7 +15,7 @@ namespace GameAtlas.App.Controls;
 /// show the same set at the same time. Xbox: coloured letter buttons (also every Windows handheld and Xbox-mode pad).
 /// PlayStation: drawn shapes (cross blue, circle red, square pink, triangle green) on a dark button with a light ring,
 /// never font characters. Switch: grey buttons with letters, by position. Keyboard and mouse: keycaps (#293).
-/// At least 30 px, with a light ring that reads over bright art.
+/// 36 px on the board, with a light ring that reads over bright art.
 /// </summary>
 public static class PadGlyph
 {
@@ -24,8 +24,27 @@ public static class PadGlyph
     private static readonly Color Ring = Color.FromArgb(0xCC, 0xE3, 0xE8, 0xEE);
     private static readonly Color Pill = Color.FromArgb(255, 0xE3, 0xE8, 0xEE);
 
-    /// <summary>The glyph's size: 30 px, larger with bigger text.</summary>
-    public static double Size => Math.Round(30 * Math.Max(1, TypeScale.Factor * 0.9));
+    /// <summary>The glyph's size: 36 on the board, larger with bigger text.</summary>
+    public static double Size => Math.Round(36 * PageLayout.Scale * Math.Max(1, TypeScale.Factor * 0.9));
+
+    /// <summary>The letters in it: 24 on the board.</summary>
+    private static double Letter(double size) => Math.Round(size * GameAtlas.Core.Navigation.DesignBoard.GlyphLetter / 36);
+
+    /// <summary>
+    /// #470: a mark's letters (or a badge's figures) in the middle by what is seen, across and down: the box is cut to the
+    /// capitals, then moved by the room the font leaves round the letter (<see cref="GameAtlas.Core.Navigation.LetterInk"/>).
+    /// Call it again when the text, the size or the font changes.
+    /// </summary>
+    public static TextBlock Centre(TextBlock t)
+    {
+        t.TextLineBounds = TextLineBounds.Tight;
+        t.HorizontalAlignment = HorizontalAlignment.Center;
+        t.VerticalAlignment = VerticalAlignment.Center;
+        t.UseLayoutRounding = false; // half a pixel shows in a mark this small
+        var (x, y) = GameAtlas.Core.Navigation.LetterInk.Shift(TypeScale.Current.UiFamily, t.Text);
+        t.RenderTransform = new TranslateTransform { X = x * t.FontSize, Y = y * t.FontSize };
+        return t;
+    }
 
     /// <param name="button">The Xbox name the screens use: "A".."Y", "LB", "RB", "LT", "RT", "⧉" (View), "◀▶".</param>
     /// <param name="onAccent">Inside an accent button (Home's Play): a dark button with the accent's ink.</param>
@@ -50,13 +69,11 @@ public static class PadGlyph
         };
         UIElement content = family == PadFamily.PlayStation
             ? DrawShape(button, size * 0.46, ink)
-            : new TextBlock
+            : Centre(new TextBlock
             {
-                Text = PadGlyphs.Label(family, button), FontFamily = TypeScale.UiFont, FontSize = Math.Round(size * 0.56),
+                Text = PadGlyphs.Label(family, button), FontFamily = TypeScale.UiFont, FontSize = Letter(size),
                 Foreground = new SolidColorBrush(ink),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 1),
-            };
+            });
         return new Border
         {
             Width = size, Height = size, CornerRadius = new CornerRadius(size / 2),
@@ -105,15 +122,13 @@ public static class PadGlyph
         var label = PadGlyphs.Label(family, button);
         UIElement content = family == PadFamily.Xbox && button is ("⧉" or "☰")
             ? new FontIcon { Glyph = button == "☰" ? "\uE700" : "\uE8A9", FontSize = Math.Round(size * 0.5), Foreground = new SolidColorBrush(ink) }
-            : new TextBlock
+            : Centre(new TextBlock
             {
-                Text = label, FontFamily = TypeScale.UiFont, FontSize = Math.Round(size * 0.54),
-                Foreground = new SolidColorBrush(ink), HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1),
-            };
+                Text = label, FontFamily = TypeScale.UiFont, FontSize = Letter(size), Foreground = new SolidColorBrush(ink),
+            });
         return new Border
         {
-            MinWidth = size, Height = size, Padding = new Thickness(9, 0, 9, 0), CornerRadius = new CornerRadius(8),
+            MinWidth = size, Height = size, Padding = new Thickness(7, 0, 7, 0), CornerRadius = new CornerRadius(5.5),
             Background = new SolidColorBrush(onAccent ? Dark : Pill), VerticalAlignment = VerticalAlignment.Center,
             Child = content,
         };
@@ -143,17 +158,16 @@ public static class PadGlyph
         var size = Size;
         var keycap = new Border
         {
-            MinWidth = size, Height = size, Padding = new Thickness(9, 0, 9, 0), CornerRadius = new CornerRadius(7),
+            MinWidth = size, Height = size, Padding = new Thickness(7, 0, 7, 0), CornerRadius = new CornerRadius(5.5),
             Background = new SolidColorBrush(ButtonFill),
             BorderBrush = new SolidColorBrush(Color.FromArgb(255, 0xC9, 0xD0, 0xDA)),
-            BorderThickness = new Thickness(1.5, 1.5, 1.5, 3.5), // the heavier bottom edge of a key
+            BorderThickness = new Thickness(1.5, 1.5, 1.5, 3), // the heavier bottom edge of a key
             VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
+            Child = Centre(new TextBlock
             {
-                Text = KeyboardGlyphs.Key(button), FontFamily = TypeScale.UiFont, FontSize = Math.Round(size * 0.54),
+                Text = KeyboardGlyphs.Key(button), FontFamily = TypeScale.UiFont, FontSize = Letter(size),
                 Foreground = new SolidColorBrush(Color.FromArgb(255, 0xF4, 0xF7, 0xFA)),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 0, 1),
-            },
+            }),
         };
         if (KeyboardGlyphs.Mouse(button) is var mouse && mouse == MouseButton.None) return keycap;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, VerticalAlignment = VerticalAlignment.Center };

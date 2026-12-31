@@ -106,6 +106,8 @@ function Save-Screen([string] $name) {
 
 # The hint bar and the top-right status must be on screen (#45): checked through UI Automation after each Home and
 # Library capture. A miss is reported as a CI warning annotation (this script never fails the build).
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Mouse { [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, UIntPtr extra); }'
+
 function Assert-Chrome([string] $name, [string[]] $hints) {
     try {
         $proc = Get-Process -Id $appPid -ErrorAction Stop
@@ -133,6 +135,23 @@ function Assert-Chrome([string] $name, [string[]] $hints) {
         else { Write-Host "${name}: hint bar and top-right status present" }
     }
     catch { Write-Host "::warning::${name}: couldn't check the hint bar and status ($($_.Exception.Message))" }
+}
+
+# Clicks the middle of a text on the screen with the mouse (#472).
+function Click-Text([string] $name) {
+    try {
+        $window = [System.Windows.Automation.AutomationElement]::FromHandle((Get-Process -Id $appPid -ErrorAction Stop).MainWindowHandle)
+        $condition = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::NameProperty, $name)
+        $found = $window.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
+        if (-not $found) { Write-Warning "Click-Text: no '$name'"; return }
+        $r = $found.Current.BoundingRectangle
+        [System.Windows.Forms.Cursor]::Position = New-Object System.Drawing.Point([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2))
+        Start-Sleep -Milliseconds 300
+        [Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero)
+        Start-Sleep -Milliseconds 80
+        [Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
+    }
+    catch { Write-Warning "Click-Text '$name': $($_.Exception.Message)" }
 }
 
 function Send([string] $keys, [int] $waitMs = 900) {
@@ -243,9 +262,6 @@ Save-Screen '09-home-stardew'
 1..10 | ForEach-Object { Send '{RIGHT}' 150 }
 Start-Sleep 3
 Save-Screen '07-home-row-end'
-Send '{DOWN}' 1200               # focus moves to Play (#18)
-Save-Screen '10-home-play-focused'
-Send '{ESC}' 600
 
 Send 'e' 3000                    # RB: the Library section (#20): store posters on the 224/32 grid (#61, #63)
 Save-Screen '11-library'
@@ -584,8 +600,8 @@ foreach ($shot in @(@('--demo-ingame', '112-pause'), @('--demo-ingame-quit', '11
     else { Write-Warning "Game Atlas exited before $($shot[1])"; Show-WhyExited }
 }
 
-# #460: Stage Left with three games installed, its free spots filled with games to install.
-$appPid = [GaActivator]::Start($aumid, '--demo --demo-few')
+# #460: Stage Left with three games installed, its free spots filled with games to install; with PlayStation's marks (#470).
+$appPid = [GaActivator]::Start($aumid, '--demo --demo-few --demo-playstation')
 Start-Sleep 20
 $process = Get-Process -Id $appPid -ErrorAction SilentlyContinue
 if ($process) {
@@ -595,6 +611,9 @@ if ($process) {
     1..3 | ForEach-Object { Send '{RIGHT}' 600 }
     Send '{DOWN}' 2500
     Save-Screen '130-stage-left-few-install'
+    Click-Text 'Game page'           # #472: the prompt, pressed
+    Start-Sleep 3
+    Save-Screen '132-game-page-from-prompt'
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
     Start-Sleep 2
 }

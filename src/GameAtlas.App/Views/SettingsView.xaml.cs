@@ -727,7 +727,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         yield return new OptionRow("storeIcons", "Store icons on tiles")
         {
             Section = "Home screen",
-            Detail = "The store's icon in the corner of each Home tile. The Details panel always shows it.",
+            Detail = "The store's icon in the corner of each Home tile. When off, it's beside the game's play time.",
             Value = OnOff(s.StoreIconsOnHome),
             Activate = () => Change(s with { StoreIconsOnHome = !s.StoreIconsOnHome }),
             Adjust = _ => Change(s with { StoreIconsOnHome = !s.StoreIconsOnHome }),

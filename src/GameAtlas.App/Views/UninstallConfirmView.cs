@@ -201,7 +201,7 @@ public sealed partial class UninstallConfirmView : UserControl
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         row.Children.Add(PadGlyph.Create(glyph)); // #293, #362: the shared glyph
         row.Children.Add(Words(label, 18, Text2));
-        return row;
+        return HintTouch.Wrap(glyph, label, row); // #472
     }
 
     private static TextBlock Words(string text, double size, Color color, bool center = false) => new()

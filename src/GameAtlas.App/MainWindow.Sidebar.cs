@@ -20,7 +20,6 @@ public sealed partial class MainWindow
         SidebarFocus.Requested += OpenSidebar;
         SidebarFocus.CoverChanged += UpdateSidebar;
         Sidebar.Chosen += item => { if (!InputTaken) ChooseInSidebar(item); };
-        Sidebar.StepRequested += by => { if (!InputTaken) StepPage(by); };
         UpdateSidebar();
     }
 

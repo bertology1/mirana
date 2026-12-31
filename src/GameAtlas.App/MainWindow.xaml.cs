@@ -66,7 +66,8 @@ public sealed partial class MainWindow : Window
         Shell.Foreground = new Microsoft.UI.Xaml.Media.SolidColorBrush(TypeScale.Primary);
         _input = new InputRouter(_dispatcher);
         InitNowPlaying();
-        ControllerGlyphs.Start(_dispatcher, IsDemoStore);
+        ControllerGlyphs.Start(_dispatcher, IsDemoStore || IsPlayStationDemo);
+        if (IsPlayStationDemo) ControllerGlyphs.Use(GameAtlas.Core.Input.PadFamily.PlayStation); // #470: the shapes in a CI screenshot
         _input.ControllersChanged += () => { if (_current == Settings) RefreshSettings(); }; // #361: hot-plug
         _input.ActionRaised += OnAction;
         InitPointer(); // #292, #293
@@ -406,6 +407,7 @@ public sealed partial class MainWindow : Window
     }
 
     /// <summary>--demo-ingame-dark: the pause screen of a game with a black logo (#458), for a CI screenshot.</summary>
+    private static bool IsPlayStationDemo => Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-playstation", StringComparison.OrdinalIgnoreCase));
     private static bool IsDarkLogoDemo => Environment.GetCommandLineArgs().Any(a => a.Equals("--demo-ingame-dark", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>

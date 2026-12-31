@@ -16,7 +16,6 @@ namespace GameAtlas.App.Views;
 public enum DockAction { Library }
 
 /// <summary>What a game's action buttons on the home screen do.</summary>
-public enum HomeAction { Play, Options }
 
 /// <summary>
 /// Home: the recent-games row at the top and the highlighted game's details below it (#22): logo or title, a line of
@@ -27,8 +26,6 @@ public enum HomeAction { Play, Options }
 /// </summary>
 public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
 {
-    private enum Zone { Row, Actions }
-
     private const int RecentCount = 16;
     /// <summary>The focused tile's scale (#94): the grid's 1.04, down from 1.08.</summary>
     private static float FocusScale => TileGrid.Focus;
@@ -38,14 +35,11 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
     private const double TitleFallback = 92;
 
     private readonly List<GameTile> _tiles = [];
-    private readonly List<(HomeAction Action, FrameworkElement Element)> _actions = [];
     private readonly DispatcherQueueTimer _detailsTimer;
     private readonly DispatcherQueue _dispatcher;
     private IReadOnlyList<Game> _games = [];
     private IReadOnlyList<Game> _recent = [];
     private int _index;
-    private int _actionIndex;
-    private Zone _zone = Zone.Row;
     private bool _syncing;
     private bool _covered;
     private double _tile = 300;
@@ -99,8 +93,7 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         DetailsScrim.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(250) };
         _logoLight = new LogoLight(LogoShadow, LogoImage, shadow: true); // #22, #458
         ApplyType();
-        TypeScale.Changed += () => { ApplyType(); Layout(); RenderFacts(); BuildSessions(); ShowFinal(); BuildInfos(); BuildActions(); UpdateFocus(); };
-        ControllerGlyphs.Changed += () => { BuildActions(); UpdateFocus(); };
+        TypeScale.Changed += () => { ApplyType(); Layout(); RenderFacts(); BuildSessions(); ShowFinal(); BuildInfos(); UpdateFocus(); };
         UpdateHints();
         // Reported on 0.20 (after #154, #178): the tile hanging past the screen edge still showed a thick black band. Its
         // shadow layer reaches 40 px past the card, so with a 40 px capture margin a tile that crosses the edge had its
@@ -111,7 +104,7 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         // #351: the wall's tiles fade out under the strip and above the hint bar while there's more to scroll, instead of
         // being cut by a hard line where Home meets the top and bottom bars.
         // #359: 120 px at both edges, the same at the top as at the bottom.
-        EdgeFade.Attach(WallScroller, top: EdgeFade.GridFade, bottom: EdgeFade.GridFade, eased: true); // #360: shared eased 160 px
+        EdgeFade.Attach(WallScroller, top: EdgeFade.GridFade, bottom: EdgeFade.GridFade, eased: true, bottomNow: () => BottomFade); // #360: shared eased 160 px
     }
 
     /// <summary>How far past each end of the row the fade's copy is captured: the largest tile, scaled for focus, plus
@@ -157,6 +150,8 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
     public void SetStoreIcons(bool show)
     {
         foreach (var tile in _tiles.Concat(_wallTiles)) tile.ShowStoreIcon = show;
+        RenderFacts(); // #471: without them the store's logo is beside the play time
+        UpdateWallStrip(Selected);
     }
 
     /// <summary>
@@ -170,10 +165,10 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         if (IsWall) BringWallIntoView(animate: false);
     }
 
-    /// <summary>Re-renders the actions after a settings change.</summary>
+    /// <summary>After a settings change.</summary>
     public void RefreshTiles()
     {
-        BuildActions();
+        RenderFacts(); // #471: the store's logo is here while the tiles don't show it
         UpdateFocus();
     }
 
@@ -270,62 +265,19 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         }
         if (IsWall) { WallAction(action); return; } // #331
 
-        switch (_zone)
-        {
-            case Zone.Row:
-                switch (action)
-                {
-                    case GameAction.Left when _index == 0: SidebarFocus.Request(); break; // #382
-                    case GameAction.Left: Move(-1); break;
-                    case GameAction.Right: Move(1); break;
-                    case GameAction.Down when _actions.Count > 0: sounds.Play(UiSound.Move); SetZone(Zone.Actions); break;
-                    case GameAction.Down: sounds.Play(UiSound.Bump); break;
-                    case GameAction.Up: sounds.Play(UiSound.Bump); break;
-                    case GameAction.A when Selected is { } game: Motion.PressFeedback(_tiles[_index]); LaunchRequested?.Invoke(game); break;
-                    case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
-                    case GameAction.B:
-                        sounds.Play(_index == 0 ? UiSound.Bump : UiSound.Back);
-                        _index = 0;
-                        UpdateSelection();
-                        break;
-                }
-                break;
-
-            case Zone.Actions:
-                switch (action)
-                {
-                    case GameAction.Left when _actionIndex == 0: SidebarFocus.Request(); break; // #382
-                    case GameAction.Left or GameAction.Right:
-                        var next = Math.Clamp(_actionIndex + (action == GameAction.Left ? -1 : 1), 0, _actions.Count - 1);
-                        sounds.Play(next == _actionIndex ? UiSound.Bump : UiSound.Move);
-                        _actionIndex = next;
-                        UpdateFocus();
-                        break;
-                    case GameAction.Up or GameAction.B: sounds.Play(UiSound.Move); SetZone(Zone.Row); break;
-                    case GameAction.Down: sounds.Play(UiSound.Bump); break;
-                    case GameAction.A:
-                        if (_actionIndex < Actions.Children.Count) Motion.PressFeedback(Actions.Children[_actionIndex]);
-                        RunAction(_actions[_actionIndex].Action); break;
-                    case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
-                }
-                break;
-        }
-    }
-
-    private void SetZone(Zone zone)
-    {
-        _zone = zone;
-        if (zone == Zone.Actions) _actionIndex = Math.Clamp(_actionIndex, 0, Math.Max(0, _actions.Count - 1));
-        UpdateFocus();
-    }
-
-    private void RunAction(HomeAction action)
-    {
-        if (Selected is not { } game) return;
         switch (action)
         {
-            case HomeAction.Play: LaunchRequested?.Invoke(game); break; // MainWindow plays the launch sound
-            case HomeAction.Options: App.Services.Sounds.Play(UiSound.Open); OptionsRequested?.Invoke(game); break;
+            case GameAction.Left when _index == 0: SidebarFocus.Request(); break; // #382
+            case GameAction.Left: Move(-1); break;
+            case GameAction.Right: Move(1); break;
+            case GameAction.Down or GameAction.Up: sounds.Play(UiSound.Bump); break;
+            case GameAction.A when Selected is { } game: Motion.PressFeedback(_tiles[_index]); LaunchRequested?.Invoke(game); break;
+            case GameAction.X when Selected is { } g: sounds.Play(UiSound.Open); OptionsRequested?.Invoke(g); break;
+            case GameAction.B:
+                sounds.Play(_index == 0 ? UiSound.Bump : UiSound.Back);
+                _index = 0;
+                UpdateSelection();
+                break;
         }
     }
 
@@ -343,23 +295,22 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         tile.Tapped += (_, _) =>
         {
             App.Services.Sounds.Play(UiSound.Move);
-            if (index == _index && _zone == Zone.Row) LaunchRequested?.Invoke(game);
-            else { _index = index; _zone = Zone.Row; UpdateSelection(); }
+            if (index == _index) LaunchRequested?.Invoke(game);
+            else { _index = index; UpdateSelection(); }
         };
         // #292: the mouse moves the focus (only after it moved, never as the row slides under a still pointer);
         // right-click (or a long press) opens the game menu.
         tile.PointerEntered += (_, e) =>
         {
             if (e.Pointer.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse || !PointerCursor.MovedLast) return;
-            if (index == _index && _zone == Zone.Row) return;
+            if (index == _index) return;
             _index = index;
-            _zone = Zone.Row;
             UpdateSelection();
         };
         tile.RightTapped += (_, e) =>
         {
             e.Handled = true;
-            if (index != _index || _zone != Zone.Row) { _index = index; _zone = Zone.Row; UpdateSelection(); }
+            if (index != _index) { _index = index; UpdateSelection(); }
             App.Services.Sounds.Play(UiSound.Open);
             MenuRequested?.Invoke(game);
         };
@@ -465,12 +416,12 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         DetailsPanel.VerticalAlignment = VerticalAlignment.Top;
         var footlights = _layout == HomeLayout.Footlights;
         // #331 Footlights: the details start on the content line and must stay clear of the row at the bottom.
-        // #348 Stage Left: from the content line, on the left 1/3 (the grid has the rest).
+        // #469 Stage Left: level with the first of the whole rows, beside the grid.
         var stageRight = IsStage ? PageLayout.Board.Width - PageLayout.Left - PageLayout.StageInfo : _right;
-        DetailsPanel.Margin = footlights || IsStage ? new Thickness(_left, PageLayout.ContentY, stageRight, 0) : new Thickness(_left, _topGap, _right, 0);
+        DetailsPanel.Margin = footlights || IsStage ? new Thickness(_left, IsStage ? Math.Round(_stage.Top) : PageLayout.ContentY, stageRight, 0) : new Thickness(_left, _topGap, _right, 0);
         // #284: on a short screen the sessions caption gives way rather than run into the hint bar.
         var room = IsStage
-            ? InfosBottom - PageLayout.ContentY - InfosLeast // #459: the lines and the week under it
+            ? _stage.Bottom - _stage.Top - InfosLeast // #459: the lines and the week under it
             : footlights
             ? root.RowDefinitions[0].ActualHeight + root.RowDefinitions[1].ActualHeight - CarouselHost.Height - PageLayout.ContentY - _bottomGap
             : root.RowDefinitions[1].ActualHeight - _topGap - _bottomGap;
@@ -557,7 +508,6 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
             _detailsTimer.Start();
         }
         RenderFacts();
-        BuildActions();
         UpdateFocus();
         Stagger(game?.Id);
     }
@@ -568,13 +518,11 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         {
             var mine = i == _index;
             _tiles[i].FocusLevel = !mine ? TileFocus.None
-                : _zone == Zone.Row && !_covered ? TileFocus.Focused
+                : !_covered ? TileFocus.Focused
                 : TileFocus.Current;
         }
         for (var i = 0; i < _wallTiles.Count; i++) // #331
             _wallTiles[i].FocusLevel = i != _wallIndex ? TileFocus.None : !_covered ? TileFocus.Focused : TileFocus.Current;
-        for (var i = 0; i < _actions.Count; i++)
-            SetButtonFocus(_actions[i].Element, _zone == Zone.Actions && !_covered && i == _actionIndex);
         Hints.Status = _syncing ? "Syncing stores…" : "";
         UpdateHints();
     }
@@ -588,7 +536,7 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
 
     /// <summary>
     /// #148/#349: one row under the logo, each fact once: the main genre, the time played ("14 h played") and the
-    /// store's logo (never its name). Last played is in Your sessions, not here. A missing value hides its chip. Each
+    /// store's logo (never its name; #471: only while the tiles don't show it). Last played is in Your sessions, not here. A missing value hides its chip. Each
     /// chip has a full name for Narrator.
     /// </summary>
     private void RenderFacts()
@@ -631,6 +579,7 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
             FactsBlock.Children.Add(Chip("\uE7FC", other.Platform, $"Platform: {other.Platform}"));
             return;
         }
+        if (App.Services.CurrentSettings.StoreIconsOnHome) return; // #471: it's on the tile
         var logo = StoreIcons.Logo(game.Store, Math.Round(30 * _scale));
         logo.VerticalAlignment = VerticalAlignment.Center;
         logo.Margin = new Thickness(4, 0, 0, 0);
@@ -690,72 +639,6 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
             < 7 => $"Played {days} days ago",
             _ => $"Played {when.ToLocalTime():d MMM yyyy}",
         };
-    }
-
-    /// <summary>
-    /// #95: Home has no Play / Game options buttons any more; A and X in the hint bar are the only prompts, and the
-    /// space goes to the game's details.
-    /// </summary>
-    private void BuildActions()
-    {
-        Actions.Children.Clear();
-        _actions.Clear();
-        Actions.Visibility = Visibility.Collapsed;
-        if (_zone == Zone.Actions) _zone = Zone.Row;
-        // #348 Stage Left: Play and Options under the details. Focus stays in the grid (A plays, X opens Game options);
-        // the buttons say so and can be tapped.
-        if (!IsStage || Selected is not { } game) return;
-        Actions.Children.Add(StageButton("A", game.IsInstalled ? "Play" : "Install", primary: true, () => LaunchRequested?.Invoke(game)));
-        Actions.Children.Add(StageButton("X", "Game page", primary: false, () => OptionsRequested?.Invoke(game)));
-        Actions.Visibility = Visibility.Visible;
-    }
-
-    private FrameworkElement StageButton(string button, string label, bool primary, Action tapped)
-    {
-        var height = Math.Round(48 * _scale);
-        var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = Math.Round(10 * _scale), VerticalAlignment = VerticalAlignment.Center };
-        var key = new Border
-        {
-            Width = Math.Round(26 * _scale), Height = Math.Round(26 * _scale), CornerRadius = new CornerRadius(Math.Round(13 * _scale)),
-            Background = new SolidColorBrush(primary ? Microsoft.UI.Colors.White : Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF)),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock
-            {
-                Text = button, FontFamily = TypeScale.UiFont, FontSize = TypeScale.Scaled(14),
-                Foreground = new SolidColorBrush(primary ? Accent.OnWhite : Microsoft.UI.Colors.White),
-                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-            },
-        };
-        row.Children.Add(key);
-        row.Children.Add(new TextBlock
-        {
-            Text = label, FontFamily = TypeScale.UiFont, FontSize = TypeScale.Scaled(20),
-            Foreground = new SolidColorBrush(primary ? Accent.Ink : Microsoft.UI.Colors.White), VerticalAlignment = VerticalAlignment.Center,
-        });
-        var pill = new Border
-        {
-            Height = height,
-            Padding = new Thickness(Math.Round(16 * _scale), 0, Math.Round(22 * _scale), 0),
-            CornerRadius = new CornerRadius(height / 2),
-            Background = new SolidColorBrush(primary ? Accent.Fill : Color.FromArgb(0x1F, 0xFF, 0xFF, 0xFF)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x26, 0xFF, 0xFF, 0xFF)),
-            BorderThickness = new Thickness(primary ? 0 : 1),
-            Child = row,
-        };
-        pill.Tapped += (_, _) => { App.Services.Sounds.Play(UiSound.Open); tapped(); };
-        AutomationProperties.SetName(pill, $"{label} (press {button})");
-        return pill;
-    }
-
-    /// <summary>The controller button that also does this, inside the button (#22).</summary>
-    private static FrameworkElement ButtonGlyph(string button, bool onAccent) => PadGlyph.Create(button, onAccent); // #362
-
-    private static void SetButtonFocus(FrameworkElement holder, bool focused)
-    {
-        if (holder.Tag is (Border ring, Border halo))
-            ring.Visibility = halo.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
-        if (holder.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
-        holder.Scale = focused ? new Vector3(1.04f, 1.04f, 1) : Vector3.One;
     }
 
     /// <summary>Logo or title, never both (#22). The title shows until a logo has loaded.</summary>
@@ -841,7 +724,7 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         if (!Motion.Allowed) return;
         try
         {
-            UIElement[] parts = [LogoHost, FactsBlock, Actions]; // the sessions block has its own entrance (#284)
+            UIElement[] parts = [LogoHost, FactsBlock]; // the sessions block has its own entrance (#284)
             for (var i = 0; i < parts.Length; i++)
             {
                 ElementCompositionPreview.SetIsTranslationEnabled(parts[i], true);
@@ -872,17 +755,12 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
     private void UpdateHints()
     {
         if (_games.Count == 0) { Hints.SetHints(); return; }
-        switch (_zone)
-        {
-            case Zone.Actions: Hints.SetHints(("Y", "Search"), ("B", "Back"), ("A", "Select")); break;
-            // Not-installed games: A installs (#95).
-            // #307: a game from Other platforms names its program first.
-            case Zone.Row when Selected?.Other is { } other: Hints.SetHints(("", GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.OpensWith(other)),
-                ("☰", "Menu"), ("Y", "Search"), ("X", "Game page"), ("A", "Play")); break;
-            // #382: on the first game, ◀ opens the sidebar.
-            default: Hints.SetHints((IsWall ? _wallIndex % WallColumns == 0 : _index == 0) ? ("◀", "Sidebar") : ("", ""), ("☰", "Menu"), ("Y", "Search"), ("X", "Game page"),
-                ("A", Selected is { IsInstalled: false } ? "Install" : "Play")); break;
-        }
+        // #307: a game from Other platforms names its program first.
+        if (!IsWall && Selected?.Other is { } other) Hints.SetHints(("", GameAtlas.Core.OtherPlatforms.OtherPlatformsLibrary.OpensWith(other)),
+            ("☰", "Menu"), ("Y", "Search"), ("X", "Game page"), ("A", "Play"));
+        // #382: on the first game, ◀ opens the sidebar. Not-installed games: A installs (#95).
+        else Hints.SetHints((IsWall ? _wallIndex % WallColumns == 0 : _index == 0) ? ("◀", "Sidebar") : ("", ""), ("☰", "Menu"), ("Y", "Search"), ("X", "Game page"),
+            ("A", Selected is { IsInstalled: false } ? "Install" : "Play"));
     }
 
     private void UpdateEmpty()

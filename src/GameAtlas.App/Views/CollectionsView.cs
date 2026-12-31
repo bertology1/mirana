@@ -403,7 +403,7 @@ public sealed partial class CollectionsView : UserControl
             var button = new Border { Child = words, Padding = new Thickness(p.Tapped is null ? 0 : 12, 8, 12, 8), CornerRadius = new CornerRadius(10), Background = new SolidColorBrush(p.Tapped is null ? Colors.Transparent : KeyFill) };
             AutomationProperties.SetName(button, p.Label);
             if (p.Tapped is { } tapped) button.Tapped += (_, e) => { e.Handled = true; tapped(); };
-            row.Children.Add(button);
+            row.Children.Add(p.Tapped is null && p.Button.Length > 0 ? HintTouch.Wrap(p.Button, p.Label, button) : button); // #472
         }
         return row;
     }

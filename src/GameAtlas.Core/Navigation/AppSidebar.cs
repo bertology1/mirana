@@ -9,9 +9,11 @@ public enum SidebarItem { Home, Library, Apps, ForYou, Settings, Profile }
 /// </summary>
 public static class AppSidebar
 {
-    public const double Width = 128, Item = 96, Icon = 40, Gap = 12, Padding = 18, Glyph = 45;
-    /// <summary>From the window's top, and from its bottom: the 96 px the prompts take, then the same 56.</summary>
-    public const double Top = PageSides.Space, Bottom = 96 + PageSides.Space;
+    public const double Width = 128, Item = 96, Icon = 40, Gap = 12, Padding = 18;
+    /// <summary>#469: the height of the bar with the prompts.</summary>
+    public const double Prompts = 60;
+    /// <summary>From the window's top, and from its bottom: the prompts, then the same 56. Its middle is 570 on the board.</summary>
+    public const double Top = PageSides.Space, Bottom = Prompts + PageSides.Space;
 
     /// <summary>#457: the pages the player can sort and hide, in the order of a new install. A page a later version adds goes here.</summary>
     public static readonly IReadOnlyList<SidebarItem> Movable = [SidebarItem.Library, SidebarItem.Apps, SidebarItem.ForYou];

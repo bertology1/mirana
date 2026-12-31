@@ -53,18 +53,14 @@
                 <Rectangle x:Name="SynopsisBar1" Height="16" RadiusX="8" RadiusY="8" HorizontalAlignment="Left" Fill="#33FFFFFF" />
                 <Rectangle x:Name="SynopsisBar2" Height="16" RadiusX="8" RadiusY="8" HorizontalAlignment="Left" Fill="#33FFFFFF" />
             </StackPanel>
-            <!-- #332/#357: up to two lines about the game, then where it came from (the store's logo, or Wikipedia). -->
-            <StackPanel x:Name="SynopsisBlock" Spacing="4" Visibility="Collapsed">
+            <!-- #332/#357: up to two lines about the game. Where they came from is on the game page, About this game (#471). -->
+            <StackPanel x:Name="SynopsisBlock" Visibility="Collapsed">
                 <TextBlock x:Name="SynopsisLine" TextWrapping="WrapWholeWords" MaxLines="2" TextTrimming="None" />
-                <StackPanel x:Name="SynopsisCreditRow" Orientation="Horizontal" Spacing="8">
-                    <TextBlock x:Name="SynopsisCredit" Text="From Wikipedia" VerticalAlignment="Center" />
-                </StackPanel>
             </StackPanel>
-            <StackPanel x:Name="Actions" Orientation="Horizontal" Spacing="16" Margin="0,6,0,0" Visibility="Collapsed" />
         </StackPanel>
 
         <!-- #459 Stage Left: the latest update, the achievements and the last seven days, under the details, down to the
-             sidebar's lower edge. Built in HomeView.Infos.cs; nothing in it takes the focus. -->
+             last whole row's lower edge. Built in HomeView.Infos.cs; nothing in it takes the focus. -->
         <Grid x:Name="StageInfos" Grid.RowSpan="3" HorizontalAlignment="Left" VerticalAlignment="Bottom" Visibility="Collapsed"
               IsHitTestVisible="False" />
 

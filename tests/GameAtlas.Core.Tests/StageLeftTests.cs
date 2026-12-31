@@ -3,6 +3,7 @@ using GameAtlas.Core.Art;
 using GameAtlas.Core.Details;
 using GameAtlas.Core.ForYou;
 using GameAtlas.Core.Models;
+using GameAtlas.Core.Navigation;
 using Xunit;
 
 namespace GameAtlas.Core.Tests;
@@ -132,13 +133,37 @@ public class StageLeftTests
         Assert.Equal(["a", "z"], Pick(9, games.Skip(3))); // too few to go by: A–Z
     }
 
-    [Fact]
-    public void Tiles_that_fit_are_centred_and_a_single_row_across_too()
+    /// <summary>#469: at every size, on both screens, the whole rows and the details have the same space above and below, measured to the sidebar's ends.</summary>
+    [Theory]
+    [InlineData(1920, 1080), InlineData(1920, 1200)]
+    public void Everything_is_on_the_sidebars_middle_line(double width, double height)
     {
-        Assert.Equal(2, StageFit.Rows(900, 357, 24));
-        Assert.Equal(1, StageFit.Rows(100, 357, 24));
-        Assert.Equal((0, 81, true), StageFit.Centre(8, 4, 1024, 900, 238, 357, 24));
-        Assert.Equal((262, 272, true), StageFit.Centre(2, 4, 1024, 900, 238, 357, 24));
-        Assert.Equal((0, 0, false), StageFit.Centre(9, 4, 1024, 900, 238, 357, 24));
+        const double k = DesignBoard.Unit;
+        var board = DesignBoard.For(width, height);
+        var (top, bottom) = (AppSidebar.Top * k, board.Height - AppSidebar.Bottom * k);
+        var middle = (top + bottom) / 2;
+        Assert.Equal(570, middle / k, 1);
+        foreach (var size in Enum.GetValues<TileSize>())
+        {
+            var columns = TileSizes.StageColumns(size);
+            var tile = Math.Round(TileSizes.Tile(board.Width - (PageSides.StageTiles + PageSides.Right) * k, columns, 16) * 1.5);
+            foreach (var tiles in new[] { 1, columns, columns + 1, 40 })
+            {
+                var place = StageFit.Place(tiles, columns, middle, 96 * k, tile, 16);
+                var rows = Math.Min(place.Rows, (tiles + columns - 1) / columns);
+                Assert.Equal(place.Tiles - top, bottom - (place.Tiles + rows * tile + (rows - 1) * 16), 1);
+                Assert.Equal(place.Top - top, bottom - place.Bottom, 1);
+                Assert.InRange(place.Top, 96 * k, place.Tiles + 0.01);
+                Assert.Equal(tiles <= place.Rows * columns, place.Fits);
+            }
+        }
+    }
+
+    [Fact]
+    public void Large_tiles_on_a_wide_screen_are_two_rows_from_119_to_1021()
+    {
+        var place = StageFit.Place(40, 4, 570, 96, 438.9, 24);
+        Assert.Equal((2, 119, 1021), (place.Rows, Math.Round(place.Top), Math.Round(place.Bottom)));
+        Assert.Equal((262, 0), (StageFit.Across(2, 4, 1024, 238, 24), StageFit.Across(5, 4, 1024, 238, 24)));
     }
 }

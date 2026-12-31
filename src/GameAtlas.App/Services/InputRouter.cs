@@ -93,10 +93,38 @@ public sealed class InputRouter
     {
         if (_held.ContainsKey(action)) return true;
         if (action != GameAction.A) return false;
+        if (_onScreen?.Invoke() == true) return true;
         static bool Key(VirtualKey k) =>
             Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(k).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
         return Key(VirtualKey.Enter) || Key(VirtualKey.Space) || Key(VirtualKey.GamepadA);
     }
+
+    // ----- Prompts pressed on the screen (#472) -----
+
+    private Func<bool>? _onScreen;
+
+    /// <summary>A prompt was tapped or clicked: the same as its button.</summary>
+    public void Tap(string button)
+    {
+        if (button == "☰") { if (_capture is null) MenuPressed?.Invoke(); return; }
+        GameAction? action = button switch
+        {
+            "◀" => GameAction.Left, "▶" or "◀▶" => GameAction.Right, "⧉" => GameAction.View,
+            _ => Enum.TryParse<GameAction>(button, out var named) ? named : null,
+        };
+        if (action is { } a) Raise(a);
+    }
+
+    /// <summary>A prompt that asks to hold A is pressed; <see cref="LetGo"/> ends it.</summary>
+    public void HoldOnScreen(bool mouse)
+    {
+        _onScreen = mouse
+            ? () => Microsoft.UI.Input.InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.LeftButton).HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down)
+            : () => true;
+        Raise(GameAction.A);
+    }
+
+    public void LetGo() => _onScreen = null;
 
     public InputRouter(DispatcherQueue dispatcher)
     {

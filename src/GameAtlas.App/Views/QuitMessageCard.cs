@@ -138,7 +138,7 @@ public sealed partial class QuitMessageCard : UserControl
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
         row.Children.Add(PadGlyph.Create(button));
         row.Children.Add(Words(label, 18, Text2));
-        return row;
+        return HintTouch.Wrap(button, label, row); // #472
     }
 
     private static TextBlock Words(string text, double size, Color color) => new()

@@ -631,6 +631,7 @@ public sealed partial class GameTile : UserControl
             StatusBadge.Height = Math.Max(29.333, Math.Ceiling(StatusText.FontSize * 1.45));
             StatusBadge.CornerRadius = new CornerRadius(StatusBadge.Height / 2);
             TypeScale.Tabular(StatusText);
+            PadGlyph.Centre(StatusText); // #470
         }
         UpdateProgress();
     }

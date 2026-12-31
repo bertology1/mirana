@@ -72,7 +72,7 @@ public class AppSidebarTests
     [Fact]
     public void Everything_fits_the_boards_height()
     {
-        var content = 2 * AppSidebar.Padding + 2 * AppSidebar.Glyph + 6 * AppSidebar.Item + 6 * AppSidebar.Gap;
+        var content = 2 * AppSidebar.Padding + 6 * AppSidebar.Item + 6 * AppSidebar.Gap;
         Assert.True(content <= DesignBoard.DesignHeight - AppSidebar.Top - AppSidebar.Bottom);
     }
 }

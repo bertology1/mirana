@@ -43,22 +43,31 @@ public static class InstallPicks
     private static string Key(string title) => new(title.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 }
 
-/// <summary>#460: how Stage Left's tiles sit in the space they have.</summary>
+/// <summary>#460, #469: how Stage Left's tiles and details sit in the space they have.</summary>
 public static class StageFit
 {
     /// <summary>The whole rows that fit, at least one.</summary>
     public static int Rows(double room, double tile, double gap) => Math.Max(1, (int)Math.Floor((room + gap) / (tile + gap) + 0.001));
 
+    private static double Span(int rows, double tile, double gap) => rows * tile + Math.Max(0, rows - 1) * gap;
+
     /// <summary>
-    /// How far the tiles move right and down so they sit in the middle: only when every row fits, and across only for a
-    /// single row.
+    /// #469: everything on the sidebar's middle line. <paramref name="middle"/> is that line and <paramref name="least"/> the
+    /// highest a row may start (under the clock): the whole rows that fit between it and the same distance below the line are
+    /// centred on it, and the details reach from the first one's top to the last one's bottom. Fewer rows stay on the line.
     /// </summary>
-    public static (double X, double Y, bool Fits) Centre(int tiles, int columns, double width, double room, double tileWidth, double tileHeight, double gap)
+    public static StagePlace Place(int tiles, int columns, double middle, double least, double tile, double gap)
     {
-        var rows = (tiles + columns - 1) / columns;
-        if (rows == 0 || rows > Rows(room, tileHeight, gap)) return (0, 0, false);
-        var y = Math.Max(0, Math.Round((room - rows * tileHeight - (rows - 1) * gap) / 2));
-        var x = rows == 1 ? Math.Max(0, Math.Round((width - tiles * tileWidth - (tiles - 1) * gap) / 2)) : 0;
-        return (x, y, true);
+        var fit = Rows(2 * (middle - least), tile, gap);
+        var used = (tiles + columns - 1) / columns;
+        var all = Span(fit, tile, gap);
+        return new(middle - all / 2, middle + all / 2, middle - Span(Math.Clamp(used, 1, fit), tile, gap) / 2, fit, used <= fit);
     }
+
+    /// <summary>How far a single row moves right, so it sits in the middle.</summary>
+    public static double Across(int tiles, int columns, double width, double tileWidth, double gap) =>
+        tiles == 0 || tiles > columns ? 0 : Math.Max(0, Math.Round((width - tiles * tileWidth - (tiles - 1) * gap) / 2));
 }
+
+/// <summary>#469: Stage Left from top to bottom: the details' ends, where the first row of tiles starts, the whole rows that fit, and whether there are no more.</summary>
+public readonly record struct StagePlace(double Top, double Bottom, double Tiles, int Rows, bool Fits);

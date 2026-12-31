@@ -8,9 +8,8 @@ using GameAtlas.Core.Models;
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// #332/#357: a short description under Your sessions, at most two lines of whole sentences (three in Stage Left), then
-/// its source ("From" and the store's logo, or "From Wikipedia"); the player's own words from Game options › Description
-/// carry no credit. A game is looked up the first time it's focused: two grey bars hold the space meanwhile (Home never
+/// #332/#357: a short description under Your sessions, at most two lines of whole sentences (three in Stage Left).
+/// Its source is on the game page, under About this game (#471). A game is looked up the first time it's focused: two grey bars hold the space meanwhile (Home never
 /// waits), the text fades in over 150 ms, and a game with no description shows nothing and leaves no gap.
 /// </summary>
 public sealed partial class HomeView
@@ -69,18 +68,9 @@ public sealed partial class HomeView
         SynopsisLine.FontFamily = TypeScale.UiFont;
         SynopsisLine.FontSize = TypeScale.Scaled(22); // #357
         SynopsisLine.Foreground = new SolidColorBrush(DescriptionColor);
-        SynopsisCredit.FontFamily = TypeScale.UiFont;
-        SynopsisCredit.FontSize = TypeScale.Scaled(16); // #357
-        // #357: 4.5:1 or better on the darkened backdrop (this grey on near-black is about 9:1).
-        SynopsisCredit.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0xA8, 0xB2, 0xBE));
-        // #468: credit where the text came from, a store by its logo; the player's own words carry none.
-        SynopsisCredit.Text = synopsis.Credit ?? "";
-        while (SynopsisCreditRow.Children.Count > 1) SynopsisCreditRow.Children.RemoveAt(1);
-        if (synopsis.CreditStore is { } store) SynopsisCreditRow.Children.Add(StoreIcons.Logo(store, TypeScale.Scaled(20)));
-        SynopsisCreditRow.Visibility = synopsis.Credit is null ? Visibility.Collapsed : Visibility.Visible;
         var width = SessionsBlock.MaxWidth is > 0 and < double.PositiveInfinity ? SessionsBlock.MaxWidth : 820;
         SynopsisLine.MaxWidth = width;
-        // #348: Stage Left's narrow column takes up to three lines, so Play and Options stay put; the others two.
+        // #348: Stage Left's narrow column takes up to three lines; the others two.
         var lines = IsStage ? 3 : 2;
         SynopsisLine.MaxLines = lines;
         // #357: whole sentences only, never cut and never "…": a first sentence too long for the lines shows nothing.

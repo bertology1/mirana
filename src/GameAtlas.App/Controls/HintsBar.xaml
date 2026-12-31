@@ -18,13 +18,13 @@
                 </LinearGradientBrush>
             </Rectangle.Fill>
         </Rectangle>
-    <Grid x:Name="Bar" MinHeight="64" Padding="40,0" Background="Transparent">
+    <Grid x:Name="Bar" MinHeight="40" Padding="43,0" Background="Transparent">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
         <TextBlock x:Name="LeftText" VerticalAlignment="Center" Foreground="#FFC9D2DC" FontSize="19" />
-        <!-- #237: what Game Atlas or a store is doing now, on the left. #352: one line, centred in the 64 px bar like the
+        <!-- #237: what Game Atlas or a store is doing now, on the left. #352: one line, centred in the bar like the
              hints: the game's 32 px icon (or the activity's), the title (never cut), a 96 × 6 mini bar, the value
              ("42% · 12 min left", shortened before it's cut) and "+2" for the rest. Empty when nothing is running.
              It's text the screen reader announces as it starts and ends; never focusable. Library sync (#64) is one. -->
@@ -110,9 +110,9 @@
         </Grid>
         <!-- When the hints are wider than the room left (large text on a small screen, or an activity showing),
              they shrink to fit rather than lose the ones on the right (#65). -->
-        <Viewbox x:Name="HintsBox" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Center"
+        <Viewbox x:Name="HintsBox" Grid.Column="1" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-8,0"
                  StretchDirection="DownOnly" Stretch="Uniform">
-            <StackPanel x:Name="Hints" Orientation="Horizontal" Spacing="28" />
+            <StackPanel x:Name="Hints" Orientation="Horizontal" Spacing="8" />
         </Viewbox>
     </Grid>
     </Grid>

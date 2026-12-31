@@ -158,6 +158,33 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 1. **Settings › System › About Game Atlas › Privacy.** **Check:** one entry per service (Steam, Microsoft, Wikipedia and Wikidata, GitHub), each with what is sent. Steam's names your public
    account number, for achievements and the profile picture. **Up/Down** scroll to the end.
 
+### EE. Stage Left on the sidebar's middle line (#469)
+1. **Settings › Appearance › Home layout › Stage Left**, tile size **Large**. Go Home. **Check:** the space above the first row of covers and below the second is the same, measured to the
+   sidebar's two ends. The game's logo starts level with the first row, and the 7-day chart ends level with the second.
+2. With more than two rows, a third fades in below them. **Down** through the grid and back up. **Check:** the white ring and its glow are never cut off, and no cover runs under the clock.
+3. The same with tile size **Medium** and **Small**, on a TV or monitor if you can, and with **Text size** at the largest.
+4. **Settings › Appearance › Hidden games**: hide games until one row is left (show them again after). **Check:** the row stays on the same middle line; the details keep their full height.
+5. The other Home layouts, the **Library**, **Apps** and **For You**. **Check:** they start a little higher than before, and nothing is cut off at the top or the bottom.
+
+### EF. Letters in the middle of their marks, and none in the sidebar (#470, #382)
+1. Look at the bar at the bottom of any page. **Check:** A, B, X and Y sit in the middle of their circles, across and down, and the names beside them are level with the letters.
+2. **Settings › Appearance › Font style**: the same in **Bitcount**, **Atlas** and **Famicom**. With a keyboard: press a key and look at the keycaps. With a PlayStation controller: the shapes.
+3. The percentage on a cover while a game installs, and the number on your profile picture. **Check:** in the middle.
+4. The sidebar. **Check:** no LB and RB marks any more; **LB** and **RB** still change the page.
+
+### EG. Home shows each thing once (#471)
+1. Home, **Stage Left**, any game. **Check:** no Play and Game page buttons under the details (the bar at the bottom has them; on a game that isn't installed it says **Install**), no
+   "From" line under the description, and no store logo beside the play time while the covers show it.
+2. **Settings › Appearance**, turn **Store icons on tiles** off. **Check:** now the store's logo is beside the play time.
+3. **X** on a game › **About this game**. **Check:** where the description comes from is here (the store's logo, or "From Wikipedia").
+
+### EH. Tap the names in the bar (#472)
+1. With touch, on Home: tap **Game page**. **Check:** the focused game's page opens, and nothing behind the bar is touched. Tap **Back**. Tap **Menu**, then **Close**. Tap **Search**.
+2. The same in the Library, Apps, For You, Settings and the windows with their own names at the bottom (Collections, Uninstall, About this game). **Check:** a name gets lighter while you
+   press it.
+3. **Hold View + Menu** in a game, go **Down** to **Quit game** and press and hold **Hold to quit** with a finger. **Check:** the bar fills and the game quits; letting go early does nothing.
+4. Move with the controller afterwards. **Check:** the focus is where it was.
+
 Older steps that say **Game options** now mean the **game page** (X).
 
 ## New in 0.29.825: the Game Bar widget is gone (#378)

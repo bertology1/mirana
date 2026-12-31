@@ -11,7 +11,7 @@ using Windows.UI;
 namespace GameAtlas.App.Controls;
 
 /// <summary>
-/// Bottom bar showing what the controller buttons do on the current screen (#19): 30 px button glyphs in the
+/// Bottom bar showing what the controller buttons do on the current screen (#19): button glyphs in the
 /// controller's own colours and labels (Xbox letters or PlayStation shapes), labels in Inter 19/500. A label is
 /// shown once even if two buttons are given it.
 /// </summary>
@@ -74,6 +74,7 @@ public sealed partial class HintsBar : UserControl
     {
         var hide = HidesWhenCovered && _covered;
         Bar.Opacity = hide ? 0 : 1;
+        Hints.IsHitTestVisible = !hide;
         AutomationProperties.SetAccessibilityView(Bar, hide ? Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw : Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Content);
     }
 
@@ -87,6 +88,7 @@ public sealed partial class HintsBar : UserControl
         ControllerGlyphs.Changed += Render;
         ControllerGlyphs.ModeChanged += _ => CrossFade();
         TypeScale.Changed += Render;
+        PageLayout.Changed += Render; // #472: the touch area is in screen px
         ActivityTitle.FontFamily = ActivityDetail.FontFamily = ActivityMoreText.FontFamily = TypeScale.UiFont;
         TypeScale.Tabular(ActivityDetail);
         ActivitiesChanged += ShowActivity;
@@ -252,27 +254,32 @@ public sealed partial class HintsBar : UserControl
     private void Render()
     {
         LeftText.FontSize = TypeScale.Scaled(16);
-        Bar.MinHeight = Math.Round(64 * Math.Max(1, TypeScale.Factor * 0.9));
+        Bar.MinHeight = Math.Round(GameAtlas.Core.Navigation.AppSidebar.Prompts * PageLayout.Scale * Math.Max(1, TypeScale.Factor * 0.9)); // #469
         Hints.Children.Clear();
         foreach (var (button, label) in _hints)
         {
             if (button.Length == 0)
             {
                 // #307: words with no button, before the prompts ("Opens with Retroloft").
-                var words = TypeScale.Text(label, TypeScale.HintToken);
-                words.VerticalAlignment = VerticalAlignment.Center;
-                words.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
-                words.Margin = new Thickness(0, 0, 8, 0);
-                Hints.Children.Add(words);
+                var note = TypeScale.Text(label, TypeScale.HintToken);
+                note.VerticalAlignment = VerticalAlignment.Center;
+                note.Foreground = new SolidColorBrush(TypeScale.SecondaryColor);
+                note.Margin = new Thickness(0, 0, 16, 0);
+                Hints.Children.Add(note);
                 continue;
             }
             var item = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             item.Children.Add(ButtonGlyph(button));
-            item.Children.Add(TypeScale.Text(label, TypeScale.HintToken));
-            ((TextBlock)item.Children[1]).VerticalAlignment = VerticalAlignment.Center;
+            var words = TypeScale.Text(label, TypeScale.HintToken);
+            words.VerticalAlignment = VerticalAlignment.Center;
+            words.TextLineBounds = TextLineBounds.Tight; // #470: its capitals level with the mark's
+            item.Children.Add(words);
             // #293: "Play, Enter" with keyboard and mouse; the controller's as before.
             AutomationProperties.SetName(item, ControllerGlyphs.Keyboard ? $"{label}, {ControllerGlyphs.Spoken(button)}" : $"{ControllerGlyphs.Spoken(button)}: {label}");
-            Hints.Children.Add(item);
+            // #472: the whole prompt can be pressed. On a small window it reaches up out of the bar, never over its height.
+            var area = HintTouch.Wrap(button, label, item, Bar.MinHeight);
+            area.Margin = new Thickness(0, Bar.MinHeight - area.Height, 0, 0);
+            Hints.Children.Add(area);
         }
     }
 

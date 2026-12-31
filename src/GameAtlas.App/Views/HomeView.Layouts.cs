@@ -38,8 +38,6 @@ public sealed partial class HomeView
     /// <summary>#460: the wall was built for Stage Left, with games to install in this many spots.</summary>
     private bool _wallForStage;
     private int _stageSpots;
-    /// <summary>#460: moves the tiles to the middle when they all fit.</summary>
-    private double _centreX, _centreY;
 
     /// <summary>#460: owned games to install, at most this many.</summary>
     internal Func<int, IReadOnlyList<Game>> InstallPicks { get; set; } = _ => [];
@@ -150,7 +148,6 @@ public sealed partial class HomeView
             var i = focused is null ? -1 : _recent.ToList().FindIndex(g => g.Id == focused);
             if (i >= 0) _index = i;
         }
-        _zone = Zone.Row;
         Layout();
         UpdateEmpty();
         UpdateSelection();
@@ -263,18 +260,17 @@ public sealed partial class HomeView
         var split = IsStage ? PageLayout.StageTiles - _wallPad : 0;
         var x0 = IsStage ? _wallPad : _left;
         var inner = Math.Max(200, vw - split - x0 - _right);
-        // #360: Stage Left's scroller starts at the top bar; the grid's first row stays on the content line inside it.
-        _wallTop = IsStage ? Math.Max(0, PageLayout.ContentY - _wallPad) : 0;
         WallColumns = IsStage ? GameAtlas.Core.Navigation.TileSizes.StageColumns(TileGrid.Size) : GameAtlas.Core.Navigation.TileSizes.Columns(TileGrid.Size);
         (_wallTile, _wallGap) = (TileGrid.Fit(inner, WallColumns), TileGrid.Gap);
         var h = WallTileHeight;
-        (_centreX, _centreY) = (0, 0);
-        var fits = false;
+        var (fits, over) = (false, 0.0);
+        _wallTop = 0;
         var view = Root.ActualHeight - Hints.ActualHeight;
-        if (IsStage && view > 0)
+        if (IsStage)
         {
-            var room = view - PageLayout.ContentY;
-            var spots = WallColumns * GameAtlas.Core.ForYou.StageFit.Rows(room, h, _wallGap);
+            // #469: the whole rows that fit, and the details, are centred on the sidebar's middle line.
+            _stage = GameAtlas.Core.ForYou.StageFit.Place(_wallTiles.Count, WallColumns, PageLayout.Middle, PageLayout.Highest, h, _wallGap);
+            var spots = WallColumns * _stage.Rows;
             if (spots != _stageSpots)
             {
                 _stageSpots = spots;
@@ -283,10 +279,14 @@ public sealed partial class HomeView
                 if (Selected?.Id != focused) _dispatcher.TryEnqueue(() => UpdateSelection(scroll: false));
                 return;
             }
-            (_centreX, _centreY, fits) = GameAtlas.Core.ForYou.StageFit.Centre(_wallTiles.Count, WallColumns, inner, room, _wallTile, h, _wallGap);
+            fits = _stage.Fits;
+            x0 += GameAtlas.Core.ForYou.StageFit.Across(_wallTiles.Count, WallColumns, inner, _wallTile, _wallGap);
+            // #360: the scroller starts at the top bar, or a little above it where the first row's glow needs the room.
+            _wallTop = Math.Round(_stage.Tiles) - _wallPad;
+            (over, _wallTop) = (Math.Min(0, _wallTop), Math.Max(0, _wallTop));
+            // The fade under the tiles starts below the last whole row, so at rest only the next one is in it.
+            if (view > 0) _bottomFade = Math.Clamp(view - _stage.Bottom, 0, EdgeFade.GridFade);
         }
-        _wallTop += _centreY;
-        x0 += _centreX;
         for (var i = 0; i < _wallTiles.Count; i++)
         {
             var t = _wallTiles[i];
@@ -299,13 +299,11 @@ public sealed partial class HomeView
         var rows = (_wallTiles.Count + WallColumns - 1) / WallColumns;
         WallCanvas.Width = vw - split;
         WallCanvas.Height = _wallTop + 2 * _wallPad + rows * h + Math.Max(0, rows - 1) * _wallGap + Math.Round(32 * _scale);
-        if (fits) WallCanvas.Height = Math.Min(WallCanvas.Height, view); // #460: nothing to scroll
+        if (fits && view > 0) WallCanvas.Height = Math.Min(WallCanvas.Height, view); // #460: nothing to scroll
         // The strip sits on the content line; the grid starts just under it.
         WallStrip.Margin = new Thickness(_left, PageLayout.ContentY, _right, 0);
-        // #348: Stage Left's grid starts on the content line (less the glow's room), right of the split.
-        // #360: its scroll area reaches up to the top bar, so tiles are fully faded before they meet it; at rest the first
-        // row still sits on the content line.
-        WallScroller.Margin = IsStage ? new Thickness(split, 0, 0, 0) : new Thickness(0, Math.Round(8 * _scale), 0, 0);
+        // #360: Stage Left's scroll area reaches up to the top bar, so tiles are fully faded before they meet it.
+        WallScroller.Margin = IsStage ? new Thickness(split, over, 0, 0) : new Thickness(0, Math.Round(8 * _scale), 0, 0);
         TypeScale.Style(WallTitle, TypeScale.DisplayToken);
         WallTitle.FontSize = TypeScale.Scaled(34);
         WallTitle.MaxWidth = Math.Round(vw * 0.5);
@@ -315,6 +313,10 @@ public sealed partial class HomeView
     }
 
     private FrameworkElement? _wallLogo;
+    /// <summary>#469: where Stage Left's details and rows are.</summary>
+    private GameAtlas.Core.ForYou.StagePlace _stage;
+    private double _bottomFade = EdgeFade.GridFade;
+    private double BottomFade => IsStage ? _bottomFade : EdgeFade.GridFade;
 
     /// <summary>#349: the game's name, then the same facts as Home's facts line: genre · play time, then the store's logo.</summary>
     private void UpdateWallStrip(Game? game)
@@ -323,14 +325,14 @@ public sealed partial class HomeView
         WallFacts.Text = game is null ? "" : HomeFacts.WallLine(App.Services.Synopses.Genre(game), game.PlaytimeMinutes, game.Other?.Platform);
         if (_wallLogo is not null) WallStrip.Children.Remove(_wallLogo);
         _wallLogo = null;
-        if (game is { Other: null })
+        if (game is { Other: null } && !App.Services.CurrentSettings.StoreIconsOnHome) // #471: else it's on the tile
         {
             // Other platforms show the platform as text (in the line), never a logo (#307).
             _wallLogo = StoreIcons.Logo(game.Store, Math.Round(26 * _scale));
             _wallLogo.VerticalAlignment = VerticalAlignment.Center;
             WallStrip.Children.Add(_wallLogo);
         }
-        AutomationProperties.SetName(WallStrip, game is null ? "" : $"{game.Title}. {WallFacts.Text}");
+        AutomationProperties.SetName(WallStrip, game is null ? "" : game.Other is null ? $"{game.Title}, {game.Store.Display()}. {WallFacts.Text}" : $"{game.Title}. {WallFacts.Text}");
     }
 
     /// <summary>Scrolls only as far as needed to show the focused poster with its focus glow; the top row scrolls to 0.</summary>
@@ -347,11 +349,13 @@ public sealed partial class HomeView
         // to scroll), unless that can't fit.
         var lastRow = row == (_wallTiles.Count - 1) / WallColumns;
         var fadeTop = EdgeFade.GridFade + EdgeFade.Clearance - _wallPad;
-        var fadeBottom = lastRow ? 0 : EdgeFade.GridFade + EdgeFade.Clearance - _wallPad;
+        var fadeBottom = lastRow ? 0 : BottomFade + EdgeFade.Clearance - _wallPad;
         if (bottom - top + fadeTop + fadeBottom > view) fadeTop = fadeBottom = 0;
         top -= fadeTop;
         bottom += fadeBottom;
-        double? to = row == 0 || WallCanvas.Height <= view ? 0 : top < offset ? top : bottom > offset + view ? bottom - view : null;
+        // #469: the whole rows Stage Left shows at rest are all on the first screen.
+        var first = IsStage ? _stage.Rows : 1;
+        double? to = row < first || WallCanvas.Height <= view ? 0 : top < offset ? top : bottom > offset + view ? bottom - view : null;
         if (to is { } y) WallScroller.ChangeView(null, Math.Max(0, y), null, !(animate && Motion.Allowed));
     }
 

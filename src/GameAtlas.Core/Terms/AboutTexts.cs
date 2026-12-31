@@ -23,6 +23,8 @@ public static class AboutTexts
         "Games you hide from Home are in one list, where you can show them again (Settings › Appearance › Hidden games).",
         "Stage Left shows each game's latest update, your achievements and your last seven days, and fills free spots with games you own.",
         "Dark game logos have a soft glow, so you can read them on any backdrop.",
+        "Home sits on one middle line with the sidebar, and shows each thing once: the bar at the bottom names the buttons, and where a description comes from is on the game page.",
+        "You can tap or click the names in the bar at the bottom: each does what its button does, on every page.",
         "Pause screen: while a game you started from Game Atlas is running, hold View and Menu (Create and Options) for half a second, or press the Library button on a ROG Xbox Ally. The game minimises and Game Atlas shows Resume and Quit. Online games keep running while minimised.",
         "Each game's description, genre, release year and artwork now come from its own store: Steam or the Microsoft Store. A game without artwork shows a card with its name.",
         "Epic Games and GOG aren't supported for now. Your games are still installed, and you can add one from its program: Library, Installed, Add a game.",

@@ -16,7 +16,7 @@ namespace GameAtlas.App.Views;
 
 /// <summary>
 /// #459: under Stage Left's details, one line for the latest update (or how far an install or update is), one for the
-/// achievements, and the last seven days of play down to the sidebar's lower edge. To be read only: nothing takes the
+/// achievements, and the last seven days of play down to the last whole row's lower edge (#469). To be read only: nothing takes the
 /// focus. What's kept shows at once; Steam is asked once the player has rested on a game. A line without data is left out.
 /// </summary>
 public sealed partial class HomeView
@@ -221,8 +221,6 @@ public sealed partial class HomeView
         return week;
     }
 
-    /// <summary>Level with the sidebar's lower edge.</summary>
-    private double InfosBottom => Root.ActualHeight - Math.Round(GameAtlas.Core.Navigation.AppSidebar.Bottom * _scale);
     private double InfosGap => Math.Round(20 * _scale);
     private double WeekLeast => InfoLineHeight * 3 + Math.Round(60 * _scale);
     private double LinesHeight => StageInfos.Children.Count(c => c is not Grid { Tag: "week" }) * (InfoLineHeight + Math.Round(12 * _scale));
@@ -233,12 +231,12 @@ public sealed partial class HomeView
     private void PlaceInfos()
     {
         if (!IsStage || StageInfos.Visibility != Visibility.Visible) return;
-        var room = InfosBottom - PageLayout.ContentY - DetailsPanel.ActualHeight - InfosGap;
+        var room = _stage.Bottom - _stage.Top - DetailsPanel.ActualHeight - InfosGap;
         var lines = LinesHeight;
         foreach (var c in StageInfos.Children)
             c.Visibility = room >= lines + (c is Grid { Tag: "week" } ? WeekLeast : 0) ? Visibility.Visible : Visibility.Collapsed;
         StageInfos.Width = PageLayout.StageInfo;
         StageInfos.Height = Math.Max(0, room);
-        StageInfos.Margin = new Thickness(PageLayout.Left, 0, 0, Math.Round(GameAtlas.Core.Navigation.AppSidebar.Bottom * _scale));
+        StageInfos.Margin = new Thickness(PageLayout.Left, 0, 0, Math.Round(Root.ActualHeight - _stage.Bottom)) /* #469: level with the last whole row */;
     }
 }

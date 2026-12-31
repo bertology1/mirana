@@ -343,11 +343,14 @@ public sealed partial class PauseView : UserControl
         if (_hints is not { } hints) return;
         hints.Children.Clear();
         var key = _keys[_index];
-        hints.Children.Add(Hint([PadGlyph.Create("A")], key == Quit ? "Hold to quit" : "Resume game"));
-        hints.Children.Add(Hint([PadGlyph.Create("B")], "Back to game"));
+        hints.Children.Add(Press("A", key == Quit ? "Hold to quit" : "Resume game"));
+        hints.Children.Add(Press("B", "Back to game"));
         if (_library) hints.Children.Add(Words("Library, or hold View and Menu · back to game", 28, Text2));
         else hints.Children.Add(Hint([Glyph("⧉"), Glyph("☰")], "Hold · back to game"));
     }
+
+    /// <summary>#472: a prompt that can be pressed too.</summary>
+    private FrameworkElement Press(string button, string label) => HintTouch.Wrap(button, label, Hint([PadGlyph.Create(button)], label));
 
     private FrameworkElement Hint(FrameworkElement[] glyphs, string label)
     {

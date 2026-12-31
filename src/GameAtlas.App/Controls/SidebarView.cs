@@ -11,8 +11,8 @@ using Windows.UI;
 namespace GameAtlas.App.Controls;
 
 /// <summary>
-/// #382: the sidebar on every main page, always 128 px of icons: Home, Library, Apps and For You between the LB and RB
-/// glyphs, then Settings and the profile picture at the bottom, the current page on the accent. With the focus in it, one
+/// #382: the sidebar on every main page, always 128 px of icons: Home, Library, Apps and For You at
+/// the top (LB and RB switch between them), then Settings and the profile picture at the bottom, the current page on the accent. With the focus in it, one
 /// icon has the white ring. No input is taken here but taps and clicks: MainWindow passes the rest on. Built in code.
 /// </summary>
 public sealed partial class SidebarView : UserControl
@@ -33,9 +33,6 @@ public sealed partial class SidebarView : UserControl
 
     /// <summary>An item was tapped or clicked.</summary>
     public event Action<SidebarItem>? Chosen;
-    /// <summary>The LB (−1) or RB (+1) glyph was tapped.</summary>
-    public event Action<int>? StepRequested;
-
     /// <summary>The focus is in the sidebar.</summary>
     public bool IsOpen { get; private set; }
     /// <summary>The focused item while the focus is in the sidebar.</summary>
@@ -50,7 +47,6 @@ public sealed partial class SidebarView : UserControl
         _body.RowDefinitions.Add(new RowDefinition());
         _body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         TypeScale.Changed += Build;
-        ControllerGlyphs.Changed += Build;
         Build();
     }
 
@@ -146,26 +142,13 @@ public sealed partial class SidebarView : UserControl
         var bottom = new StackPanel { Spacing = K(AppSidebar.Gap) };
         Grid.SetRow(bottom, 2);
         var pages = _items.Count - AppSidebar.BottomItems;
-        if (pages > 1) top.Children.Add(StepGlyph("LB", -1)); // Home alone: nothing to step to
         for (var i = 0; i < _items.Count; i++)
         {
-            var item = _items[i];
-            if (i == pages && pages > 1) top.Children.Add(StepGlyph("RB", +1));
-            (i < pages ? top : bottom).Children.Add(Entry(item));
+            (i < pages ? top : bottom).Children.Add(Entry(_items[i]));
         }
         _body.Children.Add(top);
         _body.Children.Add(bottom);
         Paint();
-    }
-
-    private FrameworkElement StepGlyph(string button, int by)
-    {
-        var glyph = PadGlyph.Create(button);
-        glyph.HorizontalAlignment = HorizontalAlignment.Center;
-        // Shrinks with the sidebar on a small window; big text never pushes the icons down.
-        var box = new Viewbox { Child = glyph, Height = K(AppSidebar.Glyph), HorizontalAlignment = HorizontalAlignment.Center };
-        box.Tapped += (_, e) => { e.Handled = true; StepRequested?.Invoke(by); };
-        return box;
     }
 
     private FrameworkElement Entry(SidebarItem item)
@@ -225,12 +208,11 @@ public sealed partial class SidebarView : UserControl
                 BorderThickness = new Thickness(2), BorderBrush = new SolidColorBrush(Color.FromArgb(255, 0x0B, 0x0F, 0x14)),
                 Background = new SolidColorBrush(Accent.Fill), Margin = new Thickness(0, -K(4), -K(6), 0),
                 HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-                Child = new TextBlock
+                Child = PadGlyph.Centre(new TextBlock
                 {
                     Text = GameAtlas.Core.Notifications.NoticeBadge.Text(_unread), FontFamily = TypeScale.UiFont, FontSize = TypeScale.Smallest,
                     Foreground = new SolidColorBrush(Accent.Ink),
-                    HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
-                },
+                }),
             });
         return box;
     }

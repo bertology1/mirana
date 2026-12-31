@@ -305,7 +305,7 @@ public sealed partial class SteamInstallView : UserControl
             var hint = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
             hint.Children.Add(PadGlyph.Create(glyph)); // #293, #362: the shared glyph
             hint.Children.Add(Words(label, 18, Text2));
-            row.Children.Add(hint);
+            row.Children.Add(HintTouch.Wrap(glyph, label, hint)); // #472
         }
         return row;
     }

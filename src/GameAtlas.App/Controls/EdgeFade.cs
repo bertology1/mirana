@@ -45,8 +45,12 @@ public static class EdgeFade
     /// <summary>The most of a list's own length that one fade takes.</summary>
     private const double MostOfLength = 0.2;
 
-    /// <summary>Adds the fades once the scroller is in the tree. Horizontal: left and right instead of top and bottom.</summary>
-    public static void Attach(ScrollViewer scroller, bool horizontal = false, double top = Top, double bottom = Bottom, bool eased = false)
+    /// <summary>
+    /// Adds the fades once the scroller is in the tree. Horizontal: left and right instead of top and bottom.
+    /// <paramref name="bottomNow"/>: the bottom fade's height where it changes with the layout (#469).
+    /// </summary>
+    public static void Attach(ScrollViewer scroller, bool horizontal = false, double top = Top, double bottom = Bottom, bool eased = false,
+        Func<double>? bottomNow = null)
     {
         var attached = false;
         scroller.Loaded += (_, _) =>
@@ -56,7 +60,7 @@ public static class EdgeFade
             try
             {
                 var mask = Mask.Create(scroller, horizontal, horizontal ? Side : top, horizontal ? Side : bottom,
-                    overflowX: GameTile.ShadowReach, overflowY: GameTile.ShadowReach, curve: eased ? Eased : Knee);
+                    overflowX: GameTile.ShadowReach, overflowY: GameTile.ShadowReach, curve: eased ? Eased : Knee, endNow: horizontal ? null : bottomNow);
                 if (mask is null) return;
                 void Update()
                 {
@@ -132,7 +136,7 @@ public static class EdgeFade
         }
 
         public static Mask? Create(FrameworkElement source, bool horizontal, double startPx, double endPx, double overflowX, double overflowY,
-            (double At, double Alpha)[]? curve = null, Func<double>? startLead = null)
+            (double At, double Alpha)[]? curve = null, Func<double>? startLead = null, Func<double>? endNow = null)
         {
             curve ??= Knee;
             // The element gets a grid of its own (so hiding it hides nothing else) and a sibling above it for the copy.
@@ -209,7 +213,7 @@ public static class EdgeFade
             ElementCompositionPreview.SetElementChildVisual(copyHost, sprite);
 
             var innerVisual = ElementCompositionPreview.GetElementVisual(inner);
-            var placed = (W: -1f, H: -1f, X: float.NaN, Y: float.NaN, Lead: float.NaN);
+            var placed = (W: -1f, H: -1f, X: float.NaN, Y: float.NaN, Lead: float.NaN, End: double.NaN);
             void Layout()
             {
                 // XAML can write the element visual's opacity back (re-parenting, a re-render): keep the original hidden.
@@ -222,7 +226,7 @@ public static class EdgeFade
                 if (w <= 0 || h <= 0) return;
                 // Where the element sits in the wrapper (its margin and alignment), so the copy lands exactly on it.
                 var p = capture.TransformToVisual(copyHost).TransformPoint(new Point(0, 0));
-                var now = (W: w, H: h, X: (float)p.X, Y: (float)p.Y, Lead: (float)(startLead?.Invoke() ?? 0));
+                var now = (W: w, H: h, X: (float)p.X, Y: (float)p.Y, Lead: (float)(startLead?.Invoke() ?? 0), End: endNow?.Invoke() ?? endPx);
                 if (now == placed) return;
                 placed = now;
                 surface.SourceSize = new Vector2(w, h);
@@ -237,7 +241,7 @@ public static class EdgeFade
                 float O(double px) => (float)Math.Clamp(px / length, 0, 1);
                 // On a short list (a handheld at 150 %) the fades keep to its edges, so the focused row stays clear.
                 var room = Math.Max(0, length - 2 * lead) * MostOfLength;
-                var (startFade, endFade) = (Math.Min(startPx, room), Math.Min(endPx, room));
+                var (startFade, endFade) = (Math.Min(startPx, room), Math.Min(now.End, room));
                 for (var i = 0; i < curve.Length; i++)
                 {
                     start[i].Offset = O(lead + now.Lead + startFade * curve[i].At);
