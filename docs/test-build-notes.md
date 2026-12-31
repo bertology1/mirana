@@ -159,8 +159,9 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
    account number, for achievements and the profile picture. **Up/Down** scroll to the end.
 
 ### EE. Stage Left from the sidebar's top to its bottom (#469, and your report on 836)
-1. **Settings › Appearance › Home layout › Stage Left**, with the tile size you use. Go Home. **Check:** the logo, the first row of covers and the sidebar start at the same height, and the
-   letters under the 7-day chart, the last whole row and the sidebar end at the same height.
+1. **Settings › Appearance › Home layout › Stage Left**, with the tile size you use. Go Home. **Check:** the logo starts level with the sidebar's **Home** button, the first
+   row of covers with the top of the sidebar itself, also with few games. The letters under the 7-day chart, the last whole row and the sidebar end at the same height.
+   Set **Text size** to the largest and go Home. **Check:** the logo and the covers start at the same height as before.
 2. Tile size **Large**, **Medium** and **Small**. **Check:** two, three and four rows of whole covers, and the details fill what's left beside them. With more games a next row shows faintly
    at the bottom. **Down** through the grid and back up. **Check:** the white ring and its glow are never cut off. **Left** from the first column opens the sidebar.
 3. **Settings › Appearance › Hidden games**: hide games until one row is left (show them again after). **Check:** the row stays at the top, at the left and at the same size.
@@ -169,8 +170,9 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 1. Home, **Stage Left**: go through a few games, with a wide logo, a tall logo and no logo. **Check:** the space between the logo, the play time and genres, the description, the update, the
    achievements and **Last 7 days** is the same everywhere, and all the text has the same size (only a name shown instead of a logo is bigger).
 2. **Check:** the genres are up to three icons, the same ones as in the Library, after a clock and the hours. No icon shows twice. Tell me if an icon isn't clear without its name.
-3. **Text size** at the largest. **Check:** the space stays the same, the chart gets lower and the description shorter, and nothing overlaps.
-4. The other Home layouts. **Check:** they look as before: the genre with its name.
+3. **Check:** the lines of the description have space between them and never touch, in every **Font style**.
+4. **Text size** at the largest. **Check:** the space stays the same, the chart gets lower and the description shorter, and nothing overlaps.
+5. The other Home layouts. **Check:** they look as before: the genre with its name.
 
 ### EQ. Wi-Fi, battery and the time in the sidebar (#473)
 1. Home, Library, Apps, For You and Settings. **Check:** above Settings in the sidebar are the network, the battery with its percentage and the time, always in the same place, and nothing is at

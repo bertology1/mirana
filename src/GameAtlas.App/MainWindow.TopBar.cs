@@ -25,6 +25,7 @@ public sealed partial class MainWindow
         TextShadow.Attach(ClockText, ClockShadow); // #355
         TextShadow.Attach(BatteryText, BatteryShadow);
         TypeScale.Changed += StyleTopBar;
+        TypeScale.Changed += PlaceTopBar; // its height follows the text size, and the pages start under it
         Shell.SizeChanged += (_, _) => PlaceTopBar();
         TopBar.SizeChanged += (_, e) => { if (Math.Abs(e.NewSize.Height - e.PreviousSize.Height) > 0.5) PlaceTopBar(); };
     }

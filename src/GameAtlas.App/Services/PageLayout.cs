@@ -59,6 +59,8 @@ public static class PageLayout
 
     /// <summary>The sidebar's ends (#469), from the top of the page.</summary>
     public static double SidebarTop => AppSidebar.Top * Scale - BarBottom;
+    /// <summary>The first thing seen in the sidebar: the Home button's top. Its panel is too faint to line anything up with.</summary>
+    public static double SidebarFirst => SidebarTop + AppSidebar.Padding * Scale + AppSidebar.Ring;
     public static double SidebarBottom => Board.Height - AppSidebar.Bottom * Scale - BarBottom;
 
     /// <summary>The window's size in Windows' logical px, and Windows' display scaling.</summary>

@@ -237,7 +237,7 @@ public sealed partial class HomeView
     private void PlaceInfos()
     {
         if (!IsStage || StageInfos.Visibility != Visibility.Visible) return;
-        var room = PageLayout.SidebarBottom - PageLayout.SidebarTop - DetailsPanel.ActualHeight - InfosGap;
+        var room = PageLayout.SidebarBottom - PageLayout.SidebarFirst - DetailsPanel.ActualHeight - InfosGap;
         var lines = LinesHeight;
         foreach (var c in StageInfos.Children)
             c.Visibility = room >= lines + (c is Grid { Tag: "week" } ? WeekLeast : 0) ? Visibility.Visible : Visibility.Collapsed;

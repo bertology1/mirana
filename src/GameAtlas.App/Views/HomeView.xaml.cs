@@ -422,12 +422,12 @@ public sealed partial class HomeView : UserControl, IInputView, IGameMenuPage
         DetailsPanel.VerticalAlignment = VerticalAlignment.Top;
         var footlights = _layout == HomeLayout.Footlights;
         // #331 Footlights: the details start on the content line and must stay clear of the row at the bottom.
-        // Stage Left: from the sidebar's top to its bottom, beside the grid.
+        // Stage Left: from the sidebar's Home button to its bottom, beside the grid.
         var stageRight = IsStage ? PageLayout.Board.Width - PageLayout.Left - PageLayout.StageInfo : _right;
-        DetailsPanel.Margin = footlights || IsStage ? new Thickness(_left, IsStage ? Math.Round(PageLayout.SidebarTop) : PageLayout.ContentY, stageRight, 0) : new Thickness(_left, _topGap, _right, 0);
+        DetailsPanel.Margin = footlights || IsStage ? new Thickness(_left, IsStage ? Math.Round(PageLayout.SidebarFirst) : PageLayout.ContentY, stageRight, 0) : new Thickness(_left, _topGap, _right, 0);
         // #284: on a short screen the sessions caption gives way rather than run into the hint bar.
         var room = IsStage
-            ? PageLayout.SidebarBottom - PageLayout.SidebarTop - InfosLeast // #459: the lines and the week under it
+            ? PageLayout.SidebarBottom - PageLayout.SidebarFirst - InfosLeast // #459: the lines and the week under it
             : footlights
             ? root.RowDefinitions[0].ActualHeight + root.RowDefinitions[1].ActualHeight - CarouselHost.Height - PageLayout.ContentY - _bottomGap
             : root.RowDefinitions[1].ActualHeight - _topGap - _bottomGap;

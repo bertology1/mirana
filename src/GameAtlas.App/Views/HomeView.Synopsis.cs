@@ -67,7 +67,7 @@ public sealed partial class HomeView
         }
         SynopsisLine.FontFamily = TypeScale.UiFont;
         SynopsisLine.FontSize = IsStage ? InfoSize : TypeScale.Scaled(22); // #357; #475: Stage Left has one size
-        SynopsisLine.TextLineBounds = IsStage ? TextLineBounds.Tight : TextLineBounds.Full; // #475: the gaps are measured from the letters
+        SynopsisLine.Margin = IsStage ? LetterTrim(SynopsisLine.FontFamily, SynopsisLine.FontSize) : new Thickness(0); // #475: the gaps are measured from the letters
         SynopsisLine.Foreground = new SolidColorBrush(DescriptionColor);
         var width = SessionsBlock.MaxWidth is > 0 and < double.PositiveInfinity ? SessionsBlock.MaxWidth : 820;
         SynopsisLine.MaxWidth = width;
@@ -92,6 +92,23 @@ public sealed partial class HomeView
             story.Begin();
         }
         else SynopsisBlock.Opacity = 1;
+    }
+
+    /// <summary>
+    /// The empty room above the first line's capitals and under the last line's letters, as a negative margin. Tight line bounds
+    /// would take it from every line, and the lines would run into each other.
+    /// </summary>
+    private static Thickness LetterTrim(FontFamily font, double size)
+    {
+        (double Height, double Baseline) Of(TextLineBounds bounds)
+        {
+            var probe = new TextBlock { Text = "M", FontFamily = font, FontSize = size, TextLineBounds = bounds };
+            probe.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
+            return (probe.DesiredSize.Height, probe.BaselineOffset);
+        }
+        var (full, tight) = (Of(TextLineBounds.Full), Of(TextLineBounds.Tight));
+        var top = Math.Clamp(full.Baseline - tight.Baseline, 0, size);
+        return new Thickness(0, -top, 0, -Math.Clamp(full.Height - tight.Height - top, 0, size));
     }
 
     /// <summary>#475: whole sentences in fewer lines until it takes less room; none left: no description.</summary>

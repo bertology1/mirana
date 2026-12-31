@@ -73,7 +73,7 @@
         </StackPanel>
         <ScrollViewer x:Name="WallScroller" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Hidden"
                       HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
-            <Canvas x:Name="WallCanvas" />
+            <Canvas x:Name="WallCanvas" VerticalAlignment="Top" />
         </ScrollViewer>
 
         <controls:HintsBar x:Name="Hints" Grid.Row="2" HidesWhenCovered="True" ShowsTicker="True" />

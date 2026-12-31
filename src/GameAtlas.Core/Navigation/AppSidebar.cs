@@ -10,6 +10,8 @@ public enum SidebarItem { Home, Library, Apps, ForYou, Settings, Profile }
 public static class AppSidebar
 {
     public const double Width = 128, Item = 96, Icon = 40, Gap = 12, Padding = 18;
+    /// <summary>In the board's units: the clear ring round a button's fill, which shows only with the focus.</summary>
+    public const double Ring = 7;
     /// <summary>#469: the height of the bar with the prompts.</summary>
     public const double Prompts = 60;
     /// <summary>From the window's top, and from its bottom: the prompts, then the same 56. Its middle is 570 on the board.</summary>
