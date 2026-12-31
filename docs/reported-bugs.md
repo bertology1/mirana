@@ -5,6 +5,7 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-31 | 0.30, build to confirm | Installing a game from Steam gets stuck on "Preparing". It happens whenever something is installed, especially with big games like Dota 2. (Seen before: #296, install stuck on Preparing.) | not logged yet |
 | 2026-12-31 | 0.30.840.0 or later (to confirm) | Wi-Fi, the battery and the time moved from the top right into the sidebar. They should go back. | #473 undone in the build after 843; to confirm on the device |
 | 2026-12-31 | 0.30.840.0 or later (to confirm) | Home, Stage Left: the sidebar and the game information have things too close together. | the status is out of the sidebar again, the description's lines no longer run into each other, and the chart has room under its heading; changed in the builds after 841 and 844; to confirm on the device |
 | 2026-12-31 | 0.30.840.0 (to confirm) | Home, Stage Left: the game information starts too high. It should be level with the top of the sidebar. | changed in the build after 841: it starts at the sidebar's Home button, and the text size no longer moves it; to confirm on the device |
