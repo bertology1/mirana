@@ -168,6 +168,10 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 4. **Settings › Appearance › Hidden games**: hide games until one row is left (show them again after). **Check:** the row stays on the same middle line; the details keep their full height.
 5. The other Home layouts, the **Library**, **Apps** and **For You**. **Check:** they start a little higher than before, and nothing is cut off at the top or the bottom.
 
+### EO. The glow around the selected cover
+1. **Library**, any layout of **Home**, and **For You › You**: move through the covers. **Check:** the soft glow in your accent colour is the same on all four sides of the white ring, never
+   above it or to the left. Change the accent colour (**Settings › Appearance**). **Check:** the glow follows.
+
 ### EF. Letters in the middle of their marks, and none in the sidebar (#470, #382)
 1. Look at the bar at the bottom of any page. **Check:** A, B, X and Y sit in the middle of their circles, across and down, and the names beside them are level with the letters.
 2. **Settings › Appearance › Font style**: the same in **Bitcount**, **Atlas** and **Famicom**. With a keyboard: press a key and look at the keycaps. With a PlayStation controller: the shapes.

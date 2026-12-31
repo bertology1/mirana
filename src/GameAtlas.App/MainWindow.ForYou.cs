@@ -113,7 +113,7 @@ public sealed partial class MainWindow
         var steam = game.Store == StoreId.Steam && int.TryParse(game.StoreGameId, out var id) ? id : 0;
         forYou.NotForMe = [.. forYou.NotForMe.Where(n => InstallPicks.Key(n.Title) != key), new NotForMe(steam, game.Title, [], [])];
         return s with { ForYou = forYou };
-    }, $"{game.Title} won't show here again. Settings › For You brings it back");
+    }, $"{game.Title} won't show here again");
 
     /// <summary>
     /// Game page › Status: Track anyway for a multiplayer-only game; otherwise the status the player sets themselves: Abandoned, Playing,

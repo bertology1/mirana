@@ -155,7 +155,7 @@ public sealed partial class ForYouView
         if (you.Again is { } again)
         {
             var played = $"{YouTab.Hours(you.AgainMinutes / 60.0)} played";
-            var last = you.AgainAt is { } at ? $"Last played {Ago.Day(at, DateTimeOffset.Now)}" : "";
+            var last = you.AgainAt is { } at ? $"{(Narrow ? "Played" : "Last played")} {Ago.Day(at, DateTimeOffset.Now)}" : "";
             var says = new StackPanel { Spacing = K(4), VerticalAlignment = VerticalAlignment.Center, Children = { Words("Pick up again", 28, Second), Words(again.Title, 40, TypeScale.Primary, title: true), Words(played, 28, Second), Words(last, 28, Second) } };
             var row = new Grid { ColumnSpacing = K(24) };
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -223,7 +223,7 @@ public sealed partial class ForYouView
         };
         if (hasBattery || you.Power.Count > 0)
         {
-            var head = Beside(Words("Power by game", 36, TypeScale.Primary, title: true), Words("Whole device, on battery, 30 days", 28, Second));
+            var head = Beside(Words("Power by game", 36, TypeScale.Primary, title: true), Words(Narrow ? "On battery, 30 days" : "Whole device, on battery, 30 days", 28, Second));
             head.Margin = new Thickness(K(8), 0, K(8), K(4));
             var says = new StackPanel { Children = { head } };
             foreach (var p in you.Power)
@@ -254,7 +254,7 @@ public sealed partial class ForYouView
         }
         if (you.Figures.Count > 0)
         {
-            var grid = new Grid { ColumnSpacing = K(40), RowSpacing = K(12) };
+            var grid = new Grid { ColumnSpacing = K(Narrow ? 16 : 40), RowSpacing = K(12) };
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             grid.ColumnDefinitions.Add(new ColumnDefinition());
             for (var i = 0; i < you.Figures.Count; i++)
@@ -266,7 +266,7 @@ public sealed partial class ForYouView
                 grid.Children.Add(figure);
             }
             var panel = Panel(grid);
-            panel.Padding = new Thickness(K(28), K(18), K(28), K(18));
+            panel.Padding = new Thickness(K(Narrow ? 20 : 28), K(18), K(Narrow ? 16 : 28), K(18));
             var spoken = "Device health: " + string.Join(", ", you.Figures.Select(f => $"{f.Name} {f.Value} {f.More}".Trim()));
             var (view, paint) = Ringed(panel, 14);
             At(view, x, 776, each, 308);
@@ -277,12 +277,15 @@ public sealed partial class ForYouView
         if (line.Count > 0) _lines.Add(line);
     }
 
+    /// <summary>A 16:10 screen: less width for the same height.</summary>
+    private static bool Narrow => Wide < 2000;
+
     private static StackPanel Figure(DeviceFigure f)
     {
         var icon = LineIcon(FigureIcons[f.Kind], K(34), Second);
         var figure = new StackPanel { Spacing = K(4), VerticalAlignment = VerticalAlignment.Center };
         figure.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = K(12), Children = { icon, Words(f.Name, 28, Second) } });
-        var value = new StackPanel { Orientation = Orientation.Horizontal, Spacing = K(14), Children = { Words(f.Value, 40, TypeScale.Primary, title: true) } };
+        var value = new StackPanel { Orientation = Orientation.Horizontal, Spacing = K(Narrow ? 10 : 14), Children = { Words(f.Value, Narrow ? 34 : 40, TypeScale.Primary, title: true) } };
         if (f.More is { } more) value.Children.Add(Words(more, 28, Second));
         figure.Children.Add(value);
         if (f.Share is { } share) figure.Children.Add(Meter(share, 10));

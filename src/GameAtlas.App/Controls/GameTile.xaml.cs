@@ -25,12 +25,9 @@ public enum TileShape { Square, Poster }
 
 public sealed partial class GameTile : UserControl
 {
-    /// <summary>Glow when the art has no clear colour: the app accent.</summary>
-    private static Color DefaultGlow => Accent.Fill; // #232
 
     private Game? _game;
     private TileFocus _focus;
-    private Color? _accent;
 
     public GameTile()
     {
@@ -158,9 +155,10 @@ public sealed partial class GameTile : UserControl
             var changed = _focus != value;
             _focus = value;
             var focused = value == TileFocus.Focused;
-            // #93/#94: the 3 px white ring and a soft glow (the lifted shadow); no hard second ring.
+            // #93/#94: the 3 px white ring and a soft glow outside it.
             FocusRing.Visibility = focused ? Visibility.Visible : Visibility.Collapsed;
-            GlowRing.Visibility = Visibility.Collapsed;
+            if (focused && GlowRing.Children.Count == 0) PaintGlow();
+            GlowRing.Visibility = FocusRing.Visibility;
             FaintRing.Visibility = value == TileFocus.Current ? Visibility.Visible : Visibility.Collapsed;
             if (Root.ScaleTransition is { } t) t.Duration = Motion.Allowed ? Motion.Focus : TimeSpan.FromMilliseconds(1);
             Root.Scale = focused ? new Vector3(FocusScale, FocusScale, 1) : Vector3.One;
@@ -241,25 +239,17 @@ public sealed partial class GameTile : UserControl
     }
 
     /// <summary>
-    /// Resting: a black shadow, offset 8, blur 24, 50 %. Focused (#93, #94): a soft glow in the art's colour all round,
-    /// 28 px blur with a 2 px spread, over the same 150 ms as the scale. It replaces the old 6 px hard glow ring.
+    /// Resting: a black shadow, offset 8, blur 24, 50 %. Focused: none, the glow (PaintGlow) is around the tile instead.
     /// </summary>
     private void LiftShadow(bool lifted, bool animate = true)
     {
         if (_shadow is null) return;
-        // The glow and the shadow don't spill onto the next tile.
+        // The shadow doesn't spill onto the next tile.
         var shrink = TileGrid.GlowFactor;
-        var offset = new Vector3(0, lifted ? 0 : 8 * shrink, 0);
-        var blur = (lifted ? (float)TileGrid.Glow : 24f) * shrink; // #354: a tight 22 px glow
-        var opacity = lifted ? 0.85f : 0.5f;
-        // The 2 px spread: the shape the glow is cast from grows 2 px on every side while focused.
-        if (_shadowShape is not null && _shadowVisual is not null)
-        {
-            var spread = lifted ? TileGrid.GlowSpread : 0f;
-            _shadowShape.Offset = new Vector2(-spread);
-            _shadowShape.Size = _shadowVisual.Size + new Vector2(2 * spread);
-        }
-        var color = lifted ? Accent.Fill : Colors.Black; // #354: the accent purple, never the art's (a white cover bloomed)
+        var offset = new Vector3(0, 8 * shrink, 0);
+        var blur = 24f * shrink;
+        var opacity = lifted ? 0f : 0.5f;
+        var color = Colors.Black;
         if (!animate || !Motion.Allowed)
         {
             _shadow.Offset = offset;
@@ -283,17 +273,26 @@ public sealed partial class GameTile : UserControl
     /// <summary>#456: the accent colour changed while this tile was on a page.</summary>
     public void RefreshAccent()
     {
-        PaintGlow();
-        if (_shadow is null || _focus != TileFocus.Focused) return;
-        _shadow.StopAnimation(nameof(_shadow.Color));
-        _shadow.Color = Accent.Fill;
+        if (GlowRing.Children.Count > 0) PaintGlow();
     }
 
-    /// <summary>The 6 px glow ring in the art's colour (#61), at 55 % so the white ring stays the brightest edge.</summary>
+    /// <summary>
+    /// The glow outside the white ring (#354): rings in the accent that get fainter outwards. They are part of the tile, so they stay with it
+    /// at every scale and inside the edge fades, where a composition shadow was drawn above and to the left of it.
+    /// </summary>
     private void PaintGlow()
     {
-        var c = _accent ?? DefaultGlow;
-        GlowRing.BorderBrush = new SolidColorBrush(Color.FromArgb(0x8C, c.R, c.G, c.B));
+        GlowRing.Children.Clear();
+        byte[] strengths = [0x8C, 0x59, 0x33, 0x1A, 0x0D];
+        for (var i = 0; i < strengths.Length; i++)
+        {
+            var off = TileGrid.Ring + 2 * (i + 1);
+            GlowRing.Children.Add(new Border
+            {
+                Margin = new Thickness(-off), CornerRadius = new CornerRadius(14 + off), BorderThickness = new Thickness(2),
+                BorderBrush = new SolidColorBrush(Accent.FillAt(strengths[i])),
+            });
+        }
     }
 
     /// <summary>
@@ -356,8 +355,6 @@ public sealed partial class GameTile : UserControl
         ShowOther(game);
         ShowStatus(game);
         Card.Background = _shape == TileShape.Poster ? PosterBrush(Hsl(TileHue(game), 0.55, 0.38)) : FallbackBrush(game);
-        _accent = null;
-        PaintGlow();
 
         CoverImage.Source = null;
         BlurImage.Source = null;
@@ -400,12 +397,6 @@ public sealed partial class GameTile : UserControl
             // Setting the source starts the download; the image stays hidden behind the title until it opens.
             CoverImage.Source = art;
         }
-
-        // The focus glow takes the art's colour (#18), read from a tiny decode once per image.
-        var accent = await ArtSampler.AccentAsync(source);
-        if (render != _render) return;
-        _accent = accent;
-        PaintGlow();
     }
 
     /// <summary>Fills the tile with square art; crops portrait art from the top and landscape art from the centre (#287).</summary>

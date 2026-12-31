@@ -95,9 +95,9 @@
              the art's colour. The glow keeps the edge readable on white art, where a white ring alone would vanish. -->
         <Border x:Name="FaintRing" Margin="-3" CornerRadius="17" BorderThickness="1" BorderBrush="#73FFFFFF"
                 IsHitTestVisible="False" Visibility="Collapsed" />
-        <Border x:Name="GlowRing" Margin="-9" CornerRadius="23" BorderThickness="6" BorderBrush="#8C7A5CFF"
+        <Grid x:Name="GlowRing"
                 IsHitTestVisible="False" Visibility="Collapsed" />
-        <!-- #354: a 4 px white outline; the glow outside it is the accent purple (the tile's shadow layer). -->
+        <!-- #354: a 4 px white outline; the glow outside it is the accent, built in code (GlowRing). -->
         <Border x:Name="FocusRing" Margin="-4" CornerRadius="18" BorderThickness="4" BorderBrush="White"
                 IsHitTestVisible="False" Visibility="Collapsed" />
     </Grid>
