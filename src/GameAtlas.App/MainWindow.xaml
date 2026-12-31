@@ -56,13 +56,15 @@
                 <views:HomeView x:Name="Home" />
                 <views:LibraryView x:Name="Library" Visibility="Collapsed" />
                 <views:AppsView x:Name="Apps" Visibility="Collapsed" />
-                <views:AnalyticsView x:Name="Analytics" Visibility="Collapsed" />
+                <views:ForYouView x:Name="ForYou" Visibility="Collapsed" />
                 <views:SettingsView x:Name="Settings" Visibility="Collapsed" />
                 <views:UpdatesView x:Name="Updates" Visibility="Collapsed" />
                 <views:FontStyleView x:Name="FontStylePage" Visibility="Collapsed" />
                 <views:AddLauncherView x:Name="AddLauncherPage" Visibility="Collapsed" />
                 <views:AddGameView x:Name="AddGamePage" Visibility="Collapsed" />
                 <views:CleanupView x:Name="CleanupPage" Visibility="Collapsed" />
+                <views:BatteryView x:Name="BatteryPage" Visibility="Collapsed" />
+                <views:RecapView x:Name="RecapPage" Visibility="Collapsed" />
                 <views:SearchView x:Name="Search" Visibility="Collapsed" />
                 <views:CrashReportView x:Name="CrashReport" Visibility="Collapsed" />
                 <views:TuningView x:Name="TuningPage" Visibility="Collapsed" />
@@ -96,6 +98,8 @@
             <views:QuitMessageView x:Name="QuitAsk" Grid.RowSpan="2" Canvas.ZIndex="8" />
             <!-- #457, #462: a short list in a window over Settings: the sidebar's pages, the hidden games. Built in code. -->
             <views:ListWindowView x:Name="ListWindow" Grid.RowSpan="2" Canvas.ZIndex="8" />
+            <!-- #81, #450: share your progress, from the recap and the game page. Built in code. -->
+            <controls:ShareSheet x:Name="Share" Grid.RowSpan="2" Canvas.ZIndex="8" Visibility="Collapsed" />
             <views:TextSheetView x:Name="TextSheet" Grid.RowSpan="2" Canvas.ZIndex="8" />
             <views:SteamInstallView x:Name="SteamInstall" Grid.RowSpan="2" Canvas.ZIndex="8" />
 

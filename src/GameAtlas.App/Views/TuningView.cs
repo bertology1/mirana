@@ -35,7 +35,7 @@ public sealed partial class TuningView : UserControl, IInputView
     /// <summary>The goals on the shared pills (#152): white for the chosen one, LB/RB glyphs at the ends.</summary>
     private readonly ViewPills _pills = new() { Buttons = ("LB", "RB") };
     /// <summary>#160: the cards sit on the page grid (four columns, 32 px gutters at 1080p), two columns each.</summary>
-    private readonly Grid _cards = AnalyticsView.PageGrid(0);
+    private readonly Grid _cards = CardParts.PageGrid(0);
     private readonly Grid _overlay = new() { Visibility = Visibility.Collapsed };
     private readonly HintsBar _hints = new();
 
@@ -180,8 +180,8 @@ public sealed partial class TuningView : UserControl, IInputView
         _result = TuningAdvisor.Recommend(points, _goal, _refreshHz, TuningDevice.Range(_handheld), stale);
 
         _cards.Children.Clear();
-        AnalyticsView.Place(_cards, ChartCard(_result), 0, span: 2);
-        AnalyticsView.Place(_cards, SetupCard(_result), 2, span: 2);
+        CardParts.Place(_cards, ChartCard(_result), 0, span: 2);
+        CardParts.Place(_cards, SetupCard(_result), 2, span: 2);
         UpdateFocus();
         UpdateHints();
     }
@@ -438,7 +438,7 @@ public sealed partial class TuningView : UserControl, IInputView
     private static Border ActionButton(string button, string label, bool primary)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, VerticalAlignment = VerticalAlignment.Center };
-        row.Children.Add(AnalyticsView.ButtonDot(button));
+        row.Children.Add(CardParts.ButtonDot(button));
         var t = Text(label, 20, primary ? Page : TypeScale.Primary);
         t.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(t);
@@ -644,7 +644,7 @@ public sealed partial class TuningView : UserControl, IInputView
     }
 
     /// <summary>#160: For You's flat card (#153): #141A22, a faint 1 px edge, 18 px corners, no hard shadow.</summary>
-    private static AnalyticsView.CardBox Card(UIElement child) =>
-        new(child, false, AnalyticsView.GridCardFill, AnalyticsView.GridCardLine,
-            new Thickness(AnalyticsView.Px(28), AnalyticsView.Px(24), AnalyticsView.Px(28), AnalyticsView.Px(24)));
+    private static CardParts.CardBox Card(UIElement child) =>
+        new(child, false, CardParts.GridCardFill, CardParts.GridCardLine,
+            new Thickness(CardParts.Px(28), CardParts.Px(24), CardParts.Px(28), CardParts.Px(24)));
 }

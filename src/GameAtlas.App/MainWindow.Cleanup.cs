@@ -5,14 +5,14 @@ using GameAtlas.Core.Models;
 namespace GameAtlas.App;
 
 /// <summary>
-/// #344/#345: For You › Your handheld › Clean up &amp; get ready to play, and Close before games: when a game starts,
+/// #344/#345: Settings › System › Clean up &amp; get ready to play (#450), and Close before games: when a game starts,
 /// the apps picked there that are running are listed, and closed only if the user says so.
 /// </summary>
 public sealed partial class MainWindow
 {
     private void SetupCleanup()
     {
-        Analytics.CleanupRequested += () =>
+        Settings.CleanupRequested += () =>
         {
             CleanupPage.Start();
             Open(CleanupPage);

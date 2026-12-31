@@ -1,6 +1,6 @@
 # Game Atlas privacy policy
 
-*Last updated: 30 December 2026*
+*Last updated: 31 December 2026*
 
 Game Atlas is a game launcher that runs entirely on your device. There are two versions: the app for Windows, which the
 next three sections are about, and the plugin for SteamOS, which has [a section of its own](#game-atlas-for-steamos).
@@ -25,7 +25,9 @@ own app (`steam://install/<appid>`).
 ## What Game Atlas stores
 
 Your game list, the time you last played each game, your settings, downloaded artwork and a
-copy of your chosen profile picture are saved in Game Atlas's own app data folder on your device. Uninstalling
+copy of your chosen profile picture are saved in Game Atlas's own app data folder on your device. So are your play
+sessions, the games you marked "Not for me", how much battery each game uses, and copies of what For You shows: what on
+your wishlist is on sale, prices, Steam's charts, sale dates and store pictures (at most about 100 MB). Uninstalling
 Game Atlas removes them. An API key you entered in an earlier version is deleted from Windows' Credential Locker the
 first time this version starts.
 
@@ -39,8 +41,8 @@ For your profile picture and play time, Game Atlas reads your Windows account pi
 ## What Game Atlas sends
 
 Game Atlas has no account, no analytics, no ads and no tracking, and it does not send your
-library or your play time anywhere. Two requests contain your public Steam account number, both to Steam: the ones for your
-achievements and your profile picture. A crash report is sent only if you say yes (below).
+library or your play time anywhere. Three requests contain your public Steam account number, all to Steam: the ones for your
+public wishlist, your achievements and your profile picture. A crash report is sent only if you say yes (below).
 
 The only network requests it makes are:
 
@@ -53,6 +55,17 @@ The only network requests it makes are:
   No key or sign-in is used, and nothing comes back unless your profile's game details are public.
 - **Game updates:** in Home's Stage Left layout, the latest update of a Steam game you rest on, from Steam's public news
   (`api.steampowered.com`). The request contains only the game's app ID. The answer is kept on your device for at least six hours.
+- **For You, Deals and Buzz:** while Game Atlas is open and no game is in front, a few times a day, without a key or a sign-in:
+  - your public Steam wishlist (`api.steampowered.com`), asked by your public Steam account number, and then the prices of
+    the games on it, by their app IDs and for your Windows region;
+  - Steam's charts of trending, most played and top selling games, with their names and prices for your Windows region;
+  - the public announcement of a sale that is on or coming (`store.steampowered.com`), for its picture;
+  - the pictures of these games and sales (`shared.akamai.steamstatic.com`, `clan.akamai.steamstatic.com` and the same on
+    `fastly.steamstatic.com`);
+  - a public list of Steam's sale dates on GitHub (`raw.githubusercontent.com`), at most once a day. Nothing about you or
+    your games is in this request.
+
+  A store page you open from For You opens in the Steam app or your browser.
 - **Xbox games:** the Microsoft Store's public catalogue (`displaycatalog.mp.microsoft.com`) for the same details, and the
   game's artwork from Microsoft's image servers (`store-images.s-microsoft.com`). These requests contain the game's package
   name or store ID and your Windows language and region.

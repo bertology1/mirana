@@ -185,7 +185,46 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 3. **Hold View + Menu** in a game, go **Down** to **Quit game** and press and hold **Hold to quit** with a finger. **Check:** the bar fills and the game quits; letting go early does nothing.
 4. Move with the controller afterwards. **Check:** the focus is where it was.
 
-Older steps that say **Game options** now mean the **game page** (X).
+### EI. For You: three tabs (#450)
+1. Go to **For You**. **Check:** three icons at the top left, Deals open with its name and how old the prices are beside it. **RT** goes to Buzz, You and round to Deals; **LT** goes back.
+   The page itself never scrolls up or down.
+2. Move somewhere in a tab, change tabs and come back. **Check:** the focus is where it was. **B** goes to Home, **LB** and **RB** change page, **Left** in the first column goes to the sidebar.
+3. Touch: tap a tab, then a game. **Check:** each does what **A** does. With Narrator on, **RT** reads "Buzz, tab 2 of 3".
+4. Airplane mode, then start Game Atlas and open For You. **Check:** what was there before still shows, with its age. An empty row says why.
+5. With the largest **Text size**, and on a TV. **Check:** no text is cut in half or runs over another.
+
+### EJ. Deals (#451)
+Needs a public Steam wishlist (Steam › your profile › Edit profile › Privacy: Game details public).
+1. **Deals**, half a minute after starting. **Check:** a large banner with the sale that is on and the days left, or the next one with its dates. **A** opens Steam on it.
+2. Below: games on your wishlist that are on sale, the biggest discount first, with both prices in your currency. **A** opens the store page in Steam.
+3. On the right: **Coming up**, the next sales with their dates. **Check:** the focus never goes there.
+4. A private or empty wishlist. **Check:** a line says so in place of the row.
+
+### EK. Buzz (#452)
+1. **Check:** three lists, Trending, Most played and Top sellers, seven games each. Most played shows the number of players; the others the price and discount.
+2. **Left** and **Right** go to the same height in the next list. **A** opens the store page.
+3. **Check:** green arrows for games going up, "New" for new ones, and a small sign for the kind of game on Trending.
+
+### EL. You (#453)
+1. **Check:** a row of games you own and haven't played. **A** plays or installs, **X** opens the game page.
+2. **Y** on one. **Check:** it goes at once and the next one has the focus. Close Game Atlas and start it again. **Check:** it's still gone. **Settings › For You** brings it back.
+3. **Down**: Pick up again (**A** plays), Most played in the last 2 weeks and Latest achievement (**A** opens the game page). The achievement has its own picture.
+4. **Down**: Power by game, once you've played on battery for 30 minutes in all, and **Device health** beside it. **Check:** a microSD card shows as **SD card**. **A** on Device health opens
+   **Battery details**: health by month, this week, and the drain of every game. **X** sorts, **B** goes back.
+5. On a PC without a battery. **Check:** Device health has the drives only, and nothing says "unknown".
+
+### EM. Where the old For You pages went (#450)
+1. Sidebar, down to your **profile picture**, **A**. **Check:** a small menu: Updates (only when some wait), **Expedition 2026** and Your profile. Expedition is the yearly recap; **Y** in it shares a card.
+2. **X** on a game, section **Library**. **Check:** **Status** says how far you are. **A** changes it: Abandoned, Playing, Not started, automatic. The Library's categories follow.
+   **Share your progress** opens the picture to share.
+3. **Settings › System › Clean up & get ready to play** opens the clean-up page, and **B** comes back.
+4. Games marked Not for me, set statuses and play sessions from before. **Check:** they're all still there.
+
+### EN. Privacy window (#455)
+1. **Settings › System › About Game Atlas › Privacy.** **Check:** Steam's entry names your wishlist, charts and prices, and GitHub's the list of sale dates.
+- **Not visible:** the store is asked a few times a day, and never while a game is in front.
+
+Older steps that say **Game options** now mean the **game page** (X). Older steps about For You's Highlights, Your games, Your handheld and Expedition no longer apply (see EM).
 
 ## New in 0.29.825: the Game Bar widget is gone (#378)
 

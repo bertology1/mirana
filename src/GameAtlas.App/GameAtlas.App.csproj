@@ -47,6 +47,8 @@
 
   <ItemGroup>
     <Content Include="Assets\**" />
+    <!-- #451: when Steam's sales are; the app looks for a newer list once a day. -->
+    <Content Include="..\..\foryou\sales.json" Link="Assets\sales.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Public\**" />
     <!-- Must sit at the package root for the gamingHome custom capability. -->
     <Content Include="CustomCapability.SCCD" />

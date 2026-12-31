@@ -5,66 +5,52 @@ using Microsoft.UI.Xaml.Shapes;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Analytics;
-using GameAtlas.Core.Navigation;
 using Windows.UI;
+using static GameAtlas.App.Controls.CardParts;
 
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// Expedition (#80): the yearly recap. Slides advance with A, with a progress bar along the top; Y shares the card,
-/// B exits. Says "since you installed" with less than a year of history.
+/// Expedition (#80): the yearly recap, from the menu on the profile picture (#450). Slides advance with A, with a progress bar along the
+/// top; Y shares the card, B exits. Says "since you installed" with less than a year of history.
 /// </summary>
-public sealed partial class AnalyticsView
+public sealed partial class RecapView : UserControl, IInputView
 {
     private static readonly Color RecapFill = Color.FromArgb(255, 0x0E, 0x18, 0x12);
+    private readonly Grid _page = new();
+    private AnalyticsInput? _input;
     private Expedition? _expedition;
     private int _slide;
 
-    private UIElement BuildExpeditionEntry()
+    public event Action? BackRequested;
+    internal event Action<ShareCard>? ShareRequested;
+
+    public RecapView()
     {
-        var ex = AnalyticsCalculator.Expedition(_input!);
-        var sp = new StackPanel { Spacing = 18 };
-        var t = Big(ex.Title, 56, Green);
-        sp.Children.Add(t);
-        sp.Children.Add(Plain(ex.Hours > 0
-            ? $"Your {(ex.SinceInstalled ? "time" : "year")} on the map is ready: {Math.Round(ex.Hours):0} hours, {ex.GamesBeaten} {(ex.GamesBeaten == 1 ? "game" : "games")} beaten, {ex.Slides.Count} cards."
-            : "Your recap fills in as you play from Game Atlas: play time, your longest session, night-owl hours, your rarest achievement and the games you beat.", 22));
-        if (ex.SinceInstalled) sp.Children.Add(Muted("Less than a year of history so far, so it covers the time since you installed Game Atlas."));
-        sp.Children.Add(HintChip("A", "Open recap"));
-        var card = Card(sp, focused: true, GreenFill, Green);
-        card.Inner.Padding = new Thickness(48, 44, 48, 44);
-        // #153: on the page grid, three columns wide.
-        var page = PageGrid(0);
-        Place(page, card, 0, span: 3).VerticalAlignment = VerticalAlignment.Top;
-        return page;
+        Content = _page;
+        PageLayout.Changed += () => { if (Visibility == Visibility.Visible) Render(); };
+        TypeScale.Changed += () => { if (Visibility == Visibility.Visible) Render(); };
     }
 
-    private void OpenRecap()
+    internal void Start(AnalyticsInput input) => (_input, _expedition, _slide) = (input, null, 0);
+
+    public void OnShown()
     {
-        if (_input is null) return;
-        App.Services.Sounds.Play(UiSound.Open);
-        _expedition = AnalyticsCalculator.Expedition(_input);
-        _slide = 0;
-        _recap.Visibility = Visibility.Visible;
-        RenderRecap();
-        ShowHints();
+        _page.Background = new SolidColorBrush(RecapFill);
+        _page.Margin = new Thickness(0, -PageLayout.BarBottom, 0, 0); // over the whole screen
+        _page.Padding = new Thickness(0, PageLayout.BarBottom + Px(16), 0, 0);
+        if (_input is not null) _expedition ??= AnalyticsCalculator.Expedition(_input);
+        Render();
     }
 
-    private void CloseRecap()
-    {
-        _recap.Visibility = Visibility.Collapsed;
-        ShowHints();
-    }
-
-    private void RenderRecap()
+    private void Render()
     {
         if (_expedition is not { } ex || ex.Slides.Count == 0) return;
         _slide = Math.Clamp(_slide, 0, ex.Slides.Count - 1);
         var slide = ex.Slides[_slide];
-        _recap.Children.Clear();
-        _recap.Background = new SolidColorBrush(RecapFill);
+        _page.Children.Clear();
 
-        var root = new Grid { Margin = new Thickness(96, 48, 96, 0) };
+        var root = new Grid { Margin = new Thickness(96, 0, 96, 0) };
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
@@ -143,7 +129,7 @@ public sealed partial class AnalyticsView
         hints.Margin = new Thickness(-96, 0, -96, 0);
         Grid.SetRow(hints, 3);
         root.Children.Add(hints);
-        _recap.Children.Add(root);
+        _page.Children.Add(root);
     }
 
     private static LinearGradientBrush Fade()
@@ -154,29 +140,29 @@ public sealed partial class AnalyticsView
         return b;
     }
 
-    private void RecapAction(GameAction action)
+    public void OnAction(GameAction action)
     {
         var sounds = App.Services.Sounds;
         switch (action)
         {
             case GameAction.A or GameAction.Right:
-                if (_expedition is null || _slide + 1 >= _expedition.Slides.Count) { sounds.Play(UiSound.Back); CloseRecap(); return; }
+                if (_expedition is null || _slide + 1 >= _expedition.Slides.Count) { sounds.Play(UiSound.Back); BackRequested?.Invoke(); return; }
                 sounds.Play(UiSound.Page);
                 _slide++;
-                RenderRecap();
+                Render();
                 break;
             case GameAction.Left:
                 if (_slide == 0) { sounds.Play(UiSound.Bump); return; }
                 sounds.Play(UiSound.Page);
                 _slide--;
-                RenderRecap();
+                Render();
                 break;
             case GameAction.Y when _expedition is { } ex:
-                _share.Show(ShareCard.ForSlide(ex, ex.Slides[_slide]));
+                ShareRequested?.Invoke(ShareCard.ForSlide(ex, ex.Slides[_slide]));
                 break;
             case GameAction.B:
                 sounds.Play(UiSound.Back);
-                CloseRecap();
+                BackRequested?.Invoke();
                 break;
         }
     }

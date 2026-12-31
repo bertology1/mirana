@@ -16,11 +16,31 @@ public static class InstallPicks
         IReadOnlyCollection<string> favourites, IReadOnlyCollection<string> hidden, IEnumerable<string> notForMe, int count, DateTimeOffset now)
     {
         if (count <= 0) return [];
-        PlayStatus Status(Game g) => statuses.GetValueOrDefault(g.Id, PlayStatus.NotStarted);
         var no = notForMe.Select(Key).ToHashSet();
-        var free = games.Where(g => g.Install == InstallState.NotInstalled && g.Other is null && !(g.PlaytimeMinutes > 0) && g.LastPlayed is null
-            && Status(g) == PlayStatus.NotStarted && !hidden.Contains(g.Id) && !no.Contains(Key(g.Title))).ToList();
+        return ByTaste([.. games.Where(g => g.Install == InstallState.NotInstalled && g.Other is null && Unplayed(g, statuses) && statuses.GetValueOrDefault(g.Id, PlayStatus.NotStarted) == PlayStatus.NotStarted && !hidden.Contains(g.Id) && !no.Contains(Key(g.Title)))],
+            games, statuses, genres, favourites, now).Take(count).ToList();
+    }
+
+    /// <summary>
+    /// #453: "Owned, not played yet" in For You: installed or not. The stores' files on the device have no purchase date, so instead of the newest
+    /// first it's the best matches with what the player played, then the others A–Z.
+    /// </summary>
+    public static IReadOnlyList<Game> NotPlayed(IReadOnlyList<Game> games, IReadOnlyDictionary<string, PlayStatus> statuses, Func<Game, IReadOnlyList<int>> genres,
+        IReadOnlyCollection<string> favourites, IEnumerable<string> notForMe, int count, DateTimeOffset now)
+    {
+        var no = notForMe.Select(Key).ToHashSet();
+        return ByTaste([.. games.Where(g => Unplayed(g, statuses) && !no.Contains(Key(g.Title)))], games, statuses, genres, favourites, now).Take(count).ToList();
+    }
+
+    /// <summary>One that's multiplayer only isn't tracked, and can still be new to the player.</summary>
+    private static bool Unplayed(Game g, IReadOnlyDictionary<string, PlayStatus> statuses) =>
+        !(g.PlaytimeMinutes > 0) && g.LastPlayed is null && statuses.GetValueOrDefault(g.Id, PlayStatus.NotStarted) is PlayStatus.NotStarted or PlayStatus.NotTracked;
+
+    private static IEnumerable<Game> ByTaste(IReadOnlyList<Game> free, IReadOnlyList<Game> games, IReadOnlyDictionary<string, PlayStatus> statuses, Func<Game, IReadOnlyList<int>> genres,
+        IReadOnlyCollection<string> favourites, DateTimeOffset now)
+    {
         if (free.Count == 0) return [];
+        PlayStatus Status(Game g) => statuses.GetValueOrDefault(g.Id, PlayStatus.NotStarted);
 
         var likes = new Dictionary<int, double>();
         var basis = 0;
@@ -37,10 +57,11 @@ public static class InstallPicks
         // With too few games to go by, all are "other unplayed games".
         double Score(Game g) => basis < Recommender.MinQualifying ? 0 : Math.Max(0, genres(g).Distinct().Sum(t => likes.GetValueOrDefault(t)) / most);
         return free.Select(g => (Game: g, Score: Score(g))).OrderByDescending(x => x.Score > 0.5 ? x.Score : 0)
-            .ThenBy(x => x.Game.Title, StringComparer.CurrentCultureIgnoreCase).Select(x => x.Game).Take(count).ToList();
+            .ThenBy(x => x.Game.Title, StringComparer.CurrentCultureIgnoreCase).Select(x => x.Game);
     }
 
-    private static string Key(string title) => new(title.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
+    /// <summary>How a "Not for me" is recognised: the title's letters and digits.</summary>
+    public static string Key(string title) => new(title.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant).ToArray());
 }
 
 /// <summary>#460, #469: how Stage Left's tiles and details sit in the space they have.</summary>

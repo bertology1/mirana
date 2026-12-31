@@ -118,14 +118,7 @@ public sealed partial class MainWindow : Window
         Apps.SettingsChange += (change, toast) => _ = ChangeAppsAsync(change, toast);
         Apps.DataDir = _services.DataDir;
         Apps.BrowseForProgram = BrowseForProgramAsync;
-        // Analytics (#76-#81)
-        Analytics.LaunchRequested += Launch;
-        Analytics.BackRequested += GoBack;
-        Analytics.Toast += t => ShowToast(t);
-        Analytics.SettingsChange += (change, toast) => _ = ChangeAnalyticsAsync(change, toast);
-        Analytics.WindowHandle = _hwnd;
-        Analytics.DataDir = _services.DataDir;
-        _services.Analytics.Updated += () => DispatcherQueue.TryEnqueue(RefreshAnalytics);
+        InitForYou(); // #450
         Settings.BackRequested += GoBack;
         Settings.SyncRequested += () => _ = SyncAsync(announce: true);
         Settings.PerformanceRequested += () => _ = ShowPerformanceAsync(); // #315
@@ -366,6 +359,7 @@ public sealed partial class MainWindow : Window
             Home.SetLayout(HomeLayout.StageLeft, animate: false);
         }
         _services.News.Seed("1145360", new GameAtlas.Core.Details.GameUpdateNews("Patch 1.38 and a new kind of boon for the last chamber", DateTimeOffset.Now.AddDays(-12)));
+        _services.Shop.Demo = GameAtlas.Core.Demo.DemoShop.Create(DateTimeOffset.Now); // #451, #452
         _services.Analytics.Demo = list => GameAtlas.Core.Demo.DemoAnalytics.Create(list, DateTimeOffset.Now); // #76-#81 screenshots
         var games = _demoLibrary.Games;
         var demoSessions = GameAtlas.Core.Demo.DemoAnalytics.Create(games, DateTimeOffset.Now).Sessions;
@@ -443,6 +437,7 @@ public sealed partial class MainWindow : Window
             RefreshTicker();
             UpdateClock();
             Shell.Focus(FocusState.Programmatic);
+            LookInStoreIn(5); // #454: after a game
             StartActivityPolling(); // #237: catch up on what the stores did meanwhile
             if (_launchedSinceActive && !_launching)
             {
@@ -461,6 +456,7 @@ public sealed partial class MainWindow : Window
         else
         {
             _clock.Stop();
+            _shopTimer?.Stop();
             if (_launchedSinceActive) WatchForDrawer();
             if (_paused is not null) OnLeftPauseScreen();
             if (_launching && !_preparingLaunch) FadeOutSplash(); // the game has focus: fade to black, then stop
@@ -487,7 +483,7 @@ public sealed partial class MainWindow : Window
             if (Collections.IsTyping ? Collections.OnKey(e.Key) : _input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true;
             return;
         }
-        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen || GameMenuPanel.IsOpen || ListWindow.IsOpen || _paused is not null) { if (_input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true; return; } // #261, #267, #308
+        if (TermsOpen || UninstallConfirm.IsOpen || SteamInstall.IsOpen || ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen || GameMenuPanel.IsOpen || ListWindow.IsOpen || ShareOpen || _paused is not null) { if (_input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true; return; } // #261, #267, #308
         if (_current is ITextInputView text && text.OnKey(e.Key)) { e.Handled = true; return; }
         if (_input.HandleKey(e.Key, e.KeyStatus.WasKeyDown)) e.Handled = true;
     }
@@ -537,6 +533,11 @@ public sealed partial class MainWindow : Window
             ListWindow.OnAction(action); // #457, #462
             return;
         }
+        if (ShareOpen)
+        {
+            Share.OnAction(action); // #81
+            return;
+        }
         if (TextSheet.IsOpen)
         {
             TextSheet.OnAction(action); // #325: the sheet keeps the input until B
@@ -568,7 +569,7 @@ public sealed partial class MainWindow : Window
         _current.OnAction(action);
     }
 
-    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, Analytics, Settings, Updates, Search, CrashReport, FontStylePage, TuningPage, AddLauncherPage, AddGamePage, CleanupPage];
+    private IEnumerable<UIElement> AllViews => [Home, Library, Apps, ForYou, Settings, Updates, Search, CrashReport, FontStylePage, TuningPage, AddLauncherPage, AddGamePage, CleanupPage, BatteryPage, RecapPage];
 
     /// <summary>#277: Home's prompts sit on the backdrop's bottom fade; other pages (or no backdrop) keep their bar's scrim.</summary>
     private void UpdateHintsScrim() => Home.BackdropShades = _settings.Backdrop != BackdropMode.Off;
@@ -582,7 +583,7 @@ public sealed partial class MainWindow : Window
         if (GameOptions.IsOpen) CloseGameOptions();
         GameMenuPanel.Close();
         CrashReporter.Add("view", view.GetType().Name.Replace("View", ""));
-        if (ReferenceEquals(view, Analytics))
+        if (ReferenceEquals(view, ForYou))
         {
             RefreshAnalytics();
             _ = _services.Analytics.RefreshAsync(AppsCatalog.Games(AllGames, _settings.KindOverrides), _settings);
@@ -676,7 +677,6 @@ public sealed partial class MainWindow : Window
     private readonly GameAtlas.Core.Notifications.NoticeBadge _notices = new();
     private bool _updatesWaiting;
 
-    /// <summary>#355: the avatar opens what its number is about (Settings › Updates) while there is one, else the profile.</summary>
     /// <summary>
     /// #331: Wall of Fame dims the whole backdrop so the wall reads. #351: Stage Left dims it too, a little less, over the
     /// whole screen (under the top bar as well), so there's no edge anywhere between the bar and the page.
@@ -689,7 +689,7 @@ public sealed partial class MainWindow : Window
 
     private void OpenAvatar()
     {
-        if (_notices.Unread > 0) OpenUpdates(); else OpenProfileSettings();
+        OpenProfileMenu(); // #450
     }
 
     /// <summary>#355: the unread count on the avatar (accent, dark ring, top-right); none at zero. Narrator hears it with the name.</summary>
@@ -713,6 +713,7 @@ public sealed partial class MainWindow : Window
         GameOptions.Open(game);
         Home.SetCovered(true);
         Library.SetCovered(true);
+        ForYou.SetCovered(true);
         HintsBar.SetCovered(true); // #149
     }
 
@@ -721,6 +722,7 @@ public sealed partial class MainWindow : Window
         GameOptions.Close();
         Home.SetCovered(false);
         Library.SetCovered(false);
+        ForYou.SetCovered(false);
         HintsBar.SetCovered(false); // #149
     }
 
@@ -794,28 +796,6 @@ public sealed partial class MainWindow : Window
                 _settings.ForYou.NotForMe.Select(n => n.Title), count, DateTimeOffset.Now);
         }
         catch (Exception ex) { CrashLog.Write("Games to install", ex); return []; }
-    }
-
-    /// <summary>Analytics (#76-#81) from the games (not apps), achievements, sessions and the battery report.</summary>
-    private void RefreshAnalytics()
-    {
-        try
-        {
-            var games = AppsCatalog.Games(AllGames, _settings.KindOverrides);
-            // #462: a game hidden from Home isn't on For You either.
-            var input = _services.Analytics.Input(games, _settings);
-            var shown = _settings.HiddenFromHome.Count == 0 ? input : _services.Analytics.Input([.. games.Where(g => !_settings.HiddenFromHome.Contains(g.Id))], _settings);
-            Analytics.SetData(shown, _services.Analytics.Problem);
-            RefreshLibraryStatuses(input); // #371: the Library's categories, hidden games too
-        }
-        catch (Exception ex) { CrashLog.Write("Analytics", ex); }
-    }
-
-    private async Task ChangeAnalyticsAsync(Func<GameAtlasSettings, GameAtlasSettings> change, string toast)
-    {
-        await ChangeSettingsAsync(change(_settings));
-        RefreshAnalytics();
-        ShowToast(toast);
     }
 
     /// <summary>Add, remove or move an app (#73, #74), then show the lists again.</summary>
@@ -1217,7 +1197,7 @@ public sealed partial class MainWindow : Window
         ShowToast("Wait for the sync to finish, then try again");
         ShowToast("Couldn't reach the store. Check your connection and try again");
         ShowToast(new GameAtlas.Core.Notifications.Toast("Test notification: a game you're waiting for is out now", GameAtlas.Core.Notifications.ToastKind.Big,
-            "For You", HasAction: true), () => { CloseGameOptions(); SwitchSection(Analytics); });
+            "For You", HasAction: true), () => { CloseGameOptions(); SwitchSection(ForYou); });
     }
 
     /// <summary>A toast with an action (#110): "Hold View to open", 6 s.</summary>
@@ -1271,6 +1251,7 @@ public sealed partial class MainWindow : Window
         NetworkInformation.NetworkStatusChanged += _ => _dispatcher.TryEnqueue(() =>
         {
             Refresh();
+            LookInStoreIn(5); // #454
             _ = FillStoreDetailsAsync(); // #468: back online: what's still missing
         });
         Refresh();

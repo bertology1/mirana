@@ -33,6 +33,7 @@ public sealed class AppServices
         Device = new Lazy<DeviceInfo>(() => DeviceDetector.Detect(Registries.Default));
         Analytics = new AnalyticsService(http, DataDir) { CurrentSettings = () => CurrentSettings };
         Analytics.Platform = () => Device.Value.Gpus.FirstOrDefault()?.DriverVersion;
+        Shop = new GameAtlas.Core.ForYou.Shop(http, Path.Combine(DataDir, "foryou"), SaleDates()) { Account = SteamAccountId, Country = HomeCountry, Online = IsOnline };
         AiArtwork.Init(DataDir); // #336
         AiArtwork.Log = m => CrashLog.Note("AI artwork", m);
     }
@@ -55,6 +56,43 @@ public sealed class AppServices
 
     /// <summary>#459: a Steam game's latest update.</summary>
     public GameAtlas.Core.Details.UpdateNews News { get; }
+
+    /// <summary>#454: what Steam's store tells For You.</summary>
+    public GameAtlas.Core.ForYou.Shop Shop { get; }
+
+    /// <summary>The Steam account signed in last on this device; looked up again after a minute.</summary>
+    private string? SteamAccountId()
+    {
+        if (DateTime.UtcNow - _accountAt < TimeSpan.FromMinutes(1)) return _account;
+        try
+        {
+            var root = new GameAtlas.Core.Stores.SteamScanner(Registries.Default).FindSteamRoot();
+            _account = root is null ? null : GameAtlas.Core.Stores.SteamAccount.CurrentUser(root)?.SteamId64;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _account = null; }
+        _accountAt = DateTime.UtcNow;
+        return _account;
+    }
+    private string? _account;
+    private DateTime _accountAt;
+
+    private static bool IsOnline()
+    {
+        try { return Windows.Networking.Connectivity.NetworkInformation.GetInternetConnectionProfile()?.GetNetworkConnectivityLevel() == Windows.Networking.Connectivity.NetworkConnectivityLevel.InternetAccess; }
+        catch (Exception) { return true; }
+    }
+
+    private static string? HomeCountry()
+    {
+        try { return GameAtlas.Core.ForYou.SteamShop.Country(Windows.System.UserProfile.GlobalizationPreferences.HomeGeographicRegion); }
+        catch (Exception) { return null; }
+    }
+
+    private static string SaleDates()
+    {
+        try { return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Assets", "sales.json")); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return ""; }
+    }
 
     public string DataDir { get; }
     public LibraryService Library { get; }

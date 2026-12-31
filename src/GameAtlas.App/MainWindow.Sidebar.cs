@@ -24,13 +24,15 @@ public sealed partial class MainWindow
     }
 
     /// <summary>The main pages, in <see cref="SidebarItem"/>'s order (the player's own is Sidebar.Items).</summary>
-    private IInputView[] Sections => [Home, Library, Apps, Analytics, Settings];
+    private IInputView[] Sections => [Home, Library, Apps, ForYou, Settings];
 
     private bool IsSection(IInputView view) => Array.IndexOf(Sections, view) >= 0;
 
     /// <summary>Something over the pages has the input: a dialog, the terms, the pause screen, a launch, Game options.</summary>
     private bool InputTaken => _dialog is not null || TermsOpen || SteamInstall.IsOpen || UninstallConfirm.IsOpen || Collections.IsOpen ||
-        ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen || _paused is not null || _launching || GameOptions.IsOpen || GameMenuPanel.IsOpen || ListWindow.IsOpen;
+        ChooseDisc.IsOpen || QuitAsk.IsOpen || TextSheet.IsOpen || _paused is not null || _launching || GameOptions.IsOpen || GameMenuPanel.IsOpen || ListWindow.IsOpen || ShareOpen;
+
+    private bool ShareOpen => Share.Visibility == Visibility.Visible;
 
     private bool SidebarShown => IsSection(_current) && !SidebarFocus.IsCovered(_current);
 
@@ -70,6 +72,7 @@ public sealed partial class MainWindow
     {
         Home.SetCovered(covered || GameOptions.IsOpen);
         Library.SetCovered(covered || GameOptions.IsOpen);
+        ForYou.SetCovered(covered || GameOptions.IsOpen);
         HintsBar.SetCovered(covered || GameOptions.IsOpen);
     }
 

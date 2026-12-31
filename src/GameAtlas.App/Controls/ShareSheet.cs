@@ -26,7 +26,7 @@ public sealed record ShareCard(Game? Game, string Kicker, string Title, string B
 {
     public static ShareCard ForGame(Game game, GameProgress p)
     {
-        var played = p.Minutes > 0 ? $"{AnalyticsView.Hours(p.Minutes / 60.0)} played" : null;
+        var played = p.Minutes > 0 ? $"{CardParts.Hours(p.Minutes / 60.0)} played" : null;
         var chapter = p.Chapter is { } c && p.Chapters is { } n ? $"Chapter {c} of {n}" : null;
         // After beating it: "N of M endings"; before: "% to the first ending" (#81).
         if (p.EndingsFound > 0)
@@ -86,7 +86,7 @@ public sealed partial class ShareSheet : UserControl
     public ShareSheet()
     {
         var title = TypeScale.Text("Share your progress", TypeScale.TitleToken);
-        var note = AnalyticsView.Muted("Image is saved locally first. Nothing is posted for you.", 17);
+        var note = CardParts.Muted("Image is saved locally first. Nothing is posted for you.", 17);
         note.HorizontalAlignment = HorizontalAlignment.Right;
         note.VerticalAlignment = VerticalAlignment.Center;
         var head = new Grid();
@@ -153,7 +153,7 @@ public sealed partial class ShareSheet : UserControl
         var grid = new Grid { ColumnSpacing = 36 };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var cover = AnalyticsView.Cover(d.Game, 200, 300, 10);
+        var cover = CardParts.Cover(d.Game, 200, 300, 10);
         cover.VerticalAlignment = VerticalAlignment.Center;
         if (d.Game is not null) grid.Children.Add(cover);
         var text = new StackPanel { Spacing = 10, VerticalAlignment = VerticalAlignment.Center };
@@ -164,15 +164,15 @@ public sealed partial class ShareSheet : UserControl
         title.TextWrapping = TextWrapping.WrapWholeWords;
         title.MaxLines = 2;
         text.Children.Add(title);
-        text.Children.Add(AnalyticsView.Big(d.Big, 64, AnalyticsView.Amber));
-        text.Children.Add(AnalyticsView.Plain(d.Text(_playTime, _chapter), 19));
-        if (d.Progress is { } p) text.Children.Add(AnalyticsView.Bar(p, AnalyticsView.Amber, 10));
+        text.Children.Add(CardParts.Big(d.Big, 64, CardParts.Amber));
+        text.Children.Add(CardParts.Plain(d.Text(_playTime, _chapter), 19));
+        if (d.Progress is { } p) text.Children.Add(CardParts.Bar(p, CardParts.Amber, 10));
         Grid.SetColumn(text, d.Game is null ? 0 : 1);
         if (d.Game is null) Grid.SetColumnSpan(text, 2);
         grid.Children.Add(text);
         var brand = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, -16) };
         brand.Children.Add(new Image { Source = new BitmapImage(new Uri("ms-appx:///Assets/Square44x44Logo.png")), Width = 26, Height = 26 });
-        brand.Children.Add(AnalyticsView.Plain("Game Atlas", 16));
+        brand.Children.Add(CardParts.Plain("Game Atlas", 16));
         var all = new Grid();
         all.Children.Add(grid);
         all.Children.Add(brand);
@@ -186,8 +186,8 @@ public sealed partial class ShareSheet : UserControl
     {
         var on = i == _focus;
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14 };
-        if (on) row.Children.Add(AnalyticsView.ButtonDot("A"));
-        var t = AnalyticsView.Plain(Actions[i], 22);
+        if (on) row.Children.Add(CardParts.ButtonDot("A"));
+        var t = CardParts.Plain(Actions[i], 22);
         t.Foreground = new SolidColorBrush(on ? Color.FromArgb(255, 0x10, 0x12, 0x18) : TypeScale.Primary);
         t.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(t);
@@ -214,7 +214,7 @@ public sealed partial class ShareSheet : UserControl
             Child = value ? new FontIcon { Glyph = "", FontSize = 16, Foreground = new SolidColorBrush(Colors.White) } : null,
         };
         row.Children.Add(box);
-        var t = AnalyticsView.Plain(label, 19);
+        var t = CardParts.Plain(label, 19);
         t.VerticalAlignment = VerticalAlignment.Center;
         row.Children.Add(t);
         var b = new Border
@@ -353,10 +353,10 @@ public sealed partial class ShareSheet : UserControl
         panel.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         panel.Children.Add(new Viewbox { Child = canvas, Width = 360, Height = 360, VerticalAlignment = VerticalAlignment.Center });
         var steps = new StackPanel { Spacing = 14, VerticalAlignment = VerticalAlignment.Center };
-        steps.Children.Add(AnalyticsView.Plain("Scan with your phone's camera", 26));
-        steps.Children.Add(AnalyticsView.Muted("Your phone needs to be on the same Wi-Fi as this PC. The image opens in its browser; save it from there.", 18));
-        steps.Children.Add(AnalyticsView.Muted("The link only works while this is open. If Windows asks, allow Game Atlas on private networks.", 18));
-        var link = AnalyticsView.Muted(_server.Link.ToString(), 15);
+        steps.Children.Add(CardParts.Plain("Scan with your phone's camera", 26));
+        steps.Children.Add(CardParts.Muted("Your phone needs to be on the same Wi-Fi as this PC. The image opens in its browser; save it from there.", 18));
+        steps.Children.Add(CardParts.Muted("The link only works while this is open. If Windows asks, allow Game Atlas on private networks.", 18));
+        var link = CardParts.Muted(_server.Link.ToString(), 15);
         link.Foreground = new SolidColorBrush(TypeScale.OverlineColor);
         steps.Children.Add(link);
         Grid.SetColumn(steps, 1);

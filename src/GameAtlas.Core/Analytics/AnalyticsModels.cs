@@ -1,7 +1,7 @@
 namespace GameAtlas.Core.Analytics;
 
-/// <summary>One achievement of a game, as the store reports it (#76, #77).</summary>
-public sealed record Achievement(string Id, string Name, bool Unlocked, DateTimeOffset? UnlockedAt, double? GlobalPercent = null);
+/// <summary>One achievement of a game, as the store reports it (#76, #77). <paramref name="Icon"/>: its picture's address (#453).</summary>
+public sealed record Achievement(string Id, string Name, bool Unlocked, DateTimeOffset? UnlockedAt, double? GlobalPercent = null, string? Icon = null);
 
 /// <summary>A game's achievements, fetched from the store and saved, so Analytics works offline.</summary>
 public sealed record GameAchievements(string GameId, IReadOnlyList<Achievement> List, DateTimeOffset FetchedAt)

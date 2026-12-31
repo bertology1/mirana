@@ -66,6 +66,10 @@ Paste into the submission's *What's new in this version* field:
 • Tiles are easier to read: a small sign shows when a game isn't installed or has an update, the percentage while it installs, and on Home the selected game stands out.
 • Make it yours: six accent colours, and a sidebar in your own order without the pages you don't use (Settings › Appearance).
 • Games you hide from Home are in one list, where you can show them again (Settings › Appearance › Hidden games).
+• For You is new, with three tabs you switch with LT and RT (L2 and R2). Deals shows the sale that is on, the games on your Steam wishlist that are on sale, and the sales that come next.
+• Buzz, the second tab, shows what is going on on Steam: trending games, the most played today and this week's top sellers.
+• You, the third tab, shows games you own and haven't played yet, the game to pick up again, your latest achievement, the power each game uses and your device's health. Y takes a game off the list for good.
+• Your yearly recap opens from the menu on your profile picture. A game's status and Share your progress are on its page, and Clean up & get ready to play is in Settings › System.
 • Stage Left shows each game's latest update, your achievements and your last seven days, and fills free spots with games you own.
 • Dark game logos have a soft glow, so you can read them on any backdrop.
 • Home sits on one middle line with the sidebar, and shows each thing once: the bar at the bottom names the buttons, and where a description comes from is on the game page.

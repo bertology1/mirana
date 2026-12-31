@@ -48,7 +48,7 @@ public sealed partial class MainWindow
             {
                 TypeScale.SetStyle(id, easyRead);
                 await Task.Delay(500);
-                foreach (var (screen, view) in new (string, IInputView)[] { ("Home", Home), ("Library", Library), ("Apps", Apps), ("For You", Analytics), ("Settings", Settings) })
+                foreach (var (screen, view) in new (string, IInputView)[] { ("Home", Home), ("Library", Library), ("Apps", Apps), ("For You", ForYou), ("Battery details", BatteryPage), ("Settings", Settings) })
                 {
                     Show(view);
                     await Task.Delay(900);

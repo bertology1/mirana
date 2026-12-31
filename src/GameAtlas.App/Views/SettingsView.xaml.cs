@@ -27,9 +27,9 @@ public sealed partial class SettingsView : UserControl, IInputView
         new("Accounts & profile", "\uE77B", "Who you are on the Home screen, and which stores Game Atlas reads your games from.", []),
         new("Library", "\uF0E2", "Stores, sync and Other platforms.", ["Library", "Other platforms", "Your launchers", "Good to know"]),
         new("Appearance", "\uE790", "Home screen, artwork, text and motion.", ["Home screen", "Artwork", "Text & motion", "Accessibility"], KeepFirstHeader: true),
-        new("For You", "\uE734", "Suggestions, release reminders and where For You's numbers come from. Worked out on this handheld.", ["For You", "Data sources"]),
+        new("For You", "\uE734", "Games you marked, release reminders and where For You's numbers come from.", ["For You", "Data sources"]),
         new("System", "\uE713", "Controls, sounds, notifications, start-up and the small print.",
-            ["Controls", "Sounds", "Notifications", "Start-up and crash reports", "About Game Atlas", "Exit"], KeepFirstHeader: true),
+            ["Controls", "Sounds", "Notifications", "Clean up", "Start-up and crash reports", "About Game Atlas", "Exit"], KeepFirstHeader: true),
         new("Updates", "\uE72C", "Game Atlas, Windows and drivers. Nothing installs or restarts unless you choose it.",
             ["Game Atlas", "Windows Update", "Drivers"], KeepFirstHeader: true), // #324
     ];
@@ -110,6 +110,8 @@ public sealed partial class SettingsView : UserControl, IInputView
     public event Action? HiddenGamesRequested;
     /// <summary>Settings › Notifications › Show test notifications (#110).</summary>
     public event Action? TestNotificationsRequested;
+    /// <summary>#344, #450: Clean up &amp; get ready to play.</summary>
+    public event Action? CleanupRequested;
     /// <summary>Window handle, needed to show Store update prompts and the file picker.</summary>
     public nint WindowHandle { get; set; }
 
@@ -852,7 +854,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         yield return new OptionRow("forYouNotForMe", notForMe == 0 ? "No games marked Not for me" : $"Forget {notForMe} {(notForMe == 1 ? "game" : "games")} marked Not for me")
         {
             Section = "For You",
-            Detail = "X on a suggestion hides it and makes similar games less likely. This brings them back.",
+            Detail = "Y on a game in For You › You hides it there. This brings them back.",
             Enabled = notForMe > 0,
             Activate = () => { var f = s.ForYou.Copy(); f.NotForMe = []; Change(s with { ForYou = f }); },
         };
@@ -947,6 +949,14 @@ public sealed partial class SettingsView : UserControl, IInputView
             Section = "Notifications",
             Detail = "Plays four notifications one after another: done, attention, an error, and a big moment you can open by holding View.",
             Activate = () => TestNotificationsRequested?.Invoke(),
+        };
+
+        // #450: was in For You › Your handheld.
+        yield return new OptionRow("cleanup", "Clean up & get ready to play")
+        {
+            Section = "Clean up", Glyph = "\uEA99", Opens = true,
+            Detail = "Free up space, close what runs in the background, and pick apps to close before games.",
+            Activate = () => CleanupRequested?.Invoke(),
         };
 
         // Artwork

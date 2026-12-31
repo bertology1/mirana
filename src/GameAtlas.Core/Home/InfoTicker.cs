@@ -19,8 +19,8 @@ public sealed class TickerSettings
     public TickerSettings Copy() => new() { On = On, Hidden = [.. Hidden] };
 }
 
-/// <summary>A drive as the ticker sees it. Games is the bytes the library's installed games take on it, when known.</summary>
-public sealed record DriveSpace(string Name, long Total, long Free, long Games = 0, bool System = false);
+/// <summary>A drive as the ticker sees it. Games is the bytes the library's installed games take on it, when known. Card: an SD card or another drive that comes out.</summary>
+public sealed record DriveSpace(string Name, long Total, long Free, long Games = 0, bool System = false, bool Card = false);
 
 /// <summary>The battery now: null on a desktop.</summary>
 public sealed record BatteryNow(int Percent, bool Charging);

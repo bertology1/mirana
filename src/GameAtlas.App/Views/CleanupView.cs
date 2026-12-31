@@ -12,7 +12,7 @@ using Windows.UI;
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// #344/#345: For You › Your handheld › Clean up &amp; get ready to play. Free up space: the system drive, and the kinds of
+/// #344/#345: Settings › System › Clean up &amp; get ready to play. Free up space: the system drive, and the kinds of
 /// files that are safe to remove, each measured and ticked or not; holding A removes the ticked ones, by #267's safety
 /// rules. Get ready to play: Windows settings that matter for games, each opening its Windows Settings page, and
 /// Close before games. Nothing changes until the user says so.
@@ -26,7 +26,7 @@ public sealed partial class CleanupView : UserControl, IInputView
     private static readonly Color Used = Color.FromArgb(255, 0x8A, 0x93, 0xA3);
     private static readonly TimeSpan HoldFor = TimeSpan.FromSeconds(1);
 
-    private readonly TextBlock _crumb = TypeScale.Text("For You › Your handheld", TypeScale.SecondaryToken);
+    private readonly TextBlock _crumb = TypeScale.Text("Settings › System", TypeScale.SecondaryToken);
     private readonly TextBlock _title = TypeScale.Text("Clean up & get ready to play", TypeScale.TitleToken);
     private readonly TextBlock _drive = TypeScale.Text("", TypeScale.SectionToken);
     private readonly TextBlock _driveDetail = TypeScale.Text("", TypeScale.SecondaryToken);

@@ -1,5 +1,6 @@
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
+using GameAtlas.App.Views;
 using GameAtlas.Core.HomeInfo;
 using Microsoft.UI.Dispatching;
 
@@ -38,7 +39,7 @@ public sealed partial class MainWindow
     /// <summary>Fixed drives that are ready; the one Windows is on first, named "Internal drive".</summary>
     private static List<DriveSpace> Drives()
     {
-        if (IsDemo) return [new DriveSpace("Internal SSD", 1_000_000_000_000, 212_000_000_000, 520_000_000_000, System: true), new DriveSpace("microSD", 512_000_000_000, 301_000_000_000)];
+        if (IsDemo) return [new DriveSpace("Internal SSD", 1_000_000_000_000, 212_000_000_000, 520_000_000_000, System: true), new DriveSpace("microSD", 512_000_000_000, 301_000_000_000, Card: true)];
         var system = System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\";
         var list = new List<DriveSpace>();
         foreach (var d in System.IO.DriveInfo.GetDrives())
@@ -49,7 +50,7 @@ public sealed partial class MainWindow
                 var isSystem = string.Equals(d.Name, system, StringComparison.OrdinalIgnoreCase);
                 var label = isSystem ? "Internal drive"
                     : string.IsNullOrWhiteSpace(d.VolumeLabel) ? $"Drive {d.Name.TrimEnd('\\')}" : d.VolumeLabel.Trim();
-                list.Add(new DriveSpace(label, d.TotalSize, d.AvailableFreeSpace, System: isSystem));
+                list.Add(new DriveSpace(label, d.TotalSize, d.AvailableFreeSpace, System: isSystem, Card: !isSystem && DriveReader.IsCard(d.Name)));
             }
             catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException) { }
         }
@@ -77,7 +78,7 @@ public sealed partial class MainWindow
         switch (card.Kind)
         {
             case TickerCardKind.Updates: OpenUpdates(); break;
-            case TickerCardKind.Today or TickerCardKind.Battery or TickerCardKind.Releases: SwitchSection(Analytics); break;
+            case TickerCardKind.Today or TickerCardKind.Battery or TickerCardKind.Releases: ForYou.Choose(ForYouView.Tab.You); SwitchSection(ForYou); break;
             default: SwitchSection(Library); break; // storage: the games taking the space
         }
     }

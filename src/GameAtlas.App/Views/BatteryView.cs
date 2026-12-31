@@ -2,19 +2,67 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Shapes;
+using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
 using GameAtlas.Core.Analytics;
-using GameAtlas.Core.Navigation;
 using Windows.UI;
+using static GameAtlas.App.Controls.CardParts;
 
 namespace GameAtlas.App.Views;
 
 /// <summary>
-/// Analytics › Device health (#79): battery health from Windows' own battery report, this week's battery use, and
-/// drain by game from the sessions Game Atlas records. No drivers, no WinRing0-based libraries.
+/// #450: battery details, from A on Device health in For You › You (was a tab of its own, #79): battery health from Windows' own battery
+/// report, this week's battery use, and drain by game from the sessions Game Atlas records. No drivers, no WinRing0-based libraries.
 /// </summary>
-public sealed partial class AnalyticsView
+public sealed partial class BatteryView : UserControl, IInputView
 {
+    private readonly TextBlock _title = new() { Text = "Battery details", VerticalAlignment = VerticalAlignment.Top };
+    private readonly Grid _content = new();
+    private readonly HintsBar _hints = new();
+    private AnalyticsInput? _input;
+
+    public event Action? BackRequested;
+    public event Action<string>? Toast;
+
+    public BatteryView()
+    {
+        var page = new Grid();
+        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        page.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        page.Children.Add(_title);
+        Grid.SetRow(_content, 1);
+        page.Children.Add(_content);
+        Grid.SetRow(_hints, 2);
+        page.Children.Add(_hints);
+        Content = page;
+        PageLayout.Changed += () => { if (Visibility == Visibility.Visible) Render(); };
+        TypeScale.Changed += () => { if (Visibility == Visibility.Visible) Render(); };
+    }
+
+    internal void SetData(AnalyticsInput input)
+    {
+        _input = input;
+        if (Visibility == Visibility.Visible) Render();
+    }
+
+    public void OnShown() => Render();
+
+    private void Render()
+    {
+        _title.FontFamily = TypeScale.TitleFont;
+        _title.FontSize = TypeScale.Scaled(44 * PageLayout.Scale);
+        _title.Foreground = new SolidColorBrush(TypeScale.Primary);
+        _title.Margin = new Thickness(PageLayout.Margin, Px(8), 0, Px(24));
+        _content.Margin = new Thickness(PageLayout.Margin, 0, PageLayout.Margin, Px(24));
+        _content.Children.Clear();
+        if (_input is null) return;
+        ClearEntrance();
+        _content.Children.Add(BuildHealth());
+        _hints.SetHints(_chargeTip ? [("X", "Sort"), ("B", "Back"), ("A", "Open device settings")] : [("X", "Sort"), ("B", "Back")]);
+        if (Motion.FirstVisit("battery")) DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, PlayEntrance);
+    }
+
     private int _drainSort; // 0: drain, 1: name, 2: hours played on battery
     private bool _chargeTip;
 
@@ -64,7 +112,7 @@ public sealed partial class AnalyticsView
                 bh.Children.Add(axis);
             }
         }
-        else bh.Children.Add(Muted("No battery here. Your handheld page is for handhelds and laptops."));
+        else bh.Children.Add(Muted("No battery here. These details are for handhelds and laptops."));
         Place(page, Card(bh), 0);
 
         // This week
@@ -162,7 +210,7 @@ public sealed partial class AnalyticsView
         return g;
     }
 
-    private void HealthAction(GameAction action)
+    public void OnAction(GameAction action)
     {
         switch (action)
         {
@@ -171,15 +219,14 @@ public sealed partial class AnalyticsView
                 _drainSort = (_drainSort + 1) % 3;
                 Render();
                 break;
-            case GameAction.Y: // #344/#345
-                App.Services.Sounds.Play(UiSound.Open);
-                CleanupRequested?.Invoke();
-                break;
             case GameAction.A when _chargeTip:
                 App.Services.Sounds.Play(UiSound.Open);
                 _ = OpenMakerAppAsync();
                 break;
-            case GameAction.Left: SidebarFocus.Request(); break; // #382
+            case GameAction.B:
+                App.Services.Sounds.Play(UiSound.Back);
+                BackRequested?.Invoke();
+                break;
             default: App.Services.Sounds.Play(UiSound.Bump); break;
         }
     }

@@ -415,37 +415,44 @@ Send '~' 12000                   # A: Add an app, the Start menu's apps with the
 Save-Screen '42-add-app'
 Get-Content (Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\log.txt") -ErrorAction SilentlyContinue | Select-String 'Add app' | Select-Object -Last 12 | ForEach-Object { Write-Host $_.Line }
 Send '{ESC}' 1000                # B: closes, focus back on Add app
-Send 'e' 3500                    # RB: For You (#76): Highlights, on the first suggestion
-Save-Screen '46-for-you-highlights'
-Assert-Chrome '46-for-you-highlights' @('View in store', 'Why this?')
-Send '/' 2000                    # Y (/): Why this?
-Save-Screen '53-for-you-why'
-Send '{ESC}' 1000                # B: close it
-1..5 | ForEach-Object { Send '{RIGHT}' 250 }   # past the last poster to Coming soon
-Send 'f' 1500                    # X (F): remind me on release day
-Save-Screen '54-for-you-reminder'
-Send 'f' 1000                    # X (F): reminder off again
-Send '{LEFT}' 300                # back to the shelf
-Send '{DOWN}' 300                # down to the cards
-Send '{LEFT}' 300
-Send '{LEFT}' 300                # Latest unlock (the cards: go-to, beaten, latest, handheld)
+Send 'e' 6000                    # RB: For You (#450): Deals, with the pictures from the store
+Save-Screen '46-for-you-deals'
+Assert-Chrome '46-for-you-deals' @('Next tab', 'Home')
+Send '{DOWN}' 500
+Send '{RIGHT}' 800               # the second game on sale
+Save-Screen '46b-for-you-deals-row'
+Send '{PGDN}' 5000               # RT: Buzz (#452)
+Save-Screen '47-for-you-buzz'
+Assert-Chrome '47-for-you-buzz' @('Store page')
 Send '{RIGHT}' 300
-Send '/' 2500                    # Y (/): Share your progress (#81)
-Save-Screen '47-share-sheet'
-Send '~' 3000                    # A: Send to my phone, the QR code
-Save-Screen '48-share-qr'
-Send '{ESC}' 800                 # B: back to the card
+Send '{DOWN}' 300
+Send '{DOWN}' 800                # Most played, third
+Save-Screen '47b-for-you-buzz-list'
+Send '{PGDN}' 3500               # RT: You (#453)
+Save-Screen '48-for-you-you'
+Assert-Chrome '48-for-you-you' @('Not for me', 'Game page')
+Send '/' 2500                    # Y (/): Not for me, the next game takes the focus
+Save-Screen '48b-for-you-not-for-me'
+Send '{DOWN}' 400
+Send '{DOWN}' 400
+Send '{RIGHT}' 800               # Device health
+Save-Screen '49-for-you-health'
+Send '~' 2500                    # A: Battery details (#79)
+Save-Screen '50-battery-details'
+Send '{ESC}' 1500                # B: back to You
+Send '{LEFT}' 400
+Send '{LEFT}' 800                # the sidebar
+1..6 | ForEach-Object { Send '{DOWN}' 250 }   # to the profile picture
+Send '~' 1500                    # A: its menu
+Save-Screen '51-profile-menu'
+1..3 | ForEach-Object { Send '{DOWN}' 200 }
+Send '{UP}' 300                  # the row above the last: the recap, with or without Updates
+Send '~' 2500
+Save-Screen '51b-expedition'
+Send '/' 2500                    # Y (/): share this card (#81)
+Save-Screen '51c-share-sheet'
 Send '{ESC}' 1000                # B: close the sheet
-Send '{PGDN}' 2500               # RT: Your games (#77)
-Save-Screen '49-analytics-games'
-Send '{PGDN}' 2500               # RT: Your handheld (#79)
-Save-Screen '50-analytics-health'
-Send '{PGDN}' 2500               # RT: Expedition (#80)
-Send '~' 2500                    # A: the recap
-Send '~' 2500                    # A: next card, the most explored world
-Save-Screen '51-expedition'
-Send '{ESC}' 1000                # B: exit the recap
-Send '{ESC}' 1000                # B: back to Highlights
+Send '{ESC}' 1500                # B: exit the recap
 Send 'q' 2000                    # LB: Apps
 Send 'q' 2000                    # LB: back to the Library
 
@@ -660,6 +667,10 @@ if ($process) {
     Send 'e' 3000                    # RB: Apps
     Send 'e' 4000                    # RB: For You
     Save-Screen 'store-07-for-you'
+    Send '{PGDN}' 5000               # RT: Buzz
+    Save-Screen 'store-08-for-you-buzz'
+    Send '{PGDN}' 3500               # RT: You
+    Save-Screen 'store-09-for-you-you'
     Stop-Process -Id $appPid -ErrorAction SilentlyContinue
 }
 else { Write-Warning 'Game Atlas exited before the store screenshots'; Show-WhyExited }
@@ -691,6 +702,13 @@ if ($scale -eq 'ok') {
         1..12 | ForEach-Object { Send '{DOWN}' 200 }
         Start-Sleep 2
         Save-Screen '17-library-150-not-installed'
+        Send 'e' 2500
+        Send 'e' 6000                    # For You at 16:9 and 150 %
+        Save-Screen '133-for-you-150'
+        Send '{PGDN}' 5000
+        Save-Screen '133b-for-you-buzz-150'
+        Send '{PGDN}' 3500
+        Save-Screen '133c-for-you-you-150'
         if (-not (Get-Process -Id $appPid -ErrorAction SilentlyContinue)) {
             Write-Warning 'Game Atlas closed while the Library was open at 150 %'
             $crash = Join-Path $env:LOCALAPPDATA "Packages\$($pkg.PackageFamilyName)\LocalState\crash.txt"
@@ -745,7 +763,14 @@ try {
         Send 'f' 2500                    # X (F): the game page drawer (#62)
         Save-Screen '40-game-options-1280'
         Send '{ESC}' 1200
-        Send 'q' 2500
+        Send 'e' 2500
+        Send 'e' 6000                    # For You at 16:10
+        Save-Screen '134-for-you-1280'
+        Send '{PGDN}' 5000
+        Save-Screen '134b-for-you-buzz-1280'
+        Send '{PGDN}' 3500
+        Save-Screen '134c-for-you-you-1280'
+        Send '{ESC}' 2500                # B: Home
         Send '~' 1600
         Save-Screen '35-launch-splash-1280'
         Send '{ESC}' 1500

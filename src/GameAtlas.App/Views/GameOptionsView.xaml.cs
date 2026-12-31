@@ -3,6 +3,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using GameAtlas.App.Controls;
 using GameAtlas.App.Services;
+using GameAtlas.Core.Analytics;
 using GameAtlas.Core.Models;
 using GameAtlas.Core.Stores;
 
@@ -56,6 +57,11 @@ public sealed partial class GameOptionsView : UserControl, IInputView
     /// <summary>#339: Edit details and Remove from Game Atlas, for a game added from its program.</summary>
     public event Action<Game>? EditAddedRequested;
     public event Action<Game>? RemoveAddedRequested;
+    /// <summary>#450: Status: the next one the player can set.</summary>
+    public event Action<Game>? StatusRequested;
+    /// <summary>#81, #450: a picture of the progress in this game.</summary>
+    public event Action<Game>? ShareRequested;
+    internal Func<Game, GameAtlas.Core.Analytics.GameProgress?>? ProgressOf { get; set; }
     /// <summary>#238: the size of an installed game's folder, once measured (null until then).</summary>
     public Func<Game, long?>? InstallSizeOf { get; set; }
 
@@ -231,6 +237,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             // Not installed: Install, then Library (About, Description, Move to Apps). Nothing to improve or manage yet.
             rows.Add(new("start", "Install") { Primary = true, Glyph = "\uE896", Detail = "The store installs it", Activate = () => LaunchRequested?.Invoke(game) });
             rows.Add(AddToCollection(game, settings));
+            rows.AddRange(Progress(game));
             rows.AddRange([AboutGame(game), Description(game)]);
             rows.Add(MoveToApps(game));
             List.SetRows(rows, resetFocus);
@@ -252,6 +259,7 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             });
         rows.AddRange(Improvements(game));
         rows.Add(AddToCollection(game, settings)); // #372
+        rows.AddRange(Progress(game)); // #450
         rows.Add(new("hide", "Hide from Home")
         {
             Section = "Library", Glyph = hidden ? "\uE7B3" : "\uED1A", Value = hidden ? "On" : "Off",
@@ -371,6 +379,23 @@ public sealed partial class GameOptionsView : UserControl, IInputView
             {
                 Section = "Game improvements", Glyph = "\uE8A7", Opens = true, Detail = GameAtlas.Core.Ai.AutoSr.Detail,
                 Activate = () => _ = Windows.System.Launcher.LaunchUriAsync(new Uri(GameAtlas.Core.Ai.AutoSr.SettingsUri)),
+            };
+    }
+
+    /// <summary>#450: the game's status with what it comes from (was For You › Your games, #77), and Share.</summary>
+    private IEnumerable<OptionRow> Progress(Game game)
+    {
+        if (ProgressOf?.Invoke(game) is not { } p) yield break;
+        yield return new OptionRow("status", "Status")
+        {
+            Section = "Library", Glyph = "\uE7C1", Value = p.Status.Display(), Detail = GameAtlas.Core.Analytics.ProgressText.For(p),
+            Activate = () => { App.Services.Sounds.Play(UiSound.Confirm); StatusRequested?.Invoke(game); },
+        };
+        if (p.Minutes > 0 || p.AchievementsUnlocked > 0)
+            yield return new OptionRow("share", "Share your progress")
+            {
+                Section = "Library", Glyph = "\uE72D", Opens = true, Detail = "A picture to save or send. Nothing is posted for you.",
+                Activate = () => ShareRequested?.Invoke(game),
             };
     }
 

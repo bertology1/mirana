@@ -35,10 +35,16 @@ public sealed class SteamAchievements(HttpClient http, string folder)
             var name = ((string?)a.Element("name"))?.Trim() ?? id;
             var closed = (string?)a.Attribute("closed") == "1";
             DateTimeOffset? at = long.TryParse((string?)a.Element("unlockTimestamp"), out var ts) && ts > 0 ? DateTimeOffset.FromUnixTimeSeconds(ts) : null;
-            return new Achievement(id, name, closed, closed ? at : null);
+            return new Achievement(id, name, closed, closed ? at : null, Icon: closed ? Picture((string?)a.Element("iconClosed")) : null);
         }).Where(a => a.Id.Length > 0).ToList();
         return list is { Count: > 0 } ? list : null;
     }
+
+    /// <summary>#453: an achievement's picture, only from Steam's own image servers.</summary>
+    private static string? Picture(string? address) =>
+        Uri.TryCreate(address?.Trim(), UriKind.Absolute, out var uri) && uri.Scheme is "https" or "http"
+        && (uri.Host.EndsWith(".steamstatic.com", StringComparison.OrdinalIgnoreCase) || uri.Host.EndsWith(".akamaihd.net", StringComparison.OrdinalIgnoreCase))
+            ? new UriBuilder(uri) { Scheme = "https", Port = -1 }.Uri.ToString() : null;
 
     /// <summary>Whether the XML says the profile is private (rather than the game having no achievements).</summary>
     public static bool IsPrivate(string xml) =>

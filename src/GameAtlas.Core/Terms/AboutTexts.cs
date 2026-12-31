@@ -21,6 +21,10 @@ public static class AboutTexts
         "Tiles are easier to read: a small sign shows when a game isn't installed or has an update, the percentage while it installs, and on Home the selected game stands out.",
         "Make it yours: six accent colours, and a sidebar in your own order without the pages you don't use (Settings › Appearance).",
         "Games you hide from Home are in one list, where you can show them again (Settings › Appearance › Hidden games).",
+        "For You is new, with three tabs you switch with LT and RT (L2 and R2). Deals shows the sale that is on, the games on your Steam wishlist that are on sale, and the sales that come next.",
+        "Buzz, the second tab, shows what is going on on Steam: trending games, the most played today and this week's top sellers.",
+        "You, the third tab, shows games you own and haven't played yet, the game to pick up again, your latest achievement, the power each game uses and your device's health. Y takes a game off the list for good.",
+        "Your yearly recap opens from the menu on your profile picture. A game's status and Share your progress are on its page, and Clean up & get ready to play is in Settings › System.",
         "Stage Left shows each game's latest update, your achievements and your last seven days, and fills free spots with games you own.",
         "Dark game logos have a soft glow, so you can read them on any backdrop.",
         "Home sits on one middle line with the sidebar, and shows each thing once: the bar at the bottom names the buttons, and where a description comes from is on the game page.",
@@ -51,18 +55,19 @@ public static class AboutTexts
     [
         new("Stays on this handheld",
             "Your game list, play time, settings, artwork and profile picture are kept in Game Atlas's own folder on this device. " +
+            "So are your play sessions, the games you marked Not for me, the power each game uses, and copies of prices, charts and store pictures (about 100 MB at most). " +
             "Game Atlas reads the stores' own files on this PC to list your games; it never asks for a store password and doesn't sign in to any store."),
         new("What Game Atlas sends",
             "No account, no analytics, no ads, no tracking. Your library and what you play are never sent. The services below see your IP address, like every service you connect to, and only what's named here."),
         new("Steam",
-            "The app ID of a game, for its description, artwork and latest update, with your Windows language and region. " +
-            "Your public Steam account number, for your achievements in games you play and, if you choose it, your Steam profile picture. No password or sign-in."),
+            "The app ID of a game, for its description, artwork, price and latest update, with your Windows language and region. For You also asks for Steam's charts, for your region's prices, and for the public announcement of a sale. " +
+            "Your public Steam account number, for your public wishlist, your achievements in games you play and, if you choose it, your Steam profile picture. No password or sign-in."),
         new("Microsoft",
             "An Xbox game's package name, for its description and artwork, with your Windows language and region. Update checks go through the Microsoft Store and Windows Update."),
         new("Wikipedia and Wikidata",
             "The title of a game no store knows, for a short description."),
         new("GitHub",
-            "Test builds only: the public list of test builds, and the build you choose to install."),
+            "The public list of Steam's sale dates, once a day at most; nothing about you is in it. Test builds also ask for the list of test builds, and download the one you choose to install."),
         new("Crash reports",
             "Only if you say yes (Settings › System › Crash reports). A report goes to Sentry (sentry.io). It is cleaned of your names, accounts, game titles, folders and keys before it is sent, and stored there so the crash can be fixed."),
         new("The full policy",
