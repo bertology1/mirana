@@ -161,7 +161,7 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 ### EE. Stage Left from the sidebar's top to its bottom (#469, and your report on 836)
 1. **Settings › Appearance › Home layout › Stage Left**, with the tile size you use. Go Home. **Check:** the logo starts level with the sidebar's **Home** button, the first
    row of covers just under the clock at the top right, also with few games. The letters under the 7-day chart, the last whole row and the sidebar end at the same height.
-   Set **Text size** to the largest and go Home. **Check:** the logo and the covers start at the same height as before.
+   Set **Text size** to the largest and go Home. **Check:** the logo starts at the same height as before; the covers start a little lower, under the larger clock.
 2. Tile size **Large**, **Medium** and **Small**. **Check:** two, three and four rows of whole covers, and the details fill what's left beside them. With more games a next row shows faintly
    at the bottom. **Down** through the grid and back up. **Check:** the white ring and its glow are never cut off. **Left** from the first column opens the sidebar.
 3. **Settings › Appearance › Hidden games**: hide games until one row is left (show them again after). **Check:** the row stays at the top, at the left and at the same size.
