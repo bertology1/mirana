@@ -160,7 +160,7 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 
 ### EE. Stage Left from the sidebar's top to its bottom (#469, and your report on 836)
 1. **Settings › Appearance › Home layout › Stage Left**, with the tile size you use. Go Home. **Check:** the logo starts level with the sidebar's **Home** button, the first
-   row of covers with the top of the sidebar itself, also with few games. The letters under the 7-day chart, the last whole row and the sidebar end at the same height.
+   row of covers just under the clock at the top right, also with few games. The letters under the 7-day chart, the last whole row and the sidebar end at the same height.
    Set **Text size** to the largest and go Home. **Check:** the logo and the covers start at the same height as before.
 2. Tile size **Large**, **Medium** and **Small**. **Check:** two, three and four rows of whole covers, and the details fill what's left beside them. With more games a next row shows faintly
    at the bottom. **Down** through the grid and back up. **Check:** the white ring and its glow are never cut off. **Left** from the first column opens the sidebar.
@@ -174,13 +174,10 @@ This replaces DE and CO. Stay online for a few minutes first, so the genres of y
 4. **Text size** at the largest. **Check:** the space stays the same, the chart gets lower and the description shorter, and nothing overlaps.
 5. The other Home layouts. **Check:** they look as before: the genre with its name.
 
-### EQ. Wi-Fi, battery and the time in the sidebar (#473)
-1. Home, Library, Apps, For You and Settings. **Check:** above Settings in the sidebar are the network, the battery with its percentage and the time, always in the same place, and nothing is at
-   the top right any more.
-2. **Left** into the sidebar, then **Down** to the end and **Up** again. **Check:** the white ring goes from the last page straight to **Settings**.
-3. Plug the charger in and out. **Check:** the battery changes. In Windows' settings, switch between 12 and 24 hours and start Game Atlas again. **Check:** AM or PM is under the time, or gone.
-4. **Text size** at the largest. **Check:** it doesn't touch the pages or Settings.
-5. Open **Battery details** (For You › You › the device's card) or hold **View + Menu** in a game. **Check:** the battery and the time are still there.
+### EQ. Wi-Fi, battery and the time are back at the top right (#473 undone)
+1. Home in all four layouts, Library, Apps, For You and Settings. **Check:** the network, the battery with its percentage and the time are at the top right, and no longer in the sidebar.
+2. **Check:** no cover, tab or heading touches them, also with the largest **Text size**.
+3. Plug the charger in and out. **Check:** the battery changes.
 
 ### ER. Your Steam picture first (#474)
 1. With Steam signed in, open Game Atlas. **Check:** the picture in the sidebar is your Steam picture.

@@ -31,8 +31,8 @@ public static class PageLayout
     /// <summary>#384: where every main page's content starts, beside the sidebar.</summary>
     public static double Left => Math.Round(PageSides.Left * Scale);
 
-    /// <summary>Stage Left: its covers fill the height from the sidebar's top to its bottom (#469), and the details get the width that's left.</summary>
-    public static GameAtlas.Core.ForYou.StagePlan Stage => GameAtlas.Core.ForYou.StageFit.Plan(Controls.TileGrid.Size, Board.Width - Left - Margin, SidebarTop, SidebarBottom,
+    /// <summary>Stage Left: its covers fill the height from under the clock to the sidebar's bottom (#469), and the details get the width that's left.</summary>
+    public static GameAtlas.Core.ForYou.StagePlan Stage => GameAtlas.Core.ForYou.StageFit.Plan(Controls.TileGrid.Size, Board.Width - Left - Margin, Highest, SidebarBottom,
         Controls.TileGrid.Gap, Math.Round(PageSides.Space * Scale), PageSides.StageInfo * Scale, Raster);
     public static double StageInfo => Math.Floor(Stage.Info);
 
@@ -59,6 +59,8 @@ public static class PageLayout
 
     /// <summary>The sidebar's ends (#469), from the top of the page.</summary>
     public static double SidebarTop => AppSidebar.Top * Scale - BarBottom;
+    /// <summary>The highest a row of tiles may start: 16 px under the clock's band.</summary>
+    public static double Highest => Math.Round(16 * Scale);
     /// <summary>The first thing seen in the sidebar: the Home button's top. Its panel is too faint to line anything up with.</summary>
     public static double SidebarFirst => SidebarTop + AppSidebar.Padding * Scale + AppSidebar.Ring;
     public static double SidebarBottom => Board.Height - AppSidebar.Bottom * Scale - BarBottom;

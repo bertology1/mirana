@@ -121,9 +121,7 @@ function Assert-Chrome([string] $name, [string[]] $hints) {
             if ($c.Name -and -not $c.IsOffscreen) { $texts += $c }
         }
         $missing = @()
-        # #473: in the sidebar on the pages that have it, at the top right on the others.
-        $status = if ($name -in '43-font-style', '55-tuning') { 'ClockText', 'BatteryText' } else { 'SidebarClock', 'SidebarBattery', 'SidebarNetwork' }
-        foreach ($id in $status) {
+        foreach ($id in 'ClockText', 'BatteryText') {
             $c = $byId[$id]
             if (-not $c -or $c.IsOffscreen -or -not $c.Name -or $c.BoundingRectangle.Right -gt $screen.Width) { $missing += $id }
         }

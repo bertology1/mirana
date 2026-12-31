@@ -1,5 +1,4 @@
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using GameAtlas.App.Controls;
@@ -41,18 +40,7 @@ public sealed partial class MainWindow
     {
         if (!SidebarShown) CloseSidebar();
         Sidebar.Visibility = SidebarShown ? Visibility.Visible : Visibility.Collapsed;
-        // #473: the sidebar has Wi-Fi, the battery and the time; the top right only on pages without it.
-        TopStatus.Visibility = TopScrim.Visibility = IsSection(_current) ? Visibility.Collapsed : Visibility.Visible;
         if (IsSection(_current)) Sidebar.SetCurrent((SidebarItem)Array.IndexOf(Sections, _current));
-    }
-
-    private void ShowSidebarStatus()
-    {
-        var (time, half) = AppSidebar.Clock(DateTime.Now, System.Globalization.CultureInfo.CurrentCulture);
-        var battery = BatteryPanel.Visibility == Visibility.Visible;
-        var spoken = Microsoft.UI.Xaml.Automation.AutomationProperties.GetName(BatteryPanel);
-        Sidebar.SetStatus(new(NetworkIcon.Visibility == Visibility.Visible ? NetworkIcon.Glyph : null, NetworkIcon.Opacity, ToolTipService.GetToolTip(NetworkIcon) as string ?? "",
-            battery ? BatteryIcon.Glyph : null, BatteryText.Text, BatteryIcon.Foreground, spoken is { Length: > 0 } ? spoken : $"Battery {BatteryText.Text}", time, half));
     }
 
     private void PlaceSidebar()

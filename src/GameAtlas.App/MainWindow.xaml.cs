@@ -1226,7 +1226,6 @@ public sealed partial class MainWindow : Window
     {
         var now = DateTime.Now;
         ClockText.Text = now.ToShortTimeString();
-        ShowSidebarStatus();
         _clock.Stop();
         _clock.Interval = TimeSpan.FromSeconds(60 - now.Second) + TimeSpan.FromMilliseconds(50);
         _clock.Start();
@@ -1266,7 +1265,6 @@ public sealed partial class MainWindow : Window
             {
                 NetworkIcon.Visibility = Visibility.Collapsed;
             }
-            ShowSidebarStatus();
         }
         NetworkInformation.NetworkStatusChanged += _ => _dispatcher.TryEnqueue(() =>
         {
@@ -1288,14 +1286,12 @@ public sealed partial class MainWindow : Window
                 BatteryText.Text = "78%";
                 BatteryIcon.Glyph = "\uE857";
                 BatteryPanel.Visibility = Visibility.Visible;
-                ShowSidebarStatus();
                 return;
             }
             var report = battery.GetReport();
             if (report.FullChargeCapacityInMilliwattHours is not > 0 || report.RemainingCapacityInMilliwattHours is null)
             {
                 BatteryPanel.Visibility = Visibility.Collapsed; // desktop without a battery
-                ShowSidebarStatus();
                 return;
             }
             var pct = (int)Math.Round(100.0 * report.RemainingCapacityInMilliwattHours.Value / report.FullChargeCapacityInMilliwattHours.Value);
@@ -1307,7 +1303,6 @@ public sealed partial class MainWindow : Window
             // Segoe Fluent Icons: Battery0..10 = E850..E85A, BatteryCharging0..10 = EBAB..EBB5.
             BatteryIcon.Glyph = ((char)((charging ? 0xEBAB : 0xE850) + pct / 10)).ToString();
             BatteryPanel.Visibility = Visibility.Visible;
-            ShowSidebarStatus();
         }
         battery.ReportUpdated += (_, _) => _dispatcher.TryEnqueue(Refresh);
         Refresh();

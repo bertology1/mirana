@@ -12,7 +12,7 @@ namespace GameAtlas.App.Controls;
 
 /// <summary>
 /// #382: the sidebar on every main page, always 128 px of icons: Home, Library, Apps and For You at
-/// the top (LB and RB switch between them), then Wi-Fi, battery and the time (#473, to read only), Settings and the profile picture at the bottom, the current page on the accent. With the focus in it, one
+/// the top (LB and RB switch between them), then Settings and the profile picture at the bottom, the current page on the accent. With the focus in it, one
 /// icon has the white ring. No input is taken here but taps and clicks: MainWindow passes the rest on. Built in code.
 /// </summary>
 public sealed partial class SidebarView : UserControl
@@ -31,13 +31,6 @@ public sealed partial class SidebarView : UserControl
     private int _unread;
     private IReadOnlyList<SidebarItem> _items = AppSidebar.Items([], []);
 
-    /// <summary>#473: what the status shows. Battery is null without one; the names are what Narrator says.</summary>
-    internal readonly record struct StatusFacts(string? Network, double NetworkOpacity, string NetworkName, string? Battery, string BatteryText, Brush? BatteryBrush,
-        string BatteryName, string Time, string? Half);
-    private StatusFacts? _status;
-    private readonly Grid _middle = new();
-    private static readonly Color StatusInk = Color.FromArgb(255, 0xE3, 0xE8, 0xEE);
-
     /// <summary>An item was tapped or clicked.</summary>
     public event Action<SidebarItem>? Chosen;
     /// <summary>The focus is in the sidebar.</summary>
@@ -53,8 +46,6 @@ public sealed partial class SidebarView : UserControl
         _body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         _body.RowDefinitions.Add(new RowDefinition());
         _body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        Grid.SetRow(_middle, 1);
-        _middle.SizeChanged += (_, _) => PlaceStatus();
         TypeScale.Changed += Build;
         Build();
     }
@@ -156,84 +147,8 @@ public sealed partial class SidebarView : UserControl
             (i < pages ? top : bottom).Children.Add(Entry(_items[i]));
         }
         _body.Children.Add(top);
-        _body.Children.Add(_middle);
         _body.Children.Add(bottom);
-        PlaceStatus();
         Paint();
-    }
-
-    internal void SetStatus(StatusFacts status)
-    {
-        if (status == _status) return;
-        _status = status;
-        PlaceStatus();
-    }
-
-    /// <summary>
-    /// #473: above Settings, in the room between the pages and it. Too tall: the percentage goes, then AM or PM, and if that isn't enough all of it, so it
-    /// never covers an icon.
-    /// </summary>
-    private void PlaceStatus()
-    {
-        _middle.Children.Clear();
-        if (_status is not { } s || _middle.ActualHeight <= 0) return;
-        foreach (var (percent, half) in new[] { (true, true), (false, true), (false, false) })
-        {
-            var block = Status(s, percent, half);
-            block.Measure(new Windows.Foundation.Size(double.PositiveInfinity, double.PositiveInfinity));
-            if (block.DesiredSize.Height > _middle.ActualHeight) continue;
-            _middle.Children.Add(block);
-            return;
-        }
-    }
-
-    private StackPanel Status(StatusFacts s, bool percent, bool half)
-    {
-        var block = new StackPanel { Spacing = K(28), VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, K(12), 0, K(20)), IsHitTestVisible = false };
-        void Add(string id, string name, params FrameworkElement[] parts)
-        {
-            var group = new StackPanel { Spacing = K(12) };
-            foreach (var p in parts) group.Children.Add(p);
-            AutomationProperties.SetAutomationId(group, id);
-            AutomationProperties.SetName(group, name);
-            block.Children.Add(group);
-        }
-        if (s.Network is { } network) Add("SidebarNetwork", s.NetworkName, StatusIcon(network, 40, 0, new SolidColorBrush(StatusInk), s.NetworkOpacity));
-        if (s.Battery is { } battery)
-        {
-            var ink = s.BatteryBrush ?? new SolidColorBrush(StatusInk);
-            var icon = StatusIcon(battery, 52, 12, ink, 1); // the battery is half as high as its square
-            if (percent) Add("SidebarBattery", s.BatteryName, icon, StatusWords(s.BatteryText, 28, ink));
-            else Add("SidebarBattery", s.BatteryName, icon);
-        }
-        var time = StatusWords(s.Time, 32, new SolidColorBrush(StatusInk));
-        var spoken = $"{s.Time} {s.Half}".TrimEnd();
-        if (half && s.Half is { } h) Add("SidebarClock", spoken, time, StatusWords(h, 28, new SolidColorBrush(StatusInk)));
-        else Add("SidebarClock", spoken, time);
-        return block;
-    }
-
-    private FontIcon StatusIcon(string glyph, double size, double trim, Brush ink, double opacity)
-    {
-        var icon = new FontIcon
-        {
-            Glyph = glyph, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = K(size), Foreground = ink, Opacity = opacity,
-            Margin = new Thickness(0, -K(trim), 0, -K(trim)), HorizontalAlignment = HorizontalAlignment.Center,
-        };
-        AutomationProperties.SetAccessibilityView(icon, AccessibilityView.Raw);
-        return icon;
-    }
-
-    /// <summary>One line, smaller only if it's wider than the sidebar ("12:45" with 150 % text).</summary>
-    private Viewbox StatusWords(string text, double size, Brush ink)
-    {
-        var words = new TextBlock
-        {
-            Text = text, FontFamily = TypeScale.UiFont, FontSize = TypeScale.Scaled(size * PageLayout.Scale), Foreground = ink, TextLineBounds = TextLineBounds.Tight,
-        };
-        TypeScale.Tabular(words);
-        AutomationProperties.SetAccessibilityView(words, AccessibilityView.Raw);
-        return new Viewbox { Child = words, StretchDirection = StretchDirection.DownOnly, MaxWidth = K(AppSidebar.Width - 12), HorizontalAlignment = HorizontalAlignment.Center };
     }
 
     private FrameworkElement Entry(SidebarItem item)

@@ -5,6 +5,8 @@ remove it here.
 
 | Date | Build | What was seen | Status |
 |---|---|---|---|
+| 2026-12-31 | 0.30.840.0 or later (to confirm) | Wi-Fi, the battery and the time moved from the top right into the sidebar. They should go back. | #473 undone in the build after 843; to confirm on the device |
+| 2026-12-31 | 0.30.840.0 or later (to confirm) | Home, Stage Left: the lines of the description are too close together. | they ran into each other; changed in the build after 841; to confirm on the device |
 | 2026-12-31 | 0.30.840.0 (to confirm) | Home, Stage Left: the game information starts too high. It should be level with the top of the sidebar. | changed in the build after 841: it starts at the sidebar's Home button, and the text size no longer moves it; to confirm on the device |
 | 2026-12-31 | 0.30.836.0 or later (to confirm) | For You › You still doesn't have the missing cards and section. | part of #453 that wasn't built: You might like was left out, and cards without data were hidden. Added in the build after 840; to confirm on the device |
 | 2026-12-31 | 0.30.836.0 (to confirm; photo from the device) | Home, Stage Left, on the handheld: the page doesn't use the space it has. The logo on the left doesn't fill the width of its row, and the information under it is too close together. The details and the covers should be as tall as the sidebar; in the photo both start well below its top and end above its bottom, with five covers in each of two rows. | logged as #469 and #475; changed in the build after 839; to confirm on the device |

@@ -71,7 +71,7 @@ public static class StageFit
     public static int Rows(GameAtlas.Core.Navigation.TileSize size) => size switch { Navigation.TileSize.Medium => 3, Navigation.TileSize.Small => 4, _ => 2 };
 
     /// <summary>
-    /// #469: the rows of the size fill the height from <paramref name="top"/> to <paramref name="bottom"/>, the sidebar's ends, exactly: the cover is whole
+    /// #469: the rows of the size fill the height from <paramref name="top"/> to <paramref name="bottom"/>, from under the clock to the sidebar's end, exactly: the cover is whole
     /// screen px, and what that leaves goes between the rows. As many columns as leave the details <paramref name="least"/> of <paramref name="width"/> go at the right, and the
     /// details get the rest, <paramref name="space"/> from them. Fewer rows keep the same top and size.
     /// </summary>

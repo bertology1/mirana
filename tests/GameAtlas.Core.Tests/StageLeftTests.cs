@@ -133,15 +133,15 @@ public class StageLeftTests
         Assert.Equal(["a", "z"], Pick(9, games.Skip(3))); // too few to go by: A–Z
     }
 
-    /// <summary>#469: at every size, on both screens, the rows go from the sidebar's top to its bottom, and the details get what the covers leave.</summary>
+    /// <summary>#469: at every size, on both screens, the rows go from under the clock to the sidebar's bottom, and the details get what the covers leave.</summary>
     [Theory]
-    [InlineData(1920, 1080, 3, 5, 7, 721, 588, 514), InlineData(1920, 1200, 3, 4, 5, 508, 617, 667)]
-    public void The_covers_go_from_the_sidebars_top_to_its_bottom(double width, double height, int large, int medium, int small, double largeInfo, double mediumInfo, double smallInfo)
+    [InlineData(1920, 1080, 3, 5, 7, 759, 631, 559), InlineData(1920, 1200, 3, 4, 6, 546, 650, 522)]
+    public void The_covers_go_from_under_the_clock_to_the_sidebars_bottom(double width, double height, int large, int medium, int small, double largeInfo, double mediumInfo, double smallInfo)
     {
         const double k = DesignBoard.Unit, gap = 16;
         var board = DesignBoard.For(width, height);
-        var (top, bottom) = (AppSidebar.Top * k, board.Height - AppSidebar.Bottom * k);
-        Assert.Equal((56, 1084), (Math.Round(top / k), Math.Round(bottom / k)));
+        var (top, bottom) = (96 * k, board.Height - AppSidebar.Bottom * k);
+        Assert.Equal((96, 1084), (Math.Round(top / k), Math.Round(bottom / k)));
         var room = board.Width - (PageSides.Left + PageSides.Right) * k;
         var expected = new[] { (large, largeInfo), (medium, mediumInfo), (small, smallInfo) };
         foreach (var size in Enum.GetValues<TileSize>())
@@ -165,9 +165,4 @@ public class StageLeftTests
         Assert.Empty(GameGenres.Icons([], "Card & board"));
         Assert.Empty(GameGenres.Icons([]));
     }
-
-    [Theory]
-    [InlineData("en-US", "8:40", "PM"), InlineData("de-DE", "20:40", null)]
-    public void The_sidebars_time_has_am_or_pm_apart(string culture, string time, string? half) =>
-        Assert.Equal((time, half), AppSidebar.Clock(new DateTime(2026, 12, 31, 20, 40, 0), System.Globalization.CultureInfo.GetCultureInfo(culture)));
 }

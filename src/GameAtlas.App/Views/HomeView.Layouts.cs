@@ -284,7 +284,7 @@ public sealed partial class HomeView
             }
             fits = _wallTiles.Count <= spots;
             // #360: the scroller starts at the top bar, or a little above it where the first row's glow needs the room.
-            _wallTop = PageLayout.SidebarTop - _wallPad; // #469: always the sidebar's top, also with fewer rows
+            _wallTop = PageLayout.Highest - _wallPad; // #469: always just under the clock, also with fewer rows
             (over, _wallTop) = (Math.Min(0, _wallTop), Math.Max(0, _wallTop));
             // The fade under the tiles starts below the last whole row, so at rest only the next one is in it.
             if (view > 0) _bottomFade = Math.Clamp(view - PageLayout.SidebarBottom, 0, EdgeFade.GridFade);
