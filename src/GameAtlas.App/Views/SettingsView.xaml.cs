@@ -27,7 +27,7 @@ public sealed partial class SettingsView : UserControl, IInputView
         new("Accounts & profile", "\uE77B", "Who you are on the Home screen, and which stores Game Atlas reads your games from.", []),
         new("Library", "\uF0E2", "Stores, sync and Other platforms.", ["Library", "Other platforms", "Your launchers", "Good to know"]),
         new("Appearance", "\uE790", "Home screen, artwork, text and motion.", ["Home screen", "Artwork", "Text & motion", "Accessibility"], KeepFirstHeader: true),
-        new("For You", "\uE734", "Games you marked, release reminders and where For You's numbers come from.", ["For You", "Data sources"]),
+        new("For You", "\uE734", "Games you marked, and where For You's numbers come from.", ["For You", "Data sources"]),
         new("System", "\uE713", "Controls, sounds, notifications, start-up and the small print.",
             ["Controls", "Sounds", "Notifications", "Clean up", "Start-up and crash reports", "About Game Atlas", "Exit"], KeepFirstHeader: true),
         new("Updates", "\uE72C", "Game Atlas, Windows and drivers. Nothing installs or restarts unless you choose it.",
@@ -832,24 +832,6 @@ public sealed partial class SettingsView : UserControl, IInputView
         };
 
         // For You (#76, #78)
-        ContentRating[] ratings = [ContentRating.Everyone, ContentRating.Teen, ContentRating.Mature, ContentRating.Any];
-        var ratingIndex = Math.Max(0, Array.IndexOf(ratings, s.ForYou.MaxRating));
-        string RatingName(ContentRating r) => r switch
-        {
-            ContentRating.Everyone => "Everyone",
-            ContentRating.Teen => "Up to Teen",
-            ContentRating.Mature => "Up to Mature",
-            _ => "Any rating",
-        };
-        ForYouSettings WithRating(ContentRating r) { var f = s.ForYou.Copy(); f.MaxRating = r; return f; }
-        yield return new OptionRow("forYouRating", "Content rating for suggestions")
-        {
-            Section = "For You",
-            Detail = "Suggestions and Coming soon only show games up to this rating (ESRB). Unrated games are left out at Everyone.",
-            Value = RatingName(ratings[ratingIndex]),
-            Adjust = d => Change(s with { ForYou = WithRating(ratings[Math.Clamp(ratingIndex + Math.Sign(d), 0, ratings.Length - 1)]) }),
-            Activate = () => Change(s with { ForYou = WithRating(ratings[(ratingIndex + 1) % ratings.Length]) }),
-        };
         var notForMe = s.ForYou.NotForMe.Count;
         yield return new OptionRow("forYouNotForMe", notForMe == 0 ? "No games marked Not for me" : $"Forget {notForMe} {(notForMe == 1 ? "game" : "games")} marked Not for me")
         {
@@ -858,14 +840,14 @@ public sealed partial class SettingsView : UserControl, IInputView
             Enabled = notForMe > 0,
             Activate = () => { var f = s.ForYou.Copy(); f.NotForMe = []; Change(s with { ForYou = f }); },
         };
-        var reminders = s.ForYou.Reminders.Count;
-        yield return new OptionRow("forYouReminders", reminders == 0 ? "No release reminders" : $"Clear {reminders} release {(reminders == 1 ? "reminder" : "reminders")}")
-        {
-            Section = "For You",
-            Detail = reminders == 0 ? "X on a Coming soon game reminds you on release day." : string.Join(", ", s.ForYou.Reminders.Select(r => r.Title)),
-            Enabled = reminders > 0,
-            Activate = () => { var f = s.ForYou.Copy(); f.Reminders = []; Change(s with { ForYou = f }); },
-        };
+        // Reminders set before #450 still come on release day; new ones can't be made now.
+        if (s.ForYou.Reminders is { Count: > 0 and var reminders })
+            yield return new OptionRow("forYouReminders", $"Clear {reminders} release {(reminders == 1 ? "reminder" : "reminders")}")
+            {
+                Section = "For You",
+                Detail = string.Join(", ", s.ForYou.Reminders.Select(r => r.Title)),
+                Activate = () => { var f = s.ForYou.Copy(); f.Reminders = []; Change(s with { ForYou = f }); },
+            };
         // Frame-rate logging (#98): read-only check of whether Windows allows it; group membership is never changed here.
         var canTrace = GameAtlas.App.Services.FrameRateMonitor.CanTrace();
         yield return new OptionRow("frameLogging", "Frame-rate logging for Tuning")
